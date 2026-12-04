@@ -133,6 +133,41 @@ to `summarize` when aggregating local reports. Routine PR/main runs use the
 checked-in skip configuration. Remove its entry after a fixture is available and
 the test has passed in its service partition.
 
+### Manual reversible configuration updates
+
+**Run workflow** provides `configuration_updates`, accepting only these exact
+comma-separated names:
+
+- `TestAccApplicationMeetingConfigurationUpdateRestore`
+- `TestAccClientConfigurationUpdateRestore`
+- `TestAccEducationConfigurationUpdateRestore`
+- `TestAccVoicemailValidationUpdateRestore`
+
+The planner selects their exact service partitions, authentication and read
+prerequisites. An optional `services` input must match exactly. Unknown/duplicate
+names, mismatched services, attempts to skip a requested update and non-manual
+selection fail before credential preparation. Do not use `include_tests` for
+these four scenarios. Their manual dispositions remain after a successful run:
+routine PR/main CI does not plan them, and generic include cannot enable them.
+
+Selected updates hold the existing tenant mutation lock and require all three
+original/changed/restored PowerShell comparisons, update/restoration assertions
+and one cleaned journal. Read prerequisites receive consequential enablement off;
+only the selected exact update receives it. No Graph, team, user, assignment or
+other consequential operation is enabled. Unsupported current-value preconditions
+and missing permissions are failures, not successful skips.
+
+Global-read prerequisites share that lock even in routine runs so they cannot
+compare snapshots across a different run's temporary configuration mutation.
+
+The application-meeting test requires an empty list and adds only the bound lab
+app GUID. Client configuration temporarily disables Organization Tab from a true
+original. Education temporarily disables generative AI from an `Enabled` original.
+Voicemail validation toggles its original Boolean while preserving the nullable
+URI. These are tenant-wide settings: use the dedicated lab, an exclusive mutation
+window and retained encrypted journals until independent restoration succeeds.
+No atomic compare-and-swap or effective-client behavior is implied.
+
 The optional repository secret `MSTEAMS_LAB_SHARED_CALLING_FIXTURE_JSON` supplies
 that phone fixture when available. Preparation checks its tenant, account GUID,
 number format and distinctness, writes it privately and removes it at finalization.

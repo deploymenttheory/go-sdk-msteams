@@ -17,7 +17,7 @@ The URI is a returned string, never a fetch target.
 ## Opt-in update and restoration
 
 `TestAccVoicemailValidationUpdateRestore` now implements the Boolean-setting
-scenario for a separately authorized identity. It requires read-only, mutation
+scenario with an explicitly selected lab identity. It requires read-only, mutation
 and consequential opt-ins plus a private bound journal directory. Run only in a
 dedicated tenant with an exclusive mutation window: this changes tenant-wide
 voicemail validation and has no atomic compare-and-swap guarantee.
@@ -38,8 +38,11 @@ identities, and leaves denied reads/writes/confirmation unresolved. No failed or
 ambiguous mutation is automatically replayed. Preserve private journals until
 their outcomes are reconciled.
 
-The new scenario remains pending: normal CI forces consequential enablement off,
-and successful authorized writes have not been qualified. Offline recovery tests
+The scenario is registered for exact manual configuration-update selection in
+the [acceptance guide](../../tools/acceptance/README.md). Routine CI does not plan
+its consequential step; a selected manual run must execute all three comparisons
+and clean its journal. No successful write is claimed until that revision's
+report passes. Offline recovery tests
 use clearly synthetic JSON responses; they verify both Boolean originals,
 unchanged and null URIs, independent URI changes, sparse request bodies, invalid
 journals and denial handling. They do not establish successful tenant mutations.

@@ -95,8 +95,19 @@
       "steps": [
         {
           "id": "reads",
+            "serial": true,
           "tests": [
             "TestAccApplicationMeetingConfigurationReadOnly"
+          ]
+        },
+        {
+          "id": "update-restore",
+          "mutation": true,
+          "configuration_update": true,
+          "proof": "configuration-update",
+          "journal_entries_per_test": 1,
+          "tests": [
+            "TestAccApplicationMeetingConfigurationUpdateRestore"
           ]
         }
       ]
@@ -145,7 +156,9 @@
           "mutation": true,
           "proof": "call-integration",
           "journal_entries_per_test": 3,
-          "tests": ["TestAccScheduleAutoAttendantComposition"]
+          "tests": [
+            "TestAccScheduleAutoAttendantComposition"
+          ]
         }
       ]
     },
@@ -241,14 +254,18 @@
           "mutation": true,
           "proof": "ext-integration",
           "journal_entries_per_test": 1,
-          "tests": ["TestAccGenericTypedConfigurationComposition"]
+          "tests": [
+            "TestAccGenericTypedConfigurationComposition"
+          ]
         },
         {
           "id": "agent-target-template",
           "mutation": true,
           "proof": "ext-agent-template",
           "journal_entries_per_test": 2,
-          "tests": ["TestAccAgentTargetTemplateComposition"]
+          "tests": [
+            "TestAccAgentTargetTemplateComposition"
+          ]
         }
       ]
     },
@@ -364,8 +381,19 @@
       "steps": [
         {
           "id": "reads",
+            "serial": true,
           "tests": [
             "TestAccVoicemailValidationReadOnly"
+          ]
+        },
+        {
+          "id": "update-restore",
+          "mutation": true,
+          "configuration_update": true,
+          "proof": "configuration-update",
+          "journal_entries_per_test": 1,
+          "tests": [
+            "TestAccVoicemailValidationUpdateRestore"
           ]
         }
       ]
@@ -651,8 +679,19 @@
       "steps": [
         {
           "id": "reads",
+            "serial": true,
           "tests": [
             "TestAccClientConfigurationReadOnly"
+          ]
+        },
+        {
+          "id": "update-restore",
+          "mutation": true,
+          "configuration_update": true,
+          "proof": "configuration-update",
+          "journal_entries_per_test": 1,
+          "tests": [
+            "TestAccClientConfigurationUpdateRestore"
           ]
         }
       ]
@@ -714,8 +753,19 @@
       "steps": [
         {
           "id": "reads",
+            "serial": true,
           "tests": [
             "TestAccEducationConfigurationReadOnly"
+          ]
+        },
+        {
+          "id": "update-restore",
+          "mutation": true,
+          "configuration_update": true,
+          "proof": "configuration-update",
+          "journal_entries_per_test": 1,
+          "tests": [
+            "TestAccEducationConfigurationUpdateRestore"
           ]
         }
       ]

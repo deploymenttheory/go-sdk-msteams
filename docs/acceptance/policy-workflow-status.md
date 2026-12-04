@@ -51,12 +51,12 @@ prefix is omitted below where present in the package name.
 
 | Configuration family | Acceptance / remaining gap |
 | --- | --- |
-| application_meeting_configuration | Read-only; allow-list update/restore acceptance remains absent. |
-| online_voicemail_validation_configuration | Reads plus a pending consequential update/restore scenario with Boolean-only journaling, URI preservation and registered recovery. Successful tenant mutation remains unqualified. |
+| application_meeting_configuration | Reads plus manual owned-app update/restore from an empty original list. |
+| online_voicemail_validation_configuration | Reads plus manual Boolean update/restore; URI omitted from writes and checked independently. |
 | privacy_configuration | Exact authorization denial in CI; successful reads pending. This batch adds pending consequential update/restore with durable recovery. |
 | audio_conferencing_custom_prompts_configuration | Exact feature-unavailable outcome; successful reads and mutation need resource enablement and prompt fixtures. |
-| client_configuration | Read-only; tenant-wide update/restore acceptance remains absent. |
-| education_configuration | Read-only; tenant-wide update/restore acceptance remains absent. |
+| client_configuration | Reads plus manual AllowOrganizationTab disable/restore from a true original; all other known settings preserved. |
+| education_configuration | Reads plus manual EduGenerativeAIEnhancements disable/restore from an Enabled original; other education settings preserved. |
 | first_party_meeting_template_configuration | Reads and update/restore; retain documented setting limitations. |
 | guest_calling_configuration | Reads and update/restore. |
 | guest_meeting_configuration | Reads and update/restore. |
@@ -76,3 +76,29 @@ See resource API docs and scenario notes for supported fields and restrictions.
 No role, consent, licence or feature enablement changes are made. Missing
 prerequisites, incomplete scenarios and unexecuted checks remain outstanding;
 denial parity and offline JSON tests do not replace successful tenant workflows.
+
+## Configuration completion review (#185)
+
+The twenty listed families have typed read/update interfaces where supported,
+compiled examples and ordinary JSON-backed regressions. The ticket's
+`teams_audio_conferencing_custom_prompts_configuration` is implemented by package
+`audio_conferencing_prompts` and service `AudioConferencingCustomPrompts`. Its
+prompt/package constructors are local builders. Meeting-template configuration
+remains read-only; no unsupported singleton create/delete routes are added.
+
+The four manual update scenarios require three pinned read comparisons, one
+private restore journal and independent restoration. Routine PR/main runs do not
+plan these consequential steps. See the exact selector in the
+[acceptance guide](../../tools/acceptance/README.md). New writes have not run at
+implementation time; execution reports must name their exact revision.
+
+Residual tenant prerequisites: custom prompts need resource enablement and real
+prompt/package fixtures; privacy and tenant-abuse successful reads/writes need an
+identity authorized for those resources. Populated meeting-template reads need a
+real template fixture. First-party template-list replacement remains unrun
+because modifying Microsoft-managed templates cannot guarantee restoration of
+their service-update relationship. Broadcast SDN settings need a real provider
+and credential. Populated meeting-context and messaging file-list writes remain
+unrun, with typed replacement/delta/clear requests covered offline. Effective
+client behavior, delegated flows, sovereign clouds and unselected individual
+field persistence remain outside the selected commercial app-only evidence.

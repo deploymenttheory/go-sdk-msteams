@@ -162,6 +162,13 @@ PROOFS = {
 # Publish fixed assertion text only. HTTP payloads and dynamic fixture names
 # remain private even when a test fails.
 FAILURE_REASONS = (
+    'configuration AllowOrganizationTab original must be true; update refused',
+    'configuration EduGenerativeAIEnhancements original must be Enabled; update refused',
+    'readable original application meeting setting required; update refused',
+    'application meeting scenario requires an explicitly empty original allow-list',
+    'application meeting update failed; recovery intent retained',
+    'teams client configuration update failed; restoration intent retained',
+    'teams education configuration update failed; restoration intent retained',
     'integrated holiday visualization category: response-error',
     'integrated holiday visualization category: zero-records',
     'integrated holiday visualization category: multiple-records',
@@ -291,6 +298,15 @@ LAB_ROOT = Path('tests/integration/lab')
 # The auth partition loads every credential kind; its tests prove each one.
 AUTH_PARTITION_METHOD = 'all'
 
+# Only these reversible configuration scenarios can request consequential
+# enablement through a manual dispatch. This is not a generic mutation override.
+CONFIGURATION_UPDATES = {
+    'TestAccApplicationMeetingConfigurationUpdateRestore': 'application_meeting_configuration',
+    'TestAccClientConfigurationUpdateRestore': 'teams_client_configuration',
+    'TestAccEducationConfigurationUpdateRestore': 'teams_education_configuration',
+    'TestAccVoicemailValidationUpdateRestore': 'online_voicemail_validation_configuration',
+}
+
 
 def load_registry(here=None):
     return json.loads(((here or HERE) / 'suites.json').read_text())
@@ -321,8 +337,32 @@ def registered_tests(registry):
     return [test for unit in registry_steps(registry) for test in unit['tests']]
 
 
-def service_locked(entry):
-    return any(is_write(step) for step in entry['steps'])
+def configuration_updates(registry):
+    """Validate a manual exact-test selection before credentials or operations."""
+    values = [name for name in re.split(r'[\s,]+', os.environ.get('MSTEAMS_ACC_CONFIGURATION_UPDATES', '').strip()) if name]
+    selected = set(values)
+    if not selected:
+        return set()
+    if len(values) != len(selected) or os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or selected - set(CONFIGURATION_UPDATES):
+        raise AcceptanceFailure('Configuration updates require workflow_dispatch and exact allowlisted test names.')
+    units = registry_steps(registry)
+    for test in selected:
+        matches = [unit for unit in units if test in unit['tests']]
+        if len(matches) != 1 or matches[0].get('service') != CONFIGURATION_UPDATES[test] or matches[0]['tests'] != [test] or not matches[0].get('configuration_update') or not matches[0].get('mutation') or matches[0].get('proof') != 'configuration-update' or matches[0].get('journal_entries_per_test') != 1:
+            raise AcceptanceFailure('Selected configuration update must retain its exact service, proof and journal binding.')
+    return selected
+
+
+def configuration_units(units, selected):
+    # Manual configuration runs retain read prerequisites and selected mutations
+    # only, even if another mutation is later added to the same service partition.
+    return [unit for unit in units
+            if (not unit.get('configuration_update') or bool(selected) and set(unit['tests']) <= selected)
+            and (not selected or not unit.get('mutation') or set(unit['tests']) <= selected)]
+
+
+def service_locked(entry, updates=None):
+    return any(is_write(step) for step in configuration_units(entry['steps'], updates or set()))
 
 
 def validate_registry(registry, root=ROOT):
@@ -360,6 +400,8 @@ def validate_registry(registry, root=ROOT):
             if step.get('mutation') and (step.get('proof') not in PROOFS or type(step.get('journal_entries_per_test')) is not int
                                          or step['journal_entries_per_test'] < 1):
                 raise AcceptanceFailure('mutation step requires explicit checks and journal entry count: ' + name + '/' + step['id'])
+            if step.get('configuration_update') and (len(step['tests']) != 1 or CONFIGURATION_UPDATES.get(step['tests'][0]) != name or not step.get('mutation') or step.get('proof') != 'configuration-update' or step.get('journal_entries_per_test') != 1):
+                raise AcceptanceFailure('Manual configuration steps must retain an allowlisted test, proof and journal: ' + name)
 
 
 def check_names(root=ROOT):
@@ -408,6 +450,7 @@ def selected_skips(registry, args=None):
     path = HERE / 'skips.json'
     skipped = json.loads(path.read_text()) if path.exists() else {}
     known = set(registered_tests(registry))
+    updates = configuration_updates(registry)
     if not isinstance(skipped, dict):
         raise AcceptanceFailure('Acceptance skips must map exact TestAcc names to public reasons.')
 
@@ -426,6 +469,9 @@ def selected_skips(registry, args=None):
         raise AcceptanceFailure('Each configured acceptance skip needs a registered TestAcc name and a public single-line reason.')
     excluded = names('skip_test', 'MSTEAMS_ACC_SKIP_TESTS')
     included = names('include_test', 'MSTEAMS_ACC_INCLUDE_TESTS')
+    if included & set(CONFIGURATION_UPDATES) - updates or excluded & updates:
+        raise AcceptanceFailure('Use the exact manual configuration update selection; selected updates cannot be skipped.')
+    included |= updates
     if excluded & included or included - set(skipped):
         raise AcceptanceFailure('Include only configured skipped tests; do not both skip and include a test.')
     reason = getattr(args, 'skip_reason', None) or os.environ.get('MSTEAMS_ACC_SKIP_REASON', '')
@@ -656,15 +702,25 @@ def selected_services(registry):
     """Services the plan job selected, else those named by MSTEAMS_ACC_SERVICES
     (a dispatch rerun), else all."""
     services = registry.get('services', {})
+    updates = configuration_updates(registry)
+    update_services = {CONFIGURATION_UPDATES[test] for test in updates}
     planned = os.environ.get('MSTEAMS_ACC_PLANNED_SERVICES', '').strip()
     if planned:
-        names = set(json.loads(planned))
+        planned_names = json.loads(planned)
+        names = set(planned_names)
         if names - set(services):
             raise AcceptanceFailure('Planned acceptance services must name registered service partitions exactly.')
+        if updates and (len(planned_names) != len(names) or names != update_services):
+            raise AcceptanceFailure('Manual configuration jobs must match the exact selected configuration services.')
         return [name for name in services if name in names]
     names = {value for value in re.split(r'[\s,]+', os.environ.get('MSTEAMS_ACC_SERVICES', '').strip()) if value}
     if names - set(services):
         raise AcceptanceFailure('Acceptance service selections must name registered service partitions exactly.')
+    if updates:
+        raw_names = [value for value in re.split(r'[\s,]+', os.environ.get('MSTEAMS_ACC_SERVICES', '').strip()) if value]
+        if len(raw_names) != len(names) or names and names != update_services:
+            raise AcceptanceFailure('Manual configuration service selection must match the selected update tests.')
+        return [name for name in services if name in update_services]
     return [name for name in services if not names or name in names]
 
 
@@ -752,10 +808,11 @@ def plan(args):
         changed = set(pull_request_services(registry, base))
         services = [name for name in services if name in changed]
     entries = registry['services']
+    updates = configuration_updates(registry)
     outputs = {
         'services': services,
-        'services_unlocked': [name for name in services if not service_locked(entries[name])],
-        'services_locked': [name for name in services if service_locked(entries[name])],
+        'services_unlocked': [name for name in services if not service_locked(entries[name], updates)],
+        'services_locked': [name for name in services if service_locked(entries[name], updates)],
     }
     destination = os.environ.get('GITHUB_OUTPUT')
     for key, value in outputs.items():
@@ -870,6 +927,10 @@ def run(args):
     if service and service not in registry.get('services', {}):
         raise AcceptanceFailure('Unknown acceptance service partition: ' + service)
     units = registry_steps(registry, service=service, auth=auth)
+    updates = configuration_updates(registry)
+    if updates and service and service not in {CONFIGURATION_UPDATES[test] for test in updates}:
+        raise AcceptanceFailure('Manual configuration runs must use a selected service partition.')
+    units = configuration_units(units, updates)
     wanted = set(getattr(args, 'step', None) or [])
     if wanted - {unit['id'] for unit in units}:
         raise ValueError('unknown acceptance step')
@@ -902,7 +963,7 @@ def run(args):
         env = {key: value for key, value in os.environ.items() if not key.startswith('MSTEAMS_')}
         env.update({
             'MSTEAMS_LAB_READ_ONLY': '1', 'MSTEAMS_LAB_MUTATIONS': '1' if unit.get('mutation') else '0',
-            'MSTEAMS_LAB_CONSEQUENTIAL': '0', 'MSTEAMS_LAB_TIMEOUT_SECONDS': '300',
+            'MSTEAMS_LAB_CONSEQUENTIAL': '1' if unit.get('configuration_update') and active and set(active) <= updates else '0', 'MSTEAMS_LAB_TIMEOUT_SECONDS': '300',
             'MSTEAMS_LAB_IDENTITY_FILE': str(private / 'identity.json'),
             'MSTEAMS_LAB_USER_FIXTURE_FILE': str(private / 'user-fixture.json'),
             'MSTEAMS_LAB_GROUP_FIXTURE_FILE': str(private / 'group-fixture.json'),
@@ -954,6 +1015,8 @@ def run(args):
                 report['outcome'] = 'failed'
         report.update(suite=unit['suite'], partition=unit['partition'], step=unit['id'], phase='writes' if is_write(unit) else 'reads',
                       revision=revision, auth_method=mode, cloud='commercial', baseline_version='8.1.0', powershell_oracle_enabled=True)
+        if unit.get('configuration_update'):
+            report['manual_configuration_update'] = bool(active) and set(active) <= updates
         if unit.get('service'):
             report['service'] = unit['service']
         blocked = blocked or report['outcome'] == 'failed'
@@ -1083,7 +1146,7 @@ def summarize(args):
     services = set(selected_services(registry))
     # The auth partition proves every credential kind once; service steps run
     # once each, with the client secret.
-    units = {unit['suite']: unit for unit in registry_steps(registry) if (unit['partition'] == 'auth' and (not unit.get('when_service') or unit['when_service'] in services)) or unit['partition'] in services}
+    units = {unit['suite']: unit for unit in configuration_units(registry_steps(registry), configuration_updates(registry)) if (unit['partition'] == 'auth' and (not unit.get('when_service') or unit['when_service'] in services)) or unit['partition'] in services}
     expected = {(AUTH_PARTITION_METHOD if unit['partition'] == 'auth' else SERVICE_AUTH_METHOD, suite) for suite, unit in units.items()}
     actual = [(report.get('auth_method'), report.get('suite')) for report in reports]
     complete = set(actual) == expected and len(actual) == len(expected)
