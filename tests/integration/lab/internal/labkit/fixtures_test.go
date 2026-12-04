@@ -7,6 +7,33 @@ import (
 	"testing"
 )
 
+func TestUnitResponseFixtureRedactsSignedAndEncryptedAccessTokens(t *testing.T) {
+	t.Parallel()
+	// Authored, nonfunctional compact tokens. First-party APIs can issue JWE
+	// tokens; direct encryption legitimately leaves the encrypted-key part empty.
+	for _, token := range []string{
+		"eyJhbGciOiJub25lIn0.cGF5bG9hZA.c2lnbmF0dXJl",
+		"eyJhbGciOiJSU0EifQ.a2V5.aXY.Y2lwaGVydGV4dA.dGFn",
+		"eyJhbGciOiJkaXIifQ..aXY.Y2lwaGVydGV4dA.dGFn",
+	} {
+		raw, err := json.Marshal(map[string]any{"Future": map[string]string{"Value": token}, "MigrationStatus": "RequiresAdminAttention"})
+		if err != nil {
+			t.Fatal("could not encode authored fixture")
+		}
+		got, err := fixtureJSON(raw, nil)
+		if err != nil || bytes.Contains(got, []byte(token)) {
+			t.Fatal("compact access token retained in response fixture")
+		}
+		var value struct {
+			Future          struct{ Value string }
+			MigrationStatus string
+		}
+		if json.Unmarshal(got, &value) != nil || value.Future.Value != "fixture-token" || value.MigrationStatus != "RequiresAdminAttention" {
+			t.Fatal("fixture token replacement or unrelated status changed")
+		}
+	}
+}
+
 func TestUnitResponseFixtureRedactsUPNsPhonesAddressesAndTenantIDs(t *testing.T) {
 	t.Parallel()
 	tenant := "8e1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b"
