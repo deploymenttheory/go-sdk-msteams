@@ -48,8 +48,15 @@ resource error. Injected empty authorization/throttling/server errors separately
 check request contracts and replay safety for application/delegated sessions.
 They do not claim live delegated or assignment qualification.
 
-See [qualification details](../../../docs/acceptance/messaging-policy-lab-acceptance.md).
-Issue #134 remains open: grant/clear persistence, effective behavior, remaining
+`TestAccMessagingPolicyGroupAssignment` adds a dedicated empty-group scenario:
+two owned messaging policies, group create/update/delete, the service grant,
+independent persisted reads and journaled restoration before policy deletion.
+Its synthetic offline cleanup responses establish recovery regressions only;
+successful tenant assignment is pending until the scenario runs with the configured
+private group fixture. No group members or tenant defaults are changed.
+
+See [acceptance details](../../../docs/acceptance/messaging-policy-lab-acceptance.md).
+Issue #186 tracks remaining grant/clear persistence, effective behavior, remaining
 parameter scenarios, delegated authentication and other clouds still require
 qualification. No tenant-wide defaults or existing user/group assignments were
 changed by the CRUD acceptance tests.
