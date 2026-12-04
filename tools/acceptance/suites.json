@@ -159,6 +159,15 @@
           "tests": [
             "TestAccScheduleAutoAttendantComposition"
           ]
+        },
+        {
+          "id": "audio-call-hold",
+          "mutation": true,
+          "proof": "audio-call-hold",
+          "journal_entries_per_test": 2,
+          "tests": [
+            "TestAccAudioCallHoldComposition"
+          ]
         }
       ]
     },

@@ -100,12 +100,12 @@ class CallFixtureExportGuardTests(unittest.TestCase):
                     ci.response_fixtures.state(root, ci.CALL_RESPONSE_FIXTURES)
 
     def test_writer_opt_in_is_scoped_to_selected_partitions(self):
-        for service in ['svc', 'call_integration', 'recording_messages', 'teams_custom_banner_text']:
-            with self.subTest(service=service), tempfile.TemporaryDirectory() as directory:
+        for service, step in [('svc', 'reads'), ('call_integration', 'reads'), ('call_integration', 'schedule-attendant'), ('call_integration', 'audio-call-hold'), ('recording_messages', 'reads'), ('teams_custom_banner_text', 'reads')]:
+            with self.subTest(service=service, step=step), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory).resolve()
                 private = root / 'private'
                 private.mkdir()
-                (root / 'suites.json').write_text(json.dumps(registry({'id':'reads','tests':['TestAccRead']}, service=service)))
+                (root / 'suites.json').write_text(json.dumps(registry({'id':step,'tests':['TestAccRead']}, service=service)))
                 environments = []
                 def process(command, **kwargs):
                     if command[0] == 'git':
@@ -116,7 +116,8 @@ class CallFixtureExportGuardTests(unittest.TestCase):
                 args = argparse.Namespace(auth=False,service=service,step=None,report_directory=root/'reports')
                 with patch.object(ci,'ROOT',root), patch.object(ci,'HERE',root), patch.dict(os.environ,{'MSTEAMS_LAB_PRIVATE_DIRECTORY':str(private),'MSTEAMS_LAB_CAPTURE_HOLIDAY_FIXTURE':'1','MSTEAMS_UPDATE_TESTDATA':'1'},clear=True), patch.object(ci.subprocess,'run',side_effect=process), contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(ci.run(args), 0)
-                self.assertEqual(environments[0].get('MSTEAMS_LAB_CAPTURE_HOLIDAY_FIXTURE'), '1' if service=='call_integration' else None)
+                self.assertEqual(environments[0].get('MSTEAMS_LAB_CAPTURE_HOLIDAY_FIXTURE'), '1' if service == 'call_integration' and step == 'schedule-attendant' else None)
+                self.assertEqual(environments[0].get('MSTEAMS_LAB_CAPTURE_AUDIO_HOLD_FIXTURES'), '1' if service == 'call_integration' and step == 'audio-call-hold' else None)
                 self.assertEqual(environments[0].get('MSTEAMS_UPDATE_TESTDATA'), '1' if service in ci.POL_RESPONSE_FIXTURES else None)
 
 

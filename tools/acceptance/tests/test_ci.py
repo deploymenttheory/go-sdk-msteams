@@ -74,13 +74,29 @@ class AcceptanceGuardTests(unittest.TestCase):
             with self.subTest(omitted=omitted):
                 self.assertEqual(ci.evaluate(incomplete, [test], 0, proof='call-integration')['outcome'], 'failed')
 
+    def test_audio_call_hold_requires_prewrite_identity_preservation_and_cleanup_proof(self):
+        test = 'TestAccAudioCallHoldComposition'
+        markers, oracle, count = ci.PROOFS['audio-call-hold']
+        self.assertEqual(count, 5)
+        events = [{'Test': test, 'Action': 'output', 'Output': marker}
+                  for marker in markers + [oracle] * count]
+        events.append({'Test': test, 'Action': 'pass'})
+        self.assertEqual(ci.evaluate(events, [test], 0, proof='audio-call-hold')['outcome'], 'passed')
+        for omitted in markers + [oracle]:
+            incomplete = events.copy()
+            incomplete.remove(next(event for event in incomplete if event.get('Output') == omitted))
+            with self.subTest(omitted=omitted):
+                self.assertEqual(ci.evaluate(incomplete, [test], 0, proof='audio-call-hold')['outcome'], 'failed')
+
     def test_call_integration_tracks_both_composed_services(self):
         fixture = registry({'id': 'reads', 'tests': ['TestAccRead']},
                            service='call_integration', package='./tests/integration/lab/call_integration')
         for path in ['msteams/teams_admin_api/auto_attendants/models.go',
                      'msteams/teams_admin_api/schedules/service.go',
                      'tests/integration/lab/auto_attendants/recovery.go',
-                     'tests/integration/lab/schedules/schedules_test.go']:
+                     'tests/integration/lab/schedules/schedules_test.go',
+                     'msteams/teams_admin_api/audio_prompts/service.go',
+                     'tests/integration/lab/teams_call_hold_policy/recovery.go']:
             with self.subTest(path=path):
                 self.assertEqual(ci.changed_services(fixture, [path], fixture), ['call_integration'])
         self.assertEqual(ci.changed_services(fixture, ['README.md'], fixture), [])

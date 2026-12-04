@@ -34,8 +34,11 @@ try{
     $connected=$true
     $values=@(Get-CsOnlineAudioFile -Identity $id -ApplicationId TenantGlobal -ErrorAction Stop)
     if($values.Count -ne 1 -or $values[0].FileName -cne $fixture){throw 'Expected one owned audio file'}
-    [byte[]]$bytes=Export-CsOnlineAudioFile -Identity $id -ApplicationId TenantGlobal -ErrorAction Stop
-    $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+    $hash=''
+    if($env:MSTEAMS_LAB_AUDIO_METADATA_ONLY -ne '1'){
+        [byte[]]$bytes=Export-CsOnlineAudioFile -Identity $id -ApplicationId TenantGlobal -ErrorAction Stop
+        $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+    }
     $report=@{success=$true;file_name=[string]$values[0].FileName;application_id=[string]$values[0].ApplicationId;marked_for_deletion=[bool]$values[0].MarkedForDeletion;content_sha256=$hash}
 }catch{
     $report=@{success=$false}

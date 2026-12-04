@@ -18,7 +18,15 @@ HERE = Path(__file__).resolve().parent
 FIXTURE_SPEC = importlib.util.spec_from_file_location('acceptance_response_fixtures', HERE / 'response_fixtures.py')
 response_fixtures = importlib.util.module_from_spec(FIXTURE_SPEC)
 FIXTURE_SPEC.loader.exec_module(response_fixtures)
-CALL_RESPONSE_FIXTURES = {'schedules': {'integration_holidays'}}
+CALL_RESPONSE_FIXTURES = {
+    'schedules': {'integration_holidays'},
+    **{service: {'audio_hold_' + label + suffix for label in labels
+                 for suffix in ('', '_201', '_202', '_204', '_400', '_401', '_403', '_404', '_409', '_500', '_502', '_503')}
+       for service, labels in {
+           'audio_prompts': ('import', 'get', 'deleted_get'),
+           'teams_call_hold_policy': ('create', 'created_get', 'update', 'updated_get', 'deleted_get'),
+       }.items()},
+}
 # Only the two owned-record lifecycle partitions can refresh these fixtures.
 POL_RESPONSE_FIXTURES = {
     service: {
@@ -158,6 +166,10 @@ PROOFS = {
     'ext-integration': (['integrated EXT generic-to-typed read: passed', 'integrated EXT typed-to-generic update: passed',
                          'integrated EXT generic replacement/read-back: passed', 'integrated EXT independent cleanup: passed'],
                         'PowerShell 8.1.0 / Go integrated EXT parity: passed', 3),
+    'audio-call-hold': (['audio-call-hold prewrite comparison: passed', 'audio-call-hold returned identity create/read: passed',
+                         'audio-call-hold sparse update preserves audio: passed', 'audio-call-hold policy independent absence: passed',
+                         'audio-call-hold audio soft deletion: passed', 'audio-call-hold dependency cleanup: passed'],
+                        'PowerShell 8.1.0 / Go audio-call-hold parity: passed', 5),
     'call-integration': (['integrated CALL create: passed', 'integrated CALL identity read-back: passed',
                           'integrated CALL update/read-back: passed', 'integrated CALL populated holiday read and nonempty export receipt: passed', 'integrated CALL cleanup: passed'],
                          'PowerShell 8.1.0 / Go integrated CALL parity: passed', 2),
@@ -848,7 +860,7 @@ def changed_services(registry, files, base_registry, references=None):
                 or (name == 'call_integration' and any(
                     path.startswith(prefix + dependency + '/')
                     for path in files for prefix in ('msteams/teams_admin_api/', 'tests/integration/lab/')
-                    for dependency in ('auto_attendants', 'schedules')))
+                    for dependency in ('auto_attendants', 'schedules', 'audio_prompts', 'teams_call_hold_policy')))
                 or oracles & set(references.get(name, ()))):
             selected.append(name)
     return selected
@@ -1060,8 +1072,10 @@ def run(args):
         if (service == 'ext_integration' or service in POL_RESPONSE_FIXTURES
                 or (service in GROUP_RESPONSE_FIXTURES and unit['id'] == 'group-assignment')):
             env['MSTEAMS_UPDATE_TESTDATA'] = '1'
-        if service == 'call_integration':
+        if service == 'call_integration' and unit['id'] == 'schedule-attendant':
             env['MSTEAMS_LAB_CAPTURE_HOLIDAY_FIXTURE'] = '1'
+        if service == 'call_integration' and unit['id'] == 'audio-call-hold':
+            env['MSTEAMS_LAB_CAPTURE_AUDIO_HOLD_FIXTURES'] = '1'
         if (private / 'shared-calling-fixture.json').is_file():
             env['MSTEAMS_LAB_SHARED_CALLING_FIXTURE_FILE'] = str(private / 'shared-calling-fixture.json')
         pattern = '^(' + '|'.join(re.escape(test) for test in active) + ')$'

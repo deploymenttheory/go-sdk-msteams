@@ -658,3 +658,13 @@ or policy. Changes to either service select this integration partition as well.
 
 Use the resource API docs, JSON-backed unit tests and actual acceptance results
 to review calling workflows and remaining tenant prerequisites.
+
+
+The `call_integration/audio-call-hold` step composes a newly uploaded TenantGlobal
+WAV and an owned unassigned CallHold policy without the dedicated audio secret.
+Its fixed `audio_hold_*` response namespaces are captured only in that step.
+A durable dependency prevents audio cleanup until the policy is independently
+absent, including after reopening lost-create journals. Five pinned read
+comparisons, independent policy absence and audio soft deletion are mandatory.
+Live proof for this new composition is pending; existing CallHold CRUD proof is
+separate. See `docs/acceptance/call-hold-policy-lab-acceptance.md`.

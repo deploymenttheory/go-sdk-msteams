@@ -38,6 +38,10 @@ class WorkflowArtifactGuardTests(unittest.TestCase):
             '*.json', 'recovery.cms',
             'response-fixtures/schedules/integration_holidays.json',
             'response-fixtures/schedules/integration_holidays.body',
+            'response-fixtures/audio_prompts/audio_hold_*.json',
+            'response-fixtures/audio_prompts/audio_hold_*.body',
+            'response-fixtures/teams_call_hold_policy/audio_hold_*.json',
+            'response-fixtures/teams_call_hold_policy/audio_hold_*.body',
             'response-fixtures/configuration_diagnostics/integration_*.json',
             'response-fixtures/configuration_diagnostics/integration_create_201.body',
             'response-fixtures/teams_feedback_policy/integration_*.json',
@@ -81,6 +85,9 @@ class WorkflowArtifactGuardTests(unittest.TestCase):
         wanted += ['acceptance-report/response-fixtures/' + service + '/' + label + extension
                    for rules in ci.GROUP_RESPONSE_FIXTURES.values()
                    for service, labels in rules.items()
+                   for label in labels for extension in ('.json', '.body')]
+        wanted += ['acceptance-report/response-fixtures/' + service + '/' + label + extension
+                   for service, labels in ci.CALL_RESPONSE_FIXTURES.items()
                    for label in labels for extension in ('.json', '.body')]
         private = [
             'msteams-acceptance-private/identity.json', 'msteams-acceptance-private/journals/owned.json',

@@ -13,11 +13,12 @@ Use `MSTEAMS_LAB_IDENTITY_FILE` and `MSTEAMS_LAB_AUTH_METHOD=client-secret` or
 go test -count=1 -run '^TestAccCallHoldPolicyReadOnly$' -v ./tests/integration/lab/teams_call_hold_policy
 ```
 
-Both actual credential modes returned resource HTTP 403 on Global on
-2026-11-21. Only sanitized status was logged; no response payload was retained.
-Filter/list and optional pinned comparison were not reached. No policy, audio
-configuration, playback, assignment, role or consent changed. No successful
-tenant qualification is inferred from denied reads or offline tests.
+The earlier 2026-11-21 Global HTTP403 observations were superseded by later
+successful selected reads and owned unassigned CRUD acceptance. The existing
+`TestAccCallHoldPolicyCRUD` creates a unique policy using the dedicated
+`call_hold_audio_file_id` fixture, checks non-default values, updates Description
+alone while preserving audio/streaming fields, and independently verifies deletion.
+It does not qualify assignments or playback.
 
 Optional comparison additionally requires `MSTEAMS_LAB_POWERSHELL_ORACLE=1`
 and an explicit pinned `MSTEAMS_LAB_MODULE_PATH`. The certificate oracle checks
@@ -28,7 +29,25 @@ mixed/trailing output, unknown outer fields, wrong tenant/identity and incomplet
 or non-string/non-null projections. Missing native wire properties use the
 nullable Core getter presentation while complete raw snapshots remain available.
 
-Successful authorized reads and optional comparison remain open. Mutation
-qualification must separately cover non-default CRUD read-back, omission/null,
-cleanup, modern grant completion, cloud/flight availability and effective
-streaming/audio playback. These are not established by HTTP acceptance alone.
+`TestAccAudioCallHoldComposition` adds a separate owned-upload composition in
+`call_integration`. Its exact tenant proof is pending. It imports generated WAV
+under TenantGlobal, journals the upload and dependent unassigned policy before
+writes, checks the returned audio ID through policy create/read and sparse update,
+and establishes policy absence before audio soft deletion. It uses the existing
+centrally registered recovery handlers after interruption. Five pinned read
+comparisons include a Global comparison before the first write. No default,
+account, user or group assignment is changed.
+
+The composition needs the normal explicit mutation/journal/identity/module
+configuration, but no pre-provisioned call-hold audio ID:
+
+```sh
+go test -count=1 -run '^TestAccAudioCallHoldComposition$' -v ./tests/integration/lab/call_integration
+```
+
+The nonexecuting typed example runs locally with `go run ./examples/audio-call-hold`.
+The safe writer is the journaled lab scenario above. The TenantGlobal-to-CallHold
+scope follows [Import-CsOnlineAudioFile Example3](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/import-csonlineaudiofile?view=teams-ps#example-3).
+Auto attendant and call queue imports use their separate application scopes.
+Assignments, playback, explicit null updates and cloud/flight availability remain
+separate qualification work. Offline examples and regressions do not prove them.
