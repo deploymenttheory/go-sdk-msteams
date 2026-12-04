@@ -30,7 +30,7 @@ or non-string/non-null projections. Missing native wire properties use the
 nullable Core getter presentation while complete raw snapshots remain available.
 
 `TestAccAudioCallHoldComposition` adds a separate owned-upload composition in
-`call_integration`. Its exact tenant proof is pending. It imports generated WAV
+`call_integration`. It imports generated WAV
 under TenantGlobal, journals the upload and dependent unassigned policy before
 writes, checks the returned audio ID through policy create/read and sparse update,
 and establishes policy absence before audio soft deletion. It uses the existing
@@ -51,3 +51,18 @@ scope follows [Import-CsOnlineAudioFile Example3](https://learn.microsoft.com/en
 Auto attendant and call queue imports use their separate application scopes.
 Assignments, playback, explicit null updates and cloud/flight availability remain
 separate qualification work. Offline examples and regressions do not prove them.
+
+[Run 47408466274](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47408466274),
+at `f11d925`, passed the audio/CallHold scenario with all six phase markers, five
+pinned comparisons, two cleaned journal entries and zero unresolved cleanup.
+The complete call-integration partition also passed its schedule/attendant case:
+two tests, zero skips and five cleaned entries in total. No assignment or playback
+qualification is implied.
+
+The eight exported audio/CallHold payloads matched their manifest paths, hashes
+and byte counts. Their original sanitization changed matching cross-service IDs
+differently and collapsed the two descriptions, so those captures are not used as
+composition regression evidence. A narrow follow-up preserves the reserved compact
+audio placeholder and the existing fixed initial/updated descriptions, with privacy
+regressions. A new capture must verify reference equality and distinct update
+values before being promoted to ordinary SDK regression fixtures.

@@ -52,14 +52,19 @@ most eight rows, 64 sources per row, 128 sources total and 4096 bytes; its parse
 rejects extra fields and never publishes names, references or identifiers. This
 diagnostic describes observed shape and does not qualify a restore target. There is no response
 fixture capture, journal, grant, user provisioning, licence qualification or inferred
-restoration target. This read awaits its own selected tenant proof.
+restoration target.
+[Run 47404038354](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47404038354)
+passed this baseline at `8ecb0e9`, with one pinned comparison and the observed shape
+`policy_row_count=0, rows=[]`. The four-suite partition had zero skips and four
+cleaned journal entries with zero unresolved cleanup. This read result does not
+qualify a user grant or replace a fresh same-run restoration snapshot.
 
 [Get-CsUserPolicyAssignment](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/get-csuserpolicyassignment?view=teams-ps)
 reports effective direct/group assignments. Absence of an effective row indicates
 tenant/system global fallback; it does not identify a direct Global assignment to
 restore. Source order and an effective policy name do not authorize an assignment
-write. A later calling user grant still needs an independently qualified baseline
-and an exact, journaled restoration plan before mutation.
+write. The user mutation below independently rechecks its baseline and records an exact
+restoration plan before mutation.
 
 
 `TestAccCallingPolicyUserAssignment` is implemented for the strict dedicated user.
