@@ -61,7 +61,7 @@ func (s *Service) GetAssignmentOperation(ctx context.Context, id string) (*Assig
 		return nil, r, err
 	}
 	var value *AssignmentStatus
-	if json.Unmarshal(r.Body(), &value) != nil {
+	if json.Unmarshal(r.Body(), &value) != nil || value == nil {
 		return nil, r, client.ErrDecode
 	}
 	return value, r, nil
