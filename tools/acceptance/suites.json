@@ -402,6 +402,14 @@
           "tests": [
             "TestAccVoicemailValidationUpdateRestore"
           ]
+        },
+        {
+          "id": "ps-set-control",
+          "mutation": true,
+          "configuration_update": true,
+          "proof": "voicemail-ps-control",
+          "journal_entries_per_test": 1,
+          "tests": ["TestAccVoicemailValidationPowerShellSetControl"]
         }
       ]
     },

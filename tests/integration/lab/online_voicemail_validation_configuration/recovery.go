@@ -17,7 +17,7 @@ type voicemailValidationConfigurationCleanup struct{ service *resource.Service }
 
 // RecoveryHandlers restores only the setting journaled by the voicemail validation scenario.
 func RecoveryHandlers(sdk *msteams.Client) map[string]lab.Handler {
-	return map[string]lab.Handler{"voicemail-validation-config": voicemailValidationConfigurationCleanup{sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations}}
+	return map[string]lab.Handler{"voicemail-validation-config": voicemailValidationConfigurationCleanup{sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations}, psVoicemailKind: psVoicemailHandler(sdk)}
 }
 
 func (voicemailValidationConfigurationCleanup) Resolve(context.Context, lab.Entry) (string, error) {

@@ -27,7 +27,7 @@ on:
         type: string
         required: false
       voicemail_certificate_write_debug:
-        description: 'Debug only: replace the exact singleton voicemail update writer with certificate authentication'
+        description: 'Debug only: exact singleton voicemail SDK update or separate pinned PowerShell control with certificate authentication'
         type: boolean
         default: false
 

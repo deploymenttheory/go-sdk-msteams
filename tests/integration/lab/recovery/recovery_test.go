@@ -261,6 +261,7 @@ func TestUnitRecoveryRegistryKinds(t *testing.T) {
 		"voice-applications-policy",
 		"voicemail-policy",
 		"voicemail-validation-config",
+		"voicemail-ps-set-control",
 		"voicemail-triage-template",
 		"work-load-policy",
 		"work-location-detection-policy",

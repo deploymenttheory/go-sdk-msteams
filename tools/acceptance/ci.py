@@ -157,6 +157,7 @@ PROOFS = {
     'auto-attendant-lifecycle': (AUTO_ATTENDANT_MARKERS, AUTO_ATTENDANT_ORACLE, 1),
     'populated-template-access': (['native populated-list create denial: verified', 'populated-list comparison cleanup: passed'], 'PowerShell 8.1.0 / Go populated-list authorization parity: passed', 1),
     'configuration-update': (['configuration update/read-back and omission: passed', 'configuration restoration/read-back: passed'], 'PowerShell 8.1.0 / Go configuration read parity: passed', 3),
+    'voicemail-ps-control': (['PowerShell voicemail original-pair no-op/read-back: passed', 'PowerShell voicemail Boolean update/read-back: passed', 'PowerShell voicemail original-pair restoration/read-back: passed'], 'PowerShell control / SDK read comparison: passed', 4),
     'generic-configuration-lifecycle': (['configuration create/read-back: passed', 'configuration set/read-back: passed', 'configuration remove/absence: passed'], 'PowerShell 8.1.0 / Go generic configuration parity: passed', 1),
 }
 # Publish fixed assertion text only. HTTP payloads and dynamic fixture names
@@ -310,16 +311,25 @@ CONFIGURATION_UPDATES = {
 VOICEMAIL_CERT_JOB = 'voicemail-certificate-write'
 VOICEMAIL_SERVICE = 'online_voicemail_validation_configuration'
 VOICEMAIL_UPDATE = 'TestAccVoicemailValidationUpdateRestore'
+VOICEMAIL_PS_CONTROL = 'TestAccVoicemailValidationPowerShellSetControl'
+
+
+def manual_configuration_service(test):
+    return VOICEMAIL_SERVICE if test == VOICEMAIL_PS_CONTROL else CONFIGURATION_UPDATES.get(test)
+
+
+def manual_configuration_proof(test):
+    return 'voicemail-ps-control' if test == VOICEMAIL_PS_CONTROL else 'configuration-update'
 
 
 def voicemail_certificate_debug():
     flag = os.environ.get('MSTEAMS_ACC_VOICEMAIL_CERT_DEBUG', '')
+    selected = [name for name in re.split(r'[\s,]+', os.environ.get('MSTEAMS_ACC_CONFIGURATION_UPDATES', '').strip()) if name]
     if not flag:
-        if os.environ.get('GITHUB_JOB') == VOICEMAIL_CERT_JOB:
+        if os.environ.get('GITHUB_JOB') == VOICEMAIL_CERT_JOB or VOICEMAIL_PS_CONTROL in selected:
             raise AcceptanceFailure('The certificate diagnostic job requires its exact manual selection.')
         return False
-    selected = [name for name in re.split(r'[\s,]+', os.environ.get('MSTEAMS_ACC_CONFIGURATION_UPDATES', '').strip()) if name]
-    if flag != '1' or os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or selected != [VOICEMAIL_UPDATE]:
+    if flag != '1' or os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or selected not in ([VOICEMAIL_UPDATE], [VOICEMAIL_PS_CONTROL]):
         raise AcceptanceFailure('Certificate voicemail diagnostics require workflow_dispatch and only the exact voicemail update.')
     return True
 
@@ -364,12 +374,12 @@ def configuration_updates(registry):
     selected = set(values)
     if not selected:
         return set()
-    if len(values) != len(selected) or os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or selected - set(CONFIGURATION_UPDATES):
+    if len(values) != len(selected) or os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or selected - (set(CONFIGURATION_UPDATES) | {VOICEMAIL_PS_CONTROL}):
         raise AcceptanceFailure('Configuration updates require workflow_dispatch and exact allowlisted test names.')
     units = registry_steps(registry)
     for test in selected:
         matches = [unit for unit in units if test in unit['tests']]
-        if len(matches) != 1 or matches[0].get('service') != CONFIGURATION_UPDATES[test] or matches[0]['tests'] != [test] or not matches[0].get('configuration_update') or not matches[0].get('mutation') or matches[0].get('proof') != 'configuration-update' or matches[0].get('journal_entries_per_test') != 1:
+        if len(matches) != 1 or matches[0].get('service') != manual_configuration_service(test) or matches[0]['tests'] != [test] or not matches[0].get('configuration_update') or not matches[0].get('mutation') or matches[0].get('proof') != manual_configuration_proof(test) or matches[0].get('journal_entries_per_test') != 1:
             raise AcceptanceFailure('Selected configuration update must retain its exact service, proof and journal binding.')
         if type(matches[0]['journal_entries_per_test']) is not int:
             raise AcceptanceFailure('Selected configuration update journal count must be the exact integer binding.')
@@ -385,7 +395,7 @@ def configuration_units(units, selected):
 
 
 def configuration_prerequisites(registry, selected):
-    services = {CONFIGURATION_UPDATES[test] for test in selected}
+    services = {manual_configuration_service(test) for test in selected}
     return {test for unit in registry_steps(registry)
             if not unit.get('mutation') and (unit.get('service') in services
                 or unit['partition'] == 'auth' and (not unit.get('when_service') or unit['when_service'] in services))
@@ -431,7 +441,7 @@ def validate_registry(registry, root=ROOT):
             if step.get('mutation') and (step.get('proof') not in PROOFS or type(step.get('journal_entries_per_test')) is not int
                                          or step['journal_entries_per_test'] < 1):
                 raise AcceptanceFailure('mutation step requires explicit checks and journal entry count: ' + name + '/' + step['id'])
-            if step.get('configuration_update') and (len(step['tests']) != 1 or CONFIGURATION_UPDATES.get(step['tests'][0]) != name or not step.get('mutation') or step.get('proof') != 'configuration-update' or step.get('journal_entries_per_test') != 1):
+            if step.get('configuration_update') and (len(step['tests']) != 1 or manual_configuration_service(step['tests'][0]) != name or not step.get('mutation') or step.get('proof') != manual_configuration_proof(step['tests'][0]) or step.get('journal_entries_per_test') != 1):
                 raise AcceptanceFailure('Manual configuration steps must retain an allowlisted test, proof and journal: ' + name)
 
 
@@ -500,7 +510,7 @@ def selected_skips(registry, args=None):
         raise AcceptanceFailure('Each configured acceptance skip needs a registered TestAcc name and a public single-line reason.')
     excluded = names('skip_test', 'MSTEAMS_ACC_SKIP_TESTS')
     included = names('include_test', 'MSTEAMS_ACC_INCLUDE_TESTS')
-    if included & set(CONFIGURATION_UPDATES) - updates or excluded & updates:
+    if included & (set(CONFIGURATION_UPDATES) | {VOICEMAIL_PS_CONTROL}) - updates or excluded & updates:
         raise AcceptanceFailure('Use the exact manual configuration update selection; selected updates cannot be skipped.')
     included |= updates
     if excluded & included or included - set(skipped):
@@ -842,6 +852,32 @@ def voicemail_write_diagnostic(output):
     return value
 
 
+def voicemail_ps_control_diagnostic(output):
+    marker = '[DEBUG-voicemail185-ps-control] '
+    if marker not in output:
+        return None
+    raw = output.split(marker, 1)[1].strip()
+    if len(raw) > 2048:
+        return None
+    try:
+        value = json.loads(raw)
+        if (set(value) != {'action', 'success', 'stage', 'status', 'category', 'policy_rp_code', 'aadsts_code', 'idx_code', 'sdk_update_qualified'}
+                or value['sdk_update_qualified'] is not False or type(value['success']) is not bool
+                or value['action'] not in {'read', 'noop', 'toggle', 'restore', 'preflight'}
+                or value['stage'] not in {'unknown', 'module', 'identity', 'authentication', 'metadata', 'read', 'precondition', 'set', 'confirmation', 'complete'}
+                or value['category'] not in {'other', 'authorization', 'read-only', 'licence', 'feature-flag', 'invalid-field', 'token', 'unsupported-null-binding'}
+                or type(value['status']) is not int or not (value['status'] == 0 or 100 <= value['status'] <= 599)
+                or type(value['policy_rp_code']) is not int or value['policy_rp_code'] not in {0, 40003, 40301}
+                or type(value['aadsts_code']) is not int or not (value['aadsts_code'] == 0 or 10000 <= value['aadsts_code'] <= 99999999)
+                or type(value['idx_code']) is not int or not 0 <= value['idx_code'] <= 99999
+                or value['success'] and value['stage'] != 'complete'
+                or value['category'] == 'unsupported-null-binding' and (value['success'] or value['status'] or value['policy_rp_code'] or value['aadsts_code'] or value['idx_code'])):
+            return None
+    except (ValueError, TypeError, KeyError):
+        return None
+    return value
+
+
 def evaluate(events, expected, process_exit, require_crud=False, proof=None, expected_children=None):
     proof = proof or ('owned-crud' if require_crud else None)
     proof_markers, oracle_marker, oracle_count = PROOFS[proof] if proof else ([], None, 0)
@@ -857,6 +893,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
     audience_probes = {name: [] for name in expected}
     voicemail_diagnostics = {name: [] for name in expected}
     voicemail_write_diagnostics = {name: [] for name in expected}
+    voicemail_ps_diagnostics = {name: [] for name in expected}
     reasons = assertion_reasons()
     child_results = {name + '/' + child: None for name, children in (expected_children or {}).items() for child in children}
     child_markers = {name: [] for name in child_results}
@@ -871,6 +908,10 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
             child_counts[action] += 1
         owner = test.split('/', 1)[0]
         if owner in http_statuses and action == 'output':
+            if owner == VOICEMAIL_PS_CONTROL:
+                diagnostic = voicemail_ps_control_diagnostic(event.get('Output', ''))
+                if diagnostic is not None:
+                    voicemail_ps_diagnostics[owner].append(diagnostic)
             if owner == 'TestAccVoicemailValidationUpdateRestore':
                 diagnostic = voicemail_write_diagnostic(event.get('Output', ''))
                 if diagnostic is not None:
@@ -930,6 +971,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
         'audience_probes': {name: values for name, values in audience_probes.items() if values},
         'voicemail_set_diagnostics': {name: values for name, values in voicemail_diagnostics.items() if values},
         'voicemail_write_diagnostics': {name: values for name, values in voicemail_write_diagnostics.items() if values},
+        'voicemail_ps_control_diagnostics': {name: values for name, values in voicemail_ps_diagnostics.items() if values},
         'mutation_assertions_observed': {(name + ': ' if len(expected) > 1 else '') + marker: marker in markers[name] for name in expected for marker in proof_markers},
         'mutation_powershell_comparisons': sum(values.count(oracle_marker) for values in markers.values()) if oracle_marker else 0,
         'mutation_powershell_comparisons_by_test': {name: values.count(oracle_marker) for name, values in markers.items()} if proof else {},
@@ -942,7 +984,7 @@ def selected_services(registry):
     (a dispatch rerun), else all."""
     services = registry.get('services', {})
     updates = configuration_updates(registry)
-    update_services = {CONFIGURATION_UPDATES[test] for test in updates}
+    update_services = {manual_configuration_service(test) for test in updates}
     planned = os.environ.get('MSTEAMS_ACC_PLANNED_SERVICES', '').strip()
     if planned:
         planned_names = json.loads(planned)
@@ -1171,7 +1213,7 @@ def run(args):
     certificate_debug = voicemail_certificate_debug()
     if certificate_debug and (service and os.environ.get('GITHUB_JOB') != VOICEMAIL_CERT_JOB or os.environ.get('GITHUB_JOB') == VOICEMAIL_CERT_JOB and (auth or service != VOICEMAIL_SERVICE)):
         raise AcceptanceFailure('The certificate voicemail writer must use its exact credential-owning job and service.')
-    if updates and service and service not in {CONFIGURATION_UPDATES[test] for test in updates}:
+    if updates and service and service not in {manual_configuration_service(test) for test in updates}:
         raise AcceptanceFailure('Manual configuration runs must use a selected service partition.')
     units = configuration_units(units, updates)
     wanted = set(getattr(args, 'step', None) or [])
@@ -1220,6 +1262,8 @@ def run(args):
         })
         if service == 'ext_integration' or service in POL_RESPONSE_FIXTURES:
             env['MSTEAMS_UPDATE_TESTDATA'] = '1'
+        if certificate_debug and unit['tests'] == [VOICEMAIL_PS_CONTROL]:
+            env['MSTEAMS_LAB_PS_VOICEMAIL_CONTROL'] = '1'
         if service == 'call_integration':
             env['MSTEAMS_LAB_CAPTURE_HOLIDAY_FIXTURE'] = '1'
         if (private / 'shared-calling-fixture.json').is_file():
@@ -1265,6 +1309,8 @@ def run(args):
             report['manual_configuration_update'] = bool(active) and set(active) <= updates
         if certificate_debug and service == VOICEMAIL_SERVICE:
             report['certificate_write_debug'] = True
+        if unit['tests'] == [VOICEMAIL_PS_CONTROL]:
+            report.update(implementation='powershell-8.1.0', sdk_update_qualified=False)
         if unit.get('service'):
             report['service'] = unit['service']
         blocked = blocked or report['outcome'] == 'failed'
@@ -1408,6 +1454,9 @@ def summarize(args):
         if report.get('certificate_write_debug', False) is not diagnostic_report:
             complete = False
             print('FAIL certificate diagnostic report binding differs', flush=True)
+        if report.get('suite') in units and units[report['suite']]['tests'] == [VOICEMAIL_PS_CONTROL] and (report.get('sdk_update_qualified') is not False or report.get('implementation') != 'powershell-8.1.0'):
+            complete = False
+            print('FAIL PowerShell control cannot qualify an SDK update', flush=True)
         if report.get('suite') in units and not report_matches_selection(report, units[report['suite']], skipped):
             print(f"FAIL TestAcc selection or outcomes differ: {report['auth_method']}/{report['suite']}", flush=True)
             complete = False
