@@ -76,6 +76,7 @@ func TestAccVoicemailValidationUpdateRestore(t *testing.T) {
 	want := !*before.AudioFileValidationEnabled
 	_, response, err = s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{AudioFileValidationEnabled: policy.Set(want)}})
 	if err != nil {
+		logVoicemailWriteFailure(t, response)
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("voicemail validation update failed; restoration intent retained")
 	}

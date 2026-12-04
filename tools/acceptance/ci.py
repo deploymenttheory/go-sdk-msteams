@@ -793,6 +793,30 @@ def voicemail_set_diagnostic(output):
     return value
 
 
+def voicemail_write_diagnostic(output):
+    marker = '[DEBUG-voicemail185-write] '
+    if marker not in output:
+        return None
+    raw = output.split(marker, 1)[1].strip()
+    if len(raw) > 1024:
+        return None
+    try:
+        value = json.loads(raw)
+        if (set(value) != {'method', 'status', 'body_kind', 'category', 'policy_rp_code', 'aadsts_code', 'idx_code'}
+                or value['method'] not in {'certificate', 'client-secret'}
+                or type(value['status']) is not int or not (value['status'] == 0 or 100 <= value['status'] <= 599)
+                or value['body_kind'] not in {'empty', 'oversized', 'json', 'html', 'text'}
+                or value['category'] not in {'authorization', 'read-only', 'licence', 'feature-flag', 'invalid-field', 'token', 'other'}
+                or type(value['policy_rp_code']) is not int or value['policy_rp_code'] not in {0, 40003, 40301}
+                or type(value['aadsts_code']) is not int or not (value['aadsts_code'] == 0 or 10000 <= value['aadsts_code'] <= 99999999)
+                or type(value['idx_code']) is not int or not 0 <= value['idx_code'] <= 99999
+                or value['body_kind'] in {'empty', 'oversized'} and (value['category'] != 'other' or any(value[key] for key in ('policy_rp_code', 'aadsts_code', 'idx_code')))):
+            return None
+    except (ValueError, TypeError, KeyError):
+        return None
+    return value
+
+
 def evaluate(events, expected, process_exit, require_crud=False, proof=None, expected_children=None):
     proof = proof or ('owned-crud' if require_crud else None)
     proof_markers, oracle_marker, oracle_count = PROOFS[proof] if proof else ([], None, 0)
@@ -807,6 +831,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
     identity_inventories = {name: [] for name in expected}
     audience_probes = {name: [] for name in expected}
     voicemail_diagnostics = {name: [] for name in expected}
+    voicemail_write_diagnostics = {name: [] for name in expected}
     reasons = assertion_reasons()
     child_results = {name + '/' + child: None for name, children in (expected_children or {}).items() for child in children}
     child_markers = {name: [] for name in child_results}
@@ -821,6 +846,10 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
             child_counts[action] += 1
         owner = test.split('/', 1)[0]
         if owner in http_statuses and action == 'output':
+            if owner == 'TestAccVoicemailValidationUpdateRestore':
+                diagnostic = voicemail_write_diagnostic(event.get('Output', ''))
+                if diagnostic is not None:
+                    voicemail_write_diagnostics[owner].append(diagnostic)
             if owner == 'TestAccVoicemailValidationSetPreparationReadOnly':
                 diagnostic = voicemail_set_diagnostic(event.get('Output', ''))
                 if diagnostic is not None:
@@ -875,6 +904,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
         'identity_inventories': {name: values for name, values in identity_inventories.items() if values},
         'audience_probes': {name: values for name, values in audience_probes.items() if values},
         'voicemail_set_diagnostics': {name: values for name, values in voicemail_diagnostics.items() if values},
+        'voicemail_write_diagnostics': {name: values for name, values in voicemail_write_diagnostics.items() if values},
         'mutation_assertions_observed': {(name + ': ' if len(expected) > 1 else '') + marker: marker in markers[name] for name in expected for marker in proof_markers},
         'mutation_powershell_comparisons': sum(values.count(oracle_marker) for values in markers.values()) if oracle_marker else 0,
         'mutation_powershell_comparisons_by_test': {name: values.count(oracle_marker) for name, values in markers.items()} if proof else {},
