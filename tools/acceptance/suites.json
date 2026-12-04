@@ -16,6 +16,13 @@
           "TestAccPrivateChannelMigrationAuthentication"
         ],
         "when_service": "private_channel_migration"
+      },
+      {
+        "id": "voicemail-set-readonly",
+        "package": "./tests/integration/lab/online_voicemail_validation_configuration",
+        "tests": ["TestAccVoicemailValidationSetPreparationReadOnly"],
+        "children": {"TestAccVoicemailValidationSetPreparationReadOnly": ["client-secret", "certificate"]},
+        "when_service": "online_voicemail_validation_configuration"
       }
     ]
   },

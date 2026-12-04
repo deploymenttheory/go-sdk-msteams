@@ -151,6 +151,19 @@ jobs:
       ACCEPTANCE_LABEL: auth-backends
     steps: *partition-steps
 
+  auth-voicemail:
+    name: TestAcc voicemail Set read diagnostics
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.services), 'online_voicemail_validation_configuration')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MSTEAMS_LAB_AUTH_METHOD: all
+      MSTEAMS_ACC_PLANNED_SERVICES: ${{ needs.plan.outputs.services }}
+      ACCEPTANCE_TARGET: --auth --step voicemail-set-readonly
+      ACCEPTANCE_LABEL: auth-voicemail
+    steps: *partition-steps
+
   # Read-only services: no tenant changes, so they run in parallel.
   services:
     name: TestAcc ${{ matrix.service }}
@@ -200,7 +213,7 @@ jobs:
   result:
     name: TestAcc result
     if: always()
-    needs: [plan, auth, auth-backends, services, services-locked]
+    needs: [plan, auth, auth-backends, auth-voicemail, services, services-locked]
     permissions:
       contents: read
       actions: read
@@ -221,7 +234,7 @@ jobs:
         env:
           PLAN_RESULT: ${{ needs.plan.result }}
           MSTEAMS_ACC_PLANNED_SERVICES: ${{ needs.plan.outputs.services }}
-          JOB_RESULTS: ${{ needs.auth.result }} ${{ needs.auth-backends.result }} ${{ needs.services.result }} ${{ needs.services-locked.result }}
+          JOB_RESULTS: ${{ needs.auth.result }} ${{ needs.auth-backends.result }} ${{ needs.auth-voicemail.result }} ${{ needs.services.result }} ${{ needs.services-locked.result }}
         run: |
           if [ "$PLAN_RESULT" = skipped ]; then
             echo "::error::TestAcc did not run for this PR source. Run from a trusted repository branch."

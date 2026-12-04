@@ -766,6 +766,33 @@ def migration_audience_probe(output):
     return value
 
 
+def voicemail_set_diagnostic(output):
+    marker = '[DEBUG-voicemail185-set-read] '
+    if marker not in output:
+        return None
+    raw = output.split(marker, 1)[1].strip()
+    if len(raw) > 2048:
+        return None
+    flags = {'get_headers_match', 'set_headers_match', 'patch_blocked', 'patch_route_match', 'patch_headers_match',
+             'patch_body_shape_match', 'unexpected_write_blocked', 'unexpected_route_blocked'}
+    try:
+        value = json.loads(raw)
+        if (set(value) != flags | {'method', 'get_status', 'set_get_status', 'category', 'policy_rp_code'}
+                or value['method'] not in {'certificate', 'client-secret'}
+                or any(type(value[key]) is not bool for key in flags)
+                or any(type(value[key]) is not int or not (value[key] == 0 or 100 <= value[key] <= 599) for key in ('get_status', 'set_get_status'))
+                or value['category'] not in {'not-read', 'ok', 'empty', 'oversized', 'other', 'authorization', 'token', 'capability'}
+                or type(value['policy_rp_code']) is not int or value['policy_rp_code'] not in {0, 40003, 40301}
+                or value['patch_blocked'] and (value['set_get_status'] != 200 or not value['patch_route_match'])
+                or value['patch_body_shape_match'] and not value['patch_blocked']
+                or value['patch_headers_match'] and not value['patch_blocked']
+                or value['category'] == 'ok' and value['set_get_status'] != 200):
+            return None
+    except (ValueError, TypeError, KeyError):
+        return None
+    return value
+
+
 def evaluate(events, expected, process_exit, require_crud=False, proof=None, expected_children=None):
     proof = proof or ('owned-crud' if require_crud else None)
     proof_markers, oracle_marker, oracle_count = PROOFS[proof] if proof else ([], None, 0)
@@ -779,6 +806,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
     backend_diagnostics = {name: [] for name in expected}
     identity_inventories = {name: [] for name in expected}
     audience_probes = {name: [] for name in expected}
+    voicemail_diagnostics = {name: [] for name in expected}
     reasons = assertion_reasons()
     child_results = {name + '/' + child: None for name, children in (expected_children or {}).items() for child in children}
     child_markers = {name: [] for name in child_results}
@@ -793,6 +821,10 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
             child_counts[action] += 1
         owner = test.split('/', 1)[0]
         if owner in http_statuses and action == 'output':
+            if owner == 'TestAccVoicemailValidationSetPreparationReadOnly':
+                diagnostic = voicemail_set_diagnostic(event.get('Output', ''))
+                if diagnostic is not None:
+                    voicemail_diagnostics[owner].append(diagnostic)
             if owner in {'TestAccPrivateChannelMigrationReadOnly', 'TestAccPrivateChannelMigrationAuthentication'}:
                 diagnostic = migration_diagnostic(event.get('Output', ''))
                 if diagnostic is not None:
@@ -842,6 +874,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
         'backend_diagnostics': {name: values for name, values in backend_diagnostics.items() if values},
         'identity_inventories': {name: values for name, values in identity_inventories.items() if values},
         'audience_probes': {name: values for name, values in audience_probes.items() if values},
+        'voicemail_set_diagnostics': {name: values for name, values in voicemail_diagnostics.items() if values},
         'mutation_assertions_observed': {(name + ': ' if len(expected) > 1 else '') + marker: marker in markers[name] for name in expected for marker in proof_markers},
         'mutation_powershell_comparisons': sum(values.count(oracle_marker) for values in markers.values()) if oracle_marker else 0,
         'mutation_powershell_comparisons_by_test': {name: values.count(oracle_marker) for name, values in markers.items()} if proof else {},
