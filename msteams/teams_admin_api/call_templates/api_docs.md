@@ -24,9 +24,13 @@ network I/O.
 | `DeleteByID(ctx, id)` | `Remove-<noun>` | DELETE `/{route}/{id}` | 200, 204 |
 
 Every method takes a context and returns the actual Resty response alongside
-its value/error. Reads and updates are replay-safe; `Create` and `DeleteByID`
+its value/error. Reads are replay-safe; `Create`, `UpdateByID` and `DeleteByID`
 are never replayed automatically. A lost create response is reconciled by
-listing for the template name.
+listing for the template name. After an ambiguous replacement failure, inspect
+the persisted template with `GetByID` before deciding whether to write again.
+Replacement semantics alone do not establish safe replay or protect an
+intervening edit; these requests use no conditional write header or idempotency
+key to protect another automatic submission.
 
 ## Requests
 
