@@ -602,12 +602,34 @@ def migration_diagnostic(output):
              'roles_present', 'directory_roles_present', 'scopes_present'}
     try:
         value = json.loads(raw)
-        if (set(value) != flags | {'method', 'status', 'body_kind', 'challenge'}
+        if (set(value) != flags | {'method', 'status', 'body_kind', 'challenge', 'token_format'}
                 or any(type(value[key]) is not bool for key in flags)
                 or value['method'] not in {'certificate', 'client-secret'}
+                or value['token_format'] not in {'opaque', 'signed', 'encrypted', 'other'}
                 or type(value['status']) is not int or not (value['status'] == 0 or 100 <= value['status'] <= 599)
                 or value['body_kind'] not in {'unspecified', 'json', 'html', 'text', 'other'}
                 or value['challenge'] not in {'missing', 'other', 'invalid_token', 'insufficient_claims', 'insufficient_scope'}):
+            return None
+    except (ValueError, TypeError, KeyError):
+        return None
+    return value
+
+
+def migration_backend_diagnostic(output):
+    marker = '[DEBUG-migration366-response] '
+    if marker not in output:
+        return None
+    raw = output.split(marker, 1)[1].strip()
+    if len(raw) > 1024:
+        return None
+    try:
+        value = json.loads(raw)
+        if (set(value) != {'method', 'category', 'aadsts_code'}
+                or value['method'] not in {'certificate', 'client-secret'}
+                or value['category'] not in {'other', 'empty', 'oversized', 'app-only-unsupported', 'user-context',
+                                             'audience', 'issuer', 'expired', 'authorization', 'token', 'unauthorized'}
+                or type(value['aadsts_code']) is not int
+                or not (value['aadsts_code'] == 0 or 10000 <= value['aadsts_code'] <= 99999999)):
             return None
     except (ValueError, TypeError, KeyError):
         return None
@@ -624,6 +646,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
     service_codes = {name: [] for name in expected}
     failure_reasons = {name: set() for name in expected}
     auth_diagnostics = {name: [] for name in expected}
+    backend_diagnostics = {name: [] for name in expected}
     reasons = assertion_reasons()
     child_results = {name + '/' + child: None for name, children in (expected_children or {}).items() for child in children}
     child_markers = {name: [] for name in child_results}
@@ -642,6 +665,9 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
                 diagnostic = migration_diagnostic(event.get('Output', ''))
                 if diagnostic is not None:
                     auth_diagnostics[owner].append(diagnostic)
+                backend = migration_backend_diagnostic(event.get('Output', ''))
+                if backend is not None:
+                    backend_diagnostics[owner].append(backend)
             http_statuses[owner].extend(int(value) for value in re.findall(r'HTTP (\d{3})\b', event.get('Output', '')))
             service_codes[owner].extend(int(value) for value in re.findall(r'PolicyRP (\d+)\b', event.get('Output', '')))
             matched = next((reason for reason in reasons if reason in event.get('Output', '')), None)
@@ -675,6 +701,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
         'service_error_codes': {name: sorted(set(values)) for name, values in service_codes.items() if values},
         'failure_reasons': {name: sorted(values) for name, values in failure_reasons.items() if values},
         'auth_diagnostics': {name: values for name, values in auth_diagnostics.items() if values},
+        'backend_diagnostics': {name: values for name, values in backend_diagnostics.items() if values},
         'mutation_assertions_observed': {(name + ': ' if len(expected) > 1 else '') + marker: marker in markers[name] for name in expected for marker in proof_markers},
         'mutation_powershell_comparisons': sum(values.count(oracle_marker) for values in markers.values()) if oracle_marker else 0,
         'mutation_powershell_comparisons_by_test': {name: values.count(oracle_marker) for name, values in markers.items()} if proof else {},

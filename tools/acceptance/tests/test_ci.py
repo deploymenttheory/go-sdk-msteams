@@ -47,7 +47,7 @@ class AcceptanceGuardTests(unittest.TestCase):
         value = dict.fromkeys(('route_match', 'authorization_present', 'jwt_parsed', 'audience_match',
                                'tenant_match', 'client_match', 'issuer_match', 'time_valid', 'app_claim',
                                'roles_present', 'directory_roles_present', 'scopes_present'), True)
-        value.update(method='certificate', status=401, body_kind='json', challenge='invalid_token')
+        value.update(method='certificate', status=401, body_kind='json', challenge='invalid_token', token_format='signed')
         events = [{'Test': name, 'Action': 'output', 'Output': '[DEBUG-migration366] ' + json.dumps(value)},
                   {'Test': name, 'Action': 'fail'}]
         report = ci.evaluate(events, [name], 1, proof='private-migration-read')
@@ -58,6 +58,9 @@ class AcceptanceGuardTests(unittest.TestCase):
             unsafe = value | addition
             self.assertIsNone(ci.migration_diagnostic('[DEBUG-migration366] ' + json.dumps(unsafe)))
         self.assertIsNone(ci.migration_diagnostic('[DEBUG-migration366] not-json private-token'))
+        backend = {'method': 'certificate', 'category': 'authorization', 'aadsts_code': 501051}
+        self.assertEqual(ci.migration_backend_diagnostic('[DEBUG-migration366-response] ' + json.dumps(backend)), backend)
+        self.assertIsNone(ci.migration_backend_diagnostic('[DEBUG-migration366-response] ' + json.dumps(backend | {'body': 'private-response'})))
 
     def test_ext_composition_tracks_both_configuration_adapters(self):
         fixture = registry({'id': 'reads', 'tests': ['TestAccRead']},

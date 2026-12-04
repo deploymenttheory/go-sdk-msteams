@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +22,7 @@ type migrationDiagnostic struct {
 	RouteMatch            bool   `json:"route_match"`
 	AuthorizationPresent  bool   `json:"authorization_present"`
 	JWTParsed             bool   `json:"jwt_parsed"`
+	TokenFormat           string `json:"token_format"`
 	AudienceMatch         bool   `json:"audience_match"`
 	TenantMatch           bool   `json:"tenant_match"`
 	ClientMatch           bool   `json:"client_match"`
@@ -35,11 +38,21 @@ type migrationDiagnostic struct {
 }
 
 func migrationTokenDiagnostic(token, tenant, app string, now time.Time) migrationDiagnostic {
-	var result migrationDiagnostic
+	result := migrationDiagnostic{TokenFormat: "opaque"}
 	if len(token) > 128<<10 {
 		return result
 	}
 	parts := strings.Split(token, ".")
+	switch len(parts) {
+	case 3:
+		result.TokenFormat = "signed"
+	case 5:
+		result.TokenFormat = "encrypted"
+	case 1:
+		result.TokenFormat = "opaque"
+	default:
+		result.TokenFormat = "other"
+	}
 	if len(parts) != 3 {
 		return result
 	}
@@ -73,6 +86,79 @@ func migrationTokenDiagnostic(token, tenant, app string, now time.Time) migratio
 	result.AppClaim = claims.Type == "app"
 	result.RolesPresent, result.DirectoryRolesPresent, result.ScopesPresent = len(claims.Roles) > 0, len(claims.DirectoryRoles) > 0, claims.Scopes != ""
 	return result
+}
+
+type migrationBackendDiagnostic struct {
+	Method     string `json:"method"`
+	Category   string `json:"category"`
+	AADSTSCode int    `json:"aadsts_code"`
+}
+
+var aadstsCodePattern = regexp.MustCompile(`(?i)AADSTS([0-9]{5,8})`)
+
+func migrationBackendCategory(body []byte) migrationBackendDiagnostic {
+	result := migrationBackendDiagnostic{Category: "other"}
+	if len(body) > 16<<10 {
+		result.Category = "oversized"
+		return result
+	}
+	message := strings.ToLower(string(body))
+	if match := aadstsCodePattern.FindStringSubmatch(message); len(match) == 2 {
+		result.AADSTSCode, _ = strconv.Atoi(match[1])
+	}
+	switch {
+	case len(body) == 0:
+		result.Category = "empty"
+	case (strings.Contains(message, "app-only") || strings.Contains(message, "app only") || strings.Contains(message, "application-only")) && (strings.Contains(message, "unsupported") || strings.Contains(message, "not supported")):
+		result.Category = "app-only-unsupported"
+	case strings.Contains(message, "user context") || strings.Contains(message, "user token") || strings.Contains(message, "delegated"):
+		result.Category = "user-context"
+	case strings.Contains(message, "audience"):
+		result.Category = "audience"
+	case strings.Contains(message, "issuer"):
+		result.Category = "issuer"
+	case strings.Contains(message, "expired"):
+		result.Category = "expired"
+	case strings.Contains(message, "role") || strings.Contains(message, "permission") || strings.Contains(message, "privilege") || strings.Contains(message, "not authorized") || strings.Contains(message, "access denied"):
+		result.Category = "authorization"
+	case strings.Contains(message, "token"):
+		result.Category = "token"
+	case strings.Contains(message, "unauthoriz"):
+		result.Category = "unauthorized"
+	}
+	return result
+}
+
+func logMigrationBackend(t *testing.T, body []byte) {
+	t.Helper()
+	value := migrationBackendCategory(body)
+	value.Method = os.Getenv("MSTEAMS_LAB_AUTH_METHOD")
+	if value.Method == "" {
+		value.Method = "certificate"
+	}
+	if raw, err := json.Marshal(value); err == nil {
+		t.Logf("[DEBUG-migration366-response] %s", raw)
+	}
+}
+
+func TestUnitMigrationBackendDiagnosticsEmitOnlyFixedCategories(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		body, category string
+		code           int
+	}{
+		{`{"message":"Unauthorized private-client"}`, "unauthorized", 0},
+		{`{"error":"AADSTS501051: private-client missing permission"}`, "authorization", 501051},
+		{`{"error":"Invalid token audience private-tenant"}`, "audience", 0},
+		{`{"error":"A delegated user context is required"}`, "user-context", 0},
+		{`{"error":"app-only is not supported"}`, "app-only-unsupported", 0},
+	} {
+		value := migrationBackendCategory([]byte(tc.body))
+		raw, err := json.Marshal(value)
+		if err != nil || value.Category != tc.category || value.AADSTSCode != tc.code || strings.Contains(string(raw), "private") {
+			t.Fatal("backend diagnostic leaked data or misclassified fixed category")
+		}
+	}
 }
 
 type migrationObserver struct {
