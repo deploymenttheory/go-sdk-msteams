@@ -59,10 +59,20 @@ The complete call-integration partition also passed its schedule/attendant case:
 two tests, zero skips and five cleaned entries in total. No assignment or playback
 qualification is implied.
 
-The eight exported audio/CallHold payloads matched their manifest paths, hashes
-and byte counts. Their original sanitization changed matching cross-service IDs
-differently and collapsed the two descriptions, so those captures are not used as
-composition regression evidence. A narrow follow-up preserves the reserved compact
-audio placeholder and the existing fixed initial/updated descriptions, with privacy
-regressions. A new capture must verify reference equality and distinct update
-values before being promoted to ordinary SDK regression fixtures.
+Earlier captures changed matching cross-service IDs differently and collapsed the
+two descriptions. A later review also found tenant identifiers in compact URL
+paths, which the original privacy guard missed. Both affected audio artifacts
+were removed after local encrypted recovery and cleanup evidence was preserved;
+neither capture was promoted into source fixtures. The sanitizer now maps compact
+URL-path identifiers into its reserved namespace, including escaped paths, and
+the independent export guard rejects unsanitized compact path identifiers.
+
+[Run 47422468352](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47422468352),
+at `5a9b612`, passed both service and aggregate checks after the fix. Its eight
+captures (5,218 bytes) matched every manifest path, SHA256 and byte count and
+passed the strengthened privacy guard. Linked audio IDs match across upload,
+read, deletion and policy responses; initial/updated descriptions remain distinct
+and streaming/deletion transitions are retained. The audio scenario passed five
+comparisons and cleaned two journals; the complete two-test partition cleaned
+five entries with zero unresolved cleanup. These verified captures can support
+ordinary response regressions; assignment and playback remain unqualified.
