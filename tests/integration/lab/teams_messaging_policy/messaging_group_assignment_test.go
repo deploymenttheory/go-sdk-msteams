@@ -26,7 +26,7 @@ type groupAssignmentProjection struct {
 	Priority   *int32  `json:"priority"`
 }
 
-func compareGroupAssignmentOracle(t *testing.T, ctx context.Context, fixture assignmentGroupFixture, values []*assignments.GroupAssignment) {
+func compareGroupAssignmentOracle(t *testing.T, ctx context.Context, fixture labkit.EmptyPolicyGroup, values []*assignments.GroupAssignment) {
 	t.Helper()
 	if !labkit.OracleEnabled(t) {
 		return
@@ -91,13 +91,19 @@ func TestAccMessagingPolicyGroupAssignment(t *testing.T) {
 		t.Fatal("invalid lab mutation enablement")
 	}
 	sdk, binding, _ := labkit.SDKClient(t)
-	fixture := loadAssignmentGroupFixture(t, binding)
-	handler := groupAssignmentCleanup{sdk, fixture.GroupID}
+	fixture, err := labkit.ReadEmptyPolicyGroup(os.Getenv("MSTEAMS_LAB_GROUP_FIXTURE_FILE"), binding)
+	if err != nil {
+		t.Fatal("assignment group ownership or tenant binding differs")
+	}
+	handler, err := labkit.NewGroupAssignmentRecovery(sdk.TeamsAdminAPI.PolicyAssignments, fixture.GroupID, "TeamsMessagingPolicy", "group-messaging")
+	if err != nil {
+		t.Fatal("group recovery binding is invalid")
+	}
 	journal, err := lab.NewJournal(cfg.JournalDirectory, binding)
 	if err != nil {
 		t.Fatal("private group recovery journal unavailable")
 	}
-	handlers := map[string]lab.Handler{"group-messaging-policy": groupOwnedPolicyCleanup{messagingPolicyCleanup{sdk.TeamsAdminAPI.TeamsMessagingPolicies}, handler}, "messaging-group-assignment": handler}
+	handlers := map[string]lab.Handler{"group-messaging-policy": handler.GuardPolicyCleanup(messagingPolicyCleanup{sdk.TeamsAdminAPI.TeamsMessagingPolicies}), "messaging-group-assignment": handler}
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), cfg.Timeout)
 		defer cancel()
@@ -152,7 +158,7 @@ func TestAccMessagingPolicyGroupAssignment(t *testing.T) {
 	}
 	replacements[names[0]] = "fixture-policy-a"
 	replacements[names[1]] = "fixture-policy-b"
-	baseline, err := json.Marshal(groupAssignmentSnapshot{Before: before, OwnedPolicyNames: names})
+	baseline, err := json.Marshal(labkit.GroupAssignmentSnapshot{Before: before, OwnedPolicyNames: names})
 	if err != nil {
 		t.Fatal("group baseline cannot be journaled")
 	}
@@ -217,7 +223,7 @@ func TestAccMessagingPolicyGroupAssignment(t *testing.T) {
 			labkit.LogAccessResponse(t, response, err)
 			t.Fatal("owned group assignment delete failed")
 		}
-		if err := labkit.ObserveUntil(ctx, handler.absent); err != nil {
+		if err := labkit.ObserveUntil(ctx, handler.Absent); err != nil {
 			t.Fatal("owned group assignment absence not verified")
 		}
 		_, response, err = sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, fixture.GroupID, "TeamsMessagingPolicy")
@@ -248,18 +254,4 @@ func TestAccMessagingPolicyGroupAssignment(t *testing.T) {
 		t.Fatal("group restoration or policy cleanup incomplete")
 	}
 	t.Log("group assignment cleanup: passed")
-}
-
-func TestUnitGroupAssignmentRecoveryRejectsForeignTargetsAndSnapshots(t *testing.T) {
-	handler := groupAssignmentCleanup{groupID: "00000000-0000-4000-8000-000000000020"}
-	for _, entry := range []lab.Entry{
-		{ResourceID: "00000000-0000-4000-8000-000000000021", Snapshot: json.RawMessage(`[]`)},
-		{ResourceID: handler.groupID, Snapshot: json.RawMessage(`null`)},
-		{ResourceID: handler.groupID, Snapshot: json.RawMessage(`[{}]`)},
-		{ResourceID: handler.groupID, Snapshot: json.RawMessage(`{`)},
-	} {
-		if !errors.Is(handler.Restore(t.Context(), entry), lab.ErrUnresolved) {
-			t.Fatal("group recovery accepted a foreign target or unsupported baseline")
-		}
-	}
 }

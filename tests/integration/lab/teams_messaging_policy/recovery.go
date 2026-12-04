@@ -6,6 +6,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
+	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 // RecoveryHandlers returns journal recovery handlers for the owned
@@ -22,10 +23,16 @@ func FixtureRecoveryHandlers(t *testing.T, sdk *msteams.Client, binding string) 
 	t.Helper()
 	handlers := map[string]lab.Handler{}
 	if os.Getenv("MSTEAMS_LAB_GROUP_FIXTURE_FILE") != "" {
-		fixture := loadAssignmentGroupFixture(t, binding)
-		handler := groupAssignmentCleanup{sdk, fixture.GroupID}
+		fixture, err := labkit.ReadEmptyPolicyGroup(os.Getenv("MSTEAMS_LAB_GROUP_FIXTURE_FILE"), binding)
+		if err != nil {
+			t.Fatal("assignment group ownership or tenant binding differs")
+		}
+		handler, err := labkit.NewGroupAssignmentRecovery(sdk.TeamsAdminAPI.PolicyAssignments, fixture.GroupID, "TeamsMessagingPolicy", "group-messaging")
+		if err != nil {
+			t.Fatal("group recovery binding is invalid")
+		}
 		handlers["messaging-group-assignment"] = handler
-		handlers["group-messaging-policy"] = groupOwnedPolicyCleanup{messagingPolicyCleanup{sdk.TeamsAdminAPI.TeamsMessagingPolicies}, handler}
+		handlers["group-messaging-policy"] = handler.GuardPolicyCleanup(messagingPolicyCleanup{sdk.TeamsAdminAPI.TeamsMessagingPolicies})
 	}
 	return handlers
 }
