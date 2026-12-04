@@ -64,3 +64,26 @@ escapes every item after the first twice. `GetHolidaysContent` returns the
 exported file bytes and `ImportHolidays` sends them back; per-holiday import
 outcomes are in `HolidayImportResult.Statuses` (the service's
 `DataTimeRanges` spelling is mapped to `DateTimeRanges`).
+
+Import is additive: a destination call flow or schedule with the same name
+causes that CSV row to be skipped. It does not replace existing holidays.
+Successful rows create a holiday schedule and a default call flow with no
+greeting that disconnects the call. Inspect each row's explicit `Succeeded`
+value, then read the attendant, schedule and holiday visualization back;
+HTTP 200 alone does not prove every row succeeded. See Microsoft's
+[Import-CsAutoAttendantHolidays](https://learn.microsoft.com/powershell/module/microsoftteams/import-csautoattendantholidays)
+contract.
+
+The input has a header such as `HolidayName,StartDateTime1,EndDateTime1`
+followed by the holiday name and date ranges. The import documentation refers
+to the [New-CsOnlineDateTimeRange](https://learn.microsoft.com/powershell/module/microsoftteams/new-csonlinedatetimerange)
+formats, `d/m/yyyy H:mm` and `d/m/yyyy`; successful ISO input on the separate
+range draft route does not establish the CSV parser's accepted formats.
+
+`TestAccOwnedHolidayImport` prepares one new unassigned attendant and imports
+one uniquely named holiday. It requires the pinned PowerShell read oracle,
+journals the implicit schedule before import, and deletes the dependent
+attendant before that schedule. It checks per-row success, persisted IDs,
+the generated disconnect flow and exported CSV semantics without capturing
+opaque bytes. This case is prepared for tenant execution; offline fixtures
+do not establish live import or effective voice qualification.

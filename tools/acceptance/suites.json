@@ -168,6 +168,13 @@
           "tests": [
             "TestAccAudioCallHoldComposition"
           ]
+        },
+        {
+          "id": "holiday-import",
+          "mutation": true,
+          "proof": "holiday-import",
+          "journal_entries_per_test": 2,
+          "tests": ["TestAccOwnedHolidayImport"]
         }
       ]
     },

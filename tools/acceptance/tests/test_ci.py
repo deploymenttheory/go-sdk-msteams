@@ -28,6 +28,29 @@ def service_run(root, **kwargs):
 
 
 class AcceptanceGuardTests(unittest.TestCase):
+    def test_holiday_import_requires_positive_rows_semantics_cleanup_and_two_comparisons(self):
+        test, proof = 'TestAccOwnedHolidayImport', 'holiday-import'
+        markers, oracle, count = ci.PROOFS[proof]
+        self.assertEqual(count, 2)
+        events = [{'Test': test, 'Action': 'output', 'Output': marker} for marker in markers + [oracle] * count]
+        events.append({'Test': test, 'Action': 'pass'})
+        self.assertEqual(ci.evaluate(events, [test], 0, proof=proof)['outcome'], 'passed')
+        for marker in markers + [oracle]:
+            incomplete = events.copy()
+            incomplete.remove(next(event for event in incomplete if event.get('Output') == marker))
+            with self.subTest(missing=marker):
+                self.assertEqual(ci.evaluate(incomplete, [test], 0, proof=proof)['outcome'], 'failed')
+        for terminal in ['skip', 'fail']:
+            self.assertEqual(ci.evaluate(events[:-1] + [{'Test': test, 'Action': terminal}], [test], 0, proof=proof)['outcome'], 'failed')
+        extra = events[:-1] + [{'Test': test, 'Action': 'output', 'Output': oracle}] + events[-1:]
+        self.assertEqual(ci.evaluate(extra, [test], 0, proof=proof)['outcome'], 'failed')
+        actual = json.loads((ci.ROOT / 'tools/acceptance/suites.json').read_text())
+        selected = next(step for step in actual['services']['call_integration']['steps'] if step['id'] == 'holiday-import')
+        self.assertEqual(selected['tests'], [test])
+        self.assertEqual(selected['proof'], proof)
+        self.assertTrue(selected['mutation'])
+        self.assertEqual(selected['journal_entries_per_test'], 2)
+
     def test_group_dial_scope_requires_bound_draft_and_one_comparison_without_mutation(self):
         test = 'TestAccAutoAttendantGroupDialScopeDraft'
         proof = 'group-dial-scope-draft'

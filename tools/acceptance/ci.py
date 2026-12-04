@@ -176,6 +176,10 @@ PROOFS = {
     'call-integration': (['integrated CALL create: passed', 'integrated CALL identity read-back: passed',
                           'integrated CALL update/read-back: passed', 'integrated CALL populated holiday read and nonempty export receipt: passed', 'integrated CALL cleanup: passed'],
                          'PowerShell 8.1.0 / Go integrated CALL parity: passed', 2),
+    'holiday-import': (['holiday import owned empty baseline: passed', 'holiday import per-row success: passed',
+                        'holiday import persisted schedule and disconnect flow: passed', 'holiday import semantic export: passed',
+                        'holiday import independent dependency cleanup: passed'],
+                       'PowerShell 8.1.0 / Go holiday import parity: passed', 2),
     'owned-crud': (PROOF_MARKERS, ORACLE_MARKER, 2),
     'owned-update-management-crud': (PROOF_MARKERS + ['update-management DateTime update/read-back: passed','update-management list edit/read-back: passed','update-management list clear/read-back: passed'], ORACLE_MARKER, 5),
     'owned-template-permission-populated-crud': (PROOF_MARKERS + ['policy hidden-list edit/read-back: passed','policy hidden-list clear/read-back: passed'], ORACLE_MARKER, 4),
@@ -204,6 +208,14 @@ PROOFS = {
 # Publish fixed assertion text only. HTTP payloads and dynamic fixture names
 # remain private even when a test fails.
 FAILURE_REASONS = (
+    'holiday import did not explicitly succeed; journal retained',
+    'imported holiday association or disconnect flow differs',
+    'imported holiday schedule ownership differs',
+    'imported holiday schedule list was incomplete or inconsistent',
+    'imported holiday visualization differs',
+    'imported holiday semantic export differs',
+    'holiday import dependency cleanup failed',
+    'holiday import cleanup unresolved; private journal retained',
     'configuration AllowOrganizationTab original must be true; update refused',
     'configuration EduGenerativeAIEnhancements original must be Enabled; update refused',
     'readable original application meeting setting required; update refused',

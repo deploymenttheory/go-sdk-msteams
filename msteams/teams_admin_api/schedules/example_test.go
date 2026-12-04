@@ -52,8 +52,11 @@ func ExampleService_GetHolidaysContent() {
 		if err != nil {
 			return err
 		}
+		if result == nil || len(result.Statuses) == 0 {
+			return errors.New("holiday import returned no row outcomes")
+		}
 		for _, status := range result.Statuses {
-			if status.Succeeded == nil || !*status.Succeeded {
+			if status == nil || status.Succeeded == nil || !*status.Succeeded {
 				return errors.New("holiday import failed")
 			}
 		}

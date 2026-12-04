@@ -17,6 +17,7 @@ import (
 	applicationmeetingconfigurationacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/application_meeting_configuration"
 	audiopromptsacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/audio_prompts"
 	autoattendantsacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/auto_attendants"
+	callintegrationacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/call_integration"
 	callqueuesacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/call_queues"
 	calltemplatesacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/call_templates"
 	compliancerecordingacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/compliance_recording"
@@ -99,6 +100,7 @@ func handlerSets(sdk *msteams.Client) []map[string]lab.Handler {
 		teamseducationassignmentsapppolicyacc.RecoveryHandlers(sdk),
 		audiopromptsacc.RecoveryHandlers(sdk),
 		autoattendantsacc.RecoveryHandlers(sdk),
+		callintegrationacc.HolidayImportRecoveryHandlers(sdk),
 		callqueuesacc.RecoveryHandlers(sdk),
 		calltemplatesacc.RecoveryHandlers(sdk),
 		compliancerecordingacc.RecoveryHandlers(sdk),
@@ -246,6 +248,7 @@ func TestUnitRecoveryRegistryKinds(t *testing.T) {
 		"room-video-policy",
 		"meeting-broadcast-policy",
 		"schedule",
+		"import-holiday-schedule",
 		"shared-call-history-template",
 		"shared-calling-policy",
 		"shifts-app-configuration",
