@@ -58,7 +58,7 @@ class AcceptanceGuardTests(unittest.TestCase):
             unsafe = value | addition
             self.assertIsNone(ci.migration_diagnostic('[DEBUG-migration366] ' + json.dumps(unsafe)))
         self.assertIsNone(ci.migration_diagnostic('[DEBUG-migration366] not-json private-token'))
-        backend = {'method': 'certificate', 'category': 'authorization', 'aadsts_code': 501051}
+        backend = {'method': 'certificate', 'category': 'authorization', 'aadsts_code': 501051, 'idx_code': 0}
         self.assertEqual(ci.migration_backend_diagnostic('[DEBUG-migration366-response] ' + json.dumps(backend)), backend)
         self.assertIsNone(ci.migration_backend_diagnostic('[DEBUG-migration366-response] ' + json.dumps(backend | {'body': 'private-response'})))
 

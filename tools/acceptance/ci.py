@@ -624,10 +624,12 @@ def migration_backend_diagnostic(output):
         return None
     try:
         value = json.loads(raw)
-        if (set(value) != {'method', 'category', 'aadsts_code'}
+        if (set(value) != {'method', 'category', 'aadsts_code', 'idx_code'}
                 or value['method'] not in {'certificate', 'client-secret'}
                 or value['category'] not in {'other', 'empty', 'oversized', 'app-only-unsupported', 'user-context',
-                                             'audience', 'issuer', 'expired', 'authorization', 'token', 'unauthorized'}
+                                             'audience', 'issuer', 'expired', 'authorization', 'token', 'unauthorized',
+                                             'token-decryption', 'token-signature', 'token-format'}
+                or type(value['idx_code']) is not int or not 0 <= value['idx_code'] <= 99999
                 or type(value['aadsts_code']) is not int
                 or not (value['aadsts_code'] == 0 or 10000 <= value['aadsts_code'] <= 99999999)):
             return None

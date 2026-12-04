@@ -92,9 +92,11 @@ type migrationBackendDiagnostic struct {
 	Method     string `json:"method"`
 	Category   string `json:"category"`
 	AADSTSCode int    `json:"aadsts_code"`
+	IDXCode    int    `json:"idx_code"`
 }
 
 var aadstsCodePattern = regexp.MustCompile(`(?i)AADSTS([0-9]{5,8})`)
+var idxCodePattern = regexp.MustCompile(`(?i)\bIDX([0-9]{5})\b`)
 
 func migrationBackendCategory(body []byte) migrationBackendDiagnostic {
 	result := migrationBackendDiagnostic{Category: "other"}
@@ -105,6 +107,9 @@ func migrationBackendCategory(body []byte) migrationBackendDiagnostic {
 	message := strings.ToLower(string(body))
 	if match := aadstsCodePattern.FindStringSubmatch(message); len(match) == 2 {
 		result.AADSTSCode, _ = strconv.Atoi(match[1])
+	}
+	if match := idxCodePattern.FindStringSubmatch(message); len(match) == 2 {
+		result.IDXCode, _ = strconv.Atoi(match[1])
 	}
 	switch {
 	case len(body) == 0:
@@ -119,6 +124,12 @@ func migrationBackendCategory(body []byte) migrationBackendDiagnostic {
 		result.Category = "issuer"
 	case strings.Contains(message, "expired"):
 		result.Category = "expired"
+	case strings.Contains(message, "decrypt"):
+		result.Category = "token-decryption"
+	case strings.Contains(message, "signature"):
+		result.Category = "token-signature"
+	case strings.Contains(message, "well formed") || strings.Contains(message, "well-formed") || strings.Contains(message, "canreadtoken") || strings.Contains(message, "malformed"):
+		result.Category = "token-format"
 	case strings.Contains(message, "role") || strings.Contains(message, "permission") || strings.Contains(message, "privilege") || strings.Contains(message, "not authorized") || strings.Contains(message, "access denied"):
 		result.Category = "authorization"
 	case strings.Contains(message, "token"):
@@ -152,11 +163,16 @@ func TestUnitMigrationBackendDiagnosticsEmitOnlyFixedCategories(t *testing.T) {
 		{`{"error":"Invalid token audience private-tenant"}`, "audience", 0},
 		{`{"error":"A delegated user context is required"}`, "user-context", 0},
 		{`{"error":"app-only is not supported"}`, "app-only-unsupported", 0},
+		{`{"error":"IDX10609: private token decryption failed"}`, "token-decryption", 0},
+		{`{"error":"IDX12709: CanReadToken returned false private-token"}`, "token-format", 0},
 	} {
 		value := migrationBackendCategory([]byte(tc.body))
 		raw, err := json.Marshal(value)
 		if err != nil || value.Category != tc.category || value.AADSTSCode != tc.code || strings.Contains(string(raw), "private") {
 			t.Fatal("backend diagnostic leaked data or misclassified fixed category")
+		}
+		if strings.Contains(tc.body, "IDX10609") && value.IDXCode != 10609 {
+			t.Fatal("public IdentityModel code was not retained")
 		}
 	}
 }
