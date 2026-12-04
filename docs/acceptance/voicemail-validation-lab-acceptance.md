@@ -14,11 +14,38 @@ Core/PolicyRp hashes plus tenant binding, and projects the nullable Boolean/URI.
 Go bounds/clears transient output and rejects mixed/incomplete or wrong-tenant data.
 The URI is a returned string, never a fetch target.
 
-Configuration writes can alter tenant voicemail validation. Future write acceptance
-requires explicit mutation/consequential opt-ins, a private tenant/identity-bound
-journal, original setting snapshots and an authorized restore plan. Verify a
-non-default value, omission of the other setting, explicit null URI and read-back;
-observe tenant behavior separately. Investigate ambiguous writes before deciding
-whether to retry or restore, and never dereference an arbitrary validation URI.
-Those write/effective-behavior scenarios remain unimplemented/unrun. Issue #99
-stays open for full command, permission/cloud and tenant qualification.
+## Opt-in update and restoration
+
+`TestAccVoicemailValidationUpdateRestore` now implements the Boolean-setting
+scenario for a separately authorized identity. It requires read-only, mutation
+and consequential opt-ins plus a private bound journal directory. Run only in a
+dedicated tenant with an exclusive mutation window: this changes tenant-wide
+voicemail validation and has no atomic compare-and-swap guarantee.
+
+Before writing, the test requires an exact Global identity and a readable,
+non-null `AudioFileValidationEnabled` original. It journals that Boolean before
+submitting one sparse PATCH with its opposite value. Independent bounded reads
+confirm the changed Boolean and the exactly unchanged nullable
+`AudioFileValidationUri`. The URI is not sent in the PATCH, fetched, normalized,
+replaced or included in the minimal recovery snapshot. Optional pinned PowerShell
+comparisons cover the original, changed and independently restored projections.
+
+Cleanup uses a fresh bounded context after cancellation or failure. The
+`voicemail-validation-config` handler reads current state before deciding whether
+to restore the journaled Boolean. It preserves independently changed URI settings,
+refuses malformed/missing/null snapshot originals and wrong or missing current
+identities, and leaves denied reads/writes/confirmation unresolved. No failed or
+ambiguous mutation is automatically replayed. Preserve private journals until
+their outcomes are reconciled.
+
+The new scenario remains pending: normal CI forces consequential enablement off,
+and successful authorized writes have not been qualified. Offline recovery tests
+use clearly synthetic JSON responses; they verify both Boolean originals,
+unchanged and null URIs, independent URI changes, sparse request bodies, invalid
+journals and denial handling. They do not establish successful tenant mutations.
+The strict canonical lab oracle rejects wrong Boolean/string field types while
+the SDK's documented wire-read conversions remain unchanged.
+
+Explicit null URI writes, other settings, effective validation behavior,
+delegated authentication and other clouds remain unverified. Current delivery is
+tracked in [#185](https://github.com/deploymenttheory/go-sdk-msteams/issues/185).
