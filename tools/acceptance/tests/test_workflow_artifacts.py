@@ -51,6 +51,10 @@ class WorkflowArtifactGuardTests(unittest.TestCase):
             'response-fixtures/policy_assignments/group_calling_*.body',
             'response-fixtures/teams_calling_policy/assign_group*.json',
             'response-fixtures/teams_calling_policy/assign_group*.body',
+            'response-fixtures/policy_assignments/group_app_setup_*.json',
+            'response-fixtures/policy_assignments/group_app_setup_*.body',
+            'response-fixtures/teams_app_setup_policy/assign_group*.json',
+            'response-fixtures/teams_app_setup_policy/assign_group*.body',
         }
         self.assertEqual(set(upload_patterns(workflow)), {prefix + path for path in expected})
         self.assertGreaterEqual(workflow.count('steps: *partition-steps'), 2)
@@ -68,10 +72,11 @@ class WorkflowArtifactGuardTests(unittest.TestCase):
             'acceptance-report/response-fixtures/call_templates/ext_integration_create_201.json',
             'acceptance-report/response-fixtures/ai_agents/ext_integration_read.json',
         ]
-        # Every filename the calling exporter can produce must survive upload,
+        # Every filename the group exporters can produce must survive upload,
         # including both response JSON and empty HTTP receipts in each namespace.
         wanted += ['acceptance-report/response-fixtures/' + service + '/' + label + extension
-                   for service, labels in ci.CALLING_GROUP_RESPONSE_FIXTURES.items()
+                   for rules in ci.GROUP_RESPONSE_FIXTURES.values()
+                   for service, labels in rules.items()
                    for label in labels for extension in ('.json', '.body')]
         private = [
             'msteams-acceptance-private/identity.json', 'msteams-acceptance-private/journals/owned.json',
@@ -81,6 +86,7 @@ class WorkflowArtifactGuardTests(unittest.TestCase):
             'acceptance-report/response-fixtures/ai_agents/raw.body',
             'acceptance-report/response-fixtures/policy_assignments/group_messaging_created_get.json',
             'acceptance-report/response-fixtures/teams_calling_policy/raw.body',
+            'acceptance-report/response-fixtures/teams_app_setup_policy/raw.body',
         ]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

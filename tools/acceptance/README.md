@@ -89,6 +89,13 @@ cleaned journal entries. Policy deletion remains blocked while the fixture has
 a calling assignment. This establishes configured assignment state only; it
 does not establish member propagation or effective user behavior.
 
+App setup policy has the same routine `group-assignment` proof after owned CRUD.
+Its two new policies set only Description and AllowUserPinning; no apps are
+installed and no existing app collections or Global settings are changed.
+Calling and app setup share bound-fixture and recovery rules while their typed
+SDK requests remain family-specific. Each captures only its fixed assignment
+labels; upload coverage checks every exporter-approved filename.
+
 To run a partition locally after preparing a private lab directory:
 
 ```sh

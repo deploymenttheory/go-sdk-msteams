@@ -87,3 +87,16 @@ preparation/acceptance, typed settings, complete raw snapshots and preservation
 of every omitted app collection. CI requires all CRUD assertions, both pinned
 comparisons and one cleaned journal entry. Global, policy assignments, installed
 apps, collection-edit variants and effective user behavior remain separate tests.
+
+
+### Owned empty-group assignment qualification
+
+`TestAccAppSetupPolicyGroupAssignment` prepares two owned policies with non-default
+Description and AllowUserPinning=false while omitting app collections. It exercises
+group configuration create/update/delete and native `AssignGroup` with explicit
+rank 1, checking independent typed selected/list reads and six pinned PowerShell
+comparisons. A native empty HTTP acknowledgement is accepted without fabricating a
+Policy result. The private bound-group fixture and shared journal recovery enforce
+exact same-run ownership and guard policy deletion until assignment absence.
+This scenario awaits selected tenant proof; it does not establish user propagation,
+client app installation/layout, cross-group priority ordering or tenant defaults.

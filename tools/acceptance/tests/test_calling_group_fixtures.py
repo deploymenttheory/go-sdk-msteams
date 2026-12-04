@@ -1,4 +1,4 @@
-"""Calling group capture stays limited to the owned assignment step and labels."""
+"""Calling and app setup group capture stay limited to the owned assignment step and labels."""
 import argparse
 import contextlib
 import importlib.util
@@ -24,6 +24,8 @@ class CallingGroupFixtureTests(unittest.TestCase):
             {'id': 'reads', 'tests': ['TestAccRead']},
             {'id': 'owned-crud', 'tests': ['TestAccCRUD'], 'mutation': True,
              'proof': 'owned-crud', 'journal_entries_per_test': 1},
+            {'id': 'other-step', 'tests': ['TestAccOther'], 'mutation': True,
+             'proof': 'owned-crud', 'journal_entries_per_test': 1},
             {'id': 'group-assignment', 'tests': ['TestAccGroup'], 'mutation': True,
              'proof': 'group-assignment', 'journal_entries_per_test': 3},
         ]
@@ -47,8 +49,8 @@ class CallingGroupFixtureTests(unittest.TestCase):
             if environment.get('MSTEAMS_UPDATE_TESTDATA') == '1':
                 assignment = root / 'msteams/teams_admin_api/policy_assignments/testdata'
                 assignment.mkdir(parents=True)
-                (assignment / 'group_calling_created_get.json').write_text('{"policyName":"fixture-policy-a","priority":1}')
-                calling = root / 'msteams/teams_admin_api/teams_calling_policy/testdata'
+                (assignment / (('group_calling_' if service == 'teams_calling_policy' else 'group_app_setup_') + 'created_get.json')).write_text('{"policyName":"fixture-policy-a","priority":1}')
+                calling = root / 'msteams/teams_admin_api' / service / 'testdata'
                 calling.mkdir(parents=True)
                 (calling / 'assign_group_204.body').write_bytes(b'')
             for event in events:
@@ -62,60 +64,66 @@ class CallingGroupFixtureTests(unittest.TestCase):
             self.assertEqual(ci.run(args), 0)
         return environments
 
-    def test_writer_enabled_only_for_calling_group_step_and_captures_both_namespaces(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            environments = self.run_partition(root, 'teams_calling_policy')
-            self.assertEqual([(step, env.get('MSTEAMS_UPDATE_TESTDATA')) for step, env in environments],
-                             [('reads', None), ('owned-crud', None), ('group-assignment', '1')])
-            manifest = json.loads((root / 'reports/response-fixtures.json').read_text())
-            self.assertEqual({entry['source'] for entry in manifest['files']}, {
-                'msteams/teams_admin_api/policy_assignments/testdata/group_calling_created_get.json',
-                'msteams/teams_admin_api/teams_calling_policy/testdata/assign_group_204.body',
-            })
-            receipt = root / 'reports/response-fixtures/teams_calling_policy/assign_group_204.body'
-            self.assertEqual(receipt.read_bytes(), b'')
-            self.assertEqual(manifest['revision'], 'a' * 40)
-
-    def test_read_crud_only_selection_never_enables_capture_or_exports(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            environments = self.run_partition(root, 'teams_calling_policy', ['reads', 'owned-crud'])
-            self.assertTrue(all('MSTEAMS_UPDATE_TESTDATA' not in env for _, env in environments))
-            self.assertFalse((root / 'reports/response-fixtures.json').exists())
-
-    def test_group_step_in_another_service_never_enables_calling_capture(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            environments = self.run_partition(root, 'teams_messaging_policy')
-            self.assertTrue(all('MSTEAMS_UPDATE_TESTDATA' not in env for _, env in environments))
-            self.assertFalse((root / 'reports/response-fixtures.json').exists())
-
-    def test_exact_two_namespace_allowlist_and_status_variants(self):
-        self.assertEqual(set(ci.CALLING_GROUP_RESPONSE_FIXTURES), {'teams_calling_policy', 'policy_assignments'})
-        self.assertEqual(ci.CALLING_GROUP_RESPONSE_FIXTURES['teams_calling_policy'], {
-            'assign_group' + suffix for suffix in ('', '_201', '_202', '_204', '_400', '_401', '_403', '_404', '_409', '_500', '_502', '_503')
-        })
-        expected = {'group_calling_before', 'group_calling_create', 'group_calling_created_get',
-                    'group_calling_created_list', 'group_calling_update', 'group_calling_updated_get',
-                    'group_calling_updated_list', 'group_calling_delete', 'group_calling_get_deleted',
-                    'group_calling_list_deleted', 'group_calling_granted_get', 'group_calling_granted_list',
-                    'group_calling_restored_delete', 'group_calling_restored_get_deleted',
-                    'group_calling_restored_list_deleted'}
-        self.assertEqual(ci.CALLING_GROUP_RESPONSE_FIXTURES['policy_assignments'], {
-            name + suffix for name in expected
-            for suffix in ('', '_201', '_202', '_204', '_400', '_401', '_403', '_404', '_409', '_500', '_502', '_503')
-        })
-
-    def test_rejects_unexpected_labels_in_either_namespace_before_any_export(self):
-        for service, name in [('teams_calling_policy', 'crud_id_create.json'),
-                              ('policy_assignments', 'group_messaging_created_get.json'),
-                              ('policy_assignments', 'group_calling_unknown_204.body')]:
-            with self.subTest(service=service, name=name), tempfile.TemporaryDirectory() as directory:
+    def test_writer_enabled_only_for_matching_group_step_and_captures_both_namespaces(self):
+        for service, prefix in [('teams_calling_policy', 'group_calling_'), ('teams_app_setup_policy', 'group_app_setup_')]:
+            with self.subTest(service=service), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory).resolve()
-                folder = root / 'msteams/teams_admin_api' / service / 'testdata'
-                folder.mkdir(parents=True)
-                (folder / name).write_text('{}' if name.endswith('.json') else '')
-                with self.assertRaises(ci.response_fixtures.ExportError):
-                    ci.response_fixtures.capture(root, root / 'reports', {}, 'a' * 40, ci.CALLING_GROUP_RESPONSE_FIXTURES)
-                self.assertFalse((root / 'reports').exists())
+                environments = self.run_partition(root, service)
+                self.assertEqual([(step, env.get('MSTEAMS_UPDATE_TESTDATA')) for step, env in environments],
+                                 [('reads', None), ('owned-crud', None), ('other-step', None), ('group-assignment', '1')])
+                manifest = json.loads((root / 'reports/response-fixtures.json').read_text())
+                self.assertEqual({entry['source'] for entry in manifest['files']}, {
+                    'msteams/teams_admin_api/policy_assignments/testdata/' + prefix + 'created_get.json',
+                    'msteams/teams_admin_api/' + service + '/testdata/assign_group_204.body',
+                })
+                receipt = root / 'reports/response-fixtures' / service / 'assign_group_204.body'
+                self.assertEqual(receipt.read_bytes(), b'')
+                self.assertEqual(manifest['revision'], 'a' * 40)
+
+    def test_other_step_selections_never_enable_capture_or_exports(self):
+        for service in ['teams_calling_policy', 'teams_app_setup_policy']:
+            for selected in [['reads'], ['owned-crud'], ['other-step'], ['reads', 'owned-crud', 'other-step']]:
+                with self.subTest(service=service, selected=selected), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory).resolve()
+                    environments = self.run_partition(root, service, selected)
+                    self.assertTrue(all('MSTEAMS_UPDATE_TESTDATA' not in env for _, env in environments))
+                    self.assertFalse((root / 'reports/response-fixtures.json').exists())
+
+    def test_group_step_in_other_services_never_enables_group_capture(self):
+        for service in ['teams_messaging_policy', 'teams_app_permission_policy', 'svc']:
+            with self.subTest(service=service), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                environments = self.run_partition(root, service)
+                self.assertTrue(all('MSTEAMS_UPDATE_TESTDATA' not in env for _, env in environments))
+                self.assertFalse((root / 'reports/response-fixtures.json').exists())
+
+    def test_exact_two_service_two_namespace_allowlist_and_status_variants(self):
+        self.assertEqual(set(ci.GROUP_RESPONSE_FIXTURES), {'teams_calling_policy', 'teams_app_setup_policy'})
+        self.assertEqual(ci.CALLING_GROUP_RESPONSE_FIXTURES, ci.GROUP_RESPONSE_FIXTURES['teams_calling_policy'])
+        statuses = ('', '_201', '_202', '_204', '_400', '_401', '_403', '_404', '_409', '_500', '_502', '_503')
+        expected = {'before', 'create', 'created_get', 'created_list', 'update', 'updated_get',
+                    'updated_list', 'delete', 'get_deleted', 'list_deleted', 'granted_get', 'granted_list',
+                    'restored_delete', 'restored_get_deleted', 'restored_list_deleted'}
+        for service, prefix in [('teams_calling_policy', 'group_calling_'), ('teams_app_setup_policy', 'group_app_setup_')]:
+            with self.subTest(service=service):
+                rules = ci.GROUP_RESPONSE_FIXTURES[service]
+                self.assertEqual(set(rules), {service, 'policy_assignments'})
+                self.assertEqual(rules[service], {'assign_group' + suffix for suffix in statuses})
+                self.assertEqual(rules['policy_assignments'], {
+                    prefix + stage + suffix for stage in expected for suffix in statuses
+                })
+
+    def test_rejects_wrong_family_or_unexpected_labels_before_any_export(self):
+        for service, foreign_prefix in [('teams_calling_policy', 'group_app_setup_'), ('teams_app_setup_policy', 'group_calling_')]:
+            for namespace, name in [(service, 'crud_id_create.json'),
+                                    ('policy_assignments', foreign_prefix + 'created_get.json'),
+                                    ('policy_assignments', 'group_messaging_created_get.json'),
+                                    ('policy_assignments', 'group_unknown_204.body')]:
+                with self.subTest(service=service, namespace=namespace, name=name), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory).resolve()
+                    folder = root / 'msteams/teams_admin_api' / namespace / 'testdata'
+                    folder.mkdir(parents=True)
+                    (folder / name).write_text('{}' if name.endswith('.json') else '')
+                    with self.assertRaises(ci.response_fixtures.ExportError):
+                        ci.response_fixtures.capture(root, root / 'reports', {}, 'a' * 40, ci.GROUP_RESPONSE_FIXTURES[service])
+                    self.assertFalse((root / 'reports').exists())

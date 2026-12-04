@@ -137,6 +137,10 @@ jobs:
             ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_calling_*.body
             ${{ runner.temp }}/acceptance-report/response-fixtures/teams_calling_policy/assign_group*.json
             ${{ runner.temp }}/acceptance-report/response-fixtures/teams_calling_policy/assign_group*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_app_setup_*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_app_setup_*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_app_setup_policy/assign_group*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_app_setup_policy/assign_group*.body
           if-no-files-found: error
           retention-days: 14
 
