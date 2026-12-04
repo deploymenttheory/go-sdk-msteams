@@ -1,4 +1,4 @@
-"""Calling and app setup group capture stay limited to the owned assignment step and labels."""
+"""Owned policy group capture stay limited to the owned assignment step and labels."""
 import argparse
 import contextlib
 import importlib.util
@@ -14,6 +14,10 @@ from unittest.mock import patch
 SPEC = importlib.util.spec_from_file_location('calling_fixture_ci', Path(__file__).resolve().parents[1] / 'ci.py')
 ci = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ci)
+
+FAMILIES = (('teams_calling_policy', 'group_calling_'),
+            ('teams_app_setup_policy', 'group_app_setup_'),
+            ('teams_call_park_policy', 'group_call_park_'))
 
 
 class CallingGroupFixtureTests(unittest.TestCase):
@@ -49,7 +53,7 @@ class CallingGroupFixtureTests(unittest.TestCase):
             if environment.get('MSTEAMS_UPDATE_TESTDATA') == '1':
                 assignment = root / 'msteams/teams_admin_api/policy_assignments/testdata'
                 assignment.mkdir(parents=True)
-                (assignment / (('group_calling_' if service == 'teams_calling_policy' else 'group_app_setup_') + 'created_get.json')).write_text('{"policyName":"fixture-policy-a","priority":1}')
+                (assignment / (dict(FAMILIES)[service] + 'created_get.json')).write_text('{"policyName":"fixture-policy-a","priority":1}')
                 calling = root / 'msteams/teams_admin_api' / service / 'testdata'
                 calling.mkdir(parents=True)
                 (calling / 'assign_group_204.body').write_bytes(b'')
@@ -65,7 +69,7 @@ class CallingGroupFixtureTests(unittest.TestCase):
         return environments
 
     def test_writer_enabled_only_for_matching_group_step_and_captures_both_namespaces(self):
-        for service, prefix in [('teams_calling_policy', 'group_calling_'), ('teams_app_setup_policy', 'group_app_setup_')]:
+        for service, prefix in FAMILIES:
             with self.subTest(service=service), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory).resolve()
                 environments = self.run_partition(root, service)
@@ -81,7 +85,7 @@ class CallingGroupFixtureTests(unittest.TestCase):
                 self.assertEqual(manifest['revision'], 'a' * 40)
 
     def test_other_step_selections_never_enable_capture_or_exports(self):
-        for service in ['teams_calling_policy', 'teams_app_setup_policy']:
+        for service, _ in FAMILIES:
             for selected in [['reads'], ['owned-crud'], ['other-step'], ['reads', 'owned-crud', 'other-step']]:
                 with self.subTest(service=service, selected=selected), tempfile.TemporaryDirectory() as directory:
                     root = Path(directory).resolve()
@@ -97,14 +101,14 @@ class CallingGroupFixtureTests(unittest.TestCase):
                 self.assertTrue(all('MSTEAMS_UPDATE_TESTDATA' not in env for _, env in environments))
                 self.assertFalse((root / 'reports/response-fixtures.json').exists())
 
-    def test_exact_two_service_two_namespace_allowlist_and_status_variants(self):
-        self.assertEqual(set(ci.GROUP_RESPONSE_FIXTURES), {'teams_calling_policy', 'teams_app_setup_policy'})
+    def test_exact_family_two_namespace_allowlist_and_status_variants(self):
+        self.assertEqual(set(ci.GROUP_RESPONSE_FIXTURES), {'teams_calling_policy', 'teams_app_setup_policy', 'teams_call_park_policy'})
         self.assertEqual(ci.CALLING_GROUP_RESPONSE_FIXTURES, ci.GROUP_RESPONSE_FIXTURES['teams_calling_policy'])
         statuses = ('', '_201', '_202', '_204', '_400', '_401', '_403', '_404', '_409', '_500', '_502', '_503')
         expected = {'before', 'create', 'created_get', 'created_list', 'update', 'updated_get',
                     'updated_list', 'delete', 'get_deleted', 'list_deleted', 'granted_get', 'granted_list',
                     'restored_delete', 'restored_get_deleted', 'restored_list_deleted'}
-        for service, prefix in [('teams_calling_policy', 'group_calling_'), ('teams_app_setup_policy', 'group_app_setup_')]:
+        for service, prefix in FAMILIES:
             with self.subTest(service=service):
                 rules = ci.GROUP_RESPONSE_FIXTURES[service]
                 self.assertEqual(set(rules), {service, 'policy_assignments'})
@@ -114,11 +118,13 @@ class CallingGroupFixtureTests(unittest.TestCase):
                 })
 
     def test_rejects_wrong_family_or_unexpected_labels_before_any_export(self):
-        for service, foreign_prefix in [('teams_calling_policy', 'group_app_setup_'), ('teams_app_setup_policy', 'group_calling_')]:
-            for namespace, name in [(service, 'crud_id_create.json'),
-                                    ('policy_assignments', foreign_prefix + 'created_get.json'),
-                                    ('policy_assignments', 'group_messaging_created_get.json'),
-                                    ('policy_assignments', 'group_unknown_204.body')]:
+        for service, _ in FAMILIES:
+            unexpected = [(service, 'crud_id_create.json'),
+                          ('policy_assignments', 'group_messaging_created_get.json'),
+                          ('policy_assignments', 'group_unknown_204.body')]
+            unexpected += [('policy_assignments', prefix + 'created_get.json')
+                           for foreign, prefix in FAMILIES if foreign != service]
+            for namespace, name in unexpected:
                 with self.subTest(service=service, namespace=namespace, name=name), tempfile.TemporaryDirectory() as directory:
                     root = Path(directory).resolve()
                     folder = root / 'msteams/teams_admin_api' / namespace / 'testdata'

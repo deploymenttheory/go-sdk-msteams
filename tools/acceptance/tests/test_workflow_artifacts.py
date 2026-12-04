@@ -55,6 +55,10 @@ class WorkflowArtifactGuardTests(unittest.TestCase):
             'response-fixtures/policy_assignments/group_app_setup_*.body',
             'response-fixtures/teams_app_setup_policy/assign_group*.json',
             'response-fixtures/teams_app_setup_policy/assign_group*.body',
+            'response-fixtures/policy_assignments/group_call_park_*.json',
+            'response-fixtures/policy_assignments/group_call_park_*.body',
+            'response-fixtures/teams_call_park_policy/assign_group*.json',
+            'response-fixtures/teams_call_park_policy/assign_group*.body',
         }
         self.assertEqual(set(upload_patterns(workflow)), {prefix + path for path in expected})
         self.assertGreaterEqual(workflow.count('steps: *partition-steps'), 2)
@@ -87,6 +91,7 @@ class WorkflowArtifactGuardTests(unittest.TestCase):
             'acceptance-report/response-fixtures/policy_assignments/group_messaging_created_get.json',
             'acceptance-report/response-fixtures/teams_calling_policy/raw.body',
             'acceptance-report/response-fixtures/teams_app_setup_policy/raw.body',
+            'acceptance-report/response-fixtures/teams_call_park_policy/raw.body',
         ]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

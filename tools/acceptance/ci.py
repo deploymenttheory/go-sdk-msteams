@@ -32,7 +32,7 @@ POL_RESPONSE_FIXTURES = {
     }
     for service in ('recording_messages', 'teams_custom_banner_text')
 }
-# Only these two owned group-assignment steps write these fixed namespaces.
+# Only these owned group-assignment steps write these fixed namespaces.
 GROUP_RESPONSE_FIXTURES = {
     service: {
         namespace: {name + suffix for name in labels
@@ -53,6 +53,7 @@ GROUP_RESPONSE_FIXTURES = {
     for service, prefix in (
         ('teams_calling_policy', 'group_calling_'),
         ('teams_app_setup_policy', 'group_app_setup_'),
+        ('teams_call_park_policy', 'group_call_park_'),
     )
 }
 CALLING_GROUP_RESPONSE_FIXTURES = GROUP_RESPONSE_FIXTURES['teams_calling_policy']
