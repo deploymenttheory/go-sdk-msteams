@@ -52,7 +52,7 @@ prefix is omitted below where present in the package name.
 | Configuration family | Acceptance / remaining gap |
 | --- | --- |
 | application_meeting_configuration | Read-only; allow-list update/restore acceptance remains absent. |
-| online_voicemail_validation_configuration | Read-only; validation-setting update/restore acceptance remains absent. |
+| online_voicemail_validation_configuration | Reads plus a pending consequential update/restore scenario with Boolean-only journaling, URI preservation and registered recovery. Successful tenant mutation remains unqualified. |
 | privacy_configuration | Exact authorization denial in CI; successful reads pending. This batch adds pending consequential update/restore with durable recovery. |
 | audio_conferencing_custom_prompts_configuration | Exact feature-unavailable outcome; successful reads and mutation need resource enablement and prompt fixtures. |
 | client_configuration | Read-only; tenant-wide update/restore acceptance remains absent. |

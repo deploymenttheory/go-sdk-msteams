@@ -991,6 +991,15 @@
           "tests": [
             "TestAccMessagingPolicyCRUD"
           ]
+        },
+        {
+          "id": "group-assignment",
+          "mutation": true,
+          "proof": "group-assignment",
+          "journal_entries_per_test": 3,
+          "tests": [
+            "TestAccMessagingPolicyGroupAssignment"
+          ]
         }
       ]
     },

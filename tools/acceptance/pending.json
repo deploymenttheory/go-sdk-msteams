@@ -1,4 +1,8 @@
 {
+  "TestAccVoicemailValidationUpdateRestore": {
+    "file": "tests/integration/lab/online_voicemail_validation_configuration/voicemail_validation_update_test.go",
+    "reason": "Requires explicit consequential mutation opt-in and an authorized identity with readable non-null Global voicemail validation settings. URI preservation and independent restoration are implemented but successful tenant mutation remains unqualified; routine CI keeps consequential mutations disabled."
+  },
   "TestAccPrivacyConfigurationUpdateRestore": {
     "file": "tests/integration/lab/privacy_configuration/privacy_update_test.go",
     "reason": "Requires a separately authorized identity with readable Global privacy settings and explicit consequential mutation opt-in. The normal lab identity receives HTTP 403 / PolicyRP 40301; denial parity is tested separately. Restoration is journaled and independently verified."
