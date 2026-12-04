@@ -12,3 +12,6 @@ cleanup. API-specific notes are linked from each service's API docs.
 
 Unit regression inputs belong in service `testdata/` directories. Separate
 binary/CLR research, command ledgers and generated research reports are retired.
+
+The [policy workflow checkpoint](policy-workflow-status.md) lists current
+compound-policy/configuration scenarios and remaining gaps for #184 and #185.

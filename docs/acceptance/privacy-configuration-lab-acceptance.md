@@ -19,10 +19,37 @@ settings. Go bounds/clears transient output and rejects mixed output, incomplete
 fields, non-Boolean values or a different tenant/identity. No tenant data is retained
 in contract reports. This comparison is unqualified until actually run successfully.
 
-Privacy writes can affect tenant contact initiation, published location and photo
-behavior. Future acceptance requires explicit mutation/consequential opt-ins, a
-private tenant/identity-bound journal, original settings, authorized restoration
-and post-write read-back. Verify a non-default value, omission of other settings,
-explicit null and false; observe feature behavior separately. Investigate ambiguous
-writes before retry/restoration. No write/read-back or feature-effect scenario has
-run. Issue #102 remains open for full management, permission/cloud and tenant parity.
+## Current authorization and update scenarios
+
+Current delivery is tracked by [#185](https://github.com/deploymenttheory/go-sdk-msteams/issues/185).
+Normal CI runs `TestAccPrivacyConfigurationAuthorizationDenied`, requiring exact
+HTTP 403 / PolicyRP 40301 and the pinned PowerShell denial. Successful reads remain
+pending; denial parity does not establish successful configuration access.
+
+`TestAccPrivacyConfigurationUpdateRestore` now provides a pending scenario for a
+separately authorized identity. It requires `MSTEAMS_LAB_READ_ONLY=1`,
+`MSTEAMS_LAB_MUTATIONS=1`, `MSTEAMS_LAB_CONSEQUENTIAL=1`, a private
+`MSTEAMS_LAB_JOURNAL_DIRECTORY` and the usual bound identity file. Run only in a
+dedicated tenant during an exclusive mutation window: this setting is tenant-wide
+and neither the service nor journal provides atomic compare-and-swap protection.
+
+The test refuses mutation unless Global is readable and
+`DisplayPublishedPhotoDefault` has a non-null original. It journals that Boolean
+before submitting a sparse PATCH to invert it. Bounded independent reads verify
+the changed value and the three omitted Boolean settings. Cleanup restores only
+the journaled setting, and an independent read checks the complete known Boolean
+projection. Optional pinned PowerShell comparisons cover original, changed and
+restored snapshots. No effective photo-display behavior is claimed.
+
+Cleanup uses a fresh bounded context after failure or cancellation. The
+`privacy-configuration` handler is registered in the interrupted-run recovery
+entry point. Malformed journals, foreign targets, unreadable current settings and
+denied operations remain unresolved. An ambiguous PATCH is never automatically
+replayed; recovery reads current state before deciding whether to restore.
+
+The update test stays in `tools/acceptance/pending.json`, outside normal denied-
+access CI. No successful tenant mutation is claimed. Synthetic offline recovery
+tests cover both Boolean originals, sparse requests, already-restored state,
+invalid journals and denied reads/PATCHes/confirmation. Explicit null writes,
+other privacy settings, delegated authentication, other clouds and effective
+client behavior remain unverified.

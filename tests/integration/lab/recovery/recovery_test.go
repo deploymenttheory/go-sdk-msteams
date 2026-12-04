@@ -25,6 +25,7 @@ import (
 	mainlineattendantsacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/mainline_attendants"
 	meetingbrandingacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/meeting_branding"
 	onlinevoicemailpolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/online_voicemail_policy"
+	privacyconfigurationacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/privacy_configuration"
 	recordingmessagesacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/recording_messages"
 	schedulesacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/schedules"
 	teamtemplateacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/team_template"
@@ -85,6 +86,7 @@ import (
 func handlerSets(sdk *msteams.Client) []map[string]lab.Handler {
 	return []map[string]lab.Handler{
 		aiagentsacc.RecoveryHandlers(sdk),
+		privacyconfigurationacc.RecoveryHandlers(sdk),
 		applicationaccesspolicyacc.RecoveryHandlers(sdk),
 		audiopromptsacc.RecoveryHandlers(sdk),
 		autoattendantsacc.RecoveryHandlers(sdk),
@@ -224,6 +226,7 @@ func TestUnitRecoveryRegistryKinds(t *testing.T) {
 		"multi-tenant-configuration",
 		"notification-policy",
 		"personal-policy",
+		"privacy-configuration",
 		"recording-rollout-policy",
 		"roaming-policy",
 		"room-video-policy",

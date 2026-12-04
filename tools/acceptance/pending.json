@@ -1,4 +1,8 @@
 {
+  "TestAccPrivacyConfigurationUpdateRestore": {
+    "file": "tests/integration/lab/privacy_configuration/privacy_update_test.go",
+    "reason": "Requires a separately authorized identity with readable Global privacy settings and explicit consequential mutation opt-in. The normal lab identity receives HTTP 403 / PolicyRP 40301; denial parity is tested separately. Restoration is journaled and independently verified."
+  },
   "TestAccWorkloadIdentity": {
     "file": "tests/integration/auth/workload_test.go",
     "reason": "Runs in the separate manual workload-authentication workflow; requires an explicitly configured GitHub OIDC federation trust."
