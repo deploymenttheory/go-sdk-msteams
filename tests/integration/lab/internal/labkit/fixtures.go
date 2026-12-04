@@ -139,8 +139,12 @@ func fixtureString(key, parent, value string, replacements map[string]string) st
 	if strings.Contains(normalized, "domain") && strings.Contains(value, ".") {
 		return "fixture.example.invalid"
 	}
-	if strings.HasPrefix(value, "eyJ") && strings.Count(value, ".") == 2 {
-		return "fixture-token"
+	if strings.HasPrefix(value, "eyJ") {
+		// Treat both signed JWS and encrypted JWE compact access tokens as
+		// opaque secrets, including values under unrecognized response keys.
+		if separators := strings.Count(value, "."); separators == 2 || separators == 4 {
+			return "fixture-token"
+		}
 	}
 	if lower := strings.ToLower(value); strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
 		u, err := url.Parse(value)

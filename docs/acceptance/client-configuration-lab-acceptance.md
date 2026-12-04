@@ -22,5 +22,16 @@ Remaining qualification includes authorized reads/list/filter and pinned source
 comparison; non-default update/read-back and restoration; null/empty and Force
 semantics; server/cloud/flight availability and effective email, external file
 providers, guest, resource account, people-search and unified-domain behavior.
-No create/delete/grant operation is evidenced for this configuration. Issue #112
-and remaining tenant testing remain open.
+No create/delete/grant operation is evidenced. Current delivery is tracked by
+[#185](https://github.com/deploymenttheory/go-sdk-msteams/issues/185).
+
+`TestAccClientConfigurationUpdateRestore` is registered for the exact manual
+configuration selector. It requires readable Global with `AllowOrganizationTab`
+true, journals only that Boolean, temporarily disables it by sparse PATCH and
+independently verifies restoration. The other sixteen known settings must remain
+unchanged; ContentPin and unrelated values never enter writes or journals.
+Original/changed/restored getters require pinned comparison. Null/unsupported
+originals and denied operations fail rather than becoming successful skips.
+Routine CI does not plan this consequential update; no live success is claimed
+before its revision-bound report passes. See the
+[manual selector and recovery requirements](../../tools/acceptance/README.md).

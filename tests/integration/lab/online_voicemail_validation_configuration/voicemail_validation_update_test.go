@@ -17,8 +17,8 @@ func voicemailValidationProjection(v *resource.Configuration) map[string]any {
 	return map[string]any{"AudioFileValidationEnabled": v.AudioFileValidationEnabled, "AudioFileValidationUri": v.AudioFileValidationURI}
 }
 
-// TestAccVoicemailValidationUpdateRestore requires a separately authorized identity.
-// Successful writes remain unqualified with the configured lab identity.
+// TestAccVoicemailValidationUpdateRestore requires explicit consequential opt-in
+// and pinned comparisons before loading credentials or changing the setting.
 // Only the Boolean setting is changed; the returned URI is never fetched.
 func TestAccVoicemailValidationUpdateRestore(t *testing.T) {
 	cfg, err := lab.Load()
@@ -30,7 +30,9 @@ func TestAccVoicemailValidationUpdateRestore(t *testing.T) {
 	} else if err != nil {
 		t.Fatal("invalid voicemail validation mutation enablement")
 	}
-	oracle := labkit.OracleEnabled(t)
+	if !labkit.OracleEnabled(t) {
+		t.Fatal("configuration update requires pinned read comparisons before mutation")
+	}
 	sdk, binding, _ := labkit.SDKClient(t)
 	s := sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
@@ -41,9 +43,6 @@ func TestAccVoicemailValidationUpdateRestore(t *testing.T) {
 		t.Fatal("readable non-null original voicemail validation setting required; mutation refused")
 	}
 	compare := func(v *resource.Configuration) {
-		if !oracle {
-			return
-		}
 		tenant, _, ok := strings.Cut(binding, "|")
 		if !ok || !labkit.SameProjection(voicemailValidationProjection(v), voicemailValidationOracle(t, ctx, tenant).Settings) {
 			t.Fatal("Go and PowerShell voicemail validation getters differ")

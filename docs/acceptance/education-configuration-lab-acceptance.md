@@ -24,5 +24,17 @@ Remaining qualification includes authorized read/list/filter and pinned comparis
 non-default setting updates/read-back/restoration; source null/empty/Force and
 server constraints; cloud/authentication coverage and effective parent contact,
 generative AI enhancement and parent information behavior. Only Get/Set public
-operations are assigned in this baseline. Issue #116 and full command/tenant
-qualification remain open.
+operations are assigned. Current delivery is tracked by
+[#185](https://github.com/deploymenttheory/go-sdk-msteams/issues/185).
+
+`TestAccEducationConfigurationUpdateRestore` supplies a manually selected
+disable/restore scenario. It requires `EduGenerativeAIEnhancements=Enabled`,
+journals that original, writes only `Disabled`, verifies the other two settings
+and independently restores `Enabled`. Microsoft documents these values in
+[Set-CsTeamsEducationConfiguration](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/set-csteamseducationconfiguration).
+This acceptance precondition adds no enum restriction to the SDK's opaque strings.
+Recovery refuses foreign current values rather than overwriting an independent
+change. All three snapshots need pinned comparisons and the journal must be
+cleaned. Normal CI does not plan this consequential step; use the
+[manual selector](../../tools/acceptance/README.md). Successful execution remains
+unclaimed until an actual revision-bound report passes.
