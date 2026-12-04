@@ -28,6 +28,13 @@ def service_run(root, **kwargs):
 
 
 class AcceptanceGuardTests(unittest.TestCase):
+    def setUp(self):
+        # These tests load synthetic registries unrelated to a surrounding
+        # workflow dispatch. Manual selection has dedicated isolated tests.
+        selection = patch.dict(os.environ, {'MSTEAMS_ACC_CONFIGURATION_UPDATES': ''})
+        selection.start()
+        self.addCleanup(selection.stop)
+
     def test_ext_compositions_require_each_phase_and_pinned_comparison(self):
         for proof, test in [('ext-integration', 'TestAccGenericTypedConfigurationComposition'),
                             ('ext-agent-template', 'TestAccAgentTargetTemplateComposition')]:
