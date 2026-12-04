@@ -110,8 +110,21 @@ func TestAccTenantIdentityReads(t *testing.T) {
 	defer cancel()
 
 	value, response, err := service.GetTenant(ctx)
-	if err != nil || value.ObjectID == nil || !strings.EqualFold(*value.ObjectID, tenant) || len(value.VerifiedDomains) == 0 {
-		t.Fatal("tenant read failed or is bound to another tenant")
+	if err != nil {
+		labkit.LogAccessResponse(t, response, err)
+		t.Fatal("tenant read request or decode failed")
+	}
+	if value == nil {
+		t.Fatal("tenant read snapshot unavailable")
+	}
+	if value.ObjectID == nil {
+		t.Fatal("tenant read object ID missing")
+	}
+	if !strings.EqualFold(*value.ObjectID, tenant) {
+		t.Fatal("tenant read tenant binding differs")
+	}
+	if len(value.VerifiedDomains) == 0 {
+		t.Fatal("tenant read verified domain list empty")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "tenant", response, replacements)
 	t.Log("tenant read: passed")
