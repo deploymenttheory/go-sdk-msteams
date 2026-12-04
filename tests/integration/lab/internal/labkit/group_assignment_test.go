@@ -30,6 +30,7 @@ func TestUnitEmptyPolicyGroupBindsPrivateFixtureAndRedactsFormatting(t *testing.
 		value     any
 		trailing  string
 		valid     bool
+		omit      bool
 	}{
 		{name: "valid", valid: true}, {name: "wrong-tenant", key: "tenant_id", value: recoveryGroup},
 		{name: "invalid-group", key: "group_id", value: "not-a-group"}, {name: "wrong-name", key: "display_name", value: "foreign"},
@@ -37,6 +38,10 @@ func TestUnitEmptyPolicyGroupBindsPrivateFixtureAndRedactsFormatting(t *testing.
 		{name: "mail", key: "mail_enabled", value: true}, {name: "role-assignable", key: "role_assignable", value: true},
 		{name: "membership-unverified", key: "empty_membership_verified", value: false}, {name: "unknown-field", key: "extra", value: true},
 		{name: "trailing", trailing: " {}"},
+		{name: "missing-mail-proof", key: "mail_enabled", omit: true},
+		{name: "missing-role-proof", key: "role_assignable", omit: true},
+		{name: "null-mail-proof", key: "mail_enabled", value: nil},
+		{name: "null-role-proof", key: "role_assignable", value: nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			current := map[string]any{}
@@ -45,6 +50,9 @@ func TestUnitEmptyPolicyGroupBindsPrivateFixtureAndRedactsFormatting(t *testing.
 			}
 			if tc.key != "" {
 				current[tc.key] = tc.value
+				if tc.omit {
+					delete(current, tc.key)
+				}
 			}
 			raw, err := json.Marshal(current)
 			if err != nil {

@@ -31,11 +31,23 @@ func ReadEmptyPolicyGroup(path, binding string) (EmptyPolicyGroup, error) {
 		return EmptyPolicyGroup{}, lab.ErrUnresolved
 	}
 	defer clear(raw)
+	// A missing/null false-valued proof must not become an affirmative claim
+	// that the fixture is mail-disabled and not role-assignable.
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil || len(fields) != 8 {
+		return EmptyPolicyGroup{}, lab.ErrUnresolved
+	}
+	for _, key := range []string{"security_enabled", "mail_enabled", "role_assignable", "empty_membership_verified"} {
+		var proof *bool
+		if json.Unmarshal(fields[key], &proof) != nil || proof == nil {
+			return EmptyPolicyGroup{}, lab.ErrUnresolved
+		}
+	}
 	var fixture EmptyPolicyGroup
 	tenant, _, ok := strings.Cut(binding, "|")
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
-	if d.Decode(&fixture) != nil || d.Decode(new(any)) != io.EOF || !ok || !strings.EqualFold(fixture.TenantID, tenant) || !DirectoryID.MatchString(fixture.GroupID) || fixture.DisplayName != "go-sdk-msteams acceptance policy group" || fixture.MailNickname != "go-sdk-msteams-acceptance-policy" || !fixture.SecurityEnabled || fixture.MailEnabled || fixture.RoleAssignable || !fixture.EmptyMembershipVerified {
+	if d.Decode(&fixture) != nil || d.Decode(new(any)) != io.EOF || !ok || !DirectoryID.MatchString(fixture.TenantID) || !strings.EqualFold(fixture.TenantID, tenant) || !DirectoryID.MatchString(fixture.GroupID) || fixture.DisplayName != "go-sdk-msteams acceptance policy group" || fixture.MailNickname != "go-sdk-msteams-acceptance-policy" || !fixture.SecurityEnabled || fixture.MailEnabled || fixture.RoleAssignable || !fixture.EmptyMembershipVerified {
 		return EmptyPolicyGroup{}, lab.ErrUnresolved
 	}
 	return fixture, nil
