@@ -8,6 +8,7 @@ no network I/O.
 | Resource method | PowerShell command | Wire operation | Declared successful statuses |
 | --- | --- | --- | --- |
 | `List(ctx, options)` | `Get-CsCallQueue` | GET `/Teams.VoiceApps/callqueues?FilterInvalidObos=False[&First=&Skip=&ExcludeContent=&NameFilter=&SortBy=&Descending=]` | 200 |
+| `ListAll(ctx, options, limits)` | Explicit SDK traversal | Repeated list GETs using `First` and advancing `Skip` by the returned item count | 200 per page |
 | `GetByID(ctx, identity)` | `Get-CsCallQueue -Identity` | GET `/Teams.VoiceApps/callqueues/{identity}?FilterInvalidObos=False` | 200 |
 | `Create(ctx, settings, options)` | `New-CsCallQueue` | POST `/Teams.VoiceApps/callqueues[?channelUserObjectId=]` | 200, 201 |
 | `UpdateByID(ctx, identity, settings, options)` | `Set-CsCallQueue` | PUT `/Teams.VoiceApps/callqueues/{identity}[?channelUserObjectId=]` | 200, 204 |
@@ -18,6 +19,26 @@ its value/error. Reads are replay-safe; writes are never replayed
 automatically. Any other HTTP status is an `*client.APIError`; an undeclared
 success status is `ErrResponse`. Invalid input fails with `ErrInput` before
 discovery or credentials are used.
+
+## Complete inventory traversal
+
+`List` returns one page. `ListAll` explicitly collects offset pages through the
+same ConfigAPI discovery/authentication path, retaining filters, sort order and
+the initial `Skip`. A nil `First` selects 25; a bound `First` must be positive.
+Short pages continue because the server may cap a requested page; an empty page
+ends traversal. The caller's options are copied and never advanced in place.
+
+Pass `client.PagingOptions` to bound collection. Only `MaxPages` and `MaxItems`
+configure traversal: zero selects 1,000 pages and 100,000 items. Style must be
+zero or `OffsetPaging`, Parameter empty and ExpectedStatus zero or 200. The
+`client.ListResult[*CallQueue]` retains complete preceding pages and the last
+HTTP response when a later request, decode or limit check fails. Never treat a
+non-nil error as complete success. A page that exceeds `MaxItems` is not appended.
+
+Missing queue identities fail decoding; repeated identities within or across
+pages fail with `client.ErrContinuationLoop` rather than duplicating inventory.
+Traversal is not a transactional snapshot: concurrent queue changes can make an
+offset list inconsistent. Use an appropriate change window and caller context.
 
 ## Missing queues
 

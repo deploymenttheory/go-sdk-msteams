@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	cq "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/call_queues"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
@@ -179,6 +180,12 @@ func TestAccCallQueueLifecycle(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "list", response, replacements)
 	t.Log("call queue list: passed")
+
+	inventory, err := service.ListAll(ctx, &cq.ListOptions{NameFilter: &fixture, First: ptr(int32(10))}, client.PagingOptions{MaxPages: 4, MaxItems: 10})
+	if err != nil || inventory.Pages < 2 || len(inventory.Items) != 1 || !ownedQueue(inventory.Items[0], fixture) || inventory.Items[0].Identity == nil || *inventory.Items[0].Identity != id || inventory.Response == nil || inventory.Response.StatusCode() != 200 {
+		t.Fatal("owned call queue inventory did not reach an empty terminal page")
+	}
+	t.Log("call queue bounded inventory traversal: passed")
 
 	// Set-CsCallQueue sends the whole queue: change three settings on a body
 	// rebuilt from the read-back and prove the rest survive.
