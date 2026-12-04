@@ -12,6 +12,16 @@ JSON drives the service's unit regressions. Group tests preserve the prior empty
 assignment and remove both owned policies; independent cleanup and six selected
 PowerShell comparisons are required by the runner.
 
+The group restore journal now records the two exact policy names created by its
+run alongside the empty original assignment list. Recovery checks the current
+group, policy type and policy name before removing an assignment. A foreign
+policy or another run's policy leaves recovery unresolved and prevents dependent
+policy deletion. Historical empty-array snapshots remain usable for confirming
+already-absent assignments; a present assignment needs a journal with recorded
+ownership and is not deleted from a legacy empty snapshot. These checks do not
+provide atomic protection against concurrent external writes; keep the existing
+exclusive tenant mutation window.
+
 Generic batch and OCE read tests remain pending: a suitable tenant/job fixture and
 OCE contributor eligibility are not configured. Earlier 403 responses do not prove
 all authentication modes are unsupported. Batch submission needs controlled users

@@ -1,9 +1,12 @@
 package applicationaccesspolicyacc
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -44,6 +47,32 @@ type groupAssignmentCleanup struct {
 	groupID string
 }
 
+type groupAssignmentSnapshot struct {
+	Before           []*assignments.GroupAssignment `json:"before"`
+	OwnedPolicyNames []string                       `json:"owned_policy_names"`
+}
+
+var ownedGroupPolicyA = regexp.MustCompile(`^msteams-sdk-[a-z2-7]{26,64}-group-access-a$`)
+
+func groupRestorePolicies(raw []byte) ([]string, error) {
+	// Legacy empty snapshots can establish already-restored state, but cannot
+	// authorize deleting an assignment whose policy ownership was not recorded.
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("[]")) {
+		return nil, nil
+	}
+	var snapshot groupAssignmentSnapshot
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	if d.Decode(&snapshot) != nil || d.Decode(new(any)) != io.EOF || snapshot.Before == nil || len(snapshot.Before) != 0 || len(snapshot.OwnedPolicyNames) != 2 {
+		return nil, lab.ErrUnresolved
+	}
+	names := snapshot.OwnedPolicyNames
+	if !ownedGroupPolicyA.MatchString(names[0]) || names[1] != strings.TrimSuffix(names[0], "group-access-a")+"group-access-b" {
+		return nil, lab.ErrUnresolved
+	}
+	return names, nil
+}
+
 func (groupAssignmentCleanup) Resolve(context.Context, lab.Entry) (string, error) {
 	return "", lab.ErrUnresolved
 }
@@ -71,18 +100,25 @@ func (h groupAssignmentCleanup) absent(ctx context.Context) (bool, error) {
 }
 
 func (h groupAssignmentCleanup) Restore(ctx context.Context, entry lab.Entry) error {
-	var before []*assignments.GroupAssignment
-	if entry.ResourceID != h.groupID || !labkit.DirectoryID.MatchString(h.groupID) || json.Unmarshal(entry.Snapshot, &before) != nil || before == nil || len(before) != 0 {
+	if entry.ResourceID != h.groupID || !labkit.DirectoryID.MatchString(h.groupID) {
 		return lab.ErrUnresolved
 	}
-	absent, err := h.absent(ctx)
+	names, err := groupRestorePolicies(entry.Snapshot)
 	if err != nil {
 		return err
 	}
-	if !absent {
-		if _, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroup(ctx, h.groupID, "ApplicationAccessPolicy"); err != nil && !labkit.IsHTTP(err, 404) {
-			return err
-		}
+	current, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, h.groupID, "ApplicationAccessPolicy")
+	if labkit.IsHTTP(err, 404) {
+		return labkit.ObserveUntil(ctx, h.absent)
+	}
+	if err != nil {
+		return err
+	}
+	if len(names) == 0 || current == nil || current.GroupID == nil || !strings.EqualFold(*current.GroupID, h.groupID) || current.PolicyType == nil || *current.PolicyType != "ApplicationAccessPolicy" || current.PolicyName == nil || (!labkit.SamePolicyName(*current.PolicyName, names[0]) && !labkit.SamePolicyName(*current.PolicyName, names[1])) {
+		return lab.ErrUnresolved
+	}
+	if _, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroup(ctx, h.groupID, "ApplicationAccessPolicy"); err != nil && !labkit.IsHTTP(err, 404) {
+		return err
 	}
 	return labkit.ObserveUntil(ctx, h.absent)
 }

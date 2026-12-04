@@ -141,7 +141,7 @@ func TestAccApplicationAccessPolicyGroupAssignment(t *testing.T) {
 	}
 	replacements[names[0]] = "fixture-policy-a"
 	replacements[names[1]] = "fixture-policy-b"
-	baseline, err := json.Marshal(before)
+	baseline, err := json.Marshal(groupAssignmentSnapshot{Before: before, OwnedPolicyNames: names})
 	if err != nil {
 		t.Fatal("group baseline cannot be journaled")
 	}
