@@ -91,8 +91,22 @@ remains read-only; no unsupported singleton create/delete routes are added.
 The four manual update scenarios require three pinned read comparisons, one
 private restore journal and independent restoration. Routine PR/main runs do not
 plan these consequential steps. See the exact selector in the
-[acceptance guide](../../tools/acceptance/README.md). New writes have not run at
-implementation time; execution reports must name their exact revision.
+[acceptance guide](../../tools/acceptance/README.md).
+
+[Manual run 47379557748](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47379557748),
+at `adadd325ad26544feee99b0c70ef05c89dcff915`, passed the application-meeting,
+client and education configuration updates. Each passed three pinned comparisons
+and cleaned its one restore journal, with zero unresolved cleanup. Voicemail
+failed on PATCH HTTP 403 after the initial comparison; its one restoration
+journal was independently cleaned. This run therefore finished failed.
+
+Isolated journaled voicemail retries classified the native write rejection as
+PolicyRP40301. [Certificate run 47392748877](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47392748877)
+reproduced the same HTTP 403 with zero unresolved cleanup. This does not identify
+a missing role or consent, and changing credential type did not resolve the
+operation. The SDK update remains unqualified. A separate pinned PowerShell
+control on the diagnostic branch is not an SDK success and must preserve the
+complete original Boolean/URI projection before any write.
 
 Residual tenant prerequisites: custom prompts need resource enablement and real
 prompt/package fixtures; privacy and tenant-abuse successful reads/writes need an

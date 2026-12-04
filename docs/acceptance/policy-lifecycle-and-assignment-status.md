@@ -25,19 +25,30 @@ policies and grants; its existing dedicated user/group scenarios verify clear an
 restoration. Upgrade is Get/Grant-only; the migration-option binding regression is
 not live user/group/tenant grant proof, and no New/Set/Remove API is inferred.
 
-Assignment proof currently includes application-access user and group scenarios,
-media-logging user/group grants, and messaging group grant/configuration lifecycle.
-Those proofs do not qualify grants for every other family. In particular, calling
-policy still needs dedicated user/group grant, clear and rank scenarios. Existing
-assignment source readers must verify direct versus group provenance rather than
-infer effective precedence from HTTP acceptance or source-array order.
+Assignment proof includes application-access user/group, media-logging
+user/group and messaging group scenarios. The dedicated Calling group workflow
+also passed in [run 47390264388](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47390264388)
+at `defdc95`: two owned policies, configured rank 1, assignment create/update/
+delete and native grant, six pinned comparisons and four independently cleaned
+partition journal entries with zero unresolved cleanup. Its 16 sanitized response
+payloads were uploaded and their hashes and byte counts verified. The ordinary
+SDK regressions retain these actual responses, including empty write receipts.
 
-The next safe extension is a calling-policy group scenario on the bound empty
-security group: two owned policies, journaled empty assignment, explicit rank 1,
-selected/list read-back, pinned comparisons, clear and independent absence, then
-guarded policy deletion only after assignment restoration. Per-family callbacks
-must use the existing typed SDK methods and concrete settings; no new remote route
-or reflection registry is required. A shared harness is a separate reviewed change.
+AppSetup now has its own typed group lifecycle, central recovery registration and
+bounded capture at `05e8693`. [Its focused tenant run](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47399711665)
+is pending; registration and local tests do not establish live success. Calling,
+Messaging and AppSetup use shared private fixture binding and recovery guards,
+while family-specific requests retain concrete SDK types and settings. The shared
+recovery refuses foreign assignments and prevents policy deletion until assignment
+absence is independently established.
+
+These workflows do not qualify every family's grants, alternate ranks, user
+inheritance or tenant defaults. Source readers must distinguish direct and group
+provenance rather than infer precedence from HTTP acceptance or source-array
+order. Education Assignments MakeCode update/restore passed separately in
+[run 47385527855](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47385527855),
+at `db6ed70`, with three pinned comparisons, one cleaned journal and zero unresolved
+cleanup. That Get/Set proof does not invent a grant surface.
 
 User scenarios require a qualified baseline on the dedicated bound user and
 restoration of its original direct assignment. Eligibility of that fixture for
