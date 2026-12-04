@@ -36,7 +36,10 @@ SDK regressions retain these actual responses, including empty write receipts.
 
 AppSetup now has its own typed group lifecycle, central recovery registration and
 bounded capture at `05e8693`. [Its focused tenant run](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47399711665)
-is pending; registration and local tests do not establish live success. Calling,
+passed reads, CRUD and group assignment with zero skips, all six group
+comparisons and four cleaned journal entries with zero unresolved cleanup. All 16
+uploaded response payloads matched their manifest hashes and byte counts; the
+ordinary SDK regression suite retains those reviewed responses. Calling,
 Messaging and AppSetup use shared private fixture binding and recovery guards,
 while family-specific requests retain concrete SDK types and settings. The shared
 recovery refuses foreign assignments and prevents policy deletion until assignment

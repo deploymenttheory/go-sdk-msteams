@@ -102,3 +102,25 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 			return testutil.Observation{Response: response, Err: err}
 		}, Want: testutil.Expected{Status: 404, Body: missing, APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 404, Codes: []string{envelope.Code}, ServiceErrorCodes: []int{envelope.ErrorCode}}}})
 }
+
+// The native grant acknowledged with an empty 204 in tenant run 47399711665
+// (05e8693). Persistence is established by PolicyAssignments reads, never by
+// fabricating a Policy from this receipt.
+func TestUnitGroupGrantUsesAcceptanceReceipt(t *testing.T) {
+	t.Parallel()
+	const group = "00000000-0000-4000-8000-000000000020"
+	raw := readResponseFixture(t, "assign_group_204.body")
+	run(t, testutil.Case{
+		Name:  "native-group-grant-receipt",
+		Steps: []testutil.Exchange{wire("POST", "/Skype.Policy/groupPolicyAssignments/"+group+"/policyTypes/TeamsAppSetupPolicy", "Grant-CsTeamsAppSetupPolicy", json.RawMessage(`{"policyName":"fixture-policy-a","priority":1}`), 204, string(raw))},
+		Want:  testutil.Expected{Status: 204, Body: raw},
+		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+			name := "fixture-policy-a"
+			value, response, err := sdk.TeamsAdminAPI.TeamsAppSetupPolicies.AssignGroup(ctx, group, &name, 1)
+			if err == nil && (value != nil || response == nil || response.StatusCode() != 204) {
+				t.Error("empty native group grant receipt fabricated a policy or lost status")
+			}
+			return testutil.Observation{Response: response, Err: err}
+		},
+	})
+}

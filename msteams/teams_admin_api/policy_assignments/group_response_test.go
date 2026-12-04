@@ -19,10 +19,12 @@ const responseGroupPath = origin + "/Skype.Policy/groupPolicyAssignments/" + res
 
 // These fixtures were independently captured, rather than changing the policy
 // type inside one family's response. Calling was captured in tenant run
-// 47390264388 at defdc95; private identifiers were sanitized by labkit.
+// 47390264388 at defdc95; AppSetup in 47399711665 at 05e8693.
+// Private identifiers were sanitized by labkit.
 var groupResponseFamilies = []struct{ name, prefix, policyType string }{
 	{"application-access", "group_application_access_", "ApplicationAccessPolicy"},
 	{"calling", "group_calling_", "TeamsCallingPolicy"},
+	{"app-setup", "group_app_setup_", "TeamsAppSetupPolicy"},
 }
 
 func groupResponseFixture(t *testing.T, prefix, name string) []byte {

@@ -98,5 +98,10 @@ rank 1, checking independent typed selected/list reads and six pinned PowerShell
 comparisons. A native empty HTTP acknowledgement is accepted without fabricating a
 Policy result. The private bound-group fixture and shared journal recovery enforce
 exact same-run ownership and guard policy deletion until assignment absence.
-This scenario awaits selected tenant proof; it does not establish user propagation,
-client app installation/layout, cross-group priority ordering or tenant defaults.
+[Tenant run 47399711665](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47399711665)
+passed at `05e8693`: reads, CRUD and group assignment passed with zero skips, all
+six group comparisons and four cleaned partition entries with zero unresolved
+cleanup. All 16 captured payloads matched the export manifest. Ordinary SDK
+regressions retain the actual assignment reads, empty receipts and deletion
+errors. This does not establish user propagation, client app installation/layout,
+cross-group priority ordering or tenant defaults.
