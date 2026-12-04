@@ -3,9 +3,9 @@ package teamscustombannertext_test
 import (
 	"bytes"
 	"context"
+	"embed"
 	"encoding/json"
 	"errors"
-	"os"
 	"slices"
 	"testing"
 
@@ -15,6 +15,9 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_custom_banner_text"
 )
+
+//go:embed testdata/crud_*
+var capturedLifecycleFixtures embed.FS
 
 // TestUnitCapturedOwnedLifecycle reuses the sanitized ID/Identity tenant replies.
 // The PATCH acknowledgement is synthetic; read-back, create/delete receipts and
@@ -32,7 +35,7 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			read := func(stage string) []byte {
 				t.Helper()
-				b, err := os.ReadFile("testdata/crud_" + name + "_" + stage)
+				b, err := capturedLifecycleFixtures.ReadFile("testdata/crud_" + name + "_" + stage)
 				if err != nil {
 					t.Fatal(err)
 				}
