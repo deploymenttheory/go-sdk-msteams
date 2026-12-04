@@ -36,6 +36,11 @@ that no connection exists. Never replay blindly after an accepted/uncertain acti
 CreateWithResult records attempted invocation and a 2xx receipt separately from
 parsed/source-declared success. Its returned connections are not assumed newly
 created or owned. There is no remove operation or automatic compensation.
+`HTTPAccepted` requires a receipt for the actual create POST. If forest discovery
+fails first, its GET response and routing error remain available, but its HTTP 200
+status does not establish create acceptance. `CreateInvoked` records entering the
+create path, including an attempt stopped by discovery, and is not proof that a
+POST reached the service.
 List/Get are replay-safe under the native shared policy; creation is ReplayNever.
 The pinned default pipeline has no built-in retry loop, so native read retries
 are an explicit client-policy difference. No extra grants, roles or fallback
