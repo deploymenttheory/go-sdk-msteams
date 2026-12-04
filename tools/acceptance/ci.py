@@ -649,8 +649,9 @@ def migration_identity_inventory(output):
              'teams_administrator_present', 'teams_administrator_tenant_wide',
              'app_roles_available', 'skype_resource_available', 'skype_assignment_known',
              'skype_app_role_present', 'delegated_grants_available',
-             'skype_delegated_grant_known', 'skype_delegated_grant_present'}
-    statuses = {'metadata_status', 'directory_roles_status', 'app_roles_status', 'skype_resource_status', 'delegated_grants_status'}
+             'skype_delegated_grant_known', 'skype_delegated_grant_present',
+             'graph_resource_available', 'organization_read_all_known', 'organization_read_all_present'}
+    statuses = {'metadata_status', 'directory_roles_status', 'app_roles_status', 'skype_resource_status', 'delegated_grants_status', 'graph_resource_status'}
     try:
         value = json.loads(raw)
         if (set(value) != flags | statuses | {'method'}
@@ -658,7 +659,7 @@ def migration_identity_inventory(output):
                 or any(type(value[key]) is not bool for key in flags)
                 or any(type(value[key]) is not int or not (value[key] == 0 or 100 <= value[key] <= 599) for key in statuses)):
             return None
-        for prefix in ('metadata', 'directory_roles', 'app_roles', 'skype_resource', 'delegated_grants'):
+        for prefix in ('metadata', 'directory_roles', 'app_roles', 'skype_resource', 'delegated_grants', 'graph_resource'):
             if value[prefix + '_available'] and value[prefix + '_status'] != 200:
                 return None
         if (not value['metadata_available'] and any(value[key] for key in flags - {'metadata_available'})
@@ -667,7 +668,9 @@ def migration_identity_inventory(output):
                 or value['skype_assignment_known'] != (value['skype_resource_available'] and value['app_roles_available'])
                 or value['skype_app_role_present'] and not value['skype_assignment_known']
                 or value['skype_delegated_grant_known'] != (value['skype_resource_available'] and value['delegated_grants_available'])
-                or value['skype_delegated_grant_present'] and not value['skype_delegated_grant_known']):
+                or value['skype_delegated_grant_present'] and not value['skype_delegated_grant_known']
+                or value['organization_read_all_known'] != (value['graph_resource_available'] and value['app_roles_available'])
+                or value['organization_read_all_present'] and not value['organization_read_all_known']):
             return None
     except (ValueError, TypeError, KeyError):
         return None

@@ -33,9 +33,10 @@ class AcceptanceGuardTests(unittest.TestCase):
                                'teams_administrator_present', 'teams_administrator_tenant_wide',
                                'app_roles_available', 'skype_resource_available', 'skype_assignment_known',
                                'skype_app_role_present', 'delegated_grants_available',
-                               'skype_delegated_grant_known', 'skype_delegated_grant_present'), False)
+                               'skype_delegated_grant_known', 'skype_delegated_grant_present',
+                               'graph_resource_available', 'organization_read_all_known', 'organization_read_all_present'), False)
         value.update(method='certificate', metadata_status=403, directory_roles_status=0,
-                     app_roles_status=0, skype_resource_status=0, delegated_grants_status=0)
+                     app_roles_status=0, skype_resource_status=0, delegated_grants_status=0, graph_resource_status=0)
         marker = '[DEBUG-migration366-inventory] '
         self.assertEqual(ci.migration_identity_inventory(marker + json.dumps(value)), value)
         name = 'TestAccPrivateChannelMigrationReadOnly'
@@ -48,7 +49,8 @@ class AcceptanceGuardTests(unittest.TestCase):
                          {'teams_administrator_present': True}, {'skype_assignment_known': True},
                          {'skype_app_role_present': True}, {'metadata_available': True},
                          {'metadata_status': 600}, {'app_roles_available': 'false'},
-                         {'skype_delegated_grant_known': True}, {'skype_delegated_grant_present': True}):
+                         {'skype_delegated_grant_known': True}, {'skype_delegated_grant_present': True},
+                         {'organization_read_all_known': True}, {'organization_read_all_present': True}):
             self.assertIsNone(ci.migration_identity_inventory(marker + json.dumps(value | addition)))
         complete = value | dict(metadata_status=200, metadata_available=True, account_enabled=True,
                                 directory_roles_status=200, directory_roles_available=True,

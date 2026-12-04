@@ -22,6 +22,11 @@ import (
 const teamsAdministratorRole = "69091246-20e8-4a56-aa4d-066075b2a7a8"
 const skypeAdminResourceApp = "48ac35b8-9aa8-4d74-927d-1f4a14a0b239"
 
+// https://learn.microsoft.com/graph/permissions-reference#organizationreadall
+// https://learn.microsoft.com/graph/traverse-the-graph
+const graphResourceApp = "00000003-0000-0000-c000-000000000000"
+const organizationReadAllAppRole = "498476ce-e0fe-48b0-b801-37ba7e2685c6"
+
 type identityInventory struct {
 	Method                       string `json:"method"`
 	MetadataStatus               int    `json:"metadata_status"`
@@ -41,6 +46,10 @@ type identityInventory struct {
 	DelegatedGrantsAvailable     bool   `json:"delegated_grants_available"`
 	SkypeDelegatedGrantKnown     bool   `json:"skype_delegated_grant_known"`
 	SkypeDelegatedGrantPresent   bool   `json:"skype_delegated_grant_present"`
+	GraphResourceStatus          int    `json:"graph_resource_status"`
+	GraphResourceAvailable       bool   `json:"graph_resource_available"`
+	OrganizationReadAllKnown     bool   `json:"organization_read_all_known"`
+	OrganizationReadAllPresent   bool   `json:"organization_read_all_present"`
 }
 
 func inventoryRequest(ctx context.Context, scope *client.Scope, path []string, query url.Values) ([]byte, int, bool) {
@@ -163,6 +172,7 @@ func collectIdentityInventory(ctx context.Context, scope *client.Scope, app stri
 	skypePrincipal, _, resourceStatus, resourceAvailable := principalByApp(ctx, scope, skypeAdminResourceApp, false)
 	result.SkypeResourceStatus, result.SkypeResourceAvailable = resourceStatus, resourceAvailable
 	foundSkype := false
+	organizationResources := map[string]bool{}
 	result.AppRolesStatus, result.AppRolesAvailable = inventoryPages(ctx, scope, []string{"v1.0", "servicePrincipals", principal, "appRoleAssignments"}, url.Values{"$select": {"principalId,resourceId,appRoleId"}}, func(raw json.RawMessage) bool {
 		var assignment struct {
 			Principal string `json:"principalId"`
@@ -173,6 +183,9 @@ func collectIdentityInventory(ctx context.Context, scope *client.Scope, app stri
 			return false
 		}
 		foundSkype = foundSkype || resourceAvailable && strings.EqualFold(assignment.Resource, skypePrincipal)
+		if strings.EqualFold(assignment.Role, organizationReadAllAppRole) {
+			organizationResources[strings.ToLower(assignment.Resource)] = true
+		}
 		return true
 	})
 	result.SkypeAssignmentKnown = result.SkypeResourceAvailable && result.AppRolesAvailable
@@ -191,6 +204,10 @@ func collectIdentityInventory(ctx context.Context, scope *client.Scope, app stri
 	})
 	result.SkypeDelegatedGrantKnown = result.SkypeResourceAvailable && result.DelegatedGrantsAvailable
 	result.SkypeDelegatedGrantPresent = result.SkypeDelegatedGrantKnown && foundDelegated
+	graphPrincipal, _, graphStatus, graphAvailable := principalByApp(ctx, scope, graphResourceApp, false)
+	result.GraphResourceStatus, result.GraphResourceAvailable = graphStatus, graphAvailable
+	result.OrganizationReadAllKnown = graphAvailable && result.AppRolesAvailable
+	result.OrganizationReadAllPresent = result.OrganizationReadAllKnown && organizationResources[strings.ToLower(graphPrincipal)]
 	return result
 }
 

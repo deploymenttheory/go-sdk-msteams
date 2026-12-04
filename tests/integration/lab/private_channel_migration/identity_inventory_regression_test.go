@@ -17,6 +17,7 @@ func TestUnitIdentityInventory(t *testing.T) {
 	const principal = "00000000-0000-0000-0000-000000000002"
 	const resource = "00000000-0000-0000-0000-000000000003"
 	const role = "00000000-0000-0000-0000-000000000004"
+	const graphPrincipal = "00000000-0000-0000-0000-000000000005"
 	ownURL := "https://graph.microsoft.com/v1.0/" + url.PathEscape("servicePrincipals(appId='"+app+"')") + "?$select=id,appId,accountEnabled"
 	rolesURL := "https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?" + url.Values{"$filter": {"principalId eq '" + principal + "'"}, "$select": {"principalId,roleDefinitionId,directoryScopeId"}}.Encode()
 	resourceURL := "https://graph.microsoft.com/v1.0/" + url.PathEscape("servicePrincipals(appId='"+skypeAdminResourceApp+"')") + "?$select=id,appId"
@@ -27,6 +28,8 @@ func TestUnitIdentityInventory(t *testing.T) {
 	}
 	own := step(ownURL, 200, `{"id":"`+principal+`","appId":"`+app+`","accountEnabled":false}`)
 	resourceReply := step(resourceURL, 200, `{"id":"`+resource+`","appId":"`+skypeAdminResourceApp+`"}`)
+	graphURL := "https://graph.microsoft.com/v1.0/" + url.PathEscape("servicePrincipals(appId='"+graphResourceApp+"')") + "?$select=id,appId"
+	graphReply := step(graphURL, 200, `{"id":"`+graphPrincipal+`","appId":"`+graphResourceApp+`"}`)
 	roleReply := `{"value":[{"principalId":"` + principal + `","roleDefinitionId":"` + teamsAdministratorRole + `","directoryScopeId":"/"}]}`
 	assignmentReply := `{"value":[{"principalId":"` + principal + `","resourceId":"` + resource + `","appRoleId":"` + role + `"}]}`
 	for _, tc := range []struct {
@@ -53,10 +56,20 @@ func TestUnitIdentityInventory(t *testing.T) {
 		{"foreign assignment rejected", []testutil.Exchange{own, step(rolesURL, 200, `{"value":[]}`), resourceReply, step(assignmentsURL, 200, `{"value":[{"principalId":"`+resource+`","resourceId":"`+resource+`","appRoleId":"`+role+`"}]}`)}, func(v identityInventory) bool {
 			return !v.AppRolesAvailable && !v.SkypeAssignmentKnown && !v.SkypeAppRolePresent
 		}},
+		{"organization exact grant", []testutil.Exchange{own, step(rolesURL, 200, `{"value":[]}`), resourceReply, step(assignmentsURL, 200, `{"value":[{"principalId":"`+principal+`","resourceId":"`+graphPrincipal+`","appRoleId":"`+organizationReadAllAppRole+`"}]}`)}, func(v identityInventory) bool { return v.OrganizationReadAllKnown && v.OrganizationReadAllPresent }},
+		{"organization wrong resource", []testutil.Exchange{own, step(rolesURL, 200, `{"value":[]}`), resourceReply, step(assignmentsURL, 200, `{"value":[{"principalId":"`+principal+`","resourceId":"`+resource+`","appRoleId":"`+organizationReadAllAppRole+`"}]}`)}, func(v identityInventory) bool { return v.OrganizationReadAllKnown && !v.OrganizationReadAllPresent }},
+		{"organization lookup forbidden", []testutil.Exchange{own, step(rolesURL, 200, `{"value":[]}`), resourceReply, step(assignmentsURL, 200, `{"value":[]}`)}, func(v identityInventory) bool {
+			return !v.GraphResourceAvailable && !v.OrganizationReadAllKnown && !v.OrganizationReadAllPresent
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if len(tc.steps) > 1 {
 				tc.steps = append(tc.steps, step(delegatedURL, 200, `{"value":[]}`))
+				if tc.name == "organization lookup forbidden" {
+					tc.steps = append(tc.steps, step(graphURL, 403, `{}`))
+				} else {
+					tc.steps = append(tc.steps, graphReply)
+				}
 			}
 			result, err := testutil.Run(t.Context(), testutil.Case{Name: tc.name, Steps: tc.steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				value := collectIdentityInventory(ctx, sdk.GraphAPI.Scope(), app)
@@ -77,7 +90,7 @@ func TestUnitIdentityInventory(t *testing.T) {
 	if err != nil {
 		t.Fatal("synthetic page encoding failed")
 	}
-	result, err := testutil.Run(t.Context(), testutil.Case{Name: "incomplete directory roles", Steps: []testutil.Exchange{own, step(rolesURL, 200, string(raw)), step(continuation, 403, `{}`), resourceReply, step(assignmentsURL, 200, `{"value":[]}`), step(delegatedURL, 200, `{"value":[]}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+	result, err := testutil.Run(t.Context(), testutil.Case{Name: "incomplete directory roles", Steps: []testutil.Exchange{own, step(rolesURL, 200, string(raw)), step(continuation, 403, `{}`), resourceReply, step(assignmentsURL, 200, `{"value":[]}`), step(delegatedURL, 200, `{"value":[]}`), graphReply}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		value := collectIdentityInventory(ctx, sdk.GraphAPI.Scope(), app)
 		if value.DirectoryRolesAvailable || value.TeamsAdministratorPresent || value.TeamsAdministratorTenantWide || value.DirectoryRolesStatus != 403 {
 			t.Error("partial collection incorrectly used as role evidence")
@@ -98,7 +111,7 @@ func TestUnitIdentityInventory(t *testing.T) {
 		{"delegated forbidden", `{}`, 403, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			result, err := testutil.Run(t.Context(), testutil.Case{Name: tc.name, Steps: []testutil.Exchange{own, step(rolesURL, 200, `{"value":[]}`), resourceReply, step(assignmentsURL, 200, `{"value":[]}`), step(delegatedURL, tc.status, tc.body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+			result, err := testutil.Run(t.Context(), testutil.Case{Name: tc.name, Steps: []testutil.Exchange{own, step(rolesURL, 200, `{"value":[]}`), resourceReply, step(assignmentsURL, 200, `{"value":[]}`), step(delegatedURL, tc.status, tc.body), graphReply}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				v := collectIdentityInventory(ctx, sdk.GraphAPI.Scope(), app)
 				if v.SkypeDelegatedGrantKnown != tc.known || v.SkypeDelegatedGrantPresent != tc.present {
 					t.Error("delegated grant ownership or availability failed")
