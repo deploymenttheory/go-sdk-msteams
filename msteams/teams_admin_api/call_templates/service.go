@@ -209,7 +209,8 @@ func (t *Templates[T]) Create(ctx context.Context, value *T) (*T, *resty.Respons
 
 // UpdateByID replaces a template (Set-*). The service stores the body as
 // sent, so pass the full template — typically one read with GetByID and then
-// edited. A non-nil value ID must equal id.
+// edited. A non-nil value ID must equal id. An ambiguous failed replacement is
+// never replayed automatically; reconcile it with GetByID before another write.
 func (t *Templates[T]) UpdateByID(ctx context.Context, id string, value *T) (*T, *resty.Response, error) {
 	if err := t.check(ctx); err != nil {
 		return nil, nil, err
@@ -219,7 +220,7 @@ func (t *Templates[T]) UpdateByID(ctx context.Context, id string, value *T) (*T,
 		return nil, nil, ErrInput
 	}
 	response, err := t.do(ctx, client.Request{Method: http.MethodPut, Path: []string{voiceApps, t.spec.segment, id},
-		Header: headers("Set", t.spec.noun), Body: t.spec.body(value), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: headers("Set", t.spec.noun), Body: t.spec.body(value), Replay: client.ReplayNever}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
