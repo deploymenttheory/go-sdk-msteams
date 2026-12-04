@@ -6,6 +6,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	cq "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/call_queues"
 )
 
@@ -30,6 +31,16 @@ func ExampleService_Create() {
 		return *queue.Identity, nil
 	}
 	_ = create
+}
+
+// ListAll returns a partial prefix together with an error if any later page
+// fails. Callers must check the error before treating the inventory as complete.
+func ExampleService_ListAll() {
+	list := func(ctx context.Context, sdk *msteams.Client) (client.ListResult[*cq.CallQueue], error) {
+		first := int32(25)
+		return sdk.TeamsAdminAPI.CallQueues.ListAll(ctx, &cq.ListOptions{First: &first}, client.PagingOptions{MaxPages: 100, MaxItems: 2000})
+	}
+	_ = list
 }
 
 // The service replaces the whole queue, so update from a fresh read as
