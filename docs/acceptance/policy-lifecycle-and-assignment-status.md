@@ -52,6 +52,16 @@ cleanup and no skips. Its 16 verified responses retain the ConfigAPI native
 empty204/Accepted=false receipt and generic assignment reads/writes/errors in
 ordinary SDK regression coverage.
 
+Calling's dedicated user grant and explicit-null clear also passed in
+[run 47414613497](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47414613497),
+at `be9d68b`: three independent comparisons, two cleaned user journals and zero
+unresolved cleanup. Its five-suite Calling partition cleaned all six entries.
+The effective projection was freshly empty before mutation and independently
+restored to empty; no literal Global grant was inferred. Both service jobs passed,
+but aggregate reporting failed after the separate unsafe audio artifact was
+removed. This qualifies the selected Calling user scenario rather than the
+overall workflow or another family's grants.
+
 These workflows do not qualify every family's grants, alternate ranks, user
 inheritance or tenant defaults. Source readers must distinguish direct and group
 provenance rather than infer precedence from HTTP acceptance or source-array

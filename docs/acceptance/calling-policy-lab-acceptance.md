@@ -89,7 +89,15 @@ a fresh caller-owned context while the SDK remains open.
 Initial, assigned and restored states require three independent pinned comparisons;
 two private journals must recover cleanly. No user/tenant/default provisioning,
 licence, role, consent or literal Global assignment is performed. Source responses
-and user identifiers are not exported as fixtures. The mutation case is locally
-checked and awaits its own selected tenant proof; the earlier read-only empty
-observation is evidence for its precondition, not a durable snapshot or proof of
-licence eligibility, client effects, tenant defaults or other-user behavior.
+and user identifiers are not exported as fixtures.
+
+[Run 47414613497](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47414613497),
+at `be9d68b`, passed all five Calling suites with zero skips. The user mutation
+passed all three comparisons and cleaned both of its journals; the complete
+Calling partition independently cleaned six entries with zero unresolved cleanup.
+Both service jobs passed, but workflow aggregation failed after the separate
+audio artifact was removed to contain an improperly sanitized URL path. This is
+proof of the Calling service scenario, not a green-workflow claim. Its same-run
+empty baseline qualifies that selected grant/null-clear restoration only; it does
+not establish licence eligibility, client effects, tenant defaults or other-user
+behavior.
