@@ -32,6 +32,22 @@ POL_RESPONSE_FIXTURES = {
     }
     for service in ('recording_messages', 'teams_custom_banner_text')
 }
+# Only the owned calling group step writes these two fixed response namespaces.
+CALLING_GROUP_RESPONSE_FIXTURES = {
+    service: {name + suffix for name in labels
+              for suffix in ('', '_201', '_202', '_204', '_400', '_401', '_403', '_404', '_409', '_500', '_502', '_503')}
+    for service, labels in {
+        'teams_calling_policy': {'assign_group'},
+        'policy_assignments': {
+            'group_calling_before', 'group_calling_create',
+            'group_calling_created_get', 'group_calling_created_list',
+            'group_calling_update', 'group_calling_updated_get', 'group_calling_updated_list',
+            'group_calling_delete', 'group_calling_get_deleted', 'group_calling_list_deleted',
+            'group_calling_granted_get', 'group_calling_granted_list',
+            'group_calling_restored_delete', 'group_calling_restored_get_deleted', 'group_calling_restored_list_deleted',
+        },
+    }.items()
+}
 PROOF_MARKERS = [
     'policy create/read-back: passed',
     'policy update/read-back and omission: passed',
@@ -965,7 +981,8 @@ def run(args):
         # Certificate support is proven once by the auth partition; services
         # do not repeat it for every resource.
         raise AcceptanceFailure('Service partitions run with client-secret authentication only.')
-    fixture_rules = (CALL_RESPONSE_FIXTURES if service == 'call_integration' else
+    fixture_rules = (CALLING_GROUP_RESPONSE_FIXTURES if service == 'teams_calling_policy' and any(unit['id'] == 'group-assignment' for unit in units) else
+                     CALL_RESPONSE_FIXTURES if service == 'call_integration' else
                      {service: POL_RESPONSE_FIXTURES[service]} if service in POL_RESPONSE_FIXTURES else None)
     try:
         fixture_before = (ext_fixture_state(ROOT) if service == 'ext_integration' else
@@ -990,7 +1007,8 @@ def run(args):
             'MSTEAMS_LAB_POWERSHELL_ORACLE': '1', 'MSTEAMS_LAB_AUTH_METHOD': mode,
             'MSTEAMS_LAB_ACCESS_PROFILE': 'teams-administrator', 'MSTEAMS_LIVE_ACCESS': '1',
         })
-        if service == 'ext_integration' or service in POL_RESPONSE_FIXTURES:
+        if (service == 'ext_integration' or service in POL_RESPONSE_FIXTURES
+                or (service == 'teams_calling_policy' and unit['id'] == 'group-assignment')):
             env['MSTEAMS_UPDATE_TESTDATA'] = '1'
         if service == 'call_integration':
             env['MSTEAMS_LAB_CAPTURE_HOLIDAY_FIXTURE'] = '1'

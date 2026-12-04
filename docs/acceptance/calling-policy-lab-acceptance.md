@@ -1,28 +1,37 @@
 # Teams calling policy lab acceptance
 
-On 2026-11-21, `TestAccCallingPolicyReadOnly` used the dedicated lab SPN to read
-compiled TeamsCallingPolicy Global with client-secret and certificate auth.
-Both actual resource reads returned HTTP 403. No response payload, tenant ID,
-client ID, secret, certificate or token was retained in this repository.
-Filter/list and optional pinned PowerShell comparisons were not reached.
-No policy, calling setting, assignment, privilege, role or consent changed.
+`TestAccCallingPolicyReadOnly` reads the compiled Global policy and compares its
+39 typed settings with the pinned MicrosoftTeams 8.1.0 read oracle.
+`TestAccCallingPolicyCRUD` exercises owned tagged policy lifecycle and cleanup.
+Historical 2026-11-21 HTTP 403 reads describe that revision and identity; they do
+not establish a current missing role or consent prerequisite.
 
-Automatic approval review previously rejected a tenant-wide Teams Administrator
-grant; no workaround or privilege change was applied. Explicit approval remains
-pending. This unavailable read result is not successful CRUD validation.
+`TestAccCallingPolicyGroupAssignment` adds the dedicated empty security-group
+configuration lifecycle. It requires mutation opt-in, the private tenant-bound
+empty-group fixture, and the pinned read oracle before SDK credentials. It refuses
+any pre-existing group assignments, creates two journal-named calling policies,
+and journals the empty assignment baseline and both exact owned policy names.
+It creates an assignment, replaces its policy, deletes it, then uses the native
+`TeamsCallingPolicies.AssignGroup` with explicit rank 1 and removes it again.
+Each persisted selection is checked using typed `GetGroup` and `ListGroup` results.
+Six independent PowerShell comparisons cover the baseline and five transitions.
+An empty native grant HTTP response is an acknowledgement; independent reads
+establish persisted assignment state. Three journal entries must recover cleanly.
 
-The opt-in harness checks enablement before credentials, bounds execution and
-optional oracle output, binds the oracle to the canonical tenant, requires all
-39 typed settings, rejects wrong/missing/ambiguous Global, trailing output,
-fractional/overflow Int64 values and compares canonical known projections with
-UseNumber. Case variants and later duplicates follow typed getter projections.
-The optional oracle pins the module/Core/provider hashes and disposes the
-certificate and session. It performs one Global read and no mutations.
+Recovery refuses foreign groups, policies and unverifiable snapshots. Assignment
+absence requires both selected HTTP 404 and list confirmation. Policy cleanup is
+blocked while the group's calling assignment remains, including when recovery
+continues after an earlier restoration failure. Cleanup uses a fresh context when
+the test's context has been cancelled. The oracle runs only read commands; no
+member, privilege, licence or effective user policy is changed.
 
-Remaining acceptance includes authorized reads/list/filter and pinned source
-comparison; unique tagged policy create/read-back/update/delete and cleanup;
-all string choices and server ranges; calling, recording, transcription,
-interpreter, spend and notification effects; tenant/user/group assignment,
-clear/rank behavior, cloud/flight availability and authentication coverage.
-Issue #110 remains open. This PR's offline fixtures do not satisfy tenant
-qualification.
+The group scenario is implemented and locally checked; successful tenant proof
+must come from its exact selected CI run. It does not prove member propagation,
+cross-group precedence, user assignment/clear/restoration, tenant-default grants,
+all server ranges/string choices, client calling/recording/transcription effects,
+other clouds, or delegated authentication. Cross-group precedence requires another
+controlled group. User and tenant cases require authoritative original assignment
+snapshots and independent restoration checks before their writes.
+
+Primary command references: [Grant-CsTeamsCallingPolicy](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/grant-csteamscallingpolicy?view=teams-ps)
+and [Get-CsGroupPolicyAssignment](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/get-csgrouppolicyassignment?view=teams-ps).

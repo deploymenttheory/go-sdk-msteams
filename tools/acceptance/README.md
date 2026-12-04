@@ -54,7 +54,7 @@ then expects reports from those services only.
 
 The `ext_integration` partition also enables the existing response-fixture
 sanitizer for its two owned compositions. It exports only changed JSON or empty
-HTTP receipts from four fixed service/testdata label lists, with a per-file
+HTTP receipts from fixed service/testdata label lists, with a per-file
 1 MiB bound, symlink/path checks and an additional private-data guard. The
 `response-fixtures.json` manifest binds each file digest to the exact CI revision;
 files live under `response-fixtures/` in that service artifact. Other partitions
@@ -80,6 +80,14 @@ cleanup, three pinned comparisons (before, assigned and restored), and both
 policy and user-restoration journal entries. Group assignment requires all five
 phase assertions, six pinned comparisons and three cleaned entries (two owned
 policies and group restoration).
+
+Calling policy has a routine `group-assignment` step after its owned CRUD step.
+It uses the same dedicated empty security-group fixture, two independently
+owned calling policies, explicit rank 1, native family grant and independent
+GetGroup/ListGroup observations. It requires six pinned comparisons and three
+cleaned journal entries. Policy deletion remains blocked while the fixture has
+a calling assignment. This establishes configured assignment state only; it
+does not establish member propagation or effective user behavior.
 
 To run a partition locally after preparing a private lab directory:
 
