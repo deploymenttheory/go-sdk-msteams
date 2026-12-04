@@ -28,6 +28,7 @@ var (
 	fixtureServicePattern      = regexp.MustCompile(`^(?:[a-z][a-z0-9_]*/)*[a-z][a-z0-9_]*$`)
 	fixtureLabelPattern        = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 	fixtureCompactAudioPattern = regexp.MustCompile(`^00000000000040008000[0-9a-f]{12}$`)
+	fixtureCompactGUIDPattern  = regexp.MustCompile(`(?i)[0-9a-f]{32}`)
 	errResponseFixture         = errors.New("invalid response test fixture")
 )
 
@@ -168,6 +169,16 @@ func fixtureString(key, parent, value string, replacements map[string]string) st
 			for name := range query {
 				query.Set(name, "fixture-value")
 			}
+			u.Path = fixtureCompactGUIDPattern.ReplaceAllStringFunc(u.Path, func(id string) string {
+				canonical := strings.ToLower(id)
+				if fixtureCompactAudioPattern.MatchString(canonical) {
+					return canonical
+				}
+				hash := sha256.Sum256([]byte(canonical))
+				return fmt.Sprintf("00000000000040008000%x", hash[:6])
+			})
+			// RawPath may retain escaped private identifiers from the source URL.
+			u.RawPath = ""
 			u.RawQuery = query.Encode()
 			value = u.String()
 		}

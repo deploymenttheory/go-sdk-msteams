@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+from urllib.parse import unquote, urlsplit
 
 
 class ExportError(ValueError):
@@ -59,6 +60,7 @@ def check_json(body):
         raise ExportError('Response fixture must be an object or collection')
     guid = re.compile(r'(?i)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
     email = re.compile(r'[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}')
+    compact_guid = re.compile(r'(?i)[0-9a-f]{32}')
     def check(node, key=''):
         normalized = re.sub(r'[^a-z]', '', key.lower())
         if normalized in ('serializedholidayrecords', 'serializedholidayrecord') and node not in (None, '', []):
@@ -70,6 +72,13 @@ def check_json(body):
             for child in node:
                 check(child, key)
         elif isinstance(node, str):
+            if node.lower().startswith(('http://', 'https://')):
+                try:
+                    path = unquote(urlsplit(node).path)
+                except ValueError:
+                    raise ExportError('Response fixture contains an invalid URL') from None
+                if any(not match.group().lower().startswith('00000000000040008000') for match in compact_guid.finditer(path)):
+                    raise ExportError('Response fixture contains an unsanitized compact URL identifier')
             if any(part in normalized for part in ('password', 'secret', 'token', 'apikey', 'privatekey')) and node not in ('', 'fixture-secret', 'fixture-token'):
                 raise ExportError('Response fixture contains an unsanitized credential field')
             if any(not match.group().lower().startswith('00000000-0000-4000-8000-') for match in guid.finditer(node)) or any(not match.group().endswith('@example.invalid') for match in email.finditer(node)) or (node.startswith('eyJ') and node.count('.') in (2, 4)):

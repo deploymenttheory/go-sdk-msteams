@@ -73,6 +73,21 @@ class CallFixtureExportGuardTests(unittest.TestCase):
                     ci.response_fixtures.capture(root, root / 'reports', {}, 'a' * 40, ci.CALL_RESPONSE_FIXTURES)
                 self.assertFalse((root / 'reports').exists())
 
+    def test_rejects_embedded_compact_ids_in_url_paths_before_export(self):
+        private_id = '123456781234412381231234567890ab'
+        reserved_id = '00000000000040008000000000000001'
+        paths = ['/tenantglobal' + private_id + '/' + reserved_id,
+                 '/tenantglobal/' + private_id.upper(),
+                 '/tenantglobal/%31' + private_id[1:]]
+        for path in paths:
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                self.fixture(root).write_text(json.dumps({'DownloadUri': 'https://fixture.example.invalid' + path}))
+                with self.assertRaises(ci.response_fixtures.ExportError):
+                    ci.response_fixtures.capture(root, root / 'reports', {}, 'a' * 40, ci.CALL_RESPONSE_FIXTURES)
+                self.assertFalse((root / 'reports').exists())
+        ci.response_fixtures.check_json(json.dumps({'DownloadUri': 'https://fixture.example.invalid/tenantglobal' + reserved_id + '/' + reserved_id}).encode())
+
     def test_rejects_file_bound_and_symlink_or_escape_paths(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
