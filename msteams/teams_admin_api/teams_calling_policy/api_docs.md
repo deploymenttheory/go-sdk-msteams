@@ -68,5 +68,14 @@ separate qualification.
 responses from the owned unassigned-policy acceptance workflow. Certificate and
 client-secret runs verify non-default creation, sparse updates, omitted-field
 preservation, listing, deletion and independent absence, with PowerShell reads.
-All five commands and nine parameter sets retain their mappings. Issue #110 stays
-open for assignment, effective-policy and remaining mode/parameter qualification.
+The dedicated empty-group workflow also verified `PolicyAssignments` create,
+update, delete and independent absence, plus native `AssignGroup` at rank 1.
+The native grant returned HTTP 204 without a Policy body. Its receipt and the
+assignment service's actual read/list/error responses from
+[run 47390264388](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47390264388)
+are retained in ordinary SDK regression tests. All six pinned comparisons and
+four partition cleanup entries passed, with no unresolved cleanup.
+
+This proves configured assignment state on that empty group. User inheritance,
+member propagation, alternate ranks and tenant-default assignment remain open
+under #186. All five commands and nine parameter sets retain their mappings.
