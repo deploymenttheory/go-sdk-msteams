@@ -1,5 +1,14 @@
 # Deployment and migration lab acceptance
 
+The project owner has excluded private-channel migration from this lab's default
+acceptance scope. Both the backend-authentication probe and status-read test are
+explicitly listed in `tools/acceptance/skips.json`; reports retain their skip
+reasons and provide no successful migration acceptance evidence. They remain
+available through exact manual `include_tests` selection. Private-channel
+migration occurs within a tenant, so a single tenant can support a status read;
+that read does not exercise the platform-managed migration lifecycle. Other
+service acceptance and base application-authentication checks remain enabled.
+
 Private-channel migration status reads have executed and remain failing. Both
 native client-secret and certificate reads return HTTP 401; the pinned PowerShell
 8.1.0 certificate read also fails before producing an observation. Its HTTP status
@@ -14,7 +23,8 @@ also confirmed the `Organization.Read.All` application grant for both credential
 These observations rule out those specific missing-grant or role hypotheses;
 they do not prove the cause of the backend rejection or establish successful
 migration access.
-Keep the native failures visible until the prerequisite or SDK defect is resolved.
+These historical failures remain recorded here; the configured exclusion does
+not resolve their cause or qualify migration support.
 
 Batch deployment and delegated multi-geo cases remain prepared, with the explicit
 fixtures described below. These cases grant nothing, create no account/team,
