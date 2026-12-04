@@ -18,7 +18,8 @@ SPEC.loader.exec_module(ci)
 FAMILIES = (('teams_calling_policy', 'group_calling_'),
             ('teams_app_setup_policy', 'group_app_setup_'),
             ('teams_call_park_policy', 'group_call_park_'),
-            ('teams_meeting_policy', 'group_meeting_'))
+            ('teams_meeting_policy', 'group_meeting_'),
+            ('online_voicemail_policy', 'group_voicemail_'))
 
 
 class CallingGroupFixtureTests(unittest.TestCase):
@@ -103,7 +104,7 @@ class CallingGroupFixtureTests(unittest.TestCase):
                 self.assertFalse((root / 'reports/response-fixtures.json').exists())
 
     def test_exact_family_two_namespace_allowlist_and_status_variants(self):
-        self.assertEqual(set(ci.GROUP_RESPONSE_FIXTURES), {'teams_calling_policy', 'teams_app_setup_policy', 'teams_call_park_policy', 'teams_meeting_policy'})
+        self.assertEqual(set(ci.GROUP_RESPONSE_FIXTURES), {'teams_calling_policy', 'teams_app_setup_policy', 'teams_call_park_policy', 'teams_meeting_policy', 'online_voicemail_policy'})
         self.assertEqual(ci.CALLING_GROUP_RESPONSE_FIXTURES, ci.GROUP_RESPONSE_FIXTURES['teams_calling_policy'])
         statuses = ('', '_201', '_202', '_204', '_400', '_401', '_403', '_404', '_409', '_500', '_502', '_503')
         expected = {'before', 'create', 'created_get', 'created_list', 'update', 'updated_get',
@@ -113,10 +114,19 @@ class CallingGroupFixtureTests(unittest.TestCase):
             with self.subTest(service=service):
                 rules = ci.GROUP_RESPONSE_FIXTURES[service]
                 self.assertEqual(set(rules), {service, 'policy_assignments'})
-                self.assertEqual(rules[service], {'assign_group' + suffix for suffix in statuses})
+                native_labels = {'assign_group', 'assignment_operation'} if service == 'online_voicemail_policy' else {'assign_group'}
+                self.assertEqual(rules[service], {label + suffix for label in native_labels for suffix in statuses})
                 self.assertEqual(rules['policy_assignments'], {
                     prefix + stage + suffix for stage in expected for suffix in statuses
                 })
+
+    def test_voicemail_requires_barrier_journal_and_six_comparisons(self):
+        entry = ci.load_registry()['services']['online_voicemail_policy']
+        group = next(step for step in entry['steps'] if step['id'] == 'group-assignment')
+        self.assertEqual(group['tests'], ['TestAccOnlineVoicemailPolicyGroupAssignment'])
+        self.assertEqual(group['journal_entries_per_test'], 4)
+        self.assertEqual(group['proof'], 'group-assignment')
+        self.assertEqual(ci.PROOFS[group['proof']][2], 6)
 
     def test_rejects_wrong_family_or_unexpected_labels_before_any_export(self):
         for service, _ in FAMILIES:

@@ -31,9 +31,24 @@ func ExampleService_UpdateByIdentity() {
 
 func ExampleService_AssignGroup() {
 	assign := func(ctx context.Context, sdk *msteams.Client, groupID, name string) (*resource.AssignmentResult, error) {
-		result, _, err := sdk.TeamsAdminAPI.OnlineVoicemailPolicies.AssignGroup(ctx, groupID, policy.Set(name), nil)
+		rank := int32(1)
+		result, _, err := sdk.TeamsAdminAPI.OnlineVoicemailPolicies.AssignGroup(ctx, groupID, policy.Set(name), &rank)
 
 		return result, err
 	}
 	_ = assign
+}
+
+// An accepted group submission does not establish persisted configuration or
+// member propagation. Only inspect an actual returned operation ID; keep status
+// strings open and independently read the group assignment before restoration.
+func ExampleService_GetAssignmentOperation() {
+	inspect := func(ctx context.Context, sdk *msteams.Client, submission *resource.AssignmentResult) (*resource.AssignmentStatus, error) {
+		if submission == nil || submission.OperationID == nil || *submission.OperationID == "" {
+			return nil, nil
+		}
+		status, _, err := sdk.TeamsAdminAPI.OnlineVoicemailPolicies.GetAssignmentOperation(ctx, *submission.OperationID)
+		return status, err
+	}
+	_ = inspect
 }

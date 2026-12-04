@@ -27,3 +27,24 @@ group job status separately from policy/effective behavior, with bounded caller-
 waits and unknown states preserved. Native null/empty and Priority zero/omission need
 separate cases from the PowerShell binding composition. Those write/assignment
 scenarios remain unimplemented/unrun qualification work. Issue #98 remains open.
+
+
+`TestAccOnlineVoicemailPolicyGroupAssignment` is a separate pending tenant
+scenario using the existing dedicated empty group. It creates two owned policies,
+checks generic assignment create/update/delete, then native rank1 grant and empty
+restoration with six independent pinned comparisons. Four journal entries include
+a durable native-submission barrier protecting both policies after interruption.
+Unknown/lost native submission cannot be cleaned from empty reads alone; exact
+owned Get/List reconciliation is required. Operation IDs remain optional and
+operation status is not classified as batch completion or member propagation.
+Use the central bound-journal recovery runner for interrupted scenarios. No user,
+Global, membership, role or licence is modified. Source-specific live proof is
+pending and broad #186 remains open.
+
+
+With explicit mutation/journal opt-in, the pinned module/oracle and the existing
+`MSTEAMS_LAB_GROUP_FIXTURE_FILE`, select the group scenario with:
+
+```sh
+go test -count=1 -run '^TestAccOnlineVoicemailPolicyGroupAssignment$' -v ./tests/integration/lab/online_voicemail_policy
+```

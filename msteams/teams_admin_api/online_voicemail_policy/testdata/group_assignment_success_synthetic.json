@@ -1,0 +1,96 @@
+{
+  "cases": [
+    {
+      "name": "accepted-operation",
+      "status": 202,
+      "body": {
+        "policyName": "Fixture",
+        "priority": 1
+      },
+      "reply": {
+        "OperationId": "fixture/operation",
+        "Future": false
+      },
+      "operation": {
+        "operationId": "fixture/operation",
+        "overallStatus": "Future",
+        "completedCount": null,
+        "errorCount": 0,
+        "Future": false
+      },
+      "rank": 1,
+      "policy": "value"
+    },
+    {
+      "name": "accepted-no-operation",
+      "status": 202,
+      "body": {
+        "policyName": "Fixture"
+      },
+      "reply": {},
+      "rank": null,
+      "policy": "value"
+    },
+    {
+      "name": "accepted-null-operation",
+      "status": 202,
+      "body": {
+        "policyName": "Fixture",
+        "priority": 0
+      },
+      "reply": {
+        "OperationId": null
+      },
+      "rank": 0,
+      "policy": "value"
+    },
+    {
+      "name": "accepted-empty-operation",
+      "status": 202,
+      "body": {
+        "priority": 1
+      },
+      "reply": {
+        "OperationId": ""
+      },
+      "rank": 1,
+      "policy": "null"
+    },
+    {
+      "name": "no-content-empty-name",
+      "status": 204,
+      "body": {
+        "policyName": "",
+        "priority": 1
+      },
+      "reply": null,
+      "rank": 1,
+      "policy": "empty"
+    },
+    {
+      "name": "bound-null-zero",
+      "status": 204,
+      "body": {
+        "policyName": ""
+      },
+      "reply": null,
+      "rank": 0,
+      "policy": "null",
+      "binding": true
+    },
+    {
+      "name": "malformed-operation-id",
+      "status": 202,
+      "body": {
+        "policyName": "Fixture",
+        "priority": 1
+      },
+      "reply": {
+        "OperationId": false
+      },
+      "rank": 1,
+      "policy": "value",
+      "decode_error": true
+    }
+  ]
+}

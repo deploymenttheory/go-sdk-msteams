@@ -387,6 +387,15 @@
           "tests": [
             "TestAccOnlineVoicemailPolicyCRUD"
           ]
+        },
+        {
+          "id": "group-assignment",
+          "mutation": true,
+          "proof": "group-assignment",
+          "journal_entries_per_test": 4,
+          "tests": [
+            "TestAccOnlineVoicemailPolicyGroupAssignment"
+          ]
         }
       ]
     },

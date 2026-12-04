@@ -46,7 +46,7 @@ GROUP_RESPONSE_FIXTURES = {
         namespace: {name + suffix for name in labels
                     for suffix in ('', '_201', '_202', '_204', '_400', '_401', '_403', '_404', '_409', '_500', '_502', '_503')}
         for namespace, labels in {
-            service: {'assign_group'},
+            service: {'assign_group'} | ({'assignment_operation'} if service == 'online_voicemail_policy' else set()),
             'policy_assignments': {
                 prefix + stage for stage in (
                     'before', 'create', 'created_get', 'created_list',
@@ -63,6 +63,7 @@ GROUP_RESPONSE_FIXTURES = {
         ('teams_app_setup_policy', 'group_app_setup_'),
         ('teams_call_park_policy', 'group_call_park_'),
         ('teams_meeting_policy', 'group_meeting_'),
+        ('online_voicemail_policy', 'group_voicemail_'),
     )
 }
 CALLING_GROUP_RESPONSE_FIXTURES = GROUP_RESPONSE_FIXTURES['teams_calling_policy']
