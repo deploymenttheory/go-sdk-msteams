@@ -79,12 +79,15 @@ priority ordering across groups. Tenant-default grants need an authoritative
 original/default snapshot and independent read-back before a consequential test;
 reading the Global policy resource alone is not proof of its assignment state.
 
-Meeting Policy has a new dedicated-empty-group lifecycle/native grant scenario
-using the existing bound fixture and shared recovery. Its two owned policies use
-the previously qualified Description and AllowIPVideo=false settings. Six pinned
-group comparisons and three cleaned journal entries are required; tenant
-execution and response capture for this scenario remain pending. It does not
-qualify user grants, defaults, propagation or rank precedence.
+Meeting Policy passed its dedicated-empty-group lifecycle/native grant scenario
+in [run 47426328243](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47426328243)
+at exact source `2513e5986128aa950120184cec7611854a5fe7f3`. It used the bound
+fixture and shared recovery, with two owned policies containing Description and
+AllowIPVideo=false. The group scenario passed six pinned comparisons and cleaned
+three journal entries; the whole service cleaned four entries with zero unresolved
+cleanup and no skips. All 16 uploaded payloads passed manifest hash/byte and privacy
+checks and now drive ordinary response regressions. It does not qualify user grants,
+defaults, propagation or rank precedence.
 
 Known external/populated prerequisites remain explicit. Shared-calling populated
 policy tests need a real resource account and two unassigned emergency callback
