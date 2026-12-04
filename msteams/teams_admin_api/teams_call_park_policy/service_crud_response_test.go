@@ -89,3 +89,21 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 			return testutil.Observation{Response: response, Err: err}
 		}, Want: testutil.Expected{Status: 404, Body: missing, APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 404, Codes: []string{envelope.Code}, ServiceErrorCodes: []int{envelope.ErrorCode}}}})
 }
+
+// Tenant run 47408466274 at f11d925 returned an empty native204, which is a
+// successful receipt distinct from asynchronous202 Accepted=true.
+func TestUnitGroupGrantUsesAcceptanceReceipt(t *testing.T) {
+	t.Parallel()
+	const group = "00000000-0000-4000-8000-000000000020"
+	raw := readResponseFixture(t, "assign_group_204.body")
+	run(t, testutil.Case{Name: "native-group-actual-receipt", Steps: []testutil.Exchange{
+		discovery(t), wire("POST", "/Skype.Policy/groupPolicyAssignments/"+group+"/policyTypes/TeamsCallParkPolicy", "Grant-CsTeamsCallParkPolicy", json.RawMessage(`{"policyName":"fixture-policy-a","priority":1}`), 204, string(raw)),
+	}, Want: testutil.Expected{Status: 204, Body: raw}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+		rank := int32(1)
+		value, response, err := sdk.TeamsAdminAPI.TeamsCallParkPolicies.AssignToGroup(ctx, group, "fixture-policy-a", &rank)
+		if err == nil && (value == nil || value.Accepted || value.OperationID != "" || value.RawJSON != nil || response == nil || response.StatusCode() != 204) {
+			t.Error("native204 receipt invented asynchronous acceptance or operation data")
+		}
+		return testutil.Observation{Response: response, Err: err}
+	}})
+}

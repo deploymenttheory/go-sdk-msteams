@@ -45,6 +45,13 @@ while family-specific requests retain concrete SDK types and settings. The share
 recovery refuses foreign assignments and prevents policy deletion until assignment
 absence is independently established.
 
+Call Park also passed its group lifecycle in
+[run 47408466274](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47408466274),
+at `f11d925`: six comparisons, four cleaned partition entries, zero unresolved
+cleanup and no skips. Its 16 verified responses retain the ConfigAPI native
+empty204/Accepted=false receipt and generic assignment reads/writes/errors in
+ordinary SDK regression coverage.
+
 These workflows do not qualify every family's grants, alternate ranks, user
 inheritance or tenant defaults. Source readers must distinguish direct and group
 provenance rather than infer precedence from HTTP acceptance or source-array

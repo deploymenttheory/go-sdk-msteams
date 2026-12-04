@@ -30,7 +30,14 @@ selected404 plus complete consistent list absence. Cleanup uses caller-owned fre
 contexts. The dedicated group has no members: this scenario does not provision or
 change users, licences, tenant defaults, Global, active calls or directory membership.
 
-The new group scenario is locally checked and awaits its own selected tenant proof.
+[Run 47408466274](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47408466274)
+passed the group scenario at `f11d925`: all five phase markers, six pinned
+comparisons and three cleaned group journals. The complete service partition
+passed reads/CRUD/group with zero skips, four cleaned entries and zero unresolved
+cleanup. All 16 uploaded payloads matched their manifest paths, hashes and byte
+counts. The actual native grant returned empty HTTP 204 with Accepted=false;
+HTTP 202 remains covered offline without a tenant completion claim. Reviewed
+responses now supply ordinary SDK read/list/write/error regressions.
 User grants/clear/restoration, tenant defaults, alternate rank values/cross-group
 precedence, licence eligibility, timeout/pickup server limits, effective parking,
 other clouds and delegated behavior remain separate qualification work. No broad

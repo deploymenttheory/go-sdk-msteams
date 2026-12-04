@@ -75,7 +75,7 @@ verified cleanup and two PowerShell comparisons for each workflow.
 
 Seven actual acceptance responses live in `testdata`; `TestUnitOwnedCRUDUsesAcceptanceResponses`
 loads them to exercise requests, typed fields, update behavior, native statuses
-and deleted-resource errors. The description-only update preserves `AllowCallPark: true` and `ParkTimeoutSeconds: 180`. User/tenant/group grants, clear operations, effective client behavior,
+and deleted-resource errors. The description-only update preserves `AllowCallPark: true` and `ParkTimeoutSeconds: 180`. User/tenant grants, native clear forms, effective client behavior,
 delegated authentication and other clouds remain unqualified.
 
 
@@ -89,6 +89,11 @@ Six pinned PowerShell comparisons and selected/list reads qualify configuration
 persistence; three private journals and shared guarded recovery verify cleanup.
 HTTP202 Accepted=true and successful empty HTTP204 Accepted=false remain distinct
 native receipt states, with no invented operation completion or Policy model.
-The scenario awaits selected tenant proof. Empty-group configuration does not prove
+[Tenant run 47408466274](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47408466274)
+passed at `f11d925`: six group comparisons, four cleaned partition journal entries,
+zero unresolved cleanup and no skips. All 16 captured payloads matched their
+manifest and are retained in ordinary SDK regression coverage. The actual native
+grant returned HTTP 204 with Accepted=false and no operation payload; the 202
+variant remains offline coverage. Empty-group configuration does not prove
 user inheritance, alternate ranks/cross-group ordering, licence eligibility, call
 parking effects, user/tenant grants or default restoration semantics.
