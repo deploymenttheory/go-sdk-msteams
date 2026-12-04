@@ -19,7 +19,8 @@ FAMILIES = (('teams_calling_policy', 'group_calling_'),
             ('teams_app_setup_policy', 'group_app_setup_'),
             ('teams_call_park_policy', 'group_call_park_'),
             ('teams_meeting_policy', 'group_meeting_'),
-            ('online_voicemail_policy', 'group_voicemail_'))
+            ('online_voicemail_policy', 'group_voicemail_'),
+            ('teams_channels_policy', 'group_channels_'))
 
 
 class CallingGroupFixtureTests(unittest.TestCase):
@@ -104,7 +105,7 @@ class CallingGroupFixtureTests(unittest.TestCase):
                 self.assertFalse((root / 'reports/response-fixtures.json').exists())
 
     def test_exact_family_two_namespace_allowlist_and_status_variants(self):
-        self.assertEqual(set(ci.GROUP_RESPONSE_FIXTURES), {'teams_calling_policy', 'teams_app_setup_policy', 'teams_call_park_policy', 'teams_meeting_policy', 'online_voicemail_policy'})
+        self.assertEqual(set(ci.GROUP_RESPONSE_FIXTURES), {'teams_calling_policy', 'teams_app_setup_policy', 'teams_call_park_policy', 'teams_meeting_policy', 'online_voicemail_policy', 'teams_channels_policy'})
         self.assertEqual(ci.CALLING_GROUP_RESPONSE_FIXTURES, ci.GROUP_RESPONSE_FIXTURES['teams_calling_policy'])
         statuses = ('', '_201', '_202', '_204', '_400', '_401', '_403', '_404', '_409', '_500', '_502', '_503')
         expected = {'before', 'create', 'created_get', 'created_list', 'update', 'updated_get',
@@ -127,6 +128,16 @@ class CallingGroupFixtureTests(unittest.TestCase):
         self.assertEqual(group['journal_entries_per_test'], 4)
         self.assertEqual(group['proof'], 'group-assignment')
         self.assertEqual(ci.PROOFS[group['proof']][2], 6)
+
+    def test_channels_requires_barrier_and_preserves_vm_registration(self):
+        registry = ci.load_registry()['services']
+        for family, test in [('teams_channels_policy', 'TestAccChannelsPolicyGroupAssignment'),
+                             ('online_voicemail_policy', 'TestAccOnlineVoicemailPolicyGroupAssignment')]:
+            group = next(step for step in registry[family]['steps'] if step['id'] == 'group-assignment')
+            self.assertEqual(group['tests'], [test])
+            self.assertEqual(group['journal_entries_per_test'], 4)
+            self.assertEqual(ci.PROOFS[group['proof']][2], 6)
+        self.assertNotIn('assignment_operation', ci.GROUP_RESPONSE_FIXTURES['teams_channels_policy']['teams_channels_policy'])
 
     def test_rejects_wrong_family_or_unexpected_labels_before_any_export(self):
         for service, _ in FAMILIES:

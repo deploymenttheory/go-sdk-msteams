@@ -86,3 +86,23 @@ all four milestones, two PowerShell comparisons and verified cleanup.
 User/tenant/group assignments and clear operations, effective client behavior,
 delegated authentication, other clouds and remaining parameter scenarios still
 require acceptance. The feature ticket stays open.
+
+
+## Dedicated empty-group acceptance (live proof pending)
+
+`TestAccChannelsPolicyGroupAssignment` creates two owned policies using the
+qualified Description and AllowPrivateChannelCreation=false settings. It verifies
+generic assignment create/update/delete and the existing generated native
+AssignToGroup at rank1, with six independent pinned comparisons. Native202/204,
+Accepted, optional opaque OperationID and RawJSON remain distinct. No operation
+getter route is invented; complete exact GetGroup/ListGroup read-back precedes
+durable barrier advancement. Opaque IDs are replaced before response capture.
+
+The integration-private barrier is shared with Online Voicemail through concrete
+family adapters. Channels uses channels-grant-barrier/group-channels-barrier;
+existing Voicemail names/kinds and journal compatibility are unchanged. A planned
+or interrupted native intent cannot release either owned policy from empty,
+foreign, denied or incomplete state. Exact owned read-back permits shared
+restoration and independent absence checks before policy cleanup. Four journal
+entries cover the group case; separate CRUD adds one. No user, Global, member,
+licence, role or consent change is performed, and propagation is not inferred.
