@@ -573,6 +573,13 @@ that the same agent still refers to the same template and reserved target. Three
 pinned comparisons cover creation, agent update and referenced-template update;
 the runner requires the separate template-update assertion and two independently
 cleaned journal entries. No resource account or call flow is attached to the agent.
+The agent's create intent records its dependency on the template's journal entry.
+Failed or ambiguous agent cleanup therefore retains the referenced template,
+including after reopening an interrupted-run journal. Unrelated entries can still
+be cleaned. Adding a dependency upgrades the journal to version 2; existing
+version-1 journals remain readable. Dependency journals require this recovery
+version: older recovery binaries reject version 2 rather than ignore its safety
+metadata.
 
 ## Integrated CALL acceptance
 

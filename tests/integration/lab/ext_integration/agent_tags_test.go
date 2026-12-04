@@ -116,7 +116,7 @@ func TestAccAgentTargetTemplateComposition(t *testing.T) {
 	if err != nil {
 		t.Fatal("owned agent name unavailable")
 	}
-	agentEntry, err := journal.PlanCreate("ai-agent", agentName)
+	agentEntry, err := journal.PlanCreateWithDependencies("ai-agent", agentName, templateEntry)
 	if err != nil {
 		t.Fatal("agent create was not journaled")
 	}
