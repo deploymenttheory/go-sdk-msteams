@@ -1,0 +1,18 @@
+{
+  "cases": [
+    {"name": "null-success", "response": null, "decode_error": true},
+    {"name": "empty-open-object", "response": {}},
+    {
+      "name": "future-status-optional-counts",
+      "response": {
+        "operationId": "fixture-operation",
+        "overallStatus": "FutureWaitingForPolicy",
+        "completedCount": 0,
+        "errorCount": null,
+        "inProgressCount": 3,
+        "userState": [{"status": "FutureItem", "nullable": null}],
+        "futureField": {"nested": false}
+      }
+    }
+  ]
+}

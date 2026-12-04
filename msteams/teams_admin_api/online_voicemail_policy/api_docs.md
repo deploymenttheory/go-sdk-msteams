@@ -49,6 +49,9 @@ malformed accepted JSON preserves the result/response with ErrDecode. Operation
 reads use a separate route and lower-camel status fields, retaining open status,
 timestamp text, count presence and raw user/future fields. No terminal-state or
 effective-assignment inference, implicit polling or job deletion is provided.
+An HTTP 200 operation response containing JSON `null` is invalid and returns
+`client.ErrDecode` with the actual HTTP response retained. Object responses may
+omit fields or contain future status values; no required status enum is inferred.
 
 Update/Create composition results retain preparation and HTTP acceptance on failure.
 Writes never replay automatically. Read-back, rollback, atomic/ETag guarantees and
