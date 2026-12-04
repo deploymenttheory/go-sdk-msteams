@@ -89,6 +89,15 @@ cleanup and no skips. All 16 uploaded payloads passed manifest hash/byte and pri
 checks and now drive ordinary response regressions. It does not qualify user grants,
 defaults, propagation or rank precedence.
 
+Online Voicemail also passed its owned empty-group workflow in
+[run 47436024936](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47436024936)
+at `5c7fafc`, including the service and aggregate checks. CI requires six group
+comparisons, four group journals and independent cleanup, plus its separate CRUD
+journal. A durable native-grant dependency prevents deleting the owned policies
+after an ambiguous submission until exact owned group state is established.
+This is selected group-configuration proof, not user/default grants or operation
+completion; response payload fidelity and counters were not separately inspected.
+
 Known external/populated prerequisites remain explicit. Shared-calling populated
 policy tests need a real resource account and two unassigned emergency callback
 numbers. Meeting-template-permission populated creates return the recorded

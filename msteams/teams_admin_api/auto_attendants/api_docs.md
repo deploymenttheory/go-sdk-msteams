@@ -64,9 +64,13 @@ The dedicated `TestAccAutoAttendantGroupDialScopeDraft` acceptance case uses
 the existing tenant-bound empty-group fixture and requires the pinned
 PowerShell oracle. It checks one HTTP 200 draft against the independent
 native builder, without saving an attendant or changing group members,
-assignments, resource accounts or voice settings. The case is prepared for
-tenant execution; offline JSON tests do not establish live qualification
-or effective dial-by-name routing.
+assignments, resource accounts or voice settings. The service and aggregate
+checks passed in
+[run 47436024936](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47436024936)
+at `5c7fafc`; the immutable CI guard requires the bound-draft assertion and
+exactly one native comparison. This qualifies the selected draft normalization,
+not effective dial-by-name routing. Its authored JSON fixture remains distinct
+from a captured tenant response.
 
 Enumerations are strings on the wire; use the package constants
 (`PromptTextToSpeech`, `ActionTransferCallToTarget`, `DtmfTone1`,

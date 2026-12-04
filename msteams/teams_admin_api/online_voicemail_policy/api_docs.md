@@ -76,7 +76,7 @@ CRUD milestone, both comparisons and verified journal cleanup. Global, grants,
 media behavior and remaining command/parameter variants are separate scenarios.
 
 
-### Dedicated empty-group acceptance (live proof pending)
+### Dedicated empty-group acceptance
 
 `TestAccOnlineVoicemailPolicyGroupAssignment` uses the existing strict tenant-bound
 empty group, two newly owned policies with disabled transcription, generic group
@@ -99,3 +99,10 @@ neither a202 nor a batch status is counted as member propagation. A readonly
 operation failure retains its original error while owned-state recovery proceeds.
 The central recovery runner registers these fixture-bound handlers. The selected
 CI step captures only fixed group/native/optional-operation response namespaces.
+
+The service and aggregate checks passed in
+[run 47436024936](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47436024936)
+at `5c7fafc`. The checked source requires all six comparisons, four group
+journals and independent cleanup. This qualifies the selected empty-group
+configuration workflow; it does not establish user/default grants, operation
+completion, member propagation or voicemail playback.
