@@ -7,6 +7,26 @@ dispositions. Registration is not evidence that a tenant test passed. Both ticke
 remain open until their available workflows and completion checks are satisfied.
 Use actual revision-bound tenant reports for execution results.
 
+## Tenant verification of this checkpoint
+
+[Acceptance run 47310946308](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47310946308)
+passed at SDK revision `2284920ca4a5ba18649639be63021c51999dbb4b`, using the
+repository secrets through the existing workflow. The authentication partition
+passed; service tests used client-secret authentication in the commercial cloud.
+
+- Recording messages: read scenario and both ID/full-identity CRUD scenarios
+  passed; four mutation PowerShell comparisons, two cleaned journal entries and
+  zero unresolved entries.
+- Banner text: read scenario and both ID/full-identity CRUD scenarios passed;
+  four mutation PowerShell comparisons, two cleaned journal entries and zero
+  unresolved entries.
+- Privacy: the authorization-denial scenario passed with HTTP 403 / PolicyRP
+  40301 and pinned PowerShell comparison. Successful privacy access and the new
+  update/restore scenario remain pending; no privacy mutation ran.
+
+These results establish only the selected scenarios at that revision. They do
+not close the remaining compound/configuration workflow gaps listed below.
+
 ## Compound workflows (#184)
 
 The batch incorporates head `0a69790c5907145ec42e2982e796911ccd104f64` of
