@@ -43,7 +43,9 @@ try{
     $agent=Get-CsAgent -Id $agentId -ErrorAction Stop
     $template=Get-CsTagsTemplate -Id $templateId -ErrorAction Stop
     if($agent.Name -ne $agentName -or $template.Name -ne $templateName){throw 'Not owned resources'}
-    $report=@{success=$true;agent_name=[string]$agent.Name;template_name=[string]$template.Name;template_id=[string]$template.Id;agent_template_id=[string]$agent.AIAgentTargetTagTemplateId;tag_count=@($template.Tags).Count}
+    $tags=@($template.Tags)
+    if($tags.Count -ne 1){throw 'Expected one owned template tag'}
+    $report=@{success=$true;agent_name=[string]$agent.Name;template_name=[string]$template.Name;template_id=[string]$template.Id;agent_template_id=[string]$agent.AIAgentTargetTagTemplateId;tag_count=$tags.Count;tag_name=[string]$tags[0].TagName;tag_target_id=[string]$tags[0].TagDetails.Id;tag_target_type=[string]$tags[0].TagDetails.Type}
 }catch{
     $report=@{success=$false}
 }finally{

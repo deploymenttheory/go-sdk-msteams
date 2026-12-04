@@ -165,9 +165,14 @@ func TestUnitAgentRetainsCreatedTagTemplateIdentity(t *testing.T) {
 	const agentID = "00000000-0000-4000-8000-000000000002"
 	const providerID = "00000000-0000-4000-8000-000000000003"
 	tags := `{"Name":"owned-tags","Description":"owned targets","Tags":[{"TagName":"support","TagDetails":{"Id":"tel:+15550001111","Type":"ExternalPstn"}}]}`
+	updatedTags := strings.Replace(tags, `"support"`, `"billing"`, 1)
+	agentReply := `{"AIAgent":{"ConfigurationId":"` + agentID + `","Name":"owned-agent","AgentId":"` + providerID + `","AgentType":"MicrosoftCopilotStudio","AgentTargetTagTemplateId":"` + templateID + `"}}`
 	run(t, "agent-tag-template-identity", []testutil.Exchange{
 		exchange(false, "POST", "/Teams.VoiceApps/ivr-tags-template", "New-CsTagsTemplate", tags, 201, `{"IvrTagsTemplate":{"Id":"`+templateID+`","Name":"owned-tags","Description":"owned targets","Tags":[{"TagName":"support","TagDetails":{"Id":"tel:+15550001111","Type":"ExternalPstn"}}]}}`),
 		exchange(false, "POST", "/Teams.VoiceApps/aiagents", "New-CsAgent", `{"Name":"owned-agent","AgentId":"`+providerID+`","AgentType":"MicrosoftCopilotStudio","AgentTargetTagTemplateId":"`+templateID+`"}`, 201, `{"AIAgent":{"ConfigurationId":"`+agentID+`","Name":"owned-agent","AgentId":"`+providerID+`","AgentType":"MicrosoftCopilotStudio","AgentTargetTagTemplateId":"`+templateID+`"}}`),
+		exchange(false, "PUT", "/Teams.VoiceApps/ivr-tags-template/"+templateID, "Set-CsTagsTemplate", updatedTags, 200, `{"IvrTagsTemplate":{"Id":"`+templateID+`",`+updatedTags[1:]+`}`),
+		exchange(false, "GET", "/Teams.VoiceApps/aiagents/"+agentID, "Get-CsAgent", "", 200, agentReply),
+		exchange(false, "GET", "/Teams.VoiceApps/ivr-tags-template/"+templateID, "Get-CsTagsTemplate", "", 200, `{"IvrTagsTemplate":{"Id":"`+templateID+`",`+updatedTags[1:]+`}`),
 	}, nil, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		template, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.Create(ctx, &templates.TagsTemplate{Name: ptr("owned-tags"), Description: ptr("owned targets"), Tags: []templates.Tag{{TagName: ptr("support"), TagDetails: &templates.TagTarget{ID: ptr("tel:+15550001111"), Type: ptr("ExternalPstn")}}}})
 		if err != nil {
@@ -176,6 +181,21 @@ func TestUnitAgentRetainsCreatedTagTemplateIdentity(t *testing.T) {
 		agent, _, err := sdk.TeamsAdminAPI.AIAgents.Create(ctx, agents.AgentRequest{Name: "owned-agent", AgentID: providerID, AgentType: agents.AgentTypeMicrosoftCopilotStudio, AgentTargetTagTemplateID: template.ID})
 		if err == nil && (agent.AgentTargetTagTemplateID == nil || *agent.AgentTargetTagTemplateID != *template.ID || agent.ConfigurationID == nil || *agent.ConfigurationID != agentID) {
 			t.Fatal("agent lost the created target template identity")
+		}
+		if err != nil {
+			return testutil.Observation{Err: err}
+		}
+		template.Tags[0].TagName = ptr("billing")
+		if _, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.UpdateByID(ctx, templateID, template); err != nil {
+			return testutil.Observation{Err: err}
+		}
+		currentAgent, _, err := sdk.TeamsAdminAPI.AIAgents.GetByID(ctx, agentID)
+		if err != nil {
+			return testutil.Observation{Err: err}
+		}
+		currentTemplate, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetByID(ctx, templateID)
+		if err == nil && (currentAgent.AgentTargetTagTemplateID == nil || *currentAgent.AgentTargetTagTemplateID != templateID || currentTemplate.ID == nil || *currentTemplate.ID != templateID || len(currentTemplate.Tags) != 1 || currentTemplate.Tags[0].TagName == nil || *currentTemplate.Tags[0].TagName != "billing" || currentTemplate.Tags[0].TagDetails == nil || currentTemplate.Tags[0].TagDetails.ID == nil || *currentTemplate.Tags[0].TagDetails.ID != "tel:+15550001111") {
+			t.Fatal("template replacement lost the agent link or original target")
 		}
 		return testutil.Observation{Err: err}
 	})

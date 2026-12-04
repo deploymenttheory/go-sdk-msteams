@@ -567,9 +567,12 @@ tenant prerequisites. Unit request assertions and expected denials do not prove
 a successful operation against the tenant.
 
 The same partition's `agent-target-template` step creates an owned IVR tag
-template and an owned agent configuration referencing it, verifies the linkage
-after rename with two pinned comparisons, and requires two independently cleaned
-entries. No resource account or call flow is attached to the agent.
+template and an owned agent configuration referencing it. It verifies the linkage
+after agent rename, then replaces the referenced template's tag label and verifies
+that the same agent still refers to the same template and reserved target. Three
+pinned comparisons cover creation, agent update and referenced-template update;
+the runner requires the separate template-update assertion and two independently
+cleaned journal entries. No resource account or call flow is attached to the agent.
 
 ## Integrated CALL acceptance
 
