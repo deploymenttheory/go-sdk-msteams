@@ -12,13 +12,14 @@ import (
 
 func TestAccPrivateChannelMigrationReadOnly(t *testing.T) {
 	cfg := labkit.ReadOnlyEnabled(t)
-	sdk, binding, _ := migrationSDKClient(t)
+	sdk, binding, app := migrationSDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
 	tenant, _, ok := strings.Cut(binding, "|")
 	if !ok || !labkit.DirectoryID.MatchString(tenant) {
 		t.Fatal("canonical migration tenant binding required")
 	}
+	logIdentityInventory(ctx, t, sdk, app)
 	value, response, err := sdk.TeamsAdminAPI.PrivateChannelMigration.Get(ctx)
 	if response != nil {
 		logMigrationBackend(t, response.Body())
@@ -68,11 +69,12 @@ func TestAccPrivateChannelMigrationAuthentication(t *testing.T) {
 	for _, method := range []string{"client-secret", "certificate"} {
 		t.Run(method, func(t *testing.T) {
 			t.Setenv("MSTEAMS_LAB_AUTH_METHOD", method)
-			sdk, binding, _ := migrationSDKClient(t)
+			sdk, binding, app := migrationSDKClient(t)
 			tenant, _, ok := strings.Cut(binding, "|")
 			if !ok || !labkit.DirectoryID.MatchString(tenant) {
 				t.Fatal("canonical migration tenant binding required")
 			}
+			logIdentityInventory(ctx, t, sdk, app)
 			value, response, err := sdk.TeamsAdminAPI.PrivateChannelMigration.Get(ctx)
 			if response != nil {
 				logMigrationBackend(t, response.Body())

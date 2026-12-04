@@ -28,6 +28,37 @@ def service_run(root, **kwargs):
 
 
 class AcceptanceGuardTests(unittest.TestCase):
+    def test_identity_inventory_is_strict_and_does_not_hide_failure(self):
+        value = dict.fromkeys(('metadata_available', 'account_enabled', 'directory_roles_available',
+                               'teams_administrator_present', 'teams_administrator_tenant_wide',
+                               'app_roles_available', 'skype_resource_available', 'skype_assignment_known',
+                               'skype_app_role_present', 'delegated_grants_available',
+                               'skype_delegated_grant_known', 'skype_delegated_grant_present'), False)
+        value.update(method='certificate', metadata_status=403, directory_roles_status=0,
+                     app_roles_status=0, skype_resource_status=0, delegated_grants_status=0)
+        marker = '[DEBUG-migration366-inventory] '
+        self.assertEqual(ci.migration_identity_inventory(marker + json.dumps(value)), value)
+        name = 'TestAccPrivateChannelMigrationReadOnly'
+        report = ci.evaluate([{'Test': name, 'Action': 'output', 'Output': marker + json.dumps(value)},
+                              {'Test': name, 'Action': 'fail'}], [name], 1)
+        self.assertEqual(report['outcome'], 'failed')
+        self.assertEqual(report['identity_inventories'], {name: [value]})
+        for addition in ({'principal_id': 'private-id'}, {'error': 'private-error'}, {'metadata_status': True},
+                         {'method': 'private-app'}, {'account_enabled': True},
+                         {'teams_administrator_present': True}, {'skype_assignment_known': True},
+                         {'skype_app_role_present': True}, {'metadata_available': True},
+                         {'metadata_status': 600}, {'app_roles_available': 'false'},
+                         {'skype_delegated_grant_known': True}, {'skype_delegated_grant_present': True}):
+            self.assertIsNone(ci.migration_identity_inventory(marker + json.dumps(value | addition)))
+        complete = value | dict(metadata_status=200, metadata_available=True, account_enabled=True,
+                                directory_roles_status=200, directory_roles_available=True,
+                                app_roles_status=200, app_roles_available=True,
+                                skype_resource_status=200, skype_resource_available=True,
+                                skype_assignment_known=True)
+        self.assertEqual(ci.migration_identity_inventory(marker + json.dumps(complete)), complete)
+        for raw in ('[]', 'null', '"private"', 'bad-json', 'x' * 4097):
+            self.assertIsNone(ci.migration_identity_inventory(marker + raw))
+
     def test_ext_compositions_require_each_phase_and_pinned_comparison(self):
         for proof, test in [('ext-integration', 'TestAccGenericTypedConfigurationComposition'),
                             ('ext-agent-template', 'TestAccAgentTargetTemplateComposition')]:
