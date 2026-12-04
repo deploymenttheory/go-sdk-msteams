@@ -28,15 +28,36 @@ def service_run(root, **kwargs):
 
 
 class AcceptanceGuardTests(unittest.TestCase):
+    def test_audience_probe_strict_and_failure_preserved(self):
+        marker = '[DEBUG-migration366-audience] '
+        value = dict(method='certificate', variant='skype-admin', acquired=True, status=401,
+                     category='token', aadsts_code=0, idx_code=0)
+        self.assertEqual(ci.migration_audience_probe(marker + json.dumps(value)), value)
+        name = 'TestAccPrivateChannelMigrationReadOnly'
+        report = ci.evaluate([{'Test': name, 'Action': 'output', 'Output': marker + json.dumps(value)},
+                              {'Test': name, 'Action': 'fail'}], [name], 1)
+        self.assertEqual(report['outcome'], 'failed')
+        self.assertEqual(report['audience_probes'], {name: [value]})
+        for addition in ({'token': 'private-token'}, {'body': 'private-body'}, {'variant': 'private-resource'},
+                         {'status': True}, {'acquired': 'yes'}, {'acquired': False}, {'category': 'private-error'},
+                         {'method': 'private-identity'}, {'idx_code': True}):
+            self.assertIsNone(ci.migration_audience_probe(marker + json.dumps(value | addition)))
+        unavailable = value | dict(acquired=False, status=0, category='not-read')
+        self.assertEqual(ci.migration_audience_probe(marker + json.dumps(unavailable)), unavailable)
+        for raw in ('null', '[]', '"private"', 'x' * 1025):
+            self.assertIsNone(ci.migration_audience_probe(marker + raw))
+
     def test_identity_inventory_is_strict_and_does_not_hide_failure(self):
         value = dict.fromkeys(('metadata_available', 'account_enabled', 'directory_roles_available',
                                'teams_administrator_present', 'teams_administrator_tenant_wide',
                                'app_roles_available', 'skype_resource_available', 'skype_assignment_known',
                                'skype_app_role_present', 'delegated_grants_available',
                                'skype_delegated_grant_known', 'skype_delegated_grant_present',
-                               'graph_resource_available', 'organization_read_all_known', 'organization_read_all_present'), False)
+                               'graph_resource_available', 'organization_read_all_known', 'organization_read_all_present',
+                               'application_manifest_available', 'configured_skype_resource_present'), False)
         value.update(method='certificate', metadata_status=403, directory_roles_status=0,
-                     app_roles_status=0, skype_resource_status=0, delegated_grants_status=0, graph_resource_status=0)
+                     app_roles_status=0, skype_resource_status=0, delegated_grants_status=0, graph_resource_status=0,
+                     application_manifest_status=0)
         marker = '[DEBUG-migration366-inventory] '
         self.assertEqual(ci.migration_identity_inventory(marker + json.dumps(value)), value)
         name = 'TestAccPrivateChannelMigrationReadOnly'
@@ -50,7 +71,8 @@ class AcceptanceGuardTests(unittest.TestCase):
                          {'skype_app_role_present': True}, {'metadata_available': True},
                          {'metadata_status': 600}, {'app_roles_available': 'false'},
                          {'skype_delegated_grant_known': True}, {'skype_delegated_grant_present': True},
-                         {'organization_read_all_known': True}, {'organization_read_all_present': True}):
+                         {'organization_read_all_known': True}, {'organization_read_all_present': True},
+                         {'configured_skype_resource_present': True}):
             self.assertIsNone(ci.migration_identity_inventory(marker + json.dumps(value | addition)))
         complete = value | dict(metadata_status=200, metadata_available=True, account_enabled=True,
                                 directory_roles_status=200, directory_roles_available=True,

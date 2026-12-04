@@ -650,8 +650,9 @@ def migration_identity_inventory(output):
              'app_roles_available', 'skype_resource_available', 'skype_assignment_known',
              'skype_app_role_present', 'delegated_grants_available',
              'skype_delegated_grant_known', 'skype_delegated_grant_present',
-             'graph_resource_available', 'organization_read_all_known', 'organization_read_all_present'}
-    statuses = {'metadata_status', 'directory_roles_status', 'app_roles_status', 'skype_resource_status', 'delegated_grants_status', 'graph_resource_status'}
+             'graph_resource_available', 'organization_read_all_known', 'organization_read_all_present',
+             'application_manifest_available', 'configured_skype_resource_present'}
+    statuses = {'metadata_status', 'directory_roles_status', 'app_roles_status', 'skype_resource_status', 'delegated_grants_status', 'graph_resource_status', 'application_manifest_status'}
     try:
         value = json.loads(raw)
         if (set(value) != flags | statuses | {'method'}
@@ -659,7 +660,7 @@ def migration_identity_inventory(output):
                 or any(type(value[key]) is not bool for key in flags)
                 or any(type(value[key]) is not int or not (value[key] == 0 or 100 <= value[key] <= 599) for key in statuses)):
             return None
-        for prefix in ('metadata', 'directory_roles', 'app_roles', 'skype_resource', 'delegated_grants', 'graph_resource'):
+        for prefix in ('metadata', 'directory_roles', 'app_roles', 'skype_resource', 'delegated_grants', 'graph_resource', 'application_manifest'):
             if value[prefix + '_available'] and value[prefix + '_status'] != 200:
                 return None
         if (not value['metadata_available'] and any(value[key] for key in flags - {'metadata_available'})
@@ -670,7 +671,35 @@ def migration_identity_inventory(output):
                 or value['skype_delegated_grant_known'] != (value['skype_resource_available'] and value['delegated_grants_available'])
                 or value['skype_delegated_grant_present'] and not value['skype_delegated_grant_known']
                 or value['organization_read_all_known'] != (value['graph_resource_available'] and value['app_roles_available'])
-                or value['organization_read_all_present'] and not value['organization_read_all_known']):
+                or value['organization_read_all_present'] and not value['organization_read_all_known']
+                or value['configured_skype_resource_present'] and not value['application_manifest_available']):
+            return None
+    except (ValueError, TypeError, KeyError):
+        return None
+    return value
+
+
+def migration_audience_probe(output):
+    marker = '[DEBUG-migration366-audience] '
+    if marker not in output:
+        return None
+    raw = output.split(marker, 1)[1].strip()
+    if len(raw) > 1024:
+        return None
+    try:
+        value = json.loads(raw)
+        if (set(value) != {'method', 'variant', 'acquired', 'status', 'category', 'aadsts_code', 'idx_code'}
+                or value['variant'] not in {'templates', 'skype-admin'}
+                or type(value['acquired']) is not bool
+                or type(value['status']) is not int or not (value['status'] == 0 or 100 <= value['status'] <= 599)):
+            return None
+        backend = {key: value[key] for key in ('method', 'category', 'aadsts_code', 'idx_code')}
+        if value['category'] == 'not-read':
+            backend['category'] = 'other'
+        if migration_backend_diagnostic('[DEBUG-migration366-response] ' + json.dumps(backend)) is None:
+            return None
+        if (not value['acquired'] and (value['status'] != 0 or value['category'] != 'not-read')
+                or value['category'] == 'not-read' and (value['aadsts_code'] != 0 or value['idx_code'] != 0)):
             return None
     except (ValueError, TypeError, KeyError):
         return None
@@ -689,6 +718,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
     auth_diagnostics = {name: [] for name in expected}
     backend_diagnostics = {name: [] for name in expected}
     identity_inventories = {name: [] for name in expected}
+    audience_probes = {name: [] for name in expected}
     reasons = assertion_reasons()
     child_results = {name + '/' + child: None for name, children in (expected_children or {}).items() for child in children}
     child_markers = {name: [] for name in child_results}
@@ -713,6 +743,9 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
                 inventory = migration_identity_inventory(event.get('Output', ''))
                 if inventory is not None:
                     identity_inventories[owner].append(inventory)
+                audience_probe = migration_audience_probe(event.get('Output', ''))
+                if audience_probe is not None:
+                    audience_probes[owner].append(audience_probe)
             http_statuses[owner].extend(int(value) for value in re.findall(r'HTTP (\d{3})\b', event.get('Output', '')))
             service_codes[owner].extend(int(value) for value in re.findall(r'PolicyRP (\d+)\b', event.get('Output', '')))
             matched = next((reason for reason in reasons if reason in event.get('Output', '')), None)
@@ -748,6 +781,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
         'auth_diagnostics': {name: values for name, values in auth_diagnostics.items() if values},
         'backend_diagnostics': {name: values for name, values in backend_diagnostics.items() if values},
         'identity_inventories': {name: values for name, values in identity_inventories.items() if values},
+        'audience_probes': {name: values for name, values in audience_probes.items() if values},
         'mutation_assertions_observed': {(name + ': ' if len(expected) > 1 else '') + marker: marker in markers[name] for name in expected for marker in proof_markers},
         'mutation_powershell_comparisons': sum(values.count(oracle_marker) for values in markers.values()) if oracle_marker else 0,
         'mutation_powershell_comparisons_by_test': {name: values.count(oracle_marker) for name, values in markers.items()} if proof else {},

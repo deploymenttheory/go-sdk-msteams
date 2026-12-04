@@ -28,28 +28,31 @@ const graphResourceApp = "00000003-0000-0000-c000-000000000000"
 const organizationReadAllAppRole = "498476ce-e0fe-48b0-b801-37ba7e2685c6"
 
 type identityInventory struct {
-	Method                       string `json:"method"`
-	MetadataStatus               int    `json:"metadata_status"`
-	MetadataAvailable            bool   `json:"metadata_available"`
-	AccountEnabled               bool   `json:"account_enabled"`
-	DirectoryRolesStatus         int    `json:"directory_roles_status"`
-	DirectoryRolesAvailable      bool   `json:"directory_roles_available"`
-	TeamsAdministratorPresent    bool   `json:"teams_administrator_present"`
-	TeamsAdministratorTenantWide bool   `json:"teams_administrator_tenant_wide"`
-	AppRolesStatus               int    `json:"app_roles_status"`
-	AppRolesAvailable            bool   `json:"app_roles_available"`
-	SkypeResourceStatus          int    `json:"skype_resource_status"`
-	SkypeResourceAvailable       bool   `json:"skype_resource_available"`
-	SkypeAssignmentKnown         bool   `json:"skype_assignment_known"`
-	SkypeAppRolePresent          bool   `json:"skype_app_role_present"`
-	DelegatedGrantsStatus        int    `json:"delegated_grants_status"`
-	DelegatedGrantsAvailable     bool   `json:"delegated_grants_available"`
-	SkypeDelegatedGrantKnown     bool   `json:"skype_delegated_grant_known"`
-	SkypeDelegatedGrantPresent   bool   `json:"skype_delegated_grant_present"`
-	GraphResourceStatus          int    `json:"graph_resource_status"`
-	GraphResourceAvailable       bool   `json:"graph_resource_available"`
-	OrganizationReadAllKnown     bool   `json:"organization_read_all_known"`
-	OrganizationReadAllPresent   bool   `json:"organization_read_all_present"`
+	Method                         string `json:"method"`
+	MetadataStatus                 int    `json:"metadata_status"`
+	MetadataAvailable              bool   `json:"metadata_available"`
+	AccountEnabled                 bool   `json:"account_enabled"`
+	DirectoryRolesStatus           int    `json:"directory_roles_status"`
+	DirectoryRolesAvailable        bool   `json:"directory_roles_available"`
+	TeamsAdministratorPresent      bool   `json:"teams_administrator_present"`
+	TeamsAdministratorTenantWide   bool   `json:"teams_administrator_tenant_wide"`
+	AppRolesStatus                 int    `json:"app_roles_status"`
+	AppRolesAvailable              bool   `json:"app_roles_available"`
+	SkypeResourceStatus            int    `json:"skype_resource_status"`
+	SkypeResourceAvailable         bool   `json:"skype_resource_available"`
+	SkypeAssignmentKnown           bool   `json:"skype_assignment_known"`
+	SkypeAppRolePresent            bool   `json:"skype_app_role_present"`
+	DelegatedGrantsStatus          int    `json:"delegated_grants_status"`
+	DelegatedGrantsAvailable       bool   `json:"delegated_grants_available"`
+	SkypeDelegatedGrantKnown       bool   `json:"skype_delegated_grant_known"`
+	SkypeDelegatedGrantPresent     bool   `json:"skype_delegated_grant_present"`
+	GraphResourceStatus            int    `json:"graph_resource_status"`
+	GraphResourceAvailable         bool   `json:"graph_resource_available"`
+	OrganizationReadAllKnown       bool   `json:"organization_read_all_known"`
+	OrganizationReadAllPresent     bool   `json:"organization_read_all_present"`
+	ApplicationManifestStatus      int    `json:"application_manifest_status"`
+	ApplicationManifestAvailable   bool   `json:"application_manifest_available"`
+	ConfiguredSkypeResourcePresent bool   `json:"configured_skype_resource_present"`
 }
 
 func inventoryRequest(ctx context.Context, scope *client.Scope, path []string, query url.Values) ([]byte, int, bool) {
@@ -208,6 +211,25 @@ func collectIdentityInventory(ctx context.Context, scope *client.Scope, app stri
 	result.GraphResourceStatus, result.GraphResourceAvailable = graphStatus, graphAvailable
 	result.OrganizationReadAllKnown = graphAvailable && result.AppRolesAvailable
 	result.OrganizationReadAllPresent = result.OrganizationReadAllKnown && organizationResources[strings.ToLower(graphPrincipal)]
+	raw, manifestStatus, manifestAvailable := inventoryRequest(ctx, scope, []string{"v1.0", "applications(appId='" + app + "')"}, url.Values{"$select": {"appId,requiredResourceAccess"}})
+	result.ApplicationManifestStatus = manifestStatus
+	if manifestAvailable {
+		var manifest struct {
+			AppID     string `json:"appId"`
+			Resources []struct {
+				AppID string `json:"resourceAppId"`
+			} `json:"requiredResourceAccess"`
+		}
+		if json.Unmarshal(raw, &manifest) == nil && strings.EqualFold(manifest.AppID, app) && manifest.Resources != nil && len(manifest.Resources) <= 128 {
+			valid, found := true, false
+			for _, resource := range manifest.Resources {
+				valid = valid && labkit.DirectoryID.MatchString(resource.AppID)
+				found = found || strings.EqualFold(resource.AppID, skypeAdminResourceApp)
+			}
+			result.ApplicationManifestAvailable = valid
+			result.ConfiguredSkypeResourcePresent = valid && found
+		}
+	}
 	return result
 }
 

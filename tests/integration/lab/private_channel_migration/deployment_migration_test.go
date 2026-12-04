@@ -20,6 +20,7 @@ func TestAccPrivateChannelMigrationReadOnly(t *testing.T) {
 		t.Fatal("canonical migration tenant binding required")
 	}
 	logIdentityInventory(ctx, t, sdk, app)
+	logAudienceProbes(ctx, t, sdk)
 	value, response, err := sdk.TeamsAdminAPI.PrivateChannelMigration.Get(ctx)
 	if response != nil {
 		logMigrationBackend(t, response.Body())
@@ -75,6 +76,7 @@ func TestAccPrivateChannelMigrationAuthentication(t *testing.T) {
 				t.Fatal("canonical migration tenant binding required")
 			}
 			logIdentityInventory(ctx, t, sdk, app)
+			logAudienceProbes(ctx, t, sdk)
 			value, response, err := sdk.TeamsAdminAPI.PrivateChannelMigration.Get(ctx)
 			if response != nil {
 				logMigrationBackend(t, response.Body())
