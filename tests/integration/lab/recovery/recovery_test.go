@@ -43,6 +43,7 @@ import (
 	teamsclientconfigurationacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_client_configuration"
 	teamscortanapolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_cortana_policy"
 	bannertextacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_custom_banner_text"
+	teamseducationassignmentsapppolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_education_assignments_app_policy"
 	teamseducationconfigurationacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_education_configuration"
 	teamsenhancedencryptionpolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_enhanced_encryption_policy"
 	teamseventspolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_events_policy"
@@ -95,6 +96,7 @@ func handlerSets(sdk *msteams.Client) []map[string]lab.Handler {
 		applicationmeetingconfigurationacc.RecoveryHandlers(sdk),
 		teamsclientconfigurationacc.RecoveryHandlers(sdk),
 		teamseducationconfigurationacc.RecoveryHandlers(sdk),
+		teamseducationassignmentsapppolicyacc.RecoveryHandlers(sdk),
 		audiopromptsacc.RecoveryHandlers(sdk),
 		autoattendantsacc.RecoveryHandlers(sdk),
 		callqueuesacc.RecoveryHandlers(sdk),
@@ -195,6 +197,7 @@ func TestUnitRecoveryRegistryKinds(t *testing.T) {
 		"application-meeting-config",
 		"client-configuration",
 		"education-configuration",
+		"education-assignments-policy",
 		"audio-file",
 		"audio-policy",
 		"auto-recording-template",

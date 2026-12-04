@@ -142,12 +142,14 @@ comma-separated names:
 - `TestAccClientConfigurationUpdateRestore`
 - `TestAccEducationConfigurationUpdateRestore`
 - `TestAccVoicemailValidationUpdateRestore`
+- `TestAccEducationAssignmentsPolicyUpdateRestore`
 
 The planner selects their exact service partitions, authentication and read
 prerequisites. An optional `services` input must match exactly. Unknown/duplicate
 names, mismatched services, attempts to skip a requested update and non-manual
-selection fail before credential preparation. Do not use `include_tests` for
-these four scenarios. Their manual dispositions remain after a successful run:
+selection fail before credential preparation. Read and authentication prerequisites
+cannot be skipped. Do not use `include_tests` for these scenarios. Their manual
+dispositions remain after a successful run:
 routine PR/main CI does not plan them, and generic include cannot enable them.
 
 Selected updates hold the existing tenant mutation lock and require all three
@@ -164,7 +166,9 @@ The application-meeting test requires an empty list and adds only the bound lab
 app GUID. Client configuration temporarily disables Organization Tab from a true
 original. Education temporarily disables generative AI from an `Enabled` original.
 Voicemail validation toggles its original Boolean while preserving the nullable
-URI. These are tenant-wide settings: use the dedicated lab, an exclusive mutation
+URI. Education Assignments temporarily enables MakeCode from a `Disabled`
+original; partner URL/key settings are never written or journaled. These are
+tenant-wide settings: use the dedicated lab, an exclusive mutation
 window and retained encrypted journals until independent restoration succeeds.
 No atomic compare-and-swap or effective-client behavior is implied.
 

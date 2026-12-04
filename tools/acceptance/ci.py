@@ -305,6 +305,7 @@ CONFIGURATION_UPDATES = {
     'TestAccClientConfigurationUpdateRestore': 'teams_client_configuration',
     'TestAccEducationConfigurationUpdateRestore': 'teams_education_configuration',
     'TestAccVoicemailValidationUpdateRestore': 'online_voicemail_validation_configuration',
+    'TestAccEducationAssignmentsPolicyUpdateRestore': 'teams_education_assignments_app_policy',
 }
 
 

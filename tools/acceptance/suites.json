@@ -742,8 +742,19 @@
       "steps": [
         {
           "id": "reads",
+          "serial": true,
           "tests": [
             "TestAccEducationAssignmentsReadOnly"
+          ]
+        },
+        {
+          "id": "update-restore",
+          "mutation": true,
+          "configuration_update": true,
+          "proof": "configuration-update",
+          "journal_entries_per_test": 1,
+          "tests": [
+            "TestAccEducationAssignmentsPolicyUpdateRestore"
           ]
         }
       ]
