@@ -14,6 +14,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	aiagentsacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/ai_agents"
 	applicationaccesspolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/application_access_policy"
+	applicationmeetingconfigurationacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/application_meeting_configuration"
 	audiopromptsacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/audio_prompts"
 	autoattendantsacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/auto_attendants"
 	callqueuesacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/call_queues"
@@ -39,8 +40,10 @@ import (
 	teamscallparkpolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_call_park_policy"
 	teamscallingpolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_calling_policy"
 	teamschannelspolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_channels_policy"
+	teamsclientconfigurationacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_client_configuration"
 	teamscortanapolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_cortana_policy"
 	bannertextacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_custom_banner_text"
+	teamseducationconfigurationacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_education_configuration"
 	teamsenhancedencryptionpolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_enhanced_encryption_policy"
 	teamseventspolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_events_policy"
 	teamsfeedbackpolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_feedback_policy"
@@ -89,6 +92,9 @@ func handlerSets(sdk *msteams.Client) []map[string]lab.Handler {
 		aiagentsacc.RecoveryHandlers(sdk),
 		privacyconfigurationacc.RecoveryHandlers(sdk),
 		applicationaccesspolicyacc.RecoveryHandlers(sdk),
+		applicationmeetingconfigurationacc.RecoveryHandlers(sdk),
+		teamsclientconfigurationacc.RecoveryHandlers(sdk),
+		teamseducationconfigurationacc.RecoveryHandlers(sdk),
 		audiopromptsacc.RecoveryHandlers(sdk),
 		autoattendantsacc.RecoveryHandlers(sdk),
 		callqueuesacc.RecoveryHandlers(sdk),
@@ -186,6 +192,9 @@ func TestUnitRecoveryRegistryKinds(t *testing.T) {
 		"app-permission-policy",
 		"app-setup-policy",
 		"application-access-policy",
+		"application-meeting-config",
+		"client-configuration",
+		"education-configuration",
 		"audio-file",
 		"audio-policy",
 		"auto-recording-template",

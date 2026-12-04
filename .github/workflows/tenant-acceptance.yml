@@ -22,6 +22,10 @@ on:
         description: 'Run these exact tests currently skipped in tools/acceptance/skips.json'
         type: string
         required: false
+      configuration_updates:
+        description: 'Exact allowlisted reversible configuration update/restore tests; manual selection enables only those mutations and their reads'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -34,6 +38,7 @@ env:
   MSTEAMS_ACC_SKIP_TESTS: ${{ inputs.skip_tests || '' }}
   MSTEAMS_ACC_SKIP_REASON: ${{ inputs.skip_reason || '' }}
   MSTEAMS_ACC_INCLUDE_TESTS: ${{ inputs.include_tests || '' }}
+  MSTEAMS_ACC_CONFIGURATION_UPDATES: ${{ github.event_name == 'workflow_dispatch' && inputs.configuration_updates || '' }}
 
 jobs:
   plan:
