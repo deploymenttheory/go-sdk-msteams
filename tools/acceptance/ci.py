@@ -147,6 +147,7 @@ AUTO_ATTENDANT_MARKERS = [
 ]
 AUTO_ATTENDANT_ORACLE = 'PowerShell 8.1.0 / Go auto attendant parity: passed'
 PROOFS = {
+    'calling-user-baseline': (['calling user assignment baseline read: passed'], 'PowerShell 8.1.0 / Go calling user assignment baseline parity: passed', 1),
     'private-migration-read': (['private migration bound-tenant status read: passed'], None, 0),
     'private-migration-auth': (['private migration client-secret backend read: passed', 'private migration certificate backend read: passed'], 'PowerShell 8.1.0 / Go private migration read parity: passed', 2),
     'targeting-policy-read': (['targeting Global read/list: passed'], 'PowerShell 8.1.0 / Go targeting policy read parity: passed', 1),
@@ -675,6 +676,37 @@ def assertion_reasons(root=ROOT):
     return tuple(sorted(reasons, key=lambda value: (-len(value), value)))
 
 
+def calling_user_baseline_shape(events, expected):
+    """Publish only a bounded fixed schema, never names, references or raw output."""
+    name = 'TestAccCallingPolicyUserAssignmentBaseline'
+    prefix = 'calling user baseline shape: '
+    values = [event.get('Output', '').split(prefix, 1)[1].strip()
+              for event in events if event.get('Test') == name and event.get('Action') == 'output'
+              and prefix in event.get('Output', '')]
+    if expected != [name] or len(values) != 1 or len(values[0].encode('utf-8')) > 4096:
+        raise ValueError('calling user baseline shape missing or invalid')
+    value = json.loads(values[0])
+    if not isinstance(value, dict) or set(value) != {'schema_version', 'policy_row_count', 'rows'} or type(value['schema_version']) is not int or value['schema_version'] != 1:
+        raise ValueError('calling user baseline shape missing or invalid')
+    if type(value['policy_row_count']) is not int or not 0 <= value['policy_row_count'] <= 8 or not isinstance(value['rows'], list) or len(value['rows']) != value['policy_row_count']:
+        raise ValueError('calling user baseline shape missing or invalid')
+    total = 0
+    for row in value['rows']:
+        if not isinstance(row, dict) or set(row) != {'name_state', 'source_state', 'source_count', 'direct', 'group', 'other'}:
+            raise ValueError('calling user baseline shape missing or invalid')
+        if row['name_state'] not in ('null', 'empty', 'nonempty') or row['source_state'] not in ('null', 'array') or type(row['source_count']) is not int or not 0 <= row['source_count'] <= 64:
+            raise ValueError('calling user baseline shape missing or invalid')
+        if any(type(row[key]) is not bool for key in ('direct', 'group', 'other')):
+            raise ValueError('calling user baseline shape missing or invalid')
+        flags = sum(row[key] for key in ('direct', 'group', 'other'))
+        if flags > row['source_count'] or (row['source_count'] > 0 and not flags) or (row['source_state'] == 'null' and row['source_count']):
+            raise ValueError('calling user baseline shape missing or invalid')
+        total += row['source_count']
+    if total > 128:
+        raise ValueError('calling user baseline shape missing or invalid')
+    return value
+
+
 def evaluate(events, expected, process_exit, require_crud=False, proof=None, expected_children=None):
     proof = proof or ('owned-crud' if require_crud else None)
     proof_markers, oracle_marker, oracle_count = PROOFS[proof] if proof else ([], None, 0)
@@ -722,7 +754,16 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
             child_checks[name] = (oracle_count % count == 0 and all(marker in seen for marker in proof_markers)
                                   and seen.count(oracle_marker) == oracle_count // count)
         passed = passed and all(child_checks.values())
+    shape = None
+    if proof == 'calling-user-baseline':
+        try:
+            shape = calling_user_baseline_shape(events, expected)
+        except (ValueError, TypeError, UnicodeError, RecursionError):
+            passed = False
+            if expected:
+                failure_reasons[expected[0]].add('calling user baseline shape missing or invalid')
     return {
+        **({'calling_user_baseline_shape': shape} if shape is not None else {}),
         'outcome': 'passed' if passed else 'failed', 'tests': tests,
         'child_outcomes': child_counts, 'process_exit': process_exit,
         'required_child_outcomes': child_results,

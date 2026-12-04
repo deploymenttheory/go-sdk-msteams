@@ -35,3 +35,25 @@ snapshots and independent restoration checks before their writes.
 
 Primary command references: [Grant-CsTeamsCallingPolicy](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/grant-csteamscallingpolicy?view=teams-ps)
 and [Get-CsGroupPolicyAssignment](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/get-csgrouppolicyassignment?view=teams-ps).
+
+
+`TestAccCallingPolicyUserAssignmentBaseline` adds a separate serialized read of the
+strictly bound dedicated user, with pinned PowerShell enabled before SDK credentials.
+It reads only `GetUser(...,"TeamsCallingPolicy")` and compares the complete nullable
+ordered policy/source getter projection. Missing known fields fail as incomplete;
+explicit null, empty strings and empty source arrays remain distinct. The received
+SDK RawFields, future fields and oracle projection stay private. A bounded diagnostic
+reports only row count, null/empty/nonempty name states, null/array source states,
+source counts and Direct/Group/other presence flags. The fixed schema permits at
+most eight rows, 64 sources per row, 128 sources total and 4096 bytes; its parser
+rejects extra fields and never publishes names, references or identifiers. This
+diagnostic describes observed shape and does not qualify a restore target. There is no response
+fixture capture, journal, grant, user provisioning, licence qualification or inferred
+restoration target. This read awaits its own selected tenant proof.
+
+[Get-CsUserPolicyAssignment](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/get-csuserpolicyassignment?view=teams-ps)
+reports effective direct/group assignments. Absence of an effective row indicates
+tenant/system global fallback; it does not identify a direct Global assignment to
+restore. Source order and an effective policy name do not authorize an assignment
+write. A later calling user grant still needs an independently qualified baseline
+and an exact, journaled restoration plan before mutation.

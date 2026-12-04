@@ -1,0 +1,6 @@
+[
+ {"policyType":"TeamsCallingPolicy","policyName":"fixture-direct-policy","policySource":[
+  {"policyName":"fixture-direct-policy","policyType":"TeamsCallingPolicy","assignmentType":"Direct","reference":null},
+  {"policyName":"fixture-group-policy","policyType":null,"assignmentType":"Group","reference":""}
+ ],"futureField":{"preserved":true}}
+]

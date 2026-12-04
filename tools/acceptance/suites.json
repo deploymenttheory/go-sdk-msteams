@@ -662,6 +662,14 @@
           ]
         },
         {
+          "id": "user-baseline",
+          "serial": true,
+          "proof": "calling-user-baseline",
+          "tests": [
+            "TestAccCallingPolicyUserAssignmentBaseline"
+          ]
+        },
+        {
           "id": "group-assignment",
           "mutation": true,
           "proof": "group-assignment",
