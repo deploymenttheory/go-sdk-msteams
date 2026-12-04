@@ -28,6 +28,35 @@ def service_run(root, **kwargs):
 
 
 class AcceptanceGuardTests(unittest.TestCase):
+    def test_group_dial_scope_requires_bound_draft_and_one_comparison_without_mutation(self):
+        test = 'TestAccAutoAttendantGroupDialScopeDraft'
+        proof = 'group-dial-scope-draft'
+        markers, oracle, count = ci.PROOFS[proof]
+        self.assertEqual(count, 1)
+        events = [{'Test': test, 'Action': 'output', 'Output': marker} for marker in markers + [oracle]]
+        events.append({'Test': test, 'Action': 'pass'})
+        report = ci.evaluate(events, [test], 0, proof=proof)
+        self.assertEqual(report['outcome'], 'passed')
+        self.assertEqual(report['mutation_powershell_comparisons'], 1)
+        for marker in markers + [oracle]:
+            with self.subTest(missing=marker):
+                incomplete = [event for event in events if event.get('Output') != marker]
+                self.assertEqual(ci.evaluate(incomplete, [test], 0, proof=proof)['outcome'], 'failed')
+        for terminal in ['skip', 'fail']:
+            with self.subTest(terminal=terminal):
+                incomplete = events[:-1] + [{'Test': test, 'Action': terminal}]
+                self.assertEqual(ci.evaluate(incomplete, [test], 0, proof=proof)['outcome'], 'failed')
+        duplicate = events[:-1] + [{'Test': test, 'Action': 'output', 'Output': oracle}] + events[-1:]
+        self.assertEqual(ci.evaluate(duplicate, [test], 0, proof=proof)['outcome'], 'failed')
+        actual = json.loads((ci.ROOT / 'tools/acceptance/suites.json').read_text())
+        steps = actual['services']['auto_attendants']['steps']
+        selected = next(step for step in steps if step['id'] == 'group-dial-scope')
+        self.assertEqual(selected['tests'], [test])
+        self.assertEqual(selected['proof'], proof)
+        self.assertFalse(selected.get('mutation', False))
+        self.assertNotIn('journal_entries_per_test', selected)
+        self.assertLess(steps.index(selected), next(i for i, step in enumerate(steps) if step.get('mutation')))
+
     def setUp(self):
         # These tests load synthetic registries unrelated to a surrounding
         # workflow dispatch. Manual selection has dedicated isolated tests.

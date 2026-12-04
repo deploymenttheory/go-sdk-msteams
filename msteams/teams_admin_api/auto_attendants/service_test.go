@@ -277,6 +277,24 @@ func TestUnitAutoAttendantDraftsUseAcceptanceResponses(t *testing.T) {
 		}})
 }
 
+func TestUnitAutoAttendantGroupDialScopeUsesTypedNativeDraft(t *testing.T) {
+	t.Parallel()
+	// Authored decoding/wire fixture, not a captured successful tenant response.
+	body := readFile(t, "testdata/authored_draft_group_dial_scope.json")
+	run(t, testutil.Case{Name: "authored-group-dial-scope",
+		Steps: []testutil.Exchange{discovery(t), wire("POST", attendants+"/group-dial-scopes/draft", "New-CsAutoAttendantDialScope",
+			json.RawMessage(`{"GroupIds":["`+probe+`"]}`), 200, body)},
+		Want: testutil.Expected{Status: 200, Body: body},
+		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+			value, response, err := sdk.TeamsAdminAPI.AutoAttendants.DraftGroupDialScope(ctx, []string{probe})
+			if err == nil && (value == nil || value.Type == nil || *value.Type != "Group" || value.GroupDialScope == nil ||
+				len(value.GroupDialScope.GroupIDs) != 1 || value.GroupDialScope.GroupIDs[0] != probe) {
+				t.Fatal("authored group dial scope response was not decoded")
+			}
+			return testutil.Observation{Response: response, Err: err}
+		}})
+}
+
 func TestUnitAutoAttendantServiceRejectionsUseAcceptanceResponses(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {

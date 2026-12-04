@@ -231,6 +231,11 @@
           ]
         },
         {
+          "id": "group-dial-scope",
+          "proof": "group-dial-scope-draft",
+          "tests": ["TestAccAutoAttendantGroupDialScopeDraft"]
+        },
+        {
           "id": "lifecycle",
           "mutation": true,
           "proof": "auto-attendant-lifecycle",

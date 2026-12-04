@@ -9,6 +9,17 @@ import (
 	aa "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/auto_attendants"
 )
 
+// Drafting validates the existing group and returns a scope. The result can be
+// used in Settings.DirectoryLookupScope; this call does not save an attendant
+// or change the group's members or voice configuration.
+func ExampleService_DraftGroupDialScope() {
+	draft := func(ctx context.Context, sdk *msteams.Client, existingGroupID string) (*aa.DialScope, error) {
+		scope, _, err := sdk.TeamsAdminAPI.AutoAttendants.DraftGroupDialScope(ctx, []string{existingGroupID})
+		return scope, err
+	}
+	_ = draft
+}
+
 // This example compiles a real SDK workflow. It performs no network operation
 // during go test; the application supplies its own auth configuration and context.
 func ExampleService_Create() {
