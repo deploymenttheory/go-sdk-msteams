@@ -1,9 +1,25 @@
 # Deployment and migration lab acceptance
 
-Status: prepared, not run. The dedicated lab SPN exists, but exact privilege
-approvals remain pending. These cases grant nothing, create no account/team,
-send no notification email and perform no migration. No ambient signed-in
-browser or alternative identity is used to bypass approval boundaries.
+Private-channel migration status reads have executed and remain failing. Both
+native client-secret and certificate reads return HTTP 401; the pinned PowerShell
+8.1.0 certificate read also fails before producing an observation. Its HTTP status
+is not retained, so the PowerShell failure alone does not establish a matching 401.
+
+The [isolated identity diagnostic](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47377785451)
+confirmed, for both credential paths, an enabled application, a direct tenant-wide
+Teams Administrator assignment, and no granted Skype/Teams Tenant Admin API
+application roles or delegated permissions. All these metadata reads succeeded.
+The [exact Graph-grant check](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47378624553)
+also confirmed the `Organization.Read.All` application grant for both credentials.
+These observations rule out those specific missing-grant or role hypotheses;
+they do not prove the cause of the backend rejection or establish successful
+migration access.
+Keep the native failures visible until the prerequisite or SDK defect is resolved.
+
+Batch deployment and delegated multi-geo cases remain prepared, with the explicit
+fixtures described below. These cases grant nothing, create no account/team,
+send no notification email and perform no migration. No ambient signed-in browser
+or alternative identity is used to bypass the explicitly selected identity.
 
 All cases require `MSTEAMS_LAB_READ_ONLY=1` before credentials/fixtures are read.
 Batch and private migration use the existing explicit private lab identity.
