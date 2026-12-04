@@ -361,6 +361,14 @@ def configuration_units(units, selected):
             and (not selected or not unit.get('mutation') or set(unit['tests']) <= selected)]
 
 
+def configuration_prerequisites(registry, selected):
+    services = {CONFIGURATION_UPDATES[test] for test in selected}
+    return {test for unit in registry_steps(registry)
+            if not unit.get('mutation') and (unit.get('service') in services
+                or unit['partition'] == 'auth' and (not unit.get('when_service') or unit['when_service'] in services))
+            for test in unit['tests']}
+
+
 def service_locked(entry, updates=None):
     return any(is_write(step) for step in configuration_units(entry['steps'], updates or set()))
 
@@ -480,6 +488,8 @@ def selected_skips(registry, args=None):
     for test in included:
         del skipped[test]
     skipped.update({test: reason.strip() for test in excluded})
+    if updates and configuration_prerequisites(registry, updates) & set(skipped):
+        raise AcceptanceFailure('Manual configuration read and authentication prerequisites cannot be skipped; explicitly include configured skips.')
     return skipped
 
 
@@ -557,6 +567,10 @@ def auth_method():
 
 
 def prepare(args):
+    if os.environ.get('MSTEAMS_ACC_CONFIGURATION_UPDATES', '').strip():
+        registry = load_registry()
+        selected_services(registry)
+        selected_skips(registry, args)
     # Service partitions authenticate with the client secret only; the
     # certificate key material is delivered to the auth partition alone.
     keys = ['TENANT_ID', 'CLIENT_ID', 'CLIENT_SECRET', 'RECOVERY_CERTIFICATE_PEM', 'CALL_HOLD_AUDIO_FILE_ID', 'USER_FIXTURE_JSON', 'GROUP_FIXTURE_JSON']
@@ -934,6 +948,9 @@ def run(args):
     wanted = set(getattr(args, 'step', None) or [])
     if wanted - {unit['id'] for unit in units}:
         raise ValueError('unknown acceptance step')
+    if updates and service and wanted and any(unit.get('configuration_update') and unit['id'] in wanted for unit in units):
+        if {unit['id'] for unit in units if not unit.get('mutation')} - wanted:
+            raise AcceptanceFailure('Manual configuration mutation steps require every service read prerequisite in the same run.')
     units = [unit for unit in units if not wanted or unit['id'] in wanted]
     if auth and not wanted:
         services = set(selected_services(registry))

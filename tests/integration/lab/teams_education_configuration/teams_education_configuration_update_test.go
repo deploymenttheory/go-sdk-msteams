@@ -30,7 +30,9 @@ func TestAccEducationConfigurationUpdateRestore(t *testing.T) {
 	} else if err != nil {
 		t.Fatal("invalid teams education configuration mutation enablement")
 	}
-	oracle := labkit.OracleEnabled(t)
+	if !labkit.OracleEnabled(t) {
+		t.Fatal("configuration update requires pinned read comparisons before mutation")
+	}
 	sdk, binding, _ := labkit.SDKClient(t)
 	s := sdk.TeamsAdminAPI.TeamsEducationConfigurations
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
@@ -41,9 +43,6 @@ func TestAccEducationConfigurationUpdateRestore(t *testing.T) {
 		t.Fatal("configuration EduGenerativeAIEnhancements original must be Enabled; update refused")
 	}
 	compare := func(v *resource.Configuration) {
-		if !oracle {
-			return
-		}
 		tenant, _, ok := strings.Cut(binding, "|")
 		if !ok || !labkit.SameProjection(educationConfigurationUpdateProjection(v), educationConfigurationOracle(t, ctx, tenant).Settings) {
 			t.Fatal("Go and PowerShell teams education configuration getters differ")

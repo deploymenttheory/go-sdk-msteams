@@ -1,10 +1,11 @@
 # Remaining policy workflow work
 
-This checkpoint covers [#184](https://github.com/deploymenttheory/go-sdk-msteams/issues/184)
-and [#185](https://github.com/deploymenttheory/go-sdk-msteams/issues/185).
+This checkpoint retains the delivery history of closed
+[#184](https://github.com/deploymenttheory/go-sdk-msteams/issues/184) and tracks
+remaining [#185](https://github.com/deploymenttheory/go-sdk-msteams/issues/185) work.
 It records scenario availability from services, suite registrations and pending
-dispositions. Registration is not evidence that a tenant test passed. Both tickets
-remain open until their available workflows and completion checks are satisfied.
+dispositions. Registration is not evidence that a tenant test passed. Ticket #185
+remains open until its available workflows and completion checks are satisfied.
 Use actual revision-bound tenant reports for execution results.
 
 ## Tenant verification of this checkpoint
@@ -31,7 +32,8 @@ not close the remaining compound/configuration workflow gaps listed below.
 
 The batch incorporates head `0a69790c5907145ec42e2982e796911ccd104f64` of
 [PR #362](https://github.com/deploymenttheory/go-sdk-msteams/pull/362).
-The PR is pending merge; this branch does not merge or close it.
+PR #362 merged on 2026-12-04. Its merge does not establish successful execution of
+the separately qualified compound workflows below.
 
 | Family | Implementation and remaining work |
 | --- | --- |

@@ -44,8 +44,8 @@ func TestAccApplicationMeetingConfigurationUpdateRestore(t *testing.T) {
 	}
 	compare := func(want []string) {
 		actual := applicationMeetingOracle(t, ctx)
-		if len(actual.AppIDs) != len(want) {
-			t.Fatal("Go and PowerShell application meeting list lengths differ")
+		if actual.AppIDs == nil || len(actual.AppIDs) != len(want) {
+			t.Fatal("Go and PowerShell application meeting list presence or length differs")
 		}
 		for i := range want {
 			if !strings.EqualFold(actual.AppIDs[i], want[i]) {
