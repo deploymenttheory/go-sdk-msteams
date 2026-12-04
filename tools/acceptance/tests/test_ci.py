@@ -819,7 +819,7 @@ func TestAccRead(t *testing.T) {
         backend = next(step for step in registry['auth']['steps'] if step.get('when_service'))
         self.assertIn('ACCEPTANCE_TARGET: --auth --step authentication', jobs['auth'])
         self.assertIn('ACCEPTANCE_TARGET: --auth --step ' + backend['id'], jobs['auth-backends'])
-        self.assertIn("if: contains(fromJSON(needs.plan.outputs.services), '" + backend['when_service'] + "')", jobs['auth-backends'])
+        self.assertIn("if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.services), '" + backend['when_service'] + "')", jobs['auth-backends'])
         self.assertIn('MSTEAMS_LAB_AUTH_METHOD: all', jobs['auth-backends'])
         self.assertIn('steps: *partition-steps', jobs['auth-backends'])
         for service in ['services', 'services-locked']:

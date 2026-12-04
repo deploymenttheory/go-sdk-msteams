@@ -41,11 +41,33 @@ env:
   MSTEAMS_ACC_CONFIGURATION_UPDATES: ${{ github.event_name == 'workflow_dispatch' && inputs.configuration_updates || '' }}
 
 jobs:
+  # Isolated branch only: hold the existing mutex without loading credentials,
+  # checking out source, running tenant commands or calling an external service.
+  queue-maintenance:
+    name: Credential-free tenant queue lease
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/debug/ci-queue-maintenance' && inputs.services == '__queue_maintenance__'
+    permissions: {}
+    concurrency:
+      group: msteams-lab-tenant-acceptance
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Hold mutex for five minutes
+        shell: bash
+        run: |
+          echo 'QUEUE_LEASE_HELD_NO_CREDENTIALS'
+          date -u +'%Y-%m-%dT%H:%M:%SZ'
+          sleep 300
+
   plan:
     name: TestAcc plan
     if: >-
-      github.event_name != 'pull_request' ||
-      (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+      (github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/debug/ci-queue-maintenance' || inputs.services != '__queue_maintenance__') &&
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -75,6 +97,7 @@ jobs:
   auth:
     name: TestAcc auth
     needs: plan
+    if: needs.plan.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -157,7 +180,7 @@ jobs:
   auth-backends:
     name: TestAcc backend auth
     needs: plan
-    if: contains(fromJSON(needs.plan.outputs.services), 'private_channel_migration')
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.services), 'private_channel_migration')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -171,7 +194,7 @@ jobs:
   services:
     name: TestAcc ${{ matrix.service }}
     needs: [plan, auth]
-    if: needs.plan.outputs.services_unlocked != '[]'
+    if: needs.plan.result == 'success' && needs.plan.outputs.services_unlocked != '[]'
     strategy:
       fail-fast: false
       max-parallel: 8
@@ -192,7 +215,7 @@ jobs:
   services-locked:
     name: TestAcc ${{ matrix.service }}
     needs: [plan, auth]
-    if: needs.plan.outputs.services_locked != '[]'
+    if: needs.plan.result == 'success' && needs.plan.outputs.services_locked != '[]'
     strategy:
       fail-fast: false
       # One locked job per run waits on the lock at a time. Without this a
@@ -215,7 +238,7 @@ jobs:
 
   result:
     name: TestAcc result
-    if: always()
+    if: always() && (github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/debug/ci-queue-maintenance' || inputs.services != '__queue_maintenance__')
     needs: [plan, auth, auth-backends, services, services-locked]
     permissions:
       contents: read
