@@ -77,3 +77,18 @@ Seven actual acceptance responses live in `testdata`; `TestUnitOwnedCRUDUsesAcce
 loads them to exercise requests, typed fields, update behavior, native statuses
 and deleted-resource errors. The description-only update preserves `AllowCallPark: true` and `ParkTimeoutSeconds: 180`. User/tenant/group grants, clear operations, effective client behavior,
 delegated authentication and other clouds remain unqualified.
+
+
+## Owned empty-group assignment scenario
+
+`TestAccCallParkPolicyGroupAssignment` creates two owned policies with the existing
+non-default Description, AllowCallPark=true and ParkTimeoutSeconds=180 settings,
+records their independently observed identities, and exercises group configuration
+create/update/delete plus native `AssignToGroup` with explicit rank pointer 1.
+Six pinned PowerShell comparisons and selected/list reads qualify configuration
+persistence; three private journals and shared guarded recovery verify cleanup.
+HTTP202 Accepted=true and successful empty HTTP204 Accepted=false remain distinct
+native receipt states, with no invented operation completion or Policy model.
+The scenario awaits selected tenant proof. Empty-group configuration does not prove
+user inheritance, alternate ranks/cross-group ordering, licence eligibility, call
+parking effects, user/tenant grants or default restoration semantics.

@@ -95,7 +95,7 @@
       "steps": [
         {
           "id": "reads",
-            "serial": true,
+          "serial": true,
           "tests": [
             "TestAccApplicationMeetingConfigurationReadOnly"
           ]
@@ -381,7 +381,7 @@
       "steps": [
         {
           "id": "reads",
-            "serial": true,
+          "serial": true,
           "tests": [
             "TestAccVoicemailValidationReadOnly"
           ]
@@ -640,6 +640,15 @@
           "tests": [
             "TestAccCallParkPolicyCRUD"
           ]
+        },
+        {
+          "id": "group-assignment",
+          "mutation": true,
+          "proof": "group-assignment",
+          "journal_entries_per_test": 3,
+          "tests": [
+            "TestAccCallParkPolicyGroupAssignment"
+          ]
         }
       ]
     },
@@ -705,7 +714,7 @@
       "steps": [
         {
           "id": "reads",
-            "serial": true,
+          "serial": true,
           "tests": [
             "TestAccClientConfigurationReadOnly"
           ]
@@ -790,7 +799,7 @@
       "steps": [
         {
           "id": "reads",
-            "serial": true,
+          "serial": true,
           "tests": [
             "TestAccEducationConfigurationReadOnly"
           ]

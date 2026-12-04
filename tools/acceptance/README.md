@@ -96,6 +96,16 @@ Calling and app setup share bound-fixture and recovery rules while their typed
 SDK requests remain family-specific. Each captures only its fixed assignment
 labels; upload coverage checks every exporter-approved filename.
 
+Call Park has its own routine `group-assignment` step with the same six-comparison,
+three-journal proof and strict empty-group fixture. Its two owned policies use
+Description, AllowCallPark=true and ParkTimeoutSeconds=180, and its typed native
+grant binds rank 1 explicitly. This ConfigAPI family retains the distinction
+between asynchronous HTTP 202 (`Accepted=true`) and a valid empty HTTP 204
+(`Accepted=false`); independent assignment reads establish configured state.
+It shares recovery guards and captures only `group_call_park_*` plus its own
+native receipt. User grants, tenant defaults and effective call behavior are
+separate qualifications.
+
 To run a partition locally after preparing a private lab directory:
 
 ```sh
