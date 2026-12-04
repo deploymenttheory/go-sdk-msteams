@@ -53,14 +53,14 @@ jobs:
       queue: max
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 12
     steps:
-      - name: Hold mutex for five minutes
+      - name: Hold mutex for ten minutes
         shell: bash
         run: |
           echo 'QUEUE_LEASE_HELD_NO_CREDENTIALS'
           date -u +'%Y-%m-%dT%H:%M:%SZ'
-          sleep 300
+          sleep 600
 
   plan:
     name: TestAcc plan
