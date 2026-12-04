@@ -1,0 +1,155 @@
+package privatechannelmigrationacc
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams"
+	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
+)
+
+// Temporary PR366 instrumentation. Only fixed enums and booleans may leave
+// this observer; JWT decoding is a diagnostic, not issuer authentication.
+type migrationDiagnostic struct {
+	Method                string `json:"method"`
+	RouteMatch            bool   `json:"route_match"`
+	AuthorizationPresent  bool   `json:"authorization_present"`
+	JWTParsed             bool   `json:"jwt_parsed"`
+	AudienceMatch         bool   `json:"audience_match"`
+	TenantMatch           bool   `json:"tenant_match"`
+	ClientMatch           bool   `json:"client_match"`
+	IssuerMatch           bool   `json:"issuer_match"`
+	TimeValid             bool   `json:"time_valid"`
+	AppClaim              bool   `json:"app_claim"`
+	RolesPresent          bool   `json:"roles_present"`
+	DirectoryRolesPresent bool   `json:"directory_roles_present"`
+	ScopesPresent         bool   `json:"scopes_present"`
+	Status                int    `json:"status"`
+	BodyKind              string `json:"body_kind"`
+	Challenge             string `json:"challenge"`
+}
+
+func migrationTokenDiagnostic(token, tenant, app string, now time.Time) migrationDiagnostic {
+	var result migrationDiagnostic
+	if len(token) > 128<<10 {
+		return result
+	}
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return result
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return result
+	}
+	defer clear(raw)
+	var claims struct {
+		Audience       string   `json:"aud"`
+		Tenant         string   `json:"tid"`
+		App            string   `json:"appid"`
+		Party          string   `json:"azp"`
+		Issuer         string   `json:"iss"`
+		Type           string   `json:"idtyp"`
+		Expires        int64    `json:"exp"`
+		NotBefore      int64    `json:"nbf"`
+		Roles          []string `json:"roles"`
+		DirectoryRoles []string `json:"wids"`
+		Scopes         string   `json:"scp"`
+	}
+	if json.Unmarshal(raw, &claims) != nil {
+		return result
+	}
+	result.JWTParsed = true
+	result.AudienceMatch = claims.Audience == "https://templates.teams.microsoft.com"
+	result.TenantMatch = tenant != "" && strings.EqualFold(claims.Tenant, tenant)
+	result.ClientMatch = app != "" && (strings.EqualFold(claims.App, app) || strings.EqualFold(claims.Party, app))
+	result.IssuerMatch = tenant != "" && (strings.EqualFold(claims.Issuer, "https://sts.windows.net/"+tenant+"/") || strings.EqualFold(claims.Issuer, "https://login.microsoftonline.com/"+tenant+"/v2.0"))
+	result.TimeValid = claims.Expires > now.Unix() && claims.NotBefore <= now.Unix()
+	result.AppClaim = claims.Type == "app"
+	result.RolesPresent, result.DirectoryRolesPresent, result.ScopesPresent = len(claims.Roles) > 0, len(claims.DirectoryRoles) > 0, claims.Scopes != ""
+	return result
+}
+
+type migrationObserver struct {
+	t                   *testing.T
+	tenant, app, method string
+}
+
+func (o *migrationObserver) RoundTrip(request *http.Request) (*http.Response, error) {
+	if !strings.HasSuffix(request.URL.Path, "/channels/privateChannelMigrationStatus") {
+		return http.DefaultTransport.RoundTrip(request)
+	}
+	authorization := request.Header.Get("Authorization")
+	diagnostic := migrationTokenDiagnostic(strings.TrimPrefix(authorization, "Bearer "), o.tenant, o.app, time.Now())
+	diagnostic.Method = o.method
+	diagnostic.RouteMatch = request.Method == http.MethodGet && request.URL.Scheme == "https" && request.URL.Host == "teams.microsoft.com" && request.URL.Path == "/fabric/templates/api/channels/privateChannelMigrationStatus"
+	diagnostic.AuthorizationPresent = strings.HasPrefix(authorization, "Bearer ") && len(authorization) > len("Bearer ")
+	diagnostic.BodyKind, diagnostic.Challenge = "unspecified", "missing"
+	response, err := http.DefaultTransport.RoundTrip(request)
+	if response != nil {
+		diagnostic.Status = response.StatusCode
+		kind := strings.ToLower(response.Header.Get("Content-Type"))
+		switch {
+		case strings.Contains(kind, "json"):
+			diagnostic.BodyKind = "json"
+		case strings.Contains(kind, "html"):
+			diagnostic.BodyKind = "html"
+		case strings.HasPrefix(kind, "text/"):
+			diagnostic.BodyKind = "text"
+		case kind != "":
+			diagnostic.BodyKind = "other"
+		}
+		challenge := strings.ToLower(response.Header.Get("WWW-Authenticate"))
+		if challenge != "" {
+			diagnostic.Challenge = "other"
+		}
+		for _, code := range []string{"invalid_token", "insufficient_claims", "insufficient_scope"} {
+			if strings.Contains(challenge, `error="`+code+`"`) || strings.Contains(challenge, "error="+code) {
+				diagnostic.Challenge = code
+				break
+			}
+		}
+	}
+	if raw, marshalErr := json.Marshal(diagnostic); marshalErr == nil {
+		o.t.Logf("[DEBUG-migration366] %s", raw)
+	}
+	return response, err
+}
+
+func migrationSDKClient(t *testing.T) (*msteams.Client, string, string) {
+	t.Helper()
+	method := os.Getenv("MSTEAMS_LAB_AUTH_METHOD")
+	if method == "" {
+		method = "certificate"
+	}
+	observer := &migrationObserver{t: t, method: method}
+	sdk, binding, app := labkit.SDKClient(t, msteams.WithHTTPClient(&http.Client{Transport: observer}))
+	observer.tenant, _, _ = strings.Cut(binding, "|")
+	observer.app = app
+	return sdk, binding, app
+}
+
+func TestUnitMigrationTokenDiagnosticsNeverRetainTokenClaims(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(2000000000, 0)
+	claims := `{"aud":"https://templates.teams.microsoft.com","tid":"private-tenant","appid":"private-client","iss":"https://sts.windows.net/private-tenant/","exp":2000000300,"nbf":1999999000,"idtyp":"app","wids":["private-role"],"roles":["private-permission"]}`
+	token := "header." + base64.RawURLEncoding.EncodeToString([]byte(claims)) + ".private-signature"
+	flags := migrationTokenDiagnostic(token, "private-tenant", "private-client", now)
+	if !flags.JWTParsed || !flags.AudienceMatch || !flags.TenantMatch || !flags.ClientMatch || !flags.IssuerMatch || !flags.TimeValid || !flags.AppClaim || !flags.RolesPresent || !flags.DirectoryRolesPresent || flags.ScopesPresent {
+		t.Fatal("diagnostic classification differs")
+	}
+	raw, err := json.Marshal(flags)
+	if err != nil || strings.Contains(string(raw), "private") || strings.Contains(string(raw), token) {
+		t.Fatal("diagnostics retained private claims")
+	}
+	for _, malformed := range []string{"opaque", "a.!.c", "a." + base64.RawURLEncoding.EncodeToString([]byte(`{"aud":{}}`)) + ".c"} {
+		if migrationTokenDiagnostic(malformed, "private-tenant", "private-client", now).JWTParsed {
+			t.Fatal("unreadable token treated as claims")
+		}
+	}
+}

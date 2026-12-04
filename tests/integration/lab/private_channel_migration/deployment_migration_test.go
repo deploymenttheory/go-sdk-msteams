@@ -12,7 +12,7 @@ import (
 
 func TestAccPrivateChannelMigrationReadOnly(t *testing.T) {
 	cfg := labkit.ReadOnlyEnabled(t)
-	sdk, binding, _ := labkit.SDKClient(t)
+	sdk, binding, _ := migrationSDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
 	tenant, _, ok := strings.Cut(binding, "|")
@@ -52,7 +52,7 @@ func TestAccPrivateChannelMigrationAuthentication(t *testing.T) {
 	var observed *labkit.PrivateMigrationObservation
 	t.Run("certificate-oracle", func(t *testing.T) {
 		t.Setenv("MSTEAMS_LAB_AUTH_METHOD", "certificate")
-		_, binding, _ := labkit.SDKClient(t)
+		_, binding, _ := migrationSDKClient(t)
 		tenant, _, ok := strings.Cut(binding, "|")
 		if !ok || !labkit.DirectoryID.MatchString(tenant) {
 			t.Fatal("canonical migration tenant binding required")
@@ -65,7 +65,7 @@ func TestAccPrivateChannelMigrationAuthentication(t *testing.T) {
 	for _, method := range []string{"client-secret", "certificate"} {
 		t.Run(method, func(t *testing.T) {
 			t.Setenv("MSTEAMS_LAB_AUTH_METHOD", method)
-			sdk, binding, _ := labkit.SDKClient(t)
+			sdk, binding, _ := migrationSDKClient(t)
 			tenant, _, ok := strings.Cut(binding, "|")
 			if !ok || !labkit.DirectoryID.MatchString(tenant) {
 				t.Fatal("canonical migration tenant binding required")

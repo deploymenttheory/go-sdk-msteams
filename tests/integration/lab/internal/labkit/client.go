@@ -33,7 +33,7 @@ func PrivateFile(path string) ([]byte, error) {
 	return data, nil
 }
 
-func SDKClient(t *testing.T) (*msteams.Client, string, string) {
+func SDKClient(t *testing.T, options ...msteams.ClientOption) (*msteams.Client, string, string) {
 	t.Helper()
 	file := os.Getenv("MSTEAMS_LAB_IDENTITY_FILE")
 	if file == "" {
@@ -73,7 +73,7 @@ func SDKClient(t *testing.T) (*msteams.Client, string, string) {
 	default:
 		t.Fatal("unsupported explicit lab auth method")
 	}
-	sdk, err := msteams.NewClient(cfg)
+	sdk, err := msteams.NewClient(cfg, options...)
 	identity.Secret = ""
 	cfg.ClientSecret = ""
 	if err != nil {

@@ -42,6 +42,23 @@ class AcceptanceGuardTests(unittest.TestCase):
                 with self.subTest(proof=proof, omitted=omitted):
                     self.assertEqual(ci.evaluate(incomplete, [test], 0, proof=proof)['outcome'], 'failed')
 
+    def test_private_migration_diagnostics_allow_only_enums_and_flags(self):
+        name = 'TestAccPrivateChannelMigrationReadOnly'
+        value = dict.fromkeys(('route_match', 'authorization_present', 'jwt_parsed', 'audience_match',
+                               'tenant_match', 'client_match', 'issuer_match', 'time_valid', 'app_claim',
+                               'roles_present', 'directory_roles_present', 'scopes_present'), True)
+        value.update(method='certificate', status=401, body_kind='json', challenge='invalid_token')
+        events = [{'Test': name, 'Action': 'output', 'Output': '[DEBUG-migration366] ' + json.dumps(value)},
+                  {'Test': name, 'Action': 'fail'}]
+        report = ci.evaluate(events, [name], 1, proof='private-migration-read')
+        self.assertEqual(report['outcome'], 'failed')
+        self.assertEqual(report['auth_diagnostics'], {name: [value]})
+        for addition in ({'token': 'private-token'}, {'method': 'private-identity'},
+                         {'audience_match': 'private-audience'}, {'status': True}):
+            unsafe = value | addition
+            self.assertIsNone(ci.migration_diagnostic('[DEBUG-migration366] ' + json.dumps(unsafe)))
+        self.assertIsNone(ci.migration_diagnostic('[DEBUG-migration366] not-json private-token'))
+
     def test_ext_composition_tracks_both_configuration_adapters(self):
         fixture = registry({'id': 'reads', 'tests': ['TestAccRead']},
                            service='ext_integration', package='./tests/integration/lab/ext_integration')

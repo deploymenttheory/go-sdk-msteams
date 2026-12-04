@@ -590,6 +590,30 @@ def assertion_reasons(root=ROOT):
     return tuple(sorted(reasons, key=lambda value: (-len(value), value)))
 
 
+def migration_diagnostic(output):
+    marker = '[DEBUG-migration366] '
+    if marker not in output:
+        return None
+    raw = output.split(marker, 1)[1].strip()
+    if len(raw) > 4096:
+        return None
+    flags = {'route_match', 'authorization_present', 'jwt_parsed', 'audience_match',
+             'tenant_match', 'client_match', 'issuer_match', 'time_valid', 'app_claim',
+             'roles_present', 'directory_roles_present', 'scopes_present'}
+    try:
+        value = json.loads(raw)
+        if (set(value) != flags | {'method', 'status', 'body_kind', 'challenge'}
+                or any(type(value[key]) is not bool for key in flags)
+                or value['method'] not in {'certificate', 'client-secret'}
+                or type(value['status']) is not int or not (value['status'] == 0 or 100 <= value['status'] <= 599)
+                or value['body_kind'] not in {'unspecified', 'json', 'html', 'text', 'other'}
+                or value['challenge'] not in {'missing', 'other', 'invalid_token', 'insufficient_claims', 'insufficient_scope'}):
+            return None
+    except (ValueError, TypeError, KeyError):
+        return None
+    return value
+
+
 def evaluate(events, expected, process_exit, require_crud=False, proof=None, expected_children=None):
     proof = proof or ('owned-crud' if require_crud else None)
     proof_markers, oracle_marker, oracle_count = PROOFS[proof] if proof else ([], None, 0)
@@ -599,6 +623,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
     http_statuses = {name: [] for name in expected}
     service_codes = {name: [] for name in expected}
     failure_reasons = {name: set() for name in expected}
+    auth_diagnostics = {name: [] for name in expected}
     reasons = assertion_reasons()
     child_results = {name + '/' + child: None for name, children in (expected_children or {}).items() for child in children}
     child_markers = {name: [] for name in child_results}
@@ -613,6 +638,10 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
             child_counts[action] += 1
         owner = test.split('/', 1)[0]
         if owner in http_statuses and action == 'output':
+            if owner in {'TestAccPrivateChannelMigrationReadOnly', 'TestAccPrivateChannelMigrationAuthentication'}:
+                diagnostic = migration_diagnostic(event.get('Output', ''))
+                if diagnostic is not None:
+                    auth_diagnostics[owner].append(diagnostic)
             http_statuses[owner].extend(int(value) for value in re.findall(r'HTTP (\d{3})\b', event.get('Output', '')))
             service_codes[owner].extend(int(value) for value in re.findall(r'PolicyRP (\d+)\b', event.get('Output', '')))
             matched = next((reason for reason in reasons if reason in event.get('Output', '')), None)
@@ -645,6 +674,7 @@ def evaluate(events, expected, process_exit, require_crud=False, proof=None, exp
         'http_statuses': {name: sorted(set(values)) for name, values in http_statuses.items() if values},
         'service_error_codes': {name: sorted(set(values)) for name, values in service_codes.items() if values},
         'failure_reasons': {name: sorted(values) for name, values in failure_reasons.items() if values},
+        'auth_diagnostics': {name: values for name, values in auth_diagnostics.items() if values},
         'mutation_assertions_observed': {(name + ': ' if len(expected) > 1 else '') + marker: marker in markers[name] for name in expected for marker in proof_markers},
         'mutation_powershell_comparisons': sum(values.count(oracle_marker) for values in markers.values()) if oracle_marker else 0,
         'mutation_powershell_comparisons_by_test': {name: values.count(oracle_marker) for name, values in markers.items()} if proof else {},
