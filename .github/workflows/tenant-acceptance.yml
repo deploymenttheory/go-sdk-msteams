@@ -26,6 +26,10 @@ on:
         description: 'Exact allowlisted reversible configuration update/restore tests; manual selection enables only those mutations and their reads'
         type: string
         required: false
+      voicemail_certificate_write_debug:
+        description: 'Debug only: replace the exact singleton voicemail update writer with certificate authentication'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,6 +43,7 @@ env:
   MSTEAMS_ACC_SKIP_REASON: ${{ inputs.skip_reason || '' }}
   MSTEAMS_ACC_INCLUDE_TESTS: ${{ inputs.include_tests || '' }}
   MSTEAMS_ACC_CONFIGURATION_UPDATES: ${{ github.event_name == 'workflow_dispatch' && inputs.configuration_updates || '' }}
+  MSTEAMS_ACC_VOICEMAIL_CERT_DEBUG: ${{ github.event_name == 'workflow_dispatch' && inputs.voicemail_certificate_write_debug && '1' || '' }}
 
 jobs:
   plan:
@@ -110,6 +115,8 @@ jobs:
         run: python3 tools/acceptance/ci.py prepare --cache-directory "$RUNNER_TEMP/microsoftteams-8.1.0"
       - name: Run TestAcc tests
         # ACCEPTANCE_TARGET contains fixed flags and validated registry selectors.
+        env:
+          MSTEAMS_LAB_AUTH_METHOD: ${{ github.job == 'voicemail-certificate-write' && env.MSTEAMS_ACC_VOICEMAIL_CERT_DEBUG == '1' && 'certificate' || env.MSTEAMS_LAB_AUTH_METHOD }}
         run: python3 tools/acceptance/ci.py run $ACCEPTANCE_TARGET --report-directory "$RUNNER_TEMP/acceptance-report"
       - name: Save recovery journals and remove credentials
         if: always() && env.MSTEAMS_LAB_PRIVATE_DIRECTORY != ''
@@ -164,6 +171,23 @@ jobs:
       ACCEPTANCE_LABEL: auth-voicemail
     steps: *partition-steps
 
+  voicemail-certificate-write:
+    name: TestAcc voicemail certificate update diagnostic
+    needs: [plan, auth]
+    if: github.event_name == 'workflow_dispatch' && inputs.voicemail_certificate_write_debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: msteams-lab-tenant-acceptance
+      queue: max
+      cancel-in-progress: false
+    env:
+      MSTEAMS_LAB_AUTH_METHOD: all
+      MSTEAMS_ACC_PLANNED_SERVICES: ${{ needs.plan.outputs.services }}
+      ACCEPTANCE_TARGET: --service online_voicemail_validation_configuration
+      ACCEPTANCE_LABEL: service-online_voicemail_validation_configuration-certificate-debug
+    steps: *partition-steps
+
   # Read-only services: no tenant changes, so they run in parallel.
   services:
     name: TestAcc ${{ matrix.service }}
@@ -213,7 +237,7 @@ jobs:
   result:
     name: TestAcc result
     if: always()
-    needs: [plan, auth, auth-backends, auth-voicemail, services, services-locked]
+    needs: [plan, auth, auth-backends, auth-voicemail, voicemail-certificate-write, services, services-locked]
     permissions:
       contents: read
       actions: read
@@ -234,7 +258,7 @@ jobs:
         env:
           PLAN_RESULT: ${{ needs.plan.result }}
           MSTEAMS_ACC_PLANNED_SERVICES: ${{ needs.plan.outputs.services }}
-          JOB_RESULTS: ${{ needs.auth.result }} ${{ needs.auth-backends.result }} ${{ needs.auth-voicemail.result }} ${{ needs.services.result }} ${{ needs.services-locked.result }}
+          JOB_RESULTS: ${{ needs.auth.result }} ${{ needs.auth-backends.result }} ${{ needs.auth-voicemail.result }} ${{ needs.voicemail-certificate-write.result }} ${{ needs.services.result }} ${{ needs.services-locked.result }}
         run: |
           if [ "$PLAN_RESULT" = skipped ]; then
             echo "::error::TestAcc did not run for this PR source. Run from a trusted repository branch."

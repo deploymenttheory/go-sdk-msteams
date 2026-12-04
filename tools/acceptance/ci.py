@@ -307,6 +307,26 @@ CONFIGURATION_UPDATES = {
     'TestAccVoicemailValidationUpdateRestore': 'online_voicemail_validation_configuration',
 }
 
+VOICEMAIL_CERT_JOB = 'voicemail-certificate-write'
+VOICEMAIL_SERVICE = 'online_voicemail_validation_configuration'
+VOICEMAIL_UPDATE = 'TestAccVoicemailValidationUpdateRestore'
+
+
+def voicemail_certificate_debug():
+    flag = os.environ.get('MSTEAMS_ACC_VOICEMAIL_CERT_DEBUG', '')
+    if not flag:
+        if os.environ.get('GITHUB_JOB') == VOICEMAIL_CERT_JOB:
+            raise AcceptanceFailure('The certificate diagnostic job requires its exact manual selection.')
+        return False
+    selected = [name for name in re.split(r'[\s,]+', os.environ.get('MSTEAMS_ACC_CONFIGURATION_UPDATES', '').strip()) if name]
+    if flag != '1' or os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or selected != [VOICEMAIL_UPDATE]:
+        raise AcceptanceFailure('Certificate voicemail diagnostics require workflow_dispatch and only the exact voicemail update.')
+    return True
+
+
+def service_auth_method(service):
+    return 'certificate' if voicemail_certificate_debug() and service == VOICEMAIL_SERVICE else SERVICE_AUTH_METHOD
+
 
 def load_registry(here=None):
     return json.loads(((here or HERE) / 'suites.json').read_text())
@@ -339,6 +359,7 @@ def registered_tests(registry):
 
 def configuration_updates(registry):
     """Validate a manual exact-test selection before credentials or operations."""
+    voicemail_certificate_debug()
     values = [name for name in re.split(r'[\s,]+', os.environ.get('MSTEAMS_ACC_CONFIGURATION_UPDATES', '').strip()) if name]
     selected = set(values)
     if not selected:
@@ -350,6 +371,8 @@ def configuration_updates(registry):
         matches = [unit for unit in units if test in unit['tests']]
         if len(matches) != 1 or matches[0].get('service') != CONFIGURATION_UPDATES[test] or matches[0]['tests'] != [test] or not matches[0].get('configuration_update') or not matches[0].get('mutation') or matches[0].get('proof') != 'configuration-update' or matches[0].get('journal_entries_per_test') != 1:
             raise AcceptanceFailure('Selected configuration update must retain its exact service, proof and journal binding.')
+        if type(matches[0]['journal_entries_per_test']) is not int:
+            raise AcceptanceFailure('Selected configuration update journal count must be the exact integer binding.')
     return selected
 
 
@@ -567,12 +590,14 @@ def auth_method():
 
 
 def prepare(args):
-    if os.environ.get('MSTEAMS_ACC_CONFIGURATION_UPDATES', '').strip():
+    if os.environ.get('MSTEAMS_ACC_CONFIGURATION_UPDATES', '').strip() or os.environ.get('MSTEAMS_ACC_VOICEMAIL_CERT_DEBUG') or os.environ.get('GITHUB_JOB') == VOICEMAIL_CERT_JOB:
         registry = load_registry()
         selected_services(registry)
         selected_skips(registry, args)
-    # Service partitions authenticate with the client secret only; the
-    # certificate key material is delivered to the auth partition alone.
+        if voicemail_certificate_debug() and (os.environ.get('GITHUB_JOB') not in {'auth', 'auth-voicemail', VOICEMAIL_CERT_JOB} or auth_method() != AUTH_PARTITION_METHOD):
+            raise AcceptanceFailure('Certificate diagnostic credentials belong only to the selected credential-owning jobs with all-method preparation.')
+    # Ordinary services receive only the secret. Existing auth jobs and the
+    # exact gated certificate diagnostic job own all-method preparation.
     keys = ['TENANT_ID', 'CLIENT_ID', 'CLIENT_SECRET', 'RECOVERY_CERTIFICATE_PEM', 'CALL_HOLD_AUDIO_FILE_ID', 'USER_FIXTURE_JSON', 'GROUP_FIXTURE_JSON']
     if auth_method() != SERVICE_AUTH_METHOD:
         keys[3:3] = ['CERTIFICATE_PEM', 'PRIVATE_KEY_PEM']
@@ -1023,10 +1048,11 @@ def plan(args):
         services = [name for name in services if name in changed]
     entries = registry['services']
     updates = configuration_updates(registry)
+    runnable_services = [name for name in services if not (voicemail_certificate_debug() and name == VOICEMAIL_SERVICE)]
     outputs = {
         'services': services,
-        'services_unlocked': [name for name in services if not service_locked(entries[name], updates)],
-        'services_locked': [name for name in services if service_locked(entries[name], updates)],
+        'services_unlocked': [name for name in runnable_services if not service_locked(entries[name], updates)],
+        'services_locked': [name for name in runnable_services if service_locked(entries[name], updates)],
     }
     destination = os.environ.get('GITHUB_OUTPUT')
     for key, value in outputs.items():
@@ -1142,6 +1168,9 @@ def run(args):
         raise AcceptanceFailure('Unknown acceptance service partition: ' + service)
     units = registry_steps(registry, service=service, auth=auth)
     updates = configuration_updates(registry)
+    certificate_debug = voicemail_certificate_debug()
+    if certificate_debug and (service and os.environ.get('GITHUB_JOB') != VOICEMAIL_CERT_JOB or os.environ.get('GITHUB_JOB') == VOICEMAIL_CERT_JOB and (auth or service != VOICEMAIL_SERVICE)):
+        raise AcceptanceFailure('The certificate voicemail writer must use its exact credential-owning job and service.')
     if updates and service and service not in {CONFIGURATION_UPDATES[test] for test in updates}:
         raise AcceptanceFailure('Manual configuration runs must use a selected service partition.')
     units = configuration_units(units, updates)
@@ -1160,9 +1189,9 @@ def run(args):
     mode = auth_method()
     if auth and mode != AUTH_PARTITION_METHOD:
         raise AcceptanceFailure('The auth partition runs with MSTEAMS_LAB_AUTH_METHOD=all so it can prove every credential kind.')
-    if service and mode != SERVICE_AUTH_METHOD:
-        # Certificate support is proven once by the auth partition; services
-        # do not repeat it for every resource.
+    if service and mode != service_auth_method(service):
+        if certificate_debug:
+            raise AcceptanceFailure('The exact voicemail diagnostic writer requires certificate authentication.')
         raise AcceptanceFailure('Service partitions run with client-secret authentication only.')
     fixture_rules = (CALL_RESPONSE_FIXTURES if service == 'call_integration' else
                      {service: POL_RESPONSE_FIXTURES[service]} if service in POL_RESPONSE_FIXTURES else None)
@@ -1234,6 +1263,8 @@ def run(args):
                       revision=revision, auth_method=mode, cloud='commercial', baseline_version='8.1.0', powershell_oracle_enabled=True)
         if unit.get('configuration_update'):
             report['manual_configuration_update'] = bool(active) and set(active) <= updates
+        if certificate_debug and service == VOICEMAIL_SERVICE:
+            report['certificate_write_debug'] = True
         if unit.get('service'):
             report['service'] = unit['service']
         blocked = blocked or report['outcome'] == 'failed'
@@ -1361,10 +1392,10 @@ def summarize(args):
     registry = load_registry()
     skipped = selected_skips(registry, args)
     services = set(selected_services(registry))
-    # The auth partition proves every credential kind once; service steps run
-    # once each, with the client secret.
+    # Ordinary service reports use the secret; only the exact manually selected
+    # diagnostic expects certificate reports for the voicemail partition.
     units = {unit['suite']: unit for unit in configuration_units(registry_steps(registry), configuration_updates(registry)) if (unit['partition'] == 'auth' and (not unit.get('when_service') or unit['when_service'] in services)) or unit['partition'] in services}
-    expected = {(AUTH_PARTITION_METHOD if unit['partition'] == 'auth' else SERVICE_AUTH_METHOD, suite) for suite, unit in units.items()}
+    expected = {(AUTH_PARTITION_METHOD if unit['partition'] == 'auth' else service_auth_method(unit['partition']), suite) for suite, unit in units.items()}
     actual = [(report.get('auth_method'), report.get('suite')) for report in reports]
     complete = set(actual) == expected and len(actual) == len(expected)
     for mode, name in sorted(expected - set(actual)):
@@ -1373,6 +1404,10 @@ def summarize(args):
         print('FAIL unexpected or duplicate TestAcc reports', flush=True)
     for report in reports:
         print_report(report)
+        diagnostic_report = voicemail_certificate_debug() and report.get('partition') == VOICEMAIL_SERVICE
+        if report.get('certificate_write_debug', False) is not diagnostic_report:
+            complete = False
+            print('FAIL certificate diagnostic report binding differs', flush=True)
         if report.get('suite') in units and not report_matches_selection(report, units[report['suite']], skipped):
             print(f"FAIL TestAcc selection or outcomes differ: {report['auth_method']}/{report['suite']}", flush=True)
             complete = False

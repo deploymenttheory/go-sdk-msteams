@@ -85,7 +85,7 @@ class AcceptanceGuardTests(unittest.TestCase):
     def setUp(self):
         # These tests load synthetic registries unrelated to a surrounding
         # workflow dispatch. Manual selection has dedicated isolated tests.
-        selection = patch.dict(os.environ, {'MSTEAMS_ACC_CONFIGURATION_UPDATES': ''})
+        selection = patch.dict(os.environ, {'MSTEAMS_ACC_CONFIGURATION_UPDATES': '', 'MSTEAMS_ACC_VOICEMAIL_CERT_DEBUG': '', 'GITHUB_JOB': ''})
         selection.start()
         self.addCleanup(selection.stop)
 
@@ -885,7 +885,7 @@ func TestAccRead(t *testing.T) {
             self.assertIn('auth', dependencies)
             self.assertNotIn('auth-backends', dependencies)
             self.assertIn('MSTEAMS_LAB_AUTH_METHOD: client-secret', jobs[service])
-        self.assertIn('needs: [plan, auth, auth-backends, auth-voicemail, services, services-locked]', jobs['result'])
+        self.assertIn('needs: [plan, auth, auth-backends, auth-voicemail, voicemail-certificate-write, services, services-locked]', jobs['result'])
         self.assertIn('${{ needs.auth-backends.result }}', jobs['result'])
         self.assertIn('ACCEPTANCE_TARGET: --auth --step voicemail-set-readonly', jobs['auth-voicemail'])
         self.assertIn("if: contains(fromJSON(needs.plan.outputs.services), 'online_voicemail_validation_configuration')", jobs['auth-voicemail'])
