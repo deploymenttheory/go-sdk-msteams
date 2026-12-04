@@ -30,3 +30,26 @@ effective meeting/chat behavior, the remaining bound/null/Force scenarios,
 delegated flows, national clouds and flight/licensing differences. Unit tests
 validate every source setting name/type and inject failures for native request
 contracts; these are separate from live acceptance results.
+
+`TestAccMeetingPolicyGroupAssignment` now provides a routine dedicated-empty-group
+scenario, pending tenant execution. It verifies the private tenant/group binding
+and an empty assignment baseline, creates two owned policies with Description and
+AllowIPVideo=false, then exercises assignment create/read/list, replacement with
+the second owned policy, deletion, and the typed native `AssignToGroup` grant at
+rank 1. Each configured state and both empty restorations are compared with
+pinned PowerShell; six comparisons and three independently cleaned journal
+entries are mandatory.
+
+The native grant uses generated ConfigAPI routing, whereas policy creation uses
+compiled PolicyRP. HTTP 202 acceptance and a valid empty 204 receipt remain
+distinct; persisted state comes from separate typed assignment reads. Shared
+bound recovery refuses foreign assignments and blocks policy deletion until the
+group assignment is independently absent. Central recovery registers the same
+handlers for interrupted runs.
+
+Capture is enabled only for this family's `group-assignment` step and its fixed
+`group_meeting_*` assignment labels plus the native grant receipt. The synthetic
+protocol/recovery JSON is ordinary offline coverage, not tenant evidence. This
+scenario changes no group members, users or Global settings and establishes no
+cross-group precedence or effective user/client behavior. Live group qualification
+remains outstanding until this exact scenario executes and cleans successfully.

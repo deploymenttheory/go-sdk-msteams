@@ -79,6 +79,13 @@ priority ordering across groups. Tenant-default grants need an authoritative
 original/default snapshot and independent read-back before a consequential test;
 reading the Global policy resource alone is not proof of its assignment state.
 
+Meeting Policy has a new dedicated-empty-group lifecycle/native grant scenario
+using the existing bound fixture and shared recovery. Its two owned policies use
+the previously qualified Description and AllowIPVideo=false settings. Six pinned
+group comparisons and three cleaned journal entries are required; tenant
+execution and response capture for this scenario remain pending. It does not
+qualify user grants, defaults, propagation or rank precedence.
+
 Known external/populated prerequisites remain explicit. Shared-calling populated
 policy tests need a real resource account and two unassigned emergency callback
 numbers. Meeting-template-permission populated creates return the recorded

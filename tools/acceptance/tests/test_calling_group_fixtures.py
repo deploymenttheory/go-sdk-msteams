@@ -17,7 +17,8 @@ SPEC.loader.exec_module(ci)
 
 FAMILIES = (('teams_calling_policy', 'group_calling_'),
             ('teams_app_setup_policy', 'group_app_setup_'),
-            ('teams_call_park_policy', 'group_call_park_'))
+            ('teams_call_park_policy', 'group_call_park_'),
+            ('teams_meeting_policy', 'group_meeting_'))
 
 
 class CallingGroupFixtureTests(unittest.TestCase):
@@ -102,7 +103,7 @@ class CallingGroupFixtureTests(unittest.TestCase):
                 self.assertFalse((root / 'reports/response-fixtures.json').exists())
 
     def test_exact_family_two_namespace_allowlist_and_status_variants(self):
-        self.assertEqual(set(ci.GROUP_RESPONSE_FIXTURES), {'teams_calling_policy', 'teams_app_setup_policy', 'teams_call_park_policy'})
+        self.assertEqual(set(ci.GROUP_RESPONSE_FIXTURES), {'teams_calling_policy', 'teams_app_setup_policy', 'teams_call_park_policy', 'teams_meeting_policy'})
         self.assertEqual(ci.CALLING_GROUP_RESPONSE_FIXTURES, ci.GROUP_RESPONSE_FIXTURES['teams_calling_policy'])
         statuses = ('', '_201', '_202', '_204', '_400', '_401', '_403', '_404', '_409', '_500', '_502', '_503')
         expected = {'before', 'create', 'created_get', 'created_list', 'update', 'updated_get',

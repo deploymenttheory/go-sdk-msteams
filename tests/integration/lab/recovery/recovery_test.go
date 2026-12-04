@@ -306,6 +306,7 @@ func TestAccRecoverOwnedPolicies(t *testing.T) {
 		teamscallingpolicyacc.FixtureRecoveryHandlers(t, sdk, binding),
 		teamsappsetuppolicyacc.FixtureRecoveryHandlers(t, sdk, binding),
 		teamscallparkpolicyacc.FixtureRecoveryHandlers(t, sdk, binding),
+		teamsmeetingpolicyacc.FixtureRecoveryHandlers(t, sdk, binding),
 		teamsmedialoggingpolicyacc.FixtureRecoveryHandlers(t, sdk, binding))...)
 	_, err = journal.Recover(ctx, handlers)
 	if err != nil {

@@ -115,6 +115,15 @@ It shares recovery guards and captures only `group_call_park_*` plus its own
 native receipt. User grants, tenant defaults and effective call behavior are
 separate qualifications.
 
+Meeting Policy also has a routine `group-assignment` step with six comparisons
+and three journal entries. It uses the existing empty group, two owned policies
+with Description and AllowIPVideo=false, generic assignment create/update/delete
+and the native `AssignToGroup` rank-1 grant. ConfigAPI 202 acceptance and empty 204
+receipts remain distinct; separate assignment reads establish configured state.
+Only `group_meeting_*` assignment responses and its native receipt are captured.
+The scenario and its tenant response captures remain unexecuted until selected CI
+completes; user grants, tenant defaults and cross-group precedence remain separate.
+
 To run a partition locally after preparing a private lab directory:
 
 ```sh

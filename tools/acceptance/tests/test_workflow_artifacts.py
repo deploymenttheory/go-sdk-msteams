@@ -63,6 +63,10 @@ class WorkflowArtifactGuardTests(unittest.TestCase):
             'response-fixtures/policy_assignments/group_call_park_*.body',
             'response-fixtures/teams_call_park_policy/assign_group*.json',
             'response-fixtures/teams_call_park_policy/assign_group*.body',
+            'response-fixtures/policy_assignments/group_meeting_*.json',
+            'response-fixtures/policy_assignments/group_meeting_*.body',
+            'response-fixtures/teams_meeting_policy/assign_group*.json',
+            'response-fixtures/teams_meeting_policy/assign_group*.body',
         }
         self.assertEqual(set(upload_patterns(workflow)), {prefix + path for path in expected})
         self.assertGreaterEqual(workflow.count('steps: *partition-steps'), 2)

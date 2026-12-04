@@ -62,6 +62,7 @@ GROUP_RESPONSE_FIXTURES = {
         ('teams_calling_policy', 'group_calling_'),
         ('teams_app_setup_policy', 'group_app_setup_'),
         ('teams_call_park_policy', 'group_call_park_'),
+        ('teams_meeting_policy', 'group_meeting_'),
     )
 }
 CALLING_GROUP_RESPONSE_FIXTURES = GROUP_RESPONSE_FIXTURES['teams_calling_policy']
