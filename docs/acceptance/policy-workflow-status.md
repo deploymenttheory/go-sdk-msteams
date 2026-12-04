@@ -104,9 +104,14 @@ Isolated journaled voicemail retries classified the native write rejection as
 PolicyRP40301. [Certificate run 47392748877](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47392748877)
 reproduced the same HTTP 403 with zero unresolved cleanup. This does not identify
 a missing role or consent, and changing credential type did not resolve the
-operation. The SDK update remains unqualified. A separate pinned PowerShell
-control on the diagnostic branch is not an SDK success and must preserve the
-complete original Boolean/URI projection before any write.
+operation. The SDK update remains unqualified. The separate pinned PowerShell control on the diagnostic branch also failed its
+original-value no-op Set with PolicyRP40301 in
+[run 47401092250](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47401092250).
+Its HTTP status was unavailable. No Boolean toggle ran, and fresh SDK/PowerShell
+recovery confirmed the original pair with one cleaned journal and zero unresolved
+cleanup. It retains `sdk_update_qualified=false`; resource-specific authorization
+evidence or an already-qualified identity is still required. See the
+[voicemail failure evidence](voicemail-validation-lab-acceptance.md).
 
 Residual tenant prerequisites: custom prompts need resource enablement and real
 prompt/package fixtures; privacy and tenant-abuse successful reads/writes need an
