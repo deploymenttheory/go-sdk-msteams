@@ -256,17 +256,16 @@ func TestAccOnlineVoicemailPolicyGroupAssignment(t *testing.T) {
 	}
 	rank := int32(1)
 	grant, response, err := sdk.TeamsAdminAPI.OnlineVoicemailPolicies.AssignGroup(ctx, fixture.GroupID, policy.Set(names[0]), &rank)
-	// Operation IDs are opaque, not necessarily GUIDs. Redact the exact received
-	// value before either receipt capture or the optional operation-read capture.
-	if grant != nil && grant.OperationID != nil && *grant.OperationID != "" {
-		replacements[*grant.OperationID] = "00000000-0000-4000-8000-000000000030"
-	}
-
-	labkit.WriteResponseFixture(t, "online_voicemail_policy", "assign_group", response, replacements)
-	if err != nil || response == nil || response.Request == nil || response.Request.Method != "POST" || (response.StatusCode() != 202 && response.StatusCode() != 204) || grant == nil || grant.Accepted != (response.StatusCode() == 202) {
+	if err != nil || response == nil || response.Request == nil || response.Request.Method != "POST" || (response.StatusCode() != 202 && response.StatusCode() != 204) || grant == nil || grant.Accepted != (response.StatusCode() == 202) || (response.StatusCode() == 204 && len(response.Body()) != 0) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group grant failed")
 	}
+	// Operation IDs are opaque, not necessarily GUIDs. Redact the exact received
+	// value only after validating the receipt, before capture.
+	if grant.OperationID != nil && *grant.OperationID != "" {
+		replacements[*grant.OperationID] = "00000000-0000-4000-8000-000000000030"
+	}
+	labkit.WriteResponseFixture(t, "online_voicemail_policy", "assign_group", response, replacements)
 	read(names[0], "group_voicemail_granted")
 	// HTTP202/204 does not release the dependency barrier. Only complete independent
 	// owned Get/List read-back above authorizes durable recovery advancement.
@@ -275,10 +274,11 @@ func TestAccOnlineVoicemailPolicyGroupAssignment(t *testing.T) {
 	}
 	if grant.OperationID != nil && *grant.OperationID != "" {
 		operation, response, err := sdk.TeamsAdminAPI.OnlineVoicemailPolicies.GetAssignmentOperation(ctx, *grant.OperationID)
-		labkit.WriteResponseFixture(t, "online_voicemail_policy", "assignment_operation", response, replacements)
 		if err != nil || response == nil || response.StatusCode() != 200 || operation == nil || operation.OperationID == nil || *operation.OperationID != *grant.OperationID {
+			labkit.LogAccessResponse(t, response, err)
 			t.Fatal("native grant operation read or identity binding failed")
 		}
+		labkit.WriteResponseFixture(t, "online_voicemail_policy", "assignment_operation", response, replacements)
 		// OverallStatus remains open text: this observation does not classify batch
 		// completion or infer propagation to members of the deliberately empty group.
 	}
