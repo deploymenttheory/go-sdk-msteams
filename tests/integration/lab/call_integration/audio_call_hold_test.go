@@ -192,7 +192,7 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 	}
 	created, response, err := files.Create(ctx, audio.ImportRequest{ApplicationID: audio.TenantGlobal, FileName: filename, Content: labkit.SilentWAV()})
 	if created != nil && created.ID != nil {
-		replacements[*created.ID] = mediaID
+		replacements[*created.ID] = "00000000000040008000000000000001"
 	}
 	capture("audio_prompts", "import", response)
 	if err != nil || created == nil || created.ID == nil || !ownedHoldAudio(created, filename, *created.ID, false) {
@@ -216,7 +216,7 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 	if err != nil {
 		t.Fatal("dependent policy intent not journaled")
 	}
-	initial := "SDK owned audio composition initial"
+	initial := "SDK lab non-default initial description"
 	_, response, err = policies.CreateByIdentity(ctx, policyName, hold.CreateRequest{Settings: hold.Settings{Description: policy.Set(initial), AudioFileID: policy.Set(id)}})
 	capture("teams_call_hold_policy", "create", response)
 	if err != nil {
@@ -253,7 +253,7 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 	compareAudioHoldPolicy(t, ctx, tenant, policyName, value)
 	t.Log("audio-call-hold returned identity create/read: passed")
 	original := value
-	updated := "SDK owned audio composition updated"
+	updated := "SDK lab non-default updated description"
 	_, response, err = policies.UpdateByIdentity(ctx, policyName, hold.UpdateRequest{Settings: hold.Settings{Description: policy.Set(updated)}})
 	capture("teams_call_hold_policy", "update", response)
 	if err != nil {
