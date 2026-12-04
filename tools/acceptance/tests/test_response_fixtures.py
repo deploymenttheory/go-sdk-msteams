@@ -62,6 +62,8 @@ class CallFixtureExportGuardTests(unittest.TestCase):
     def test_rejects_unsanitized_or_malformed_json_before_export(self):
         bodies = ['not-json', '"scalar"', '{"id":"11111111-1111-4111-8111-111111111111"}',
                   '{"contact":"private-user@private.example"}', '{"value":"eyJprivate.payload.signature"}',
+                  '{"value":"eyJprivate.key.iv.ciphertext.tag"}',
+                  '{"value":"eyJprivate..iv.ciphertext.tag"}',
                   '{"client_secret":"private-value"}', '{"ExportHolidaysResult":{"SerializedHolidayRecords":"b3BhcXVlLXByaXZhdGUtYnl0ZXM="}}']
         for body in bodies:
             with self.subTest(body=body), tempfile.TemporaryDirectory() as directory:

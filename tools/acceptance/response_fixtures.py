@@ -72,7 +72,7 @@ def check_json(body):
         elif isinstance(node, str):
             if any(part in normalized for part in ('password', 'secret', 'token', 'apikey', 'privatekey')) and node not in ('', 'fixture-secret', 'fixture-token'):
                 raise ExportError('Response fixture contains an unsanitized credential field')
-            if any(not match.group().lower().startswith('00000000-0000-4000-8000-') for match in guid.finditer(node)) or any(not match.group().endswith('@example.invalid') for match in email.finditer(node)) or (node.startswith('eyJ') and node.count('.') == 2):
+            if any(not match.group().lower().startswith('00000000-0000-4000-8000-') for match in guid.finditer(node)) or any(not match.group().endswith('@example.invalid') for match in email.finditer(node)) or (node.startswith('eyJ') and node.count('.') in (2, 4)):
                 raise ExportError('Response fixture contains unsanitized private data')
     check(value)
 
