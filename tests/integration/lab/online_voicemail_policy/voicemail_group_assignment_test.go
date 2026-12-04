@@ -256,6 +256,12 @@ func TestAccOnlineVoicemailPolicyGroupAssignment(t *testing.T) {
 	}
 	rank := int32(1)
 	grant, response, err := sdk.TeamsAdminAPI.OnlineVoicemailPolicies.AssignGroup(ctx, fixture.GroupID, policy.Set(names[0]), &rank)
+	// Operation IDs are opaque, not necessarily GUIDs. Redact the exact received
+	// value before either receipt capture or the optional operation-read capture.
+	if grant != nil && grant.OperationID != nil && *grant.OperationID != "" {
+		replacements[*grant.OperationID] = "00000000-0000-4000-8000-000000000030"
+	}
+
 	labkit.WriteResponseFixture(t, "online_voicemail_policy", "assign_group", response, replacements)
 	if err != nil || response == nil || response.Request == nil || response.Request.Method != "POST" || (response.StatusCode() != 202 && response.StatusCode() != 204) || grant == nil || grant.Accepted != (response.StatusCode() == 202) {
 		labkit.LogAccessResponse(t, response, err)
