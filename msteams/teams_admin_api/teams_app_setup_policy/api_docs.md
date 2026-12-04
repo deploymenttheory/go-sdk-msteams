@@ -105,3 +105,8 @@ cleanup. All 16 captured payloads matched the export manifest. Ordinary SDK
 regressions retain the actual assignment reads, empty receipts and deletion
 errors. This does not establish user propagation, client app installation/layout,
 cross-group priority ordering or tenant defaults.
+
+The [typed group-grant example](example_test.go) retains the HTTP receipt even
+when the Policy result is nil. Snapshot the original assignment, then verify
+configured state with `PolicyAssignments.GetGroup` and `ListGroup` before
+restoring it.

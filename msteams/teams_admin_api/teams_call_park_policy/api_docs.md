@@ -58,9 +58,11 @@ fields are retained. Identity/assignment paths use one complete escaped segment;
 tests normalize equivalent Go/.NET colon spellings per segment once while
 retaining encoded slashes. A server-specific byte-spelling rule is not claimed.
 
-Actual Global reads returned 403 with client-secret and certificate credentials
-on 2026-11-21. Authorized reads, cloud/flight availability, service range/timeout
-rules, CRUD read-back/cleanup and effective parking/grants remain unqualified.
+A historical Global read returned 403 with client-secret and certificate
+credentials on 2026-11-21. Owned CRUD and empty-group configuration subsequently
+passed as described below; that earlier denial is not a current permission
+diagnosis. Broader cloud/flight availability, service ranges and effective
+parking behavior remain separately qualified.
 See [unit tests](service_test.go)
 and [lab acceptance](../../../docs/acceptance/call-park-policy-lab-acceptance.md).
 
@@ -97,3 +99,7 @@ grant returned HTTP 204 with Accepted=false and no operation payload; the 202
 variant remains offline coverage. Empty-group configuration does not prove
 user inheritance, alternate ranks/cross-group ordering, licence eligibility, call
 parking effects, user/tenant grants or default restoration semantics.
+
+The [typed group-grant example](example_test.go) sends an explicit rank pointer
+and retains both the native result and HTTP receipt. Record the original
+assignment and verify configured state independently before restoring it.

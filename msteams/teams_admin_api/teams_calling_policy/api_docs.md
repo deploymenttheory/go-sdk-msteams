@@ -92,4 +92,15 @@ and three pinned comparisons; sole Direct source plus exact owned name and bound
 user/family establish ownership. Opaque nullable source type/reference are observed
 privately and do not authorize restoration. Empty state is not a literal Global
 grant. Policy cleanup blocks until independent empty-state confirmation. Two cleaned
-journals are required; tenant proof for this mutation remains pending.
+journals are required. The Calling service in
+[run 47414613497](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47414613497)
+passed this scenario at `be9d68b`, including all three comparisons and both user
+journals. Its complete five-suite partition cleaned six entries with zero
+unresolved cleanup. The workflow aggregate failed after a separate unsafe audio
+artifact was removed; this is selected Calling-service proof. See the
+[acceptance details](../../../docs/acceptance/calling-policy-lab-acceptance.md).
+
+The [typed assignment examples](example_test.go) show named user grants, explicit
+null restoration for a qualified empty original, and a rank-1 group grant. They
+retain the initiating HTTP response even when an acknowledgement has no Policy
+body; applications must independently verify assignment state and restoration.

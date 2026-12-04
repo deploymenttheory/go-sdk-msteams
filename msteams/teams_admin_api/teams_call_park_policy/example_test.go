@@ -5,7 +5,19 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_call_park_policy"
+	"github.com/go-resty/resty/v2"
 )
+
+// Supply an authenticated service and record the original assignment first.
+// Accepted distinguishes HTTP202 from an empty HTTP204; neither replaces
+// independent PolicyAssignments.GetGroup/ListGroup read-back and restoration.
+func ExampleService_AssignToGroup() {
+	grant := func(ctx context.Context, service *resource.Service, groupID, policyName string) (*resource.GroupAssignment, *resty.Response, error) {
+		rank := int32(1)
+		return service.AssignToGroup(ctx, groupID, policyName, &rank)
+	}
+	_ = grant
+}
 
 func ExampleService_Create() {
 	var sdk *msteams.Client
