@@ -189,16 +189,45 @@ func TestUnitAgentRetainsCreatedTagTemplateIdentity(t *testing.T) {
 		if _, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.UpdateByID(ctx, templateID, template); err != nil {
 			return testutil.Observation{Err: err}
 		}
-		currentAgent, _, err := sdk.TeamsAdminAPI.AIAgents.GetByID(ctx, agentID)
+		currentAgent, _, err := readAgentByCreatedID(ctx, sdk.TeamsAdminAPI.AIAgents, agentID)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
 		currentTemplate, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetByID(ctx, templateID)
-		if err == nil && (currentAgent.AgentTargetTagTemplateID == nil || *currentAgent.AgentTargetTagTemplateID != templateID || currentTemplate.ID == nil || *currentTemplate.ID != templateID || len(currentTemplate.Tags) != 1 || currentTemplate.Tags[0].TagName == nil || *currentTemplate.Tags[0].TagName != "billing" || currentTemplate.Tags[0].TagDetails == nil || currentTemplate.Tags[0].TagDetails.ID == nil || *currentTemplate.Tags[0].TagDetails.ID != "tel:+15550001111") {
+		if err == nil && (currentAgent == nil || currentAgent.ConfigurationID == nil || *currentAgent.ConfigurationID != agentID || currentAgent.AgentTargetTagTemplateID == nil || *currentAgent.AgentTargetTagTemplateID != templateID || currentTemplate == nil || currentTemplate.ID == nil || *currentTemplate.ID != templateID || len(currentTemplate.Tags) != 1 || currentTemplate.Tags[0].TagName == nil || *currentTemplate.Tags[0].TagName != "billing" || currentTemplate.Tags[0].TagDetails == nil || currentTemplate.Tags[0].TagDetails.ID == nil || *currentTemplate.Tags[0].TagDetails.ID != "tel:+15550001111") {
 			t.Fatal("template replacement lost the agent link or original target")
 		}
 		return testutil.Observation{Err: err}
 	})
+}
+
+func TestUnitAgentReadBackRequiresCreatedConfigurationIdentity(t *testing.T) {
+	t.Parallel()
+	const agentID = "00000000-0000-4000-8000-000000000002"
+	const templateID = "00000000-0000-4000-8000-000000000001"
+	for _, tc := range []struct {
+		name          string
+		configuration string
+		want          error
+	}{
+		{name: "exact", configuration: `"ConfigurationId":"` + agentID + `",`},
+		{name: "missing", want: errAgentIdentity},
+		{name: "null", configuration: `"ConfigurationId":null,`, want: errAgentIdentity},
+		{name: "different", configuration: `"ConfigurationId":"00000000-0000-4000-8000-000000000099",`, want: errAgentIdentity},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := `{"AIAgent":{` + tc.configuration + `"Name":"owned-agent","AgentTargetTagTemplateId":"` + templateID + `"}}`
+			run(t, tc.name, []testutil.Exchange{
+				exchange(false, "GET", "/Teams.VoiceApps/aiagents/"+agentID, "Get-CsAgent", "", 200, body),
+			}, tc.want, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+				value, response, err := readAgentByCreatedID(ctx, sdk.TeamsAdminAPI.AIAgents, agentID)
+				if response == nil || response.StatusCode() != 200 || value == nil || value.AgentTargetTagTemplateID == nil || *value.AgentTargetTagTemplateID != templateID {
+					t.Fatal("identity check lost the received agent or HTTP receipt")
+				}
+				return testutil.Observation{Err: err}
+			})
+		})
+	}
 }
 
 // A later service's authorization failure must not prevent independent cleanup

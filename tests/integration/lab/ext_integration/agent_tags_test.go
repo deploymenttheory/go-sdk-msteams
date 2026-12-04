@@ -11,7 +11,21 @@ import (
 	agentsacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/ai_agents"
 	templatesacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/call_templates"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
+	"github.com/go-resty/resty/v2"
 )
+
+var errAgentIdentity = errors.New("agent read-back changed the created configuration identity")
+
+func readAgentByCreatedID(ctx context.Context, service *agents.Service, id string) (*agents.Agent, *resty.Response, error) {
+	value, response, err := service.GetByID(ctx, id)
+	if err != nil {
+		return value, response, err
+	}
+	if value == nil || value.ConfigurationID == nil || *value.ConfigurationID != id {
+		return value, response, errAgentIdentity
+	}
+	return value, response, nil
+}
 
 type agentObservation struct {
 	Success         bool   `json:"success"`
@@ -118,8 +132,8 @@ func TestAccAgentTargetTemplateComposition(t *testing.T) {
 	replacements[*agent.ConfigurationID] = "00000000-0000-4000-8000-000000000002"
 	labkit.WriteResponseFixture(t, "ai_agents", "ext_integration_create", response, replacements)
 	check := func(expectedName, expectedTag string) {
-		value, response, err := sdk.TeamsAdminAPI.AIAgents.GetByID(ctx, *agent.ConfigurationID)
-		if err != nil || value == nil || value.Name == nil || *value.Name != expectedName || value.AgentTargetTagTemplateID == nil || *value.AgentTargetTagTemplateID != *template.ID {
+		value, response, err := readAgentByCreatedID(ctx, sdk.TeamsAdminAPI.AIAgents, *agent.ConfigurationID)
+		if err != nil || value == nil || value.ConfigurationID == nil || *value.ConfigurationID != *agent.ConfigurationID || value.Name == nil || *value.Name != expectedName || value.AgentTargetTagTemplateID == nil || *value.AgentTargetTagTemplateID != *template.ID {
 			t.Fatal("agent lost its owned tag template reference")
 		}
 		read, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetByID(ctx, *template.ID)
