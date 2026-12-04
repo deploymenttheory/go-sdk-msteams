@@ -50,8 +50,12 @@ try {
     $item=@{}
     foreach($entry in @(@{key='policy_name';name='PolicyName'},@{key='policy_type';name='PolicyType'},@{key='assignment_type';name='AssignmentType'},@{key='reference';name='Reference'})){
      $property=$source.PSObject.Properties[$entry.name]
-     if($null -eq $property -or ($null -ne $property.Value -and $property.Value -isnot [string])){throw 'Incomplete source property.'}
-     $item[$entry.key]=$property.Value
+     if($null -eq $property -and $entry.key -in @('policy_name','assignment_type')){throw 'Incomplete essential source property.'}
+     $item[$entry.key]=$null
+     if($null -ne $property){
+      if($null -ne $property.Value -and $property.Value -isnot [string]){throw 'Wrong source property type.'}
+      $item[$entry.key]=$property.Value
+     }
     }
     $sources+= $item
    }

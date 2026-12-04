@@ -96,6 +96,15 @@ Calling and app setup share bound-fixture and recovery rules while their typed
 SDK requests remain family-specific. Each captures only its fixed assignment
 labels; upload coverage checks every exporter-approved filename.
 
+Calling also has a routine `user-assignment` step after its read-only baseline.
+It rechecks an empty effective projection in the same run, journals one owned
+policy and the user's restoration intent, grants only that owned policy, and
+clears it using an explicit null policy name. Three pinned comparisons and two
+cleaned entries are required. Only the sole owned Direct source authorizes a
+clear; foreign/mixed/incomplete ownership state blocks it. Policy deletion waits
+for independent confirmation of the original empty projection. No literal Global
+assignment, licence change or user-response fixture capture is introduced.
+
 Call Park has its own routine `group-assignment` step with the same six-comparison,
 three-journal proof and strict empty-group fixture. Its two owned policies use
 Description, AllowCallPark=true and ParkTimeoutSeconds=180, and its typed native

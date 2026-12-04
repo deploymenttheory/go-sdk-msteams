@@ -18,7 +18,7 @@ func RecoveryHandlers(sdk *msteams.Client) map[string]lab.Handler {
 }
 
 // FixtureRecoveryHandlers binds interrupted calling assignments to the explicit
-// private empty-group fixture, independently of unassigned policy cleanup.
+// private user/group fixtures, independently of unassigned policy cleanup.
 func FixtureRecoveryHandlers(t *testing.T, sdk *msteams.Client, binding string) map[string]lab.Handler {
 	t.Helper()
 	handlers := map[string]lab.Handler{}
@@ -33,6 +33,20 @@ func FixtureRecoveryHandlers(t *testing.T, sdk *msteams.Client, binding string) 
 		}
 		handlers["calling-group-assignment"] = handler
 		handlers["group-calling-policy"] = handler.GuardPolicyCleanup(callingPolicyCleanup{sdk.TeamsAdminAPI.TeamsCallingPolicies})
+	}
+	if os.Getenv("MSTEAMS_LAB_USER_FIXTURE_FILE") != "" {
+		raw, err := labkit.PrivateFile(os.Getenv("MSTEAMS_LAB_USER_FIXTURE_FILE"))
+		if err != nil {
+			t.Fatal("explicit private calling user fixture is required")
+		}
+		defer clear(raw)
+		fixture, err := decodeCallingUserFixture(raw, binding)
+		if err != nil {
+			t.Fatal("calling user fixture ownership or tenant binding differs")
+		}
+		handler := callingUserAssignmentCleanup{sdk, fixture.UserID}
+		handlers["calling-user-assignment"] = handler
+		handlers["user-calling-policy"] = callingUserOwnedPolicyCleanup{callingPolicyCleanup{sdk.TeamsAdminAPI.TeamsCallingPolicies}, handler}
 	}
 	return handlers
 }

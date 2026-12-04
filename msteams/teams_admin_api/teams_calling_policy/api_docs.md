@@ -79,3 +79,17 @@ four partition cleanup entries passed, with no unresolved cleanup.
 This proves configured assignment state on that empty group. User inheritance,
 member propagation, alternate ranks and tenant-default assignment remain open
 under #186. All five commands and nine parameter sets retain their mappings.
+
+
+### Dedicated user grant and explicit null clear
+
+The opt-in `TestAccCallingPolicyUserAssignment` is implemented with one owned policy,
+a fresh same-run empty effective-user precondition and durable recovery intent before
+the grant. Native `AssignUser(ctx,userID,&ownedName)` and `AssignUser(ctx,userID,nil)`
+retain their existing name/null body protocol and optional Policy result on empty
+HTTP receipts. Persistence and restoration require independent source-aware reads
+and three pinned comparisons; sole Direct source plus exact owned name and bound
+user/family establish ownership. Opaque nullable source type/reference are observed
+privately and do not authorize restoration. Empty state is not a literal Global
+grant. Policy cleanup blocks until independent empty-state confirmation. Two cleaned
+journals are required; tenant proof for this mutation remains pending.

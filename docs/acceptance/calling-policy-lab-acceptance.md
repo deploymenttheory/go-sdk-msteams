@@ -40,8 +40,11 @@ and [Get-CsGroupPolicyAssignment](https://learn.microsoft.com/en-us/powershell/m
 `TestAccCallingPolicyUserAssignmentBaseline` adds a separate serialized read of the
 strictly bound dedicated user, with pinned PowerShell enabled before SDK credentials.
 It reads only `GetUser(...,"TeamsCallingPolicy")` and compares the complete nullable
-ordered policy/source getter projection. Missing known fields fail as incomplete;
-explicit null, empty strings and empty source arrays remain distinct. The received
+ordered policy/source getter projection. Missing essential family/name/source fields fail as incomplete;
+explicit null, empty strings and empty source arrays remain distinct in the getter
+interface. Optional source type/reference can be absent in the wire snapshot but
+normalize to null getters; SDK RawFields preserve that original presence privately.
+Nullable getter parity does not prove wire absent/null equivalence. The received
 SDK RawFields, future fields and oracle projection stay private. A bounded diagnostic
 reports only row count, null/empty/nonempty name states, null/array source states,
 source counts and Direct/Group/other presence flags. The fixed schema permits at
@@ -57,3 +60,31 @@ tenant/system global fallback; it does not identify a direct Global assignment t
 restore. Source order and an effective policy name do not authorize an assignment
 write. A later calling user grant still needs an independently qualified baseline
 and an exact, journaled restoration plan before mutation.
+
+
+`TestAccCallingPolicyUserAssignment` is implemented for the strict dedicated user.
+It requires mutation opt-in and the pinned oracle before SDK credentials, then
+freshly verifies the same-run empty SDK and PowerShell effective projection. One
+owned policy uses the existing Description/AllowPrivateCalling=false settings and
+must pass a persisted identity/read-back check. A second fresh SDK read must still
+be empty before the private restore intent records the bound user, original empty
+projection and exact journal-owned policy name. The grant uses native AssignUser
+with that name. A complete effective row and sole explicit Direct source must both
+name the owned policy; no source ordering or reference value establishes ownership.
+
+Clear sends an explicit null PolicyName through native AssignUser. Recovery only
+clears the exact owned Direct assignment; empty state is already restored and causes
+no clear write. Foreign, mixed, wrong-family or incomplete ownership projections
+refuse restoration before PATCH. Optional source type/reference stay private nullable
+observations, with original RawFields retained; neither grants authority. Parent
+policy deletion requires an independent complete empty user projection, including
+when journal recovery continues after an earlier restoration failure. Cleanup uses
+a fresh caller-owned context while the SDK remains open.
+
+Initial, assigned and restored states require three independent pinned comparisons;
+two private journals must recover cleanly. No user/tenant/default provisioning,
+licence, role, consent or literal Global assignment is performed. Source responses
+and user identifiers are not exported as fixtures. The mutation case is locally
+checked and awaits its own selected tenant proof; the earlier read-only empty
+observation is evidence for its precondition, not a durable snapshot or proof of
+licence eligibility, client effects, tenant defaults or other-user behavior.
