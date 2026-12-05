@@ -160,18 +160,62 @@ func TestAccOwnedHolidayImport(t *testing.T) {
 	t.Log("holiday import owned empty baseline: passed")
 	content := holidayCSV(scheduleName)
 	defer clear(content)
-	result, response, err := sdk.TeamsAdminAPI.Schedules.ImportHolidays(ctx, id, content)
-	if err != nil || response == nil || response.StatusCode() != 200 || !importSucceeded(result, scheduleName) {
-		labkit.LogAccessResponse(t, response, err)
+	result, response, importErr := sdk.TeamsAdminAPI.Schedules.ImportHolidays(ctx, id, content)
+	// Reconcile once before inspecting unqualified row/flow representations.
+	// A verified ID must survive later assertion failure or AA-delete cascade;
+	// acquiring it does not turn an errored/partially failed import into success.
+	var tracked *sched.Schedule
+	readSchedule := func(readCtx context.Context) (bool, error) {
+		listed, err := cleanup.completeScheduleMatch(readCtx, scheduleName)
+		if err != nil {
+			return false, err
+		}
+		if listed == nil {
+			return false, nil
+		}
+		if !ownedImportedSchedule(listed, scheduleName) {
+			return false, lab.ErrUnresolved
+		}
+		value, _, err := sdk.TeamsAdminAPI.Schedules.GetByID(readCtx, *listed.ID)
+		if labkit.IsHTTP(err, 404) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if !ownedImportedSchedule(value, scheduleName) || *value.ID != *listed.ID {
+			return false, lab.ErrUnresolved
+		}
+		if err := journal.Applied(scheduleEntry, *value.ID); err != nil {
+			return false, err
+		}
+		tracked = value
+		return true, nil
+	}
+	ready, trackingErr := false, ctx.Err()
+	if trackingErr == nil {
+		ready, trackingErr = readSchedule(ctx)
+	}
+	// Poll only complete no-match/typed404 after explicit successful ACK.
+	// Lost, canceled, failed or unknown-row imports get no polling delay.
+	if !ready && trackingErr == nil && importErr == nil && response != nil && response.StatusCode() == 200 && importSucceeded(result, scheduleName) {
+		trackingErr = labkit.ObserveUntil(ctx, readSchedule)
+	}
+	if importErr != nil || response == nil || response.StatusCode() != 200 || !importSucceeded(result, scheduleName) {
+		labkit.LogAccessResponse(t, response, importErr)
 		t.Fatal("holiday import did not explicitly succeed; journal retained")
 	}
 	t.Log("holiday import per-row success: passed")
+	if trackingErr != nil || tracked == nil {
+		t.Fatal("imported holiday schedule tracking unavailable; journal retained")
+	}
+	scheduleID := *tracked.ID
 	value, _, err := sdk.TeamsAdminAPI.AutoAttendants.GetByID(ctx, id)
 	if err != nil || value == nil || value.ID == nil || *value.ID != id || value.Name == nil || *value.Name != name || value.DefaultCallFlow == nil || value.DefaultCallFlow.ID == nil || *value.DefaultCallFlow.ID != *defaultFlow.ID {
 		t.Fatal("imported holiday attendant identity differs")
 	}
-	scheduleID, flowID, ok := importedFlow(value, scheduleName)
-	if !ok || flowID == *defaultFlow.ID {
+	linkedScheduleID, flowID, ok := importedFlow(value, scheduleName)
+	if !ok || linkedScheduleID != scheduleID || flowID == *defaultFlow.ID {
 		t.Fatal("imported holiday association or disconnect flow differs")
 	}
 	schedule, _, err := sdk.TeamsAdminAPI.Schedules.GetByID(ctx, scheduleID)
@@ -180,9 +224,6 @@ func TestAccOwnedHolidayImport(t *testing.T) {
 	}
 	if listed, err := cleanup.completeScheduleMatch(ctx, scheduleName); err != nil || !ownedImportedSchedule(listed, scheduleName) || *listed.ID != scheduleID {
 		t.Fatal("imported holiday schedule list was incomplete or inconsistent")
-	}
-	if err := journal.Applied(scheduleEntry, scheduleID); err != nil {
-		t.Fatal("imported holiday schedule identity was not journaled")
 	}
 	holidays, _, err = sdk.TeamsAdminAPI.Schedules.ListHolidays(ctx, id, &sched.HolidayOptions{Years: []string{"2028"}})
 	if err != nil || len(holidays) != 1 || holidays[0] == nil || holidays[0].Name == nil || *holidays[0].Name != scheduleName || holidays[0].Year == nil || *holidays[0].Year != 2028 || !importedRange(holidays[0].DateTimeRanges) {
