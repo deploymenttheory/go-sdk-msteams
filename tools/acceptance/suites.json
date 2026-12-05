@@ -711,6 +711,15 @@
           ]
         },
         {
+          "id": "owned-user-baseline",
+          "mutation": true,
+          "proof": "calling-owned-user-baseline",
+          "journal_entries_per_test": 3,
+          "tests": [
+            "TestAccCallingPolicyOwnedUserBaseline"
+          ]
+        },
+        {
           "id": "group-assignment",
           "mutation": true,
           "proof": "group-assignment",

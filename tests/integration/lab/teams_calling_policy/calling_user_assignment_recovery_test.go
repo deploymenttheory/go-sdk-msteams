@@ -248,7 +248,7 @@ func TestUnitCallingUserFixtureRecoveryRegistrationUsesStrictBoundUser(t *testin
 		labkit.CleanupExchange("GET", "/Teams.Tenant/serviceDiscovery", 200, string(discovery)), labkit.CleanupExchange("GET", callingUserReadPath, 200, `[]`), labkit.CleanupExchange("GET", callingUserReadPath, 200, `[]`),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		handlers := FixtureRecoveryHandlers(t, sdk, baselineTenant+"|bound")
-		if len(handlers) != 2 || handlers["user-calling-policy"] == nil || handlers["calling-user-assignment"] == nil {
+		if len(handlers) != 4 || handlers["user-calling-policy"] == nil || handlers["calling-user-assignment"] == nil || handlers["calling-owned-user-restore"] == nil || handlers["owned-user-calling-policy"] == nil {
 			t.Fatal("calling user recovery registration differs")
 		}
 		return testutil.Observation{Err: handlers["calling-user-assignment"].Restore(ctx, lab.Entry{ResourceID: baselineUser, Snapshot: callingUserSnapshot(t)})}

@@ -47,6 +47,8 @@ func FixtureRecoveryHandlers(t *testing.T, sdk *msteams.Client, binding string) 
 		handler := callingUserAssignmentCleanup{sdk, fixture.UserID}
 		handlers["calling-user-assignment"] = handler
 		handlers["user-calling-policy"] = callingUserOwnedPolicyCleanup{callingPolicyCleanup{sdk.TeamsAdminAPI.TeamsCallingPolicies}, handler}
+		handlers["calling-owned-user-restore"] = callingOwnedUserCleanup{handler}
+		handlers["owned-user-calling-policy"] = callingOwnedUserPolicyCleanup{callingUserOwnedPolicyCleanup{callingPolicyCleanup{sdk.TeamsAdminAPI.TeamsCallingPolicies}, handler}}
 	}
 	return handlers
 }
