@@ -62,6 +62,22 @@ but aggregate reporting failed after the separate unsafe audio artifact was
 removed. This qualifies the selected Calling user scenario rather than the
 overall workflow or another family's grants.
 
+The separate `TestAccCallingPolicyOwnedUserBaseline` tenant scenario is pending
+live execution. It uses that same dedicated user only after fresh SDK and pinned
+PowerShell reads agree on an empty effective assignment. Two same-run owned
+policies provide the sequence empty → A → B → A → empty, with five independent
+assignment comparisons. The B → A step invokes the native grant through a strict
+owned Direct-assignment helper and compares the restored projection with the
+actual A baseline. An ambiguous B write fails qualification without replay.
+One durable outer snapshot, persisted before seeding A, records the actual empty
+original, bound user and exact same-run A/B names. Interrupted recovery clears
+only either exact owned Direct assignment to that original empty state. Both
+owned policy deletions independently require empty assignment and confirm policy
+absence. CI requires all five stages, five comparisons and three cleaned journal
+entries; it exports no user response captures. This scenario does not qualify
+journal restoration to an arbitrary pre-existing nonempty or inherited baseline.
+No new fixture, user provisioning, licence or assignment to Global is introduced.
+
 These workflows do not qualify every family's grants, alternate ranks, user
 inheritance or tenant defaults. Source readers must distinguish direct and group
 provenance rather than infer precedence from HTTP acceptance or source-array

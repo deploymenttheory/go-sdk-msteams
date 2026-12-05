@@ -160,6 +160,12 @@ AUTO_ATTENDANT_MARKERS = [
 AUTO_ATTENDANT_ORACLE = 'PowerShell 8.1.0 / Go auto attendant parity: passed'
 PROOFS = {
     'calling-user-baseline': (['calling user assignment baseline read: passed'], 'PowerShell 8.1.0 / Go calling user assignment baseline parity: passed', 1),
+    'calling-owned-user-baseline': (['owned calling user baseline A/read-back: passed',
+                                    'owned calling user replacement B/read-back: passed',
+                                    'owned calling user nonempty baseline restoration: passed',
+                                    'owned calling user original empty restoration: passed',
+                                    'owned calling user cleanup: passed'],
+                                   'PowerShell 8.1.0 / Go owned calling user baseline parity: passed', 5),
     'private-migration-read': (['private migration bound-tenant status read: passed'], None, 0),
     'private-migration-auth': (['private migration client-secret backend read: passed', 'private migration certificate backend read: passed'], 'PowerShell 8.1.0 / Go private migration read parity: passed', 2),
     'targeting-policy-read': (['targeting Global read/list: passed'], 'PowerShell 8.1.0 / Go targeting policy read parity: passed', 1),
