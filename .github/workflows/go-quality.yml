@@ -42,7 +42,10 @@ jobs:
       - name: Vet SDK and examples
         run: go vet ./...
       - name: Offline unit tests
-        run: go test -count=1 -shuffle=on -run '^(TestUnit|Example)' ./...
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -json -count=1 -shuffle=on -run '^(TestUnit|Example)' ./... 2>&1 | python3 tools/acceptance/unit_failures.py
       - name: Race detection
         env:
           CGO_ENABLED: '1'
