@@ -1,22 +1,39 @@
 # Teams app setup policy lab acceptance
 
-MSTEAMS_LAB_READ_ONLY=1 and MSTEAMS_LAB_IDENTITY_FILE enable
-TestAccAppSetupPolicyReadOnly with the existing private dedicated lab identity.
-MSTEAMS_LAB_AUTH_METHOD selects certificate (default) or client-secret. The test
-reads Global and a locally filtered list, selecting the Global identity while
-allowing Tag:Global matches. Known scalar and six-list projections are compared.
-No policy, layout, assignment, app installation, role or consent changes run.
-No response payload is retained in reports.
+`TestAccAppSetupPolicyReadOnly` reads Global and a locally filtered list, comparing
+known scalar and six-list projections with MicrosoftTeams 8.1.0. Historical
+2026-11-21 HTTP403 results describe that revision and identity; they do not
+establish a current missing role or consent prerequisite.
 
-On 2026-11-21, the Global read returned resource HTTP 403 with both actual
-credential modes. Filter/list and optional PowerShell comparison were not reached.
-No unsupported-mode, exact-role, migration or licensing cause is inferred.
+`TestAccAppSetupPolicyCRUD` has executed with certificate and client-secret
+credentials. It creates an owned unassigned policy, sparsely updates Description,
+verifies omitted AllowUserPinning and app collections, and independently confirms
+deleted404 and list absence. Its ordinary JSON regressions consume those receipts.
 
-Future write acceptance requires explicit mutation/consequential opt-ins, owned
-policy/principal fixtures, a private tenant/identity-bound journal, original state
-and an authorized cleanup/restore plan. Exercise non-default Boolean/text settings,
-omission/null/false/empty distinctions, every list and key type, Int64 boundaries,
-persisted read-back, all assignment scopes and cleanup. Correlate ambiguous writes
-before retry/restoration. Observe actual Teams client layout separately from HTTP
-acceptance. Those write/effect scenarios remain unimplemented/unrun, and #105
-stays open for complete command, permission/cloud and tenant qualification.
+`TestAccAppSetupPolicyGroupAssignment` is implemented for the tenant-bound empty
+security group. Mutation opt-in, a qualified private group fixture, and the pinned
+read oracle are mandatory before any fixture writes; oracle opt-in is checked
+before SDK credentials. It refuses any existing assignments, creates two owned
+policies using only Description and AllowUserPinning=false, and records their
+exact same-run names with the empty assignment snapshot. The test creates,
+replaces, deletes, grants using native AssignGroup with rank 1, then removes the
+assignment again. Typed selected/list reads and six independent pinned PowerShell
+comparisons establish persisted configuration state. A native HTTP acknowledgement
+may contain no Policy model; the separate read establishes the assignment.
+
+The shared recovery helper rejects foreign snapshots/assignments and requires
+selected404 plus a complete consistent list before deleting an owned policy.
+Three private journal entries must recover cleanly, using caller-owned fresh
+cleanup contexts. Installed apps, app catalogs, users, tenant defaults and Global
+are not changed by this group scenario. No client layout or member propagation
+claim follows from an empty-group configuration write.
+
+The group scenario is locally checked and awaits its own selected tenant proof.
+User assignment/clear/restoration, tenant-default grants, cross-group precedence,
+every collection-edit/null/empty variant, client layout effects, other clouds and
+broader authentication remain separate qualification work. A second controlled
+group is needed for cross-group ordering. No broad issue #186 completion is claimed.
+
+The primary [Grant-CsTeamsAppSetupPolicy reference](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/grant-csteamsappsetuppolicy?view=teams-ps)
+defines the group and Int32 rank parameter set. The SDK keeps its existing native
+request protocol and does not infer server rank limits or effective user state.

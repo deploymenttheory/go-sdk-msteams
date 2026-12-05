@@ -36,3 +36,11 @@ The existing selected-cloud ConfigAPI origin, Teams resource token and per-clien
 forest discovery/header adapter apply. Source evidence does not prove modern
 flight eligibility, RBAC, app/delegated authorization or deployment in every
 cloud. [unit tests](service_test.go).
+
+The manual lab update/restore scenario requires a readable, explicitly empty
+original allow-list. It adds only the bound lab application's GUID, then restores
+empty with independent read-back. The private bound journal records ownership;
+recovery refuses lists containing another app or concurrent additions. The manual
+runner requires three pinned comparisons and a cleaned journal. Routine CI does
+not plan this consequential step, and registration does not imply execution.
+See the [configuration status](../../../docs/acceptance/policy-workflow-status.md).

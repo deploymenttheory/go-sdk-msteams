@@ -25,3 +25,18 @@ string values and interactions with legacy permissions; effective organization,
 private/shared/threaded/default channel and external sharing behavior; user,
 tenant and group grants, clear/rank semantics; cloud/flight availability and
 required authentication modes. Issue #111 and full qualification stay open.
+
+
+The new `TestAccChannelsPolicyGroupAssignment` is pending exact-source tenant
+proof. It uses the existing strict empty-group fixture, two newly owned policies,
+six pinned comparisons and four journal entries. A private shared barrier retains
+both policies after unknown native submissions and preserves prior Voicemail
+recovery compatibility. The native Channels grant follows its existing generated
+ConfigAPI202/204 protocol; no operation getter is assumed. The full selected service
+expects five entries including ordinary CRUD. No users, defaults or members change.
+
+With the existing explicit mutation/journal/oracle/group-fixture configuration:
+
+```sh
+go test -count=1 -run '^TestAccChannelsPolicyGroupAssignment$' -v ./tests/integration/lab/teams_channels_policy
+```

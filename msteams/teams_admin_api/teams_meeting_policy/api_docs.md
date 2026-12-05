@@ -46,13 +46,20 @@ The service's unit tests use these acceptance responses in `testdata`, including
 all typed settings, raw snapshots, CRUD status codes and the actual deleted
 resource error. Injected empty authorization/throttling/server errors separately
 check request contracts and replay safety for application/delegated sessions.
-They do not claim live delegated or assignment qualification.
+They do not claim live delegated qualification. The dedicated empty-group
+workflow also passed in
+[run 47426328243](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47426328243)
+at `2513e59`: six independent group comparisons, four cleaned service entries
+and zero unresolved cleanup. Ordinary regressions retain all 16 verified group
+responses, including the native empty-204 receipt. The
+[typed group-grant example](example_test.go) keeps that receipt separate from
+persisted configuration and from HTTP202 acceptance.
 
 See [qualification details](../../../docs/acceptance/meeting-policy-lab-acceptance.md).
-Issue #130 remains open: grant/clear persistence, effective behavior, remaining
-parameter scenarios, delegated authentication and other clouds still require
-qualification. No tenant-wide defaults or existing user/group assignments were
-changed by the CRUD acceptance tests.
+Issue #186 tracks remaining user/tenant grants, effective behavior, parameter
+scenarios, delegated authentication and other clouds. The group proof qualifies
+only its owned empty-group configuration; no tenant-wide defaults, group members
+or existing assignments were changed.
 
 The meeting model includes `KnowledgeGenerationMeetingTypes`,
 `TranscriptionWithMeetingAI` and `MeetingAI`. Signed expiration/opacity values

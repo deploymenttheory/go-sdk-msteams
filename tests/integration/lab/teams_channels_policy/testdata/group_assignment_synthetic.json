@@ -1,0 +1,52 @@
+{
+  "assignment": {
+    "GroupId": "00000000-0000-4000-8000-000000000020",
+    "PolicyType": "TeamsChannelsPolicy",
+    "PolicyName": "fixture-policy-a",
+    "Priority": 1
+  },
+  "cases": [
+    {
+      "name": "accepted-opaque",
+      "status": 202,
+      "reply": {
+        "OperationId": "opaque:channels/job",
+        "Future": false
+      },
+      "rank": 1,
+      "expected_body": {
+        "policyName": "fixture-policy-a",
+        "priority": 1
+      }
+    },
+    {
+      "name": "accepted-no-id",
+      "status": 202,
+      "reply": {},
+      "rank": null,
+      "expected_body": {
+        "policyName": "fixture-policy-a"
+      }
+    },
+    {
+      "name": "no-content-zero",
+      "status": 204,
+      "reply": null,
+      "rank": 0,
+      "expected_body": {
+        "policyName": "fixture-policy-a",
+        "priority": 0
+      }
+    },
+    {
+      "name": "wrapper-omits-zero",
+      "status": 204,
+      "reply": null,
+      "rank": 0,
+      "binding": true,
+      "expected_body": {
+        "policyName": "fixture-policy-a"
+      }
+    }
+  ]
+}

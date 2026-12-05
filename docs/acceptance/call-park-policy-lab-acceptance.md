@@ -1,34 +1,48 @@
-# Call park policy lab acceptance
+# Call Park policy lab acceptance
 
-`TestAccCallParkPolicyReadOnly` requires `MSTEAMS_LAB_READ_ONLY=1` before it
-reads an explicitly selected private identity. It reads Global and a Global
-filtered list, selects one exact case-insensitive Global identity without
-confusing Tag:Global, and compares all five known properties with exact numbers.
-It performs no policy, assignment, role, consent or directory writes.
+`TestAccCallParkPolicyReadOnly` reads Global and a filtered list, compares all five
+known properties with the pinned MicrosoftTeams 8.1.0 getter and preserves exact
+Int64/null projections. Historical 2026-11-21 HTTP403 reads describe that revision
+and identity; they do not establish a current missing role or consent prerequisite.
+Subsequent owned CRUD runs passed with certificate and client-secret credentials.
+Actual CRUD responses supply ordinary SDK regressions for non-default read-back,
+sparse Description update, omission preservation, list and deleted404/absence.
 
-Use `MSTEAMS_LAB_IDENTITY_FILE` and `MSTEAMS_LAB_AUTH_METHOD=client-secret` or
-`certificate`, with mutation/consequential opt-ins unset, then run:
+`TestAccCallParkPolicyGroupAssignment` is implemented for the strict tenant-bound
+empty security-group fixture. It requires mutation opt-in and the pinned read
+oracle before SDK credentials. It refuses any existing group assignments, creates
+two journal-named owned policies with the proven Description/AllowCallPark=true/
+ParkTimeoutSeconds=180 settings, and independently verifies each persisted policy
+identity before journaling that identity for cleanup. Pickup settings are omitted.
 
-```sh
-go test -count=1 -run '^TestAccCallParkPolicyReadOnly$' -v ./tests/integration/lab/teams_call_park_policy
-```
+The test creates, replaces and deletes group configuration, then calls native
+`AssignToGroup` with explicit rank pointer 1 and removes the assignment again.
+Selected/list reads and six independent pinned PowerShell comparisons verify the
+baseline and each transition. Native ConfigAPI acknowledgements retain their actual
+protocol: HTTP202 has Accepted=true and an asynchronous receipt; successful empty
+HTTP204 has Accepted=false. Neither acknowledgement establishes persistence without
+the separate typed assignment reads. No operation completion is inferred from the
+presence or absence of an operation identifier.
 
-Both actual credential modes returned resource HTTP 403 on Global on
-2026-11-21. Only sanitized status was logged; no response payload was retained.
-Filter/list and optional pinned comparison were not reached. No policy,
-assignment, call parking setting, role or consent changed.
+Three private journal entries cover both policies and the original empty assignment.
+Shared recovery rejects foreign snapshots/assignments and guards policy deletion on
+selected404 plus complete consistent list absence. Cleanup uses caller-owned fresh
+contexts. The dedicated group has no members: this scenario does not provision or
+change users, licences, tenant defaults, Global, active calls or directory membership.
 
-Optional comparison requires `MSTEAMS_LAB_POWERSHELL_ORACLE=1` and an explicit
-pinned `MSTEAMS_LAB_MODULE_PATH`. The certificate oracle checks the manifest,
-private assembly, command-map, wrapper and export hashes and tenant binding.
-It selects ForceModern explicitly, reads only Global, requires all five source
-properties and disconnects. Its bounded decoder rejects unknown/trailing outer
-output, wrong tenant/identity, missing fields, invalid scalar types, Int64
-overflow and fractional values. Canonical comparison uses exact JSON numbers,
-retaining zero/null/omission distinctions and all original raw snapshots.
+[Run 47408466274](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47408466274)
+passed the group scenario at `f11d925`: all five phase markers, six pinned
+comparisons and three cleaned group journals. The complete service partition
+passed reads/CRUD/group with zero skips, four cleaned entries and zero unresolved
+cleanup. All 16 uploaded payloads matched their manifest paths, hashes and byte
+counts. The actual native grant returned empty HTTP 204 with Accepted=false;
+HTTP 202 remains covered offline without a tenant completion claim. Reviewed
+responses now supply ordinary SDK read/list/write/error regressions.
+User grants/clear/restoration, tenant defaults, alternate rank values/cross-group
+precedence, licence eligibility, timeout/pickup server limits, effective parking,
+other clouds and delegated behavior remain separate qualification work. No broad
+issue #186 completion is claimed.
 
-Successful authorized reads and optional comparison remain open. Mutation
-qualification must separately establish pickup/timeout validation, non-default
-read-back, omission behavior, cleanup, group completion, cloud/flight availability
-and effective call parking. Offline checks and HTTP acceptance do not establish
-those outcomes.
+The primary [Grant-CsTeamsCallParkPolicy reference](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/grant-csteamscallparkpolicy?view=teams-ps)
+exposes the Group and Int32 Rank parameter set. This scenario leaves the family
+serializer's distinct direct-priority and generic Rank-zero omission behavior intact.

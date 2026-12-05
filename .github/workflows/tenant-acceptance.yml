@@ -22,6 +22,10 @@ on:
         description: 'Run these exact tests currently skipped in tools/acceptance/skips.json'
         type: string
         required: false
+      configuration_updates:
+        description: 'Exact allowlisted reversible configuration update/restore tests; manual selection enables only those mutations and their reads'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -34,6 +38,7 @@ env:
   MSTEAMS_ACC_SKIP_TESTS: ${{ inputs.skip_tests || '' }}
   MSTEAMS_ACC_SKIP_REASON: ${{ inputs.skip_reason || '' }}
   MSTEAMS_ACC_INCLUDE_TESTS: ${{ inputs.include_tests || '' }}
+  MSTEAMS_ACC_CONFIGURATION_UPDATES: ${{ github.event_name == 'workflow_dispatch' && inputs.configuration_updates || '' }}
 
 jobs:
   plan:
@@ -119,6 +124,10 @@ jobs:
             ${{ runner.temp }}/acceptance-report/recovery.cms
             ${{ runner.temp }}/acceptance-report/response-fixtures/schedules/integration_holidays.json
             ${{ runner.temp }}/acceptance-report/response-fixtures/schedules/integration_holidays.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/audio_prompts/audio_hold_*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/audio_prompts/audio_hold_*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_call_hold_policy/audio_hold_*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_call_hold_policy/audio_hold_*.body
             ${{ runner.temp }}/acceptance-report/response-fixtures/configuration_diagnostics/integration_*.json
             ${{ runner.temp }}/acceptance-report/response-fixtures/configuration_diagnostics/integration_create_201.body
             ${{ runner.temp }}/acceptance-report/response-fixtures/teams_feedback_policy/integration_*.json
@@ -128,6 +137,32 @@ jobs:
             ${{ runner.temp }}/acceptance-report/response-fixtures/recording_messages/*.body
             ${{ runner.temp }}/acceptance-report/response-fixtures/teams_custom_banner_text/*.json
             ${{ runner.temp }}/acceptance-report/response-fixtures/teams_custom_banner_text/*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_calling_*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_calling_*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_calling_policy/assign_group*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_calling_policy/assign_group*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_app_setup_*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_app_setup_*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_app_setup_policy/assign_group*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_app_setup_policy/assign_group*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_call_park_*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_call_park_*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_call_park_policy/assign_group*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_call_park_policy/assign_group*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_meeting_*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_meeting_*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_meeting_policy/assign_group*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_meeting_policy/assign_group*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_voicemail_*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_voicemail_*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/online_voicemail_policy/assign_group*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/online_voicemail_policy/assign_group*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/online_voicemail_policy/assignment_operation*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/online_voicemail_policy/assignment_operation*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_channels_*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/policy_assignments/group_channels_*.body
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_channels_policy/assign_group*.json
+            ${{ runner.temp }}/acceptance-report/response-fixtures/teams_channels_policy/assign_group*.body
           if-no-files-found: error
           retention-days: 14
 

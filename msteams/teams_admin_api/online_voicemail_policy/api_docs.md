@@ -74,3 +74,35 @@ body supply `TestUnitOwnedCRUDUsesAcceptanceResponses`. Unit checks retain exact
 requests, typed settings, complete snapshots and typed errors. CI requires every
 CRUD milestone, both comparisons and verified journal cleanup. Global, grants,
 media behavior and remaining command/parameter variants are separate scenarios.
+
+
+### Dedicated empty-group acceptance
+
+`TestAccOnlineVoicemailPolicyGroupAssignment` uses the existing strict tenant-bound
+empty group, two newly owned policies with disabled transcription, generic group
+create/update/delete and typed `AssignGroup` with explicit rank1. Six pinned
+PowerShell comparisons cover the unchanged-empty, created, updated, deleted,
+native-granted and restored-empty configurations. No user/default/member change
+or voicemail playback is inferred.
+
+A family-specific durable barrier is planned before the native POST and depends
+on both owned policy intents. HTTP202/204 alone cannot release it. Independent
+complete exact owned Get/List read-back is required before its receipt is applied;
+a lost/unknown submission with empty, foreign, denied or incomplete state retains
+the barrier and both policies across reopening. Once the owned configuration was
+observed, shared recovery restores empty state and guards policy deletion. The
+normal group scenario cleans four journal entries (five including separate CRUD).
+
+The optional operation getter is invoked only for a nonempty actual returned ID,
+after the barrier's observed-state receipt is durable. Status text remains open;
+neither a202 nor a batch status is counted as member propagation. A readonly
+operation failure retains its original error while owned-state recovery proceeds.
+The central recovery runner registers these fixture-bound handlers. The selected
+CI step captures only fixed group/native/optional-operation response namespaces.
+
+The service and aggregate checks passed in
+[run 47436024936](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47436024936)
+at `5c7fafc`. The checked source requires all six comparisons, four group
+journals and independent cleanup. This qualifies the selected empty-group
+configuration workflow; it does not establish user/default grants, operation
+completion, member propagation or voicemail playback.

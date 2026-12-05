@@ -34,6 +34,7 @@ type Entry struct {
 	Action     string          `json:"action"`
 	State      string          `json:"state"`
 	Snapshot   json.RawMessage `json:"snapshot,omitempty"`
+	DependsOn  []string        `json:"depends_on,omitempty"`
 }
 
 func (Entry) String() string   { return "private lab recovery entry" }
@@ -101,7 +102,7 @@ func OpenJournal(file, binding string) (*Journal, error) {
 	raw, readErr := io.ReadAll(io.LimitReader(stream, (8<<20)+1))
 	closeErr := stream.Close()
 	var data journalData
-	if readErr != nil || closeErr != nil || len(raw) > 8<<20 || json.Unmarshal(raw, &data) != nil || data.Version != 1 || data.Binding != bindingDigest(binding) || !validData(data) {
+	if readErr != nil || closeErr != nil || len(raw) > 8<<20 || json.Unmarshal(raw, &data) != nil || data.Binding != bindingDigest(binding) || !validData(data) {
 		clear(raw)
 		return fail()
 	}
@@ -162,13 +163,20 @@ func (j *Journal) FixtureName(label string) (string, error) {
 // PlanCreate must persist before sending creation. The unique fixture name allows
 // a recovery handler to reconcile a lost response without guessing a resource ID.
 func (j *Journal) PlanCreate(kind, fixture string) (string, error) {
+	return j.PlanCreateWithDependencies(kind, fixture)
+}
+
+// PlanCreateWithDependencies records the existing create entries this resource
+// references. Cleanup cannot delete those dependencies until this entry is
+// independently cleaned. The relationship survives interrupted-run recovery.
+func (j *Journal) PlanCreateWithDependencies(kind, fixture string, dependencies ...string) (string, error) {
 	j.mu.Lock()
 	runID := j.data.RunID
 	j.mu.Unlock()
 	if !strings.HasPrefix(fixture, "msteams-sdk-"+runID+"-") {
 		return "", ErrJournal
 	}
-	return j.plan(Entry{Kind: kind, Fixture: fixture, Action: "delete"})
+	return j.plan(Entry{Kind: kind, Fixture: fixture, Action: "delete", DependsOn: append([]string(nil), dependencies...)})
 }
 
 // PlanRestore persists the original shared settings before any update is sent.
@@ -184,7 +192,15 @@ func (j *Journal) plan(entry Entry) (string, error) {
 		return "", ErrJournal
 	}
 	entry.ID, entry.State = strings.ToLower(rand.Text()), "planned"
-	err := j.update(func(data *journalData) error { data.Entries = append(data.Entries, entry); return nil })
+	err := j.update(func(data *journalData) error {
+		if len(entry.DependsOn) > 0 {
+			// Older recovery binaries accept only v1 and would otherwise ignore
+			// the dependency field, weakening cleanup after a checkout/revert.
+			data.Version = 2
+		}
+		data.Entries = append(data.Entries, entry)
+		return nil
+	})
 	if err != nil {
 		return "", err
 	}
@@ -242,6 +258,17 @@ func (j *Journal) Recover(ctx context.Context, handlers map[string]Handler) ([]C
 	}
 	entries := cloneData(j.data).Entries
 	j.mu.Unlock()
+	// Entries reference only earlier creates, so reverse traversal processes
+	// dependents first. Retained failures block their dependencies, while
+	// unrelated entries can still make progress.
+	dependents := map[string][]string{}
+	cleaned := map[string]bool{}
+	for _, entry := range entries {
+		cleaned[entry.ID] = entry.State == "cleaned"
+		for _, dependency := range entry.DependsOn {
+			dependents[dependency] = append(dependents[dependency], entry.ID)
+		}
+	}
 	var results []CleanupResult
 	failed := false
 	for i := len(entries) - 1; i >= 0; i-- {
@@ -255,7 +282,13 @@ func (j *Journal) Recover(ctx context.Context, handlers map[string]Handler) ([]C
 		handler := handlers[entry.Kind]
 		result := CleanupResult{Kind: entry.Kind, Outcome: "unresolved"}
 		err := ErrUnresolved
-		if !nilDependency(handler) {
+		blocked := false
+		for _, dependent := range dependents[entry.ID] {
+			if !cleaned[dependent] {
+				blocked = true
+			}
+		}
+		if !blocked && !nilDependency(handler) {
 			if entry.Action == "delete" {
 				if entry.ResourceID == "" {
 					entry.ResourceID, err = handler.Resolve(ctx, entry)
@@ -281,6 +314,7 @@ func (j *Journal) Recover(ctx context.Context, handlers map[string]Handler) ([]C
 			})
 		}
 		if err == nil {
+			cleaned[entry.ID] = true
 			result.Outcome = "cleaned"
 		} else {
 			failed = true
@@ -300,20 +334,29 @@ func cloneData(data journalData) journalData {
 	data.Entries = append([]Entry(nil), data.Entries...)
 	for i := range data.Entries {
 		data.Entries[i].Snapshot = append(json.RawMessage(nil), data.Entries[i].Snapshot...)
+		data.Entries[i].DependsOn = append([]string(nil), data.Entries[i].DependsOn...)
 	}
 	return data
 }
 
 func validData(data journalData) bool {
-	if !runIDPattern.MatchString(data.RunID) || len(data.Entries) > 10000 {
+	if (data.Version != 1 && data.Version != 2) || !runIDPattern.MatchString(data.RunID) || len(data.Entries) > 10000 {
 		return false
 	}
 	seen := make(map[string]bool, len(data.Entries))
+	creates := make(map[string]bool, len(data.Entries))
 	for _, entry := range data.Entries {
 		if !labelPattern.MatchString(entry.Kind) || entry.ID == "" || seen[entry.ID] || entry.State != "planned" && entry.State != "applied" && entry.State != "cleaned" {
 			return false
 		}
 		seen[entry.ID] = true
+		dependencies := make(map[string]bool, len(entry.DependsOn))
+		for _, dependency := range entry.DependsOn {
+			if data.Version != 2 || !creates[dependency] || dependencies[dependency] || entry.Action != "delete" {
+				return false
+			}
+			dependencies[dependency] = true
+		}
 		if entry.State == "applied" && entry.ResourceID == "" {
 			return false
 		}
@@ -324,6 +367,7 @@ func validData(data journalData) bool {
 		} else if entry.Action != "delete" || !strings.HasPrefix(entry.Fixture, "msteams-sdk-"+data.RunID+"-") {
 			return false
 		}
+		creates[entry.ID] = entry.Action == "delete"
 	}
 	return true
 }

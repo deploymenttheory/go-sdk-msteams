@@ -54,7 +54,7 @@ then expects reports from those services only.
 
 The `ext_integration` partition also enables the existing response-fixture
 sanitizer for its two owned compositions. It exports only changed JSON or empty
-HTTP receipts from four fixed service/testdata label lists, with a per-file
+HTTP receipts from fixed service/testdata label lists, with a per-file
 1 MiB bound, symlink/path checks and an additional private-data guard. The
 `response-fixtures.json` manifest binds each file digest to the exact CI revision;
 files live under `response-fixtures/` in that service artifact. Other partitions
@@ -80,6 +80,49 @@ cleanup, three pinned comparisons (before, assigned and restored), and both
 policy and user-restoration journal entries. Group assignment requires all five
 phase assertions, six pinned comparisons and three cleaned entries (two owned
 policies and group restoration).
+
+Calling policy has a routine `group-assignment` step after its owned CRUD step.
+It uses the same dedicated empty security-group fixture, two independently
+owned calling policies, explicit rank 1, native family grant and independent
+GetGroup/ListGroup observations. It requires six pinned comparisons and three
+cleaned journal entries. Policy deletion remains blocked while the fixture has
+a calling assignment. This establishes configured assignment state only; it
+does not establish member propagation or effective user behavior.
+
+App setup policy has the same routine `group-assignment` proof after owned CRUD.
+Its two new policies set only Description and AllowUserPinning; no apps are
+installed and no existing app collections or Global settings are changed.
+Calling and app setup share bound-fixture and recovery rules while their typed
+SDK requests remain family-specific. Each captures only its fixed assignment
+labels; upload coverage checks every exporter-approved filename.
+
+Calling also has a routine `user-assignment` step after its read-only baseline.
+It rechecks an empty effective projection in the same run, journals one owned
+policy and the user's restoration intent, grants only that owned policy, and
+clears it using an explicit null policy name. Three pinned comparisons and two
+cleaned entries are required. Only the sole owned Direct source authorizes a
+clear; foreign/mixed/incomplete ownership state blocks it. Policy deletion waits
+for independent confirmation of the original empty projection. No literal Global
+assignment, licence change or user-response fixture capture is introduced.
+
+Call Park has its own routine `group-assignment` step with the same six-comparison,
+three-journal proof and strict empty-group fixture. Its two owned policies use
+Description, AllowCallPark=true and ParkTimeoutSeconds=180, and its typed native
+grant binds rank 1 explicitly. This ConfigAPI family retains the distinction
+between asynchronous HTTP 202 (`Accepted=true`) and a valid empty HTTP 204
+(`Accepted=false`); independent assignment reads establish configured state.
+It shares recovery guards and captures only `group_call_park_*` plus its own
+native receipt. User grants, tenant defaults and effective call behavior are
+separate qualifications.
+
+Meeting Policy also has a routine `group-assignment` step with six comparisons
+and three journal entries. It uses the existing empty group, two owned policies
+with Description and AllowIPVideo=false, generic assignment create/update/delete
+and the native `AssignToGroup` rank-1 grant. ConfigAPI 202 acceptance and empty 204
+receipts remain distinct; separate assignment reads establish configured state.
+Only `group_meeting_*` assignment responses and its native receipt are captured.
+The scenario and its tenant response captures remain unexecuted until selected CI
+completes; user grants, tenant defaults and cross-group precedence remain separate.
 
 To run a partition locally after preparing a private lab directory:
 
@@ -132,6 +175,45 @@ the aggregate. Local automation can use `MSTEAMS_ACC_SKIP_TESTS`,
 to `summarize` when aggregating local reports. Routine PR/main runs use the
 checked-in skip configuration. Remove its entry after a fixture is available and
 the test has passed in its service partition.
+
+### Manual reversible configuration updates
+
+**Run workflow** provides `configuration_updates`, accepting only these exact
+comma-separated names:
+
+- `TestAccApplicationMeetingConfigurationUpdateRestore`
+- `TestAccClientConfigurationUpdateRestore`
+- `TestAccEducationConfigurationUpdateRestore`
+- `TestAccVoicemailValidationUpdateRestore`
+- `TestAccEducationAssignmentsPolicyUpdateRestore`
+
+The planner selects their exact service partitions, authentication and read
+prerequisites. An optional `services` input must match exactly. Unknown/duplicate
+names, mismatched services, attempts to skip a requested update and non-manual
+selection fail before credential preparation. Read and authentication prerequisites
+cannot be skipped. Do not use `include_tests` for these scenarios. Their manual
+dispositions remain after a successful run:
+routine PR/main CI does not plan them, and generic include cannot enable them.
+
+Selected updates hold the existing tenant mutation lock and require all three
+original/changed/restored PowerShell comparisons, update/restoration assertions
+and one cleaned journal. Read prerequisites receive consequential enablement off;
+only the selected exact update receives it. No Graph, team, user, assignment or
+other consequential operation is enabled. Unsupported current-value preconditions
+and missing permissions are failures, not successful skips.
+
+Global-read prerequisites share that lock even in routine runs so they cannot
+compare snapshots across a different run's temporary configuration mutation.
+
+The application-meeting test requires an empty list and adds only the bound lab
+app GUID. Client configuration temporarily disables Organization Tab from a true
+original. Education temporarily disables generative AI from an `Enabled` original.
+Voicemail validation toggles its original Boolean while preserving the nullable
+URI. Education Assignments temporarily enables MakeCode from a `Disabled`
+original; partner URL/key settings are never written or journaled. These are
+tenant-wide settings: use the dedicated lab, an exclusive mutation
+window and retained encrypted journals until independent restoration succeeds.
+No atomic compare-and-swap or effective-client behavior is implied.
 
 The optional repository secret `MSTEAMS_LAB_SHARED_CALLING_FIXTURE_JSON` supplies
 that phone fixture when available. Preparation checks its tenant, account GUID,
@@ -567,9 +649,19 @@ tenant prerequisites. Unit request assertions and expected denials do not prove
 a successful operation against the tenant.
 
 The same partition's `agent-target-template` step creates an owned IVR tag
-template and an owned agent configuration referencing it, verifies the linkage
-after rename with two pinned comparisons, and requires two independently cleaned
-entries. No resource account or call flow is attached to the agent.
+template and an owned agent configuration referencing it. It verifies the linkage
+after agent rename, then replaces the referenced template's tag label and verifies
+that the same agent still refers to the same template and reserved target. Three
+pinned comparisons cover creation, agent update and referenced-template update;
+the runner requires the separate template-update assertion and two independently
+cleaned journal entries. No resource account or call flow is attached to the agent.
+The agent's create intent records its dependency on the template's journal entry.
+Failed or ambiguous agent cleanup therefore retains the referenced template,
+including after reopening an interrupted-run journal. Unrelated entries can still
+be cleaned. Adding a dependency upgrades the journal to version 2; existing
+version-1 journals remain readable. Dependency journals require this recovery
+version: older recovery binaries reject version 2 rather than ignore its safety
+metadata.
 
 ## Integrated CALL acceptance
 
@@ -584,3 +676,13 @@ or policy. Changes to either service select this integration partition as well.
 
 Use the resource API docs, JSON-backed unit tests and actual acceptance results
 to review calling workflows and remaining tenant prerequisites.
+
+
+The `call_integration/audio-call-hold` step composes a newly uploaded TenantGlobal
+WAV and an owned unassigned CallHold policy without the dedicated audio secret.
+Its fixed `audio_hold_*` response namespaces are captured only in that step.
+A durable dependency prevents audio cleanup until the policy is independently
+absent, including after reopening lost-create journals. Five pinned read
+comparisons, independent policy absence and audio soft deletion are mandatory.
+Live proof for this new composition is pending; existing CallHold CRUD proof is
+separate. See `docs/acceptance/call-hold-policy-lab-acceptance.md`.

@@ -62,6 +62,8 @@ class CallFixtureExportGuardTests(unittest.TestCase):
     def test_rejects_unsanitized_or_malformed_json_before_export(self):
         bodies = ['not-json', '"scalar"', '{"id":"11111111-1111-4111-8111-111111111111"}',
                   '{"contact":"private-user@private.example"}', '{"value":"eyJprivate.payload.signature"}',
+                  '{"value":"eyJprivate.key.iv.ciphertext.tag"}',
+                  '{"value":"eyJprivate..iv.ciphertext.tag"}',
                   '{"client_secret":"private-value"}', '{"ExportHolidaysResult":{"SerializedHolidayRecords":"b3BhcXVlLXByaXZhdGUtYnl0ZXM="}}']
         for body in bodies:
             with self.subTest(body=body), tempfile.TemporaryDirectory() as directory:
@@ -70,6 +72,21 @@ class CallFixtureExportGuardTests(unittest.TestCase):
                 with self.assertRaises(ci.response_fixtures.ExportError):
                     ci.response_fixtures.capture(root, root / 'reports', {}, 'a' * 40, ci.CALL_RESPONSE_FIXTURES)
                 self.assertFalse((root / 'reports').exists())
+
+    def test_rejects_embedded_compact_ids_in_url_paths_before_export(self):
+        private_id = '123456781234412381231234567890ab'
+        reserved_id = '00000000000040008000000000000001'
+        paths = ['/tenantglobal' + private_id + '/' + reserved_id,
+                 '/tenantglobal/' + private_id.upper(),
+                 '/tenantglobal/%31' + private_id[1:]]
+        for path in paths:
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                self.fixture(root).write_text(json.dumps({'DownloadUri': 'https://fixture.example.invalid' + path}))
+                with self.assertRaises(ci.response_fixtures.ExportError):
+                    ci.response_fixtures.capture(root, root / 'reports', {}, 'a' * 40, ci.CALL_RESPONSE_FIXTURES)
+                self.assertFalse((root / 'reports').exists())
+        ci.response_fixtures.check_json(json.dumps({'DownloadUri': 'https://fixture.example.invalid/tenantglobal' + reserved_id + '/' + reserved_id}).encode())
 
     def test_rejects_file_bound_and_symlink_or_escape_paths(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -98,12 +115,12 @@ class CallFixtureExportGuardTests(unittest.TestCase):
                     ci.response_fixtures.state(root, ci.CALL_RESPONSE_FIXTURES)
 
     def test_writer_opt_in_is_scoped_to_selected_partitions(self):
-        for service in ['svc', 'call_integration', 'recording_messages', 'teams_custom_banner_text']:
-            with self.subTest(service=service), tempfile.TemporaryDirectory() as directory:
+        for service, step in [('svc', 'reads'), ('call_integration', 'reads'), ('call_integration', 'schedule-attendant'), ('call_integration', 'audio-call-hold'), ('recording_messages', 'reads'), ('teams_custom_banner_text', 'reads')]:
+            with self.subTest(service=service, step=step), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory).resolve()
                 private = root / 'private'
                 private.mkdir()
-                (root / 'suites.json').write_text(json.dumps(registry({'id':'reads','tests':['TestAccRead']}, service=service)))
+                (root / 'suites.json').write_text(json.dumps(registry({'id':step,'tests':['TestAccRead']}, service=service)))
                 environments = []
                 def process(command, **kwargs):
                     if command[0] == 'git':
@@ -114,7 +131,8 @@ class CallFixtureExportGuardTests(unittest.TestCase):
                 args = argparse.Namespace(auth=False,service=service,step=None,report_directory=root/'reports')
                 with patch.object(ci,'ROOT',root), patch.object(ci,'HERE',root), patch.dict(os.environ,{'MSTEAMS_LAB_PRIVATE_DIRECTORY':str(private),'MSTEAMS_LAB_CAPTURE_HOLIDAY_FIXTURE':'1','MSTEAMS_UPDATE_TESTDATA':'1'},clear=True), patch.object(ci.subprocess,'run',side_effect=process), contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(ci.run(args), 0)
-                self.assertEqual(environments[0].get('MSTEAMS_LAB_CAPTURE_HOLIDAY_FIXTURE'), '1' if service=='call_integration' else None)
+                self.assertEqual(environments[0].get('MSTEAMS_LAB_CAPTURE_HOLIDAY_FIXTURE'), '1' if service == 'call_integration' and step == 'schedule-attendant' else None)
+                self.assertEqual(environments[0].get('MSTEAMS_LAB_CAPTURE_AUDIO_HOLD_FIXTURES'), '1' if service == 'call_integration' and step == 'audio-call-hold' else None)
                 self.assertEqual(environments[0].get('MSTEAMS_UPDATE_TESTDATA'), '1' if service in ci.POL_RESPONSE_FIXTURES else None)
 
 

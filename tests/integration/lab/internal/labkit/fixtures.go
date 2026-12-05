@@ -24,10 +24,12 @@ var (
 	fixtureGUIDPattern  = regexp.MustCompile(`(?i)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}`)
 	fixtureEmailPattern = regexp.MustCompile(`(?i)[a-z0-9.!#$%&'*+/=?^_` + "`" + `{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}`)
 	// E.164 numbers, bare or in tel: URIs. +1555… fixture numbers are kept.
-	fixturePhonePattern   = regexp.MustCompile(`\+[1-9][0-9]{6,14}\b`)
-	fixtureServicePattern = regexp.MustCompile(`^(?:[a-z][a-z0-9_]*/)*[a-z][a-z0-9_]*$`)
-	fixtureLabelPattern   = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
-	errResponseFixture    = errors.New("invalid response test fixture")
+	fixturePhonePattern        = regexp.MustCompile(`\+[1-9][0-9]{6,14}\b`)
+	fixtureServicePattern      = regexp.MustCompile(`^(?:[a-z][a-z0-9_]*/)*[a-z][a-z0-9_]*$`)
+	fixtureLabelPattern        = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+	fixtureCompactAudioPattern = regexp.MustCompile(`^00000000000040008000[0-9a-f]{12}$`)
+	fixtureCompactGUIDPattern  = regexp.MustCompile(`(?i)[0-9a-f]{32}`)
+	errResponseFixture         = errors.New("invalid response test fixture")
 )
 
 func fixtureString(key, parent, value string, replacements map[string]string) string {
@@ -63,13 +65,20 @@ func fixtureString(key, parent, value string, replacements map[string]string) st
 	if address := fixtureAddress(key, value); address != "" {
 		return address
 	}
-	if strings.EqualFold(value, "Global") {
-		return value
-	}
 	normalized := strings.ToLower(strings.NewReplacer("_", "", "-", "", ".", "").Replace(key))
 	for _, sensitive := range []string{"password", "secret", "token", "apikey", "privatekey", "contentpin", "authorization"} {
 		if strings.Contains(normalized, sensitive) {
 			return "fixture-secret"
+		}
+	}
+	if strings.EqualFold(value, "Global") {
+		return value
+	}
+	if strings.HasPrefix(value, "eyJ") {
+		// Treat both signed JWS and encrypted JWE compact access tokens as
+		// opaque secrets, including values under unrecognized response keys.
+		if separators := strings.Count(value, "."); separators == 2 || separators == 4 {
+			return "fixture-token"
 		}
 	}
 	if (normalized == "name" || normalized == "displayname") && value == "fixture-template" {
@@ -122,6 +131,12 @@ func fixtureString(key, parent, value string, replacements map[string]string) st
 	case "blockedusers", "restrictedsenderlist":
 		return "fixture-user@example.invalid"
 	case "id":
+		// Preserve only the reserved compact audio namespace so an explicit
+		// producer replacement remains identical to its AudioFileId reference.
+		// Sensitive keys and opaque tokens have already been redacted above.
+		if fixtureCompactAudioPattern.MatchString(value) {
+			return value
+		}
 		if !fixtureGUIDPattern.MatchString(value) {
 			hash := sha256.Sum256([]byte(value))
 			return fmt.Sprintf("fixture-record-%x", hash[:4])
@@ -139,9 +154,6 @@ func fixtureString(key, parent, value string, replacements map[string]string) st
 	if strings.Contains(normalized, "domain") && strings.Contains(value, ".") {
 		return "fixture.example.invalid"
 	}
-	if strings.HasPrefix(value, "eyJ") && strings.Count(value, ".") == 2 {
-		return "fixture-token"
-	}
 	if lower := strings.ToLower(value); strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
 		u, err := url.Parse(value)
 		if err == nil {
@@ -157,6 +169,16 @@ func fixtureString(key, parent, value string, replacements map[string]string) st
 			for name := range query {
 				query.Set(name, "fixture-value")
 			}
+			u.Path = fixtureCompactGUIDPattern.ReplaceAllStringFunc(u.Path, func(id string) string {
+				canonical := strings.ToLower(id)
+				if fixtureCompactAudioPattern.MatchString(canonical) {
+					return canonical
+				}
+				hash := sha256.Sum256([]byte(canonical))
+				return fmt.Sprintf("00000000000040008000%x", hash[:6])
+			})
+			// RawPath may retain escaped private identifiers from the source URL.
+			u.RawPath = ""
 			u.RawQuery = query.Encode()
 			value = u.String()
 		}

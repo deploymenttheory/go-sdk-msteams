@@ -68,5 +68,39 @@ separate qualification.
 responses from the owned unassigned-policy acceptance workflow. Certificate and
 client-secret runs verify non-default creation, sparse updates, omitted-field
 preservation, listing, deletion and independent absence, with PowerShell reads.
-All five commands and nine parameter sets retain their mappings. Issue #110 stays
-open for assignment, effective-policy and remaining mode/parameter qualification.
+The dedicated empty-group workflow also verified `PolicyAssignments` create,
+update, delete and independent absence, plus native `AssignGroup` at rank 1.
+The native grant returned HTTP 204 without a Policy body. Its receipt and the
+assignment service's actual read/list/error responses from
+[run 47390264388](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47390264388)
+are retained in ordinary SDK regression tests. All six pinned comparisons and
+four partition cleanup entries passed, with no unresolved cleanup.
+
+This proves configured assignment state on that empty group. User inheritance,
+member propagation, alternate ranks and tenant-default assignment remain open
+under #186. All five commands and nine parameter sets retain their mappings.
+
+
+### Dedicated user grant and explicit null clear
+
+The opt-in `TestAccCallingPolicyUserAssignment` is implemented with one owned policy,
+a fresh same-run empty effective-user precondition and durable recovery intent before
+the grant. Native `AssignUser(ctx,userID,&ownedName)` and `AssignUser(ctx,userID,nil)`
+retain their existing name/null body protocol and optional Policy result on empty
+HTTP receipts. Persistence and restoration require independent source-aware reads
+and three pinned comparisons; sole Direct source plus exact owned name and bound
+user/family establish ownership. Opaque nullable source type/reference are observed
+privately and do not authorize restoration. Empty state is not a literal Global
+grant. Policy cleanup blocks until independent empty-state confirmation. Two cleaned
+journals are required. The Calling service in
+[run 47414613497](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47414613497)
+passed this scenario at `be9d68b`, including all three comparisons and both user
+journals. Its complete five-suite partition cleaned six entries with zero
+unresolved cleanup. The workflow aggregate failed after a separate unsafe audio
+artifact was removed; this is selected Calling-service proof. See the
+[acceptance details](../../../docs/acceptance/calling-policy-lab-acceptance.md).
+
+The [typed assignment examples](example_test.go) show named user grants, explicit
+null restoration for a qualified empty original, and a rank-1 group grant. They
+retain the initiating HTTP response even when an acknowledgement has no Policy
+body; applications must independently verify assignment state and restoration.

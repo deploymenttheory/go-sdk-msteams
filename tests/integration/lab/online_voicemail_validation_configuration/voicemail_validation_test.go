@@ -44,6 +44,13 @@ func decodeVoicemailValidationOracle(raw []byte, tenant string) (voicemailValida
 			return voicemailValidationObservation{}, labkit.ErrOracle
 		}
 	}
+	// The oracle emits canonical typed JSON, independently of the SDK's
+	// permissive read-side wire conversions. Null remains valid for both fields.
+	var enabled *bool
+	var uri *string
+	if json.Unmarshal(v.Settings["AudioFileValidationEnabled"], &enabled) != nil || json.Unmarshal(v.Settings["AudioFileValidationUri"], &uri) != nil {
+		return voicemailValidationObservation{}, labkit.ErrOracle
+	}
 	return v, nil
 }
 
@@ -131,12 +138,27 @@ func TestUnitVoicemailValidationOracleRejectsIncompleteWrongTenantAndMixedOutput
 	const tenant = "00000000-0000-4000-8000-000000000003"
 	settings := `{"AudioFileValidationEnabled":false,"AudioFileValidationUri":null}`
 	valid := `{"success":true,"tenant_id":"` + tenant + `","identity":"Global","settings":` + settings + `}`
-	for _, raw := range []string{`{"success":false}`, strings.Replace(valid, tenant, "00000000-0000-4000-8000-000000000004", 1), strings.Replace(valid, "Global", "Other", 1), valid + "{}", `{"success":true,"tenant_id":"` + tenant + `","identity":"Global","settings":{}}`} {
+	for _, raw := range []string{`{"success":false}`, strings.Replace(valid, tenant, "00000000-0000-4000-8000-000000000004", 1), strings.Replace(valid, "Global", "Other", 1), valid + "{}", `{"success":true,"tenant_id":"` + tenant + `","identity":"Global","settings":{}}`,
+		strings.Replace(valid, `"AudioFileValidationEnabled":false`, `"AudioFileValidationEnabled":"false"`, 1),
+		strings.Replace(valid, `"AudioFileValidationEnabled":false`, `"AudioFileValidationEnabled":0`, 1),
+		strings.Replace(valid, `"AudioFileValidationUri":null`, `"AudioFileValidationUri":false`, 1),
+		strings.Replace(valid, `"AudioFileValidationUri":null`, `"AudioFileValidationUri":42`, 1),
+		strings.Replace(valid, `"AudioFileValidationUri":null`, `"AudioFileValidationUri":{}`, 1),
+		strings.Replace(valid, `"AudioFileValidationUri":null`, `"AudioFileValidationUri":[]`, 1),
+	} {
 		if _, err := decodeVoicemailValidationOracle([]byte(raw), tenant); err == nil {
 			t.Fatal("invalid voicemail oracle output accepted")
 		}
 	}
 	if _, err := decodeVoicemailValidationOracle([]byte(valid), tenant); err != nil {
 		t.Fatal("complete nullable voicemail projection rejected")
+	}
+	for _, raw := range []string{
+		strings.Replace(valid, `"AudioFileValidationEnabled":false`, `"AudioFileValidationEnabled":null`, 1),
+		strings.Replace(valid, `"AudioFileValidationUri":null`, `"AudioFileValidationUri":"HTTPS://validation.example.invalid/Check?case=Original"`, 1),
+	} {
+		if _, err := decodeVoicemailValidationOracle([]byte(raw), tenant); err != nil {
+			t.Fatal("valid nullable canonical oracle projection rejected")
+		}
 	}
 }

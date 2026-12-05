@@ -102,16 +102,21 @@ func TestUnitScheduleIdentitySurvivesAttendantComposition(t *testing.T) {
 
 func TestUnitAudioIdentityFeedsAttendantAndQueue(t *testing.T) {
 	t.Parallel()
-	audioReply := `{"Id":"` + mediaID + `","ApplicationId":"TenantGlobal","OriginalFilename":"owned.wav"}`
-	prompt := `{"ActiveType":"AudioFile","AudioFilePrompt":{"Id":"` + mediaID + `","FileName":"owned.wav"}}`
-	queue := `{"Name":"owned-queue","WelcomeMusicAudioFileId":"` + mediaID + `"}`
+	// Different consumers require separately scoped files. These synthetic
+	// responses prove identity transfer only, not tenant persistence or cleanup.
+	const queueMediaID = "fedcba9876543210fedcba9876543210"
+	audioReply := `{"Id":"` + mediaID + `","ApplicationId":"OrgAutoAttendant","OriginalFilename":"owned-aa.wav"}`
+	queueAudioReply := `{"Id":"` + queueMediaID + `","ApplicationId":"HuntGroup","OriginalFilename":"owned-queue.wav"}`
+	prompt := `{"ActiveType":"AudioFile","AudioFilePrompt":{"Id":"` + mediaID + `","FileName":"owned-aa.wav"}}`
+	queue := `{"Name":"owned-queue","WelcomeMusicAudioFileId":"` + queueMediaID + `"}`
 	run(t, "audio-attendant-queue-identities", []testutil.Exchange{
-		exchange("GET", "/Teams.MediaStorage/audiofile/TenantGlobal/"+mediaID, "Get-CsOnlineAudioFile", "", 200, audioReply),
+		exchange("GET", "/Teams.MediaStorage/audiofile/OrgAutoAttendant/"+mediaID, "Get-CsOnlineAudioFile", "", 200, audioReply),
 		exchange("POST", "/Teams.VoiceApps/auto-attendants/prompts/draft", "New-CsAutoAttendantPrompt", prompt, 200, `{"Prompt":`+prompt+`}`),
-		exchange("POST", "/Teams.VoiceApps/callqueues", "New-CsCallQueue", queue, 201, `{"CallQueue":{"Identity":"`+attendantID+`","Name":"owned-queue","WelcomeMusicResourceId":"`+mediaID+`"}}`),
+		exchange("GET", "/Teams.MediaStorage/audiofile/HuntGroup/"+queueMediaID, "Get-CsOnlineAudioFile", "", 200, queueAudioReply),
+		exchange("POST", "/Teams.VoiceApps/callqueues", "New-CsCallQueue", queue, 201, `{"CallQueue":{"Identity":"`+attendantID+`","Name":"owned-queue","WelcomeMusicResourceId":"`+queueMediaID+`"}}`),
 		exchange("PUT", "/Teams.VoiceApps/callqueues/"+attendantID, "Set-CsCallQueue", queue, 200, `{"Diagnostics":[]}`),
 	}, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		file, _, err := sdk.TeamsAdminAPI.AudioFiles.GetByID(ctx, audio.TenantGlobal, mediaID, nil)
+		file, _, err := sdk.TeamsAdminAPI.AudioFiles.GetByID(ctx, audio.OrgAutoAttendant, mediaID, nil)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
@@ -122,7 +127,11 @@ func TestUnitAudioIdentityFeedsAttendantAndQueue(t *testing.T) {
 		if prompt.AudioFilePrompt == nil || *prompt.AudioFilePrompt.ID != *file.ID {
 			t.Fatal("audio prompt lost uploaded file identity")
 		}
-		queue, _, err := sdk.TeamsAdminAPI.CallQueues.Create(ctx, cq.Settings{Name: ptr("owned-queue"), WelcomeMusicAudioFileID: file.ID}, nil)
+		queueFile, _, err := sdk.TeamsAdminAPI.AudioFiles.GetByID(ctx, audio.HuntGroup, queueMediaID, nil)
+		if err != nil {
+			return testutil.Observation{Err: err}
+		}
+		queue, _, err := sdk.TeamsAdminAPI.CallQueues.Create(ctx, cq.Settings{Name: ptr("owned-queue"), WelcomeMusicAudioFileID: queueFile.ID}, nil)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}

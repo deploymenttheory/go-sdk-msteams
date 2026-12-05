@@ -1,0 +1,25 @@
+{
+  "audio": {
+    "Id": "0123456789abcdef0123456789abcdef",
+    "ApplicationId": "TenantGlobal",
+    "OriginalFilename": "owned.wav"
+  },
+  "created": {
+    "Identity": "Tag:owned-policy",
+    "Description": "initial",
+    "AudioFileId": "0123456789abcdef0123456789abcdef",
+    "StreamingSourceUrl": null,
+    "StreamingSourceAuthType": "AzureAD"
+  },
+  "updated": {
+    "Identity": "Tag:owned-policy",
+    "Description": "updated",
+    "AudioFileId": "0123456789abcdef0123456789abcdef",
+    "StreamingSourceUrl": null,
+    "StreamingSourceAuthType": "AzureAD"
+  },
+  "denied": {
+    "code": "Forbidden",
+    "message": "fixture denial"
+  }
+}

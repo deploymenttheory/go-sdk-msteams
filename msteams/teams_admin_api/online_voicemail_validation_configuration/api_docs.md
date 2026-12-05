@@ -41,3 +41,11 @@ and the [lab plan](../../../docs/acceptance/voicemail-validation-lab-acceptance.
 An explicitly bound empty Filter is invalid and returns ErrInput before credentials
 or HTTP, matching the inherited ValidateNotNullOrEmpty binder. Use List for an
 omitted filter. Literal whitespace/nonempty patterns retain local wildcard behavior.
+
+The opt-in lab update/restore scenario changes only `AudioFileValidationEnabled`
+after journaling a readable non-null original. It independently checks persistence,
+the exactly unchanged nullable URI and restoration. It requires consequential
+mutation enablement and a separately authorized identity, and remains pending in
+normal CI. The recovery handler restores only the Boolean, never fetches a URI,
+and preserves URI changes made independently. Synthetic recovery regressions do
+not establish successful tenant writes; see the lab plan for current limits.

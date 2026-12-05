@@ -58,9 +58,11 @@ fields are retained. Identity/assignment paths use one complete escaped segment;
 tests normalize equivalent Go/.NET colon spellings per segment once while
 retaining encoded slashes. A server-specific byte-spelling rule is not claimed.
 
-Actual Global reads returned 403 with client-secret and certificate credentials
-on 2026-11-21. Authorized reads, cloud/flight availability, service range/timeout
-rules, CRUD read-back/cleanup and effective parking/grants remain unqualified.
+A historical Global read returned 403 with client-secret and certificate
+credentials on 2026-11-21. Owned CRUD and empty-group configuration subsequently
+passed as described below; that earlier denial is not a current permission
+diagnosis. Broader cloud/flight availability, service ranges and effective
+parking behavior remain separately qualified.
 See [unit tests](service_test.go)
 and [lab acceptance](../../../docs/acceptance/call-park-policy-lab-acceptance.md).
 
@@ -75,5 +77,29 @@ verified cleanup and two PowerShell comparisons for each workflow.
 
 Seven actual acceptance responses live in `testdata`; `TestUnitOwnedCRUDUsesAcceptanceResponses`
 loads them to exercise requests, typed fields, update behavior, native statuses
-and deleted-resource errors. The description-only update preserves `AllowCallPark: true` and `ParkTimeoutSeconds: 180`. User/tenant/group grants, clear operations, effective client behavior,
+and deleted-resource errors. The description-only update preserves `AllowCallPark: true` and `ParkTimeoutSeconds: 180`. User/tenant grants, native clear forms, effective client behavior,
 delegated authentication and other clouds remain unqualified.
+
+
+## Owned empty-group assignment scenario
+
+`TestAccCallParkPolicyGroupAssignment` creates two owned policies with the existing
+non-default Description, AllowCallPark=true and ParkTimeoutSeconds=180 settings,
+records their independently observed identities, and exercises group configuration
+create/update/delete plus native `AssignToGroup` with explicit rank pointer 1.
+Six pinned PowerShell comparisons and selected/list reads qualify configuration
+persistence; three private journals and shared guarded recovery verify cleanup.
+HTTP202 Accepted=true and successful empty HTTP204 Accepted=false remain distinct
+native receipt states, with no invented operation completion or Policy model.
+[Tenant run 47408466274](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47408466274)
+passed at `f11d925`: six group comparisons, four cleaned partition journal entries,
+zero unresolved cleanup and no skips. All 16 captured payloads matched their
+manifest and are retained in ordinary SDK regression coverage. The actual native
+grant returned HTTP 204 with Accepted=false and no operation payload; the 202
+variant remains offline coverage. Empty-group configuration does not prove
+user inheritance, alternate ranks/cross-group ordering, licence eligibility, call
+parking effects, user/tenant grants or default restoration semantics.
+
+The [typed group-grant example](example_test.go) sends an explicit rank pointer
+and retains both the native result and HTTP receipt. Record the original
+assignment and verify configured state independently before restoring it.

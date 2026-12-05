@@ -95,8 +95,19 @@
       "steps": [
         {
           "id": "reads",
+          "serial": true,
           "tests": [
             "TestAccApplicationMeetingConfigurationReadOnly"
+          ]
+        },
+        {
+          "id": "update-restore",
+          "mutation": true,
+          "configuration_update": true,
+          "proof": "configuration-update",
+          "journal_entries_per_test": 1,
+          "tests": [
+            "TestAccApplicationMeetingConfigurationUpdateRestore"
           ]
         }
       ]
@@ -145,7 +156,18 @@
           "mutation": true,
           "proof": "call-integration",
           "journal_entries_per_test": 3,
-          "tests": ["TestAccScheduleAutoAttendantComposition"]
+          "tests": [
+            "TestAccScheduleAutoAttendantComposition"
+          ]
+        },
+        {
+          "id": "audio-call-hold",
+          "mutation": true,
+          "proof": "audio-call-hold",
+          "journal_entries_per_test": 2,
+          "tests": [
+            "TestAccAudioCallHoldComposition"
+          ]
         }
       ]
     },
@@ -209,6 +231,11 @@
           ]
         },
         {
+          "id": "group-dial-scope",
+          "proof": "group-dial-scope-draft",
+          "tests": ["TestAccAutoAttendantGroupDialScopeDraft"]
+        },
+        {
           "id": "lifecycle",
           "mutation": true,
           "proof": "auto-attendant-lifecycle",
@@ -241,14 +268,18 @@
           "mutation": true,
           "proof": "ext-integration",
           "journal_entries_per_test": 1,
-          "tests": ["TestAccGenericTypedConfigurationComposition"]
+          "tests": [
+            "TestAccGenericTypedConfigurationComposition"
+          ]
         },
         {
           "id": "agent-target-template",
           "mutation": true,
           "proof": "ext-agent-template",
           "journal_entries_per_test": 2,
-          "tests": ["TestAccAgentTargetTemplateComposition"]
+          "tests": [
+            "TestAccAgentTargetTemplateComposition"
+          ]
         }
       ]
     },
@@ -356,6 +387,15 @@
           "tests": [
             "TestAccOnlineVoicemailPolicyCRUD"
           ]
+        },
+        {
+          "id": "group-assignment",
+          "mutation": true,
+          "proof": "group-assignment",
+          "journal_entries_per_test": 4,
+          "tests": [
+            "TestAccOnlineVoicemailPolicyGroupAssignment"
+          ]
         }
       ]
     },
@@ -364,8 +404,19 @@
       "steps": [
         {
           "id": "reads",
+          "serial": true,
           "tests": [
             "TestAccVoicemailValidationReadOnly"
+          ]
+        },
+        {
+          "id": "update-restore",
+          "mutation": true,
+          "configuration_update": true,
+          "proof": "configuration-update",
+          "journal_entries_per_test": 1,
+          "tests": [
+            "TestAccVoicemailValidationUpdateRestore"
           ]
         }
       ]
@@ -523,6 +574,15 @@
           "tests": [
             "TestAccAppSetupPolicyCRUD"
           ]
+        },
+        {
+          "id": "group-assignment",
+          "mutation": true,
+          "proof": "group-assignment",
+          "journal_entries_per_test": 3,
+          "tests": [
+            "TestAccAppSetupPolicyGroupAssignment"
+          ]
         }
       ]
     },
@@ -603,6 +663,15 @@
           "tests": [
             "TestAccCallParkPolicyCRUD"
           ]
+        },
+        {
+          "id": "group-assignment",
+          "mutation": true,
+          "proof": "group-assignment",
+          "journal_entries_per_test": 3,
+          "tests": [
+            "TestAccCallParkPolicyGroupAssignment"
+          ]
         }
       ]
     },
@@ -622,6 +691,41 @@
           "journal_entries_per_test": 1,
           "tests": [
             "TestAccCallingPolicyCRUD"
+          ]
+        },
+        {
+          "id": "user-baseline",
+          "serial": true,
+          "proof": "calling-user-baseline",
+          "tests": [
+            "TestAccCallingPolicyUserAssignmentBaseline"
+          ]
+        },
+        {
+          "id": "user-assignment",
+          "mutation": true,
+          "proof": "user-assignment",
+          "journal_entries_per_test": 2,
+          "tests": [
+            "TestAccCallingPolicyUserAssignment"
+          ]
+        },
+        {
+          "id": "owned-user-baseline",
+          "mutation": true,
+          "proof": "calling-owned-user-baseline",
+          "journal_entries_per_test": 3,
+          "tests": [
+            "TestAccCallingPolicyOwnedUserBaseline"
+          ]
+        },
+        {
+          "id": "group-assignment",
+          "mutation": true,
+          "proof": "group-assignment",
+          "journal_entries_per_test": 3,
+          "tests": [
+            "TestAccCallingPolicyGroupAssignment"
           ]
         }
       ]
@@ -643,6 +747,15 @@
           "tests": [
             "TestAccChannelsPolicyCRUD"
           ]
+        },
+        {
+          "id": "group-assignment",
+          "mutation": true,
+          "proof": "group-assignment",
+          "journal_entries_per_test": 4,
+          "tests": [
+            "TestAccChannelsPolicyGroupAssignment"
+          ]
         }
       ]
     },
@@ -651,8 +764,19 @@
       "steps": [
         {
           "id": "reads",
+          "serial": true,
           "tests": [
             "TestAccClientConfigurationReadOnly"
+          ]
+        },
+        {
+          "id": "update-restore",
+          "mutation": true,
+          "configuration_update": true,
+          "proof": "configuration-update",
+          "journal_entries_per_test": 1,
+          "tests": [
+            "TestAccClientConfigurationUpdateRestore"
           ]
         }
       ]
@@ -703,8 +827,19 @@
       "steps": [
         {
           "id": "reads",
+          "serial": true,
           "tests": [
             "TestAccEducationAssignmentsReadOnly"
+          ]
+        },
+        {
+          "id": "update-restore",
+          "mutation": true,
+          "configuration_update": true,
+          "proof": "configuration-update",
+          "journal_entries_per_test": 1,
+          "tests": [
+            "TestAccEducationAssignmentsPolicyUpdateRestore"
           ]
         }
       ]
@@ -714,8 +849,19 @@
       "steps": [
         {
           "id": "reads",
+          "serial": true,
           "tests": [
             "TestAccEducationConfigurationReadOnly"
+          ]
+        },
+        {
+          "id": "update-restore",
+          "mutation": true,
+          "configuration_update": true,
+          "proof": "configuration-update",
+          "journal_entries_per_test": 1,
+          "tests": [
+            "TestAccEducationConfigurationUpdateRestore"
           ]
         }
       ]
@@ -889,6 +1035,15 @@
           "tests": [
             "TestAccMeetingPolicyCRUD"
           ]
+        },
+        {
+          "id": "group-assignment",
+          "mutation": true,
+          "proof": "group-assignment",
+          "journal_entries_per_test": 3,
+          "tests": [
+            "TestAccMeetingPolicyGroupAssignment"
+          ]
         }
       ]
     },
@@ -990,6 +1145,15 @@
           "journal_entries_per_test": 1,
           "tests": [
             "TestAccMessagingPolicyCRUD"
+          ]
+        },
+        {
+          "id": "group-assignment",
+          "mutation": true,
+          "proof": "group-assignment",
+          "journal_entries_per_test": 3,
+          "tests": [
+            "TestAccMessagingPolicyGroupAssignment"
           ]
         }
       ]

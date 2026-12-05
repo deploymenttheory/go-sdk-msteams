@@ -119,7 +119,9 @@ func (s *Service) CreateWithResult(ctx context.Context) (*CreateResult, *resty.R
 	result := &CreateResult{CreateInvoked: true}
 	var err error
 	result.Returned, result.Response, err = s.call(ctx, request(http.MethodPost, newCommand))
-	result.HTTPAccepted = result.Response != nil && result.Response.StatusCode() >= 200 && result.Response.StatusCode() < 300
+	// ConfigAPI retains discovery metadata when routing fails before the POST.
+	// A successful discovery GET is not an accepted creation receipt.
+	result.HTTPAccepted = result.Response != nil && result.Response.Request != nil && result.Response.Request.Method == http.MethodPost && result.Response.StatusCode() >= 200 && result.Response.StatusCode() < 300
 	return result, result.Response, err
 }
 

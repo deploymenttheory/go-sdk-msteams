@@ -87,3 +87,26 @@ preparation/acceptance, typed settings, complete raw snapshots and preservation
 of every omitted app collection. CI requires all CRUD assertions, both pinned
 comparisons and one cleaned journal entry. Global, policy assignments, installed
 apps, collection-edit variants and effective user behavior remain separate tests.
+
+
+### Owned empty-group assignment qualification
+
+`TestAccAppSetupPolicyGroupAssignment` prepares two owned policies with non-default
+Description and AllowUserPinning=false while omitting app collections. It exercises
+group configuration create/update/delete and native `AssignGroup` with explicit
+rank 1, checking independent typed selected/list reads and six pinned PowerShell
+comparisons. A native empty HTTP acknowledgement is accepted without fabricating a
+Policy result. The private bound-group fixture and shared journal recovery enforce
+exact same-run ownership and guard policy deletion until assignment absence.
+[Tenant run 47399711665](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47399711665)
+passed at `05e8693`: reads, CRUD and group assignment passed with zero skips, all
+six group comparisons and four cleaned partition entries with zero unresolved
+cleanup. All 16 captured payloads matched the export manifest. Ordinary SDK
+regressions retain the actual assignment reads, empty receipts and deletion
+errors. This does not establish user propagation, client app installation/layout,
+cross-group priority ordering or tenant defaults.
+
+The [typed group-grant example](example_test.go) retains the HTTP receipt even
+when the Policy result is nil. Snapshot the original assignment, then verify
+configured state with `PolicyAssignments.GetGroup` and `ListGroup` before
+restoring it.

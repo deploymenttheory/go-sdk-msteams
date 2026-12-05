@@ -52,6 +52,26 @@ normalizes it without storing anything. In Go, build `Prompt`, `MenuOption`,
 up front. A call flow ID only links call handling associations to flows, so
 any unique GUID you choose works as well as one from `DraftCallFlow`.
 
+`DraftGroupDialScope` accepts existing Entra group IDs and returns a
+`DialScope`, whose `GroupDialScope.GroupIDs` contains the selected IDs. The
+native [New-CsAutoAttendantDialScope](https://learn.microsoft.com/powershell/module/microsoftteams/new-csautoattendantdialscope)
+command uses `-GroupScope -GroupIds` and exposes the nested IDs as
+`GroupScope.GroupIds`. Compare these values rather than assuming the Go
+and PowerShell objects have identical property names. The returned `Type`
+is an observed string, not a package enum.
+
+The dedicated `TestAccAutoAttendantGroupDialScopeDraft` acceptance case uses
+the existing tenant-bound empty-group fixture and requires the pinned
+PowerShell oracle. It checks one HTTP 200 draft against the independent
+native builder, without saving an attendant or changing group members,
+assignments, resource accounts or voice settings. The service and aggregate
+checks passed in
+[run 47436024936](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47436024936)
+at `5c7fafc`; the immutable CI guard requires the bound-draft assertion and
+exactly one native comparison. This qualifies the selected draft normalization,
+not effective dial-by-name routing. Its authored JSON fixture remains distinct
+from a captured tenant response.
+
 Enumerations are strings on the wire; use the package constants
 (`PromptTextToSpeech`, `ActionTransferCallToTarget`, `DtmfTone1`,
 `EntityExternalPstn`, `AssociationAfterHours`, …). Menus that accept caller

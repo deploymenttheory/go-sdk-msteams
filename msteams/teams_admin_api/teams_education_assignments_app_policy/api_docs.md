@@ -53,6 +53,13 @@ Requests use the selected Teams audience/origin and compiled policy headers,
 with a fresh UUID correlation and no modern forest target or Graph lookup.
 Synthetic application/delegated tests establish wire behavior rather than live
 authorization. Successful tenant updates/read-back/restoration, cloud/server
-availability and effective assignment app behavior remain open under #115. See
+availability and effective assignment app behavior remain tracked under #186. See
 [unit tests](service_test.go)
 and the [lab acceptance record](../../../docs/acceptance/education-assignments-lab-acceptance.md).
+
+The manual lab update/restore scenario requires a readable Disabled MakeCode
+original, journals that string, temporarily sets Enabled and independently
+restores Disabled. It omits every other setting, including the TurnItIn URL/key,
+from writes and journals. Pinned comparisons cover all five known getter fields
+before, after and following restoration. The scenario is subject to exact manual
+runner selection and verified cleanup; its existence is not tenant success.

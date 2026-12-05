@@ -1,0 +1,5 @@
+[
+ {"policyType":"TeamsCallingPolicy","policyName":"fixture-policy","policySource":[
+  {"policyName":"fixture-policy","policyType":"TeamsCallingPolicy","assignmentType":"Direct","reference":"opaque-private-observation"}
+ ]}
+]

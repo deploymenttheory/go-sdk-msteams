@@ -25,5 +25,35 @@ User/group/tenant assignment changes and Global edits require consequential opt-
 controlled subjects, assignment snapshots and an explicit restore plan. Observe
 group job status separately from policy/effective behavior, with bounded caller-chosen
 waits and unknown states preserved. Native null/empty and Priority zero/omission need
-separate cases from the PowerShell binding composition. Those write/assignment
-scenarios remain unimplemented/unrun qualification work. Issue #98 remains open.
+separate cases from the PowerShell binding composition. User/tenant grants,
+Global changes and broader binding scenarios remain unqualified under #186;
+the selected owned CRUD and empty-group workflows are described below.
+
+
+`TestAccOnlineVoicemailPolicyGroupAssignment` is a separate owned tenant
+scenario using the existing dedicated empty group. It creates two owned policies,
+checks generic assignment create/update/delete, then native rank1 grant and empty
+restoration with six independent pinned comparisons. Four journal entries include
+a durable native-submission barrier protecting both policies after interruption.
+Unknown/lost native submission cannot be cleaned from empty reads alone; exact
+owned Get/List reconciliation is required. Operation IDs remain optional and
+operation status is not classified as batch completion or member propagation.
+Use the central bound-journal recovery runner for interrupted scenarios. No user,
+Global, membership, role or licence is modified.
+
+[Run 47436024936](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47436024936)
+passed the voicemail service and aggregate at exact source
+`5c7fafc42da7ae8837986b889634f5762e402ca5`. Its immutable CI guards require six
+group comparisons, all four group journals and independent cleanup, plus the
+separate CRUD journal. Public checks passed; artifact counters and payload
+fidelity were not separately inspected. This qualifies the selected group
+configuration workflow, not user/default grants, operation completion or member
+propagation. Broad #186 remains open.
+
+
+With explicit mutation/journal opt-in, the pinned module/oracle and the existing
+`MSTEAMS_LAB_GROUP_FIXTURE_FILE`, select the group scenario with:
+
+```sh
+go test -count=1 -run '^TestAccOnlineVoicemailPolicyGroupAssignment$' -v ./tests/integration/lab/online_voicemail_policy
+```

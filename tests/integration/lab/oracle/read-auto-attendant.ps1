@@ -1,6 +1,7 @@
 # Opt-in, read-only oracle for auto attendants. Mode "reads" projects the
 # tenant information and supported language/time zone reads; mode
-# "attendant" projects one owned auto attendant.
+# "attendant" projects one owned auto attendant; "group-dial-scope" builds
+# a non-persistent scope for the explicitly bound empty-group fixture.
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $InformationPreference='SilentlyContinue'
@@ -12,7 +13,14 @@ $report=@{success=$false}
 try{
     if($env:MSTEAMS_LAB_READ_ONLY -ne '1' -or $env:MSTEAMS_LAB_POWERSHELL_ORACLE -ne '1'){throw 'Explicit read oracle opt-in required.'}
     $mode=$env:MSTEAMS_LAB_AUTO_ATTENDANT_MODE
-    if($mode -notin @('reads','attendant')){throw 'Oracle mode required'}
+    if($mode -notin @('reads','attendant','group-dial-scope')){throw 'Oracle mode required'}
+    if($mode -eq 'group-dial-scope'){
+        $groupId=$env:MSTEAMS_LAB_AUTO_ATTENDANT_GROUP_ID
+        $groupTenant=$env:MSTEAMS_LAB_AUTO_ATTENDANT_GROUP_TENANT
+        foreach($value in @($groupId,$groupTenant)){
+            if($value -notmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'){throw 'Bound group identity required'}
+        }
+    }
     if($mode -eq 'attendant'){
         $fixture=$env:MSTEAMS_LAB_AUTO_ATTENDANT_FIXTURE
         $id=$env:MSTEAMS_LAB_AUTO_ATTENDANT_ID
@@ -26,6 +34,7 @@ try{
     $identity=Get-Content -LiteralPath $env:MSTEAMS_LAB_IDENTITY_FILE -Raw | ConvertFrom-Json
     Import-Module (Join-Path $module 'MicrosoftTeams.psd1') -Force -WarningAction SilentlyContinue
     $tenant=[Guid]::Parse($identity.tenant_id).ToString()
+    if($mode -eq 'group-dial-scope' -and $tenant -ne $groupTenant){throw 'Group tenant binding differs'}
     if($env:MSTEAMS_LAB_AUTH_METHOD -eq 'client-secret'){
         $tokens=@()
         foreach($scope in @('https://graph.microsoft.com/.default','48ac35b8-9aa8-4d74-927d-1f4a14a0b239/.default')){
@@ -45,6 +54,16 @@ try{
         $zones=@(Get-CsAutoAttendantSupportedTimeZone -ErrorAction Stop)
         $utc=Get-CsAutoAttendantSupportedTimeZone -Identity 'UTC' -ErrorAction Stop
         $report=@{success=$true;default_language=[string]$info.DefaultLanguageId;default_time_zone=[string]$info.DefaultTimeZoneId;language_count=$languages.Count;time_zone_count=$zones.Count;en_us_voices=@($english.Voices).Count;utc_display_name=[string]$utc.DisplayName}
+    }elseif($mode -eq 'group-dial-scope'){
+        # Public cmdlet output exposes GroupScope; the SDK wire model calls
+        # its nested member GroupDialScope. Compare the selected IDs, not
+        # the two object serializers or an assumed type enumeration.
+        $scope=New-CsAutoAttendantDialScope -GroupScope -GroupIds @($groupId) -ErrorAction Stop
+        if($null -eq $scope -or $null -eq $scope.GroupScope){throw 'Group scope projection missing'}
+        $groups=[string[]]@($scope.GroupScope.GroupIds)
+        if($groups.Count -ne 1 -or $groups[0] -ne $groupId){throw 'Group scope binding differs'}
+        $kind=if($null -eq $scope.Type){$null}else{[string]$scope.Type}
+        $report=@{success=$true;type=$kind;group_ids=$groups}
     }else{
         $attendant=Get-CsAutoAttendant -Identity $id -ErrorAction Stop
         if($attendant.Name -ne $fixture){throw 'Not the owned attendant'}

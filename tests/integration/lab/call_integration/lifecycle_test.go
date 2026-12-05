@@ -236,6 +236,30 @@ func TestAccScheduleAutoAttendantComposition(t *testing.T) {
 	// Serialized holiday bytes may contain private identifiers. Keep them only
 	// in memory; do not pass opaque base64 through the JSON fixture writer.
 	defer func() { clear(exported) }()
+	// These qualification subtests collect independent read-only evidence on
+	// the existing owned fixture. Any unsupported shape fails this case while
+	// the parent's existing finalizer still recovers every journaled resource.
+	t.Run("documented-holiday-csv", func(t *testing.T) {
+		if holidays[0].Name == nil || *holidays[0].Name == "" {
+			t.Fatal("holiday input qualification: bound holiday visualization name unavailable")
+		}
+		// The visualization is already bound to the owned AA, exact range and
+		// holiday flow ID. Do not guess whether its holiday display name comes
+		// from the schedule or call flow when checking the exported row.
+		qualifyOwnedHolidayCSV(t, exported, *holidays[0].Name)
+	})
+	t.Run("linked-holiday-schedule", func(t *testing.T) {
+		value, _, err := sdk.TeamsAdminAPI.Schedules.GetByID(ctx, *fixed.ID)
+		if err != nil {
+			t.Fatal("holiday input qualification: linked schedule read unavailable")
+		}
+		qualifyFixedSchedule(t, value, fixedName, *fixed.ID)
+		qualifyScheduleAssociation(t, value, *attendant.ID)
+		t.Log("owned holiday linked schedule association: passed")
+	})
+	t.Run("filtered-holiday-schedule", func(t *testing.T) {
+		qualifyFilteredSchedule(t, ctx, sdk.TeamsAdminAPI.Schedules, fixedName, *fixed.ID)
+	})
 	t.Log("integrated CALL populated holiday read and nonempty export receipt: passed")
 	value := check("SDK integration greeting")
 	t.Log("integrated CALL identity read-back: passed")
@@ -248,4 +272,18 @@ func TestAccScheduleAutoAttendantComposition(t *testing.T) {
 	}
 	check("SDK integration updated greeting")
 	t.Log("integrated CALL update/read-back: passed")
+	// Delete only the already-journaled owned AA, then inspect its schedule
+	// before the existing recovery finalizer performs schedule deletion.
+	if err := handlers["auto-attendant"].Delete(ctx, lab.Entry{Fixture: attendantName, ResourceID: *attendant.ID}); err != nil {
+		t.Fatal("holiday input qualification: owned attendant deletion or independent absence unavailable")
+	}
+	t.Run("unlinked-holiday-schedule", func(t *testing.T) {
+		value, _, err := sdk.TeamsAdminAPI.Schedules.GetByID(ctx, *fixed.ID)
+		if err != nil {
+			t.Fatal("holiday input qualification: schedule read after attendant absence unavailable")
+		}
+		qualifyFixedSchedule(t, value, fixedName, *fixed.ID)
+		qualifyScheduleAssociation(t, value, "")
+		t.Log("owned holiday schedule association cleared after attendant absence: passed")
+	})
 }

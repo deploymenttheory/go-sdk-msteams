@@ -1,0 +1,15 @@
+{
+  "OriginalFilename": "msteams-sdk-fixture-audio.wav",
+  "ConvertedFilename": "msteams-sdk-fixture-audio.wav",
+  "Content": "",
+  "UploadedTimestampOffset": "2026-12-04T21:04:27.3606848+00:00",
+  "LastAccessedTimestampOffset": null,
+  "DownloadUri": "https://fixture.example.invalid/tenantglobal00000000000040008000b019d31f6c3d/00000000000040008000000000000001?se=fixture-value\u0026sig=fixture-value\u0026ske=fixture-value\u0026skoid=fixture-value\u0026sks=fixture-value\u0026skt=fixture-value\u0026sktid=fixture-value\u0026skv=fixture-value\u0026sp=fixture-value\u0026sr=fixture-value\u0026sv=fixture-value",
+  "Duration": "00:00:00.2500000",
+  "DeletionTimestampOffset": "2026-12-04T21:04:52.483055+00:00",
+  "DownloadUriExpiryTimestampOffset": "2026-12-04T22:04:55.1663641+00:00",
+  "ContextId": null,
+  "Id": "00000000000040008000000000000001",
+  "GroupId": "fixture-group-58a219b9",
+  "ApplicationId": "TenantGlobal"
+}
