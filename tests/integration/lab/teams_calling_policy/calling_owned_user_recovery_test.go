@@ -52,7 +52,7 @@ func TestUnitCallingOwnedUserReopenedOuterIntentPreservesOriginalEmpty(t *testin
 	}
 	for _, state := range []string{"before-seed", "seed-a", "owned-b", "lost-b-reply", "foreign", "denied-clear"} {
 		t.Run(state, func(t *testing.T) {
-			directory := t.TempDir()
+			directory := filepath.Join(t.TempDir(), "journals")
 			journal, err := lab.NewJournal(directory, baselineTenant+"|bound")
 			if err != nil {
 				t.Fatal(err)
