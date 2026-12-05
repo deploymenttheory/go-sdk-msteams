@@ -87,3 +87,24 @@ attendant before that schedule. It checks per-row success, persisted IDs,
 the generated disconnect flow and exported CSV semantics without capturing
 opaque bytes. This case is prepared for tenant execution; offline fixtures
 do not establish live import or effective voice qualification.
+
+The input precursor in [PR371](https://github.com/deploymenttheory/go-sdk-msteams/pull/371)
+passed [tenant run 47453690144](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47453690144)
+at source `85cc096012c59e77edae10582265c993fb331d18`, including service cleanup
+and aggregate checks. On the existing owned schedule/attendant composition,
+the export matched bounded UTF-8 CSV (with optional UTF-8 BOM), one holiday
+row whose name matched the bound holiday visualization, and the expected
+day-first date boundaries. The source checked the linked schedule's retained
+and typed association arrays against the exact owned attendant, explicit
+empty arrays after independently confirmed attendant absence, and an exact
+filtered lookup using `First=2`, `Skip=0` followed by explicit empty results
+at `Skip=1`. This establishes those assertions for that fixture and stacked
+source; it does not establish every accepted formatting variant.
+
+The import case preserves that precursor unchanged. Actual import request
+acceptance, per-row result fields, default-only attendant baseline,
+importer-generated flow/name representation, and implicit-schedule behavior
+after attendant deletion or a lost import reply remain unqualified. The CSV
+uses a new journal-owned name; it does not blindly replay an existing export
+into a destination with a same-named holiday. No successful import or voice
+behavior is inferred from the precursor's export/read qualification.
