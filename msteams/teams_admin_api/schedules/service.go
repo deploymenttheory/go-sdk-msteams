@@ -439,9 +439,10 @@ func (s *Service) GetHolidaysContent(ctx context.Context, autoAttendantID string
 	return content, response, nil
 }
 
-// ImportHolidays replaces an auto attendant's holidays from serialized file
-// bytes (Import-CsAutoAttendantHolidays). Per-holiday outcomes are in the
-// result; it is never replayed automatically.
+// ImportHolidays adds holidays from serialized CSV bytes
+// (Import-CsAutoAttendantHolidays). Existing schedule/call-flow names are
+// skipped; this is not replacement. Inspect the per-holiday outcomes in the
+// result. It is never replayed automatically.
 func (s *Service) ImportHolidays(ctx context.Context, autoAttendantID string, content []byte) (*HolidayImportResult, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err

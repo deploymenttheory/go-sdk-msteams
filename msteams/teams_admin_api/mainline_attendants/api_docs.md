@@ -76,7 +76,13 @@ file or URL is required.
 
 The service indexes the knowledge base asynchronously. A flow read back reports
 indexing state in `KnowledgeBase` (a JSON status list, not the uploaded
-content): parse it with `KnowledgeBaseDocuments`, or call `Indexing`. The
+content): parse it with `KnowledgeBaseDocuments`, or call `Indexing`. A false
+`Indexing` result only means no document reports `InProgress`; it is not proof
+of successful ingestion. Check document statuses for `KnowledgeBaseStatusFailed`
+and inspect their typed error details. The runnable example returns an error
+for that failure while retaining the flow for inspection. Other or
+missing statuses need application-specific handling and do not establish
+successful ingestion by themselves. The
 service rejects updates with HTTP 400 while any document is still in progress,
 and it requires `KnowledgeBase` on every update; pass the text read back (as the
 module does) or new content from `EncodeKnowledgeBase`.

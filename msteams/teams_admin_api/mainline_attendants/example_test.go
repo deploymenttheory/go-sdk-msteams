@@ -24,8 +24,11 @@ func ExampleService_CreateSpamDetectionTemplate() {
 			Name:        "Front desk spam filter",
 			Description: "Disconnects likely spam calls",
 		})
-		if err != nil || template.Identity == nil {
+		if err != nil {
 			return "", err
+		}
+		if template == nil || template.Identity == nil || *template.Identity == "" {
+			return "", errors.New("spam detection template returned no identity")
 		}
 		return *template.Identity, nil
 	}
@@ -33,7 +36,8 @@ func ExampleService_CreateSpamDetectionTemplate() {
 }
 
 // A question and answer flow indexes its knowledge base asynchronously; the
-// service rejects updates until indexing finishes.
+// service rejects updates until indexing finishes. Stopped indexing alone does
+// not establish successful ingestion; inspect the returned document statuses.
 func ExampleService_CreateQuestionAnswerFlow() {
 	create := func(ctx context.Context, sdk *msteams.Client, faq []byte) (*ma.Flow, error) {
 		s := sdk.TeamsAdminAPI.MainlineAttendants
@@ -45,10 +49,25 @@ func ExampleService_CreateQuestionAnswerFlow() {
 				URLs:  []ma.KnowledgeBaseURL{{URL: "https://www.contoso.com/hours", Description: "Hours page"}},
 			},
 		})
-		if err != nil || flow.Identity == nil {
+		if err != nil {
 			return nil, err
 		}
+		if flow == nil || flow.Identity == nil || *flow.Identity == "" {
+			return flow, errors.New("question and answer flow returned no identity")
+		}
+		id := *flow.Identity
 		for {
+			documents, err := flow.KnowledgeBaseDocuments()
+			if err != nil {
+				return flow, err
+			}
+			for _, document := range documents {
+				if document.Status != nil && *document.Status == ma.KnowledgeBaseStatusFailed {
+					// Keep the flow for caller inspection without putting document
+					// names, URLs or service error text into the error message.
+					return flow, errors.New("knowledge base document indexing failed")
+				}
+			}
 			indexing, err := flow.Indexing()
 			if err != nil || !indexing {
 				return flow, err
@@ -58,8 +77,11 @@ func ExampleService_CreateQuestionAnswerFlow() {
 				return nil, ctx.Err()
 			case <-time.After(5 * time.Second):
 			}
-			if flow, _, err = s.GetQuestionAnswerFlowByID(ctx, *flow.Identity); err != nil {
+			if flow, _, err = s.GetQuestionAnswerFlowByID(ctx, id); err != nil {
 				return nil, err
+			}
+			if flow == nil {
+				return nil, errors.New("question and answer flow read returned no flow")
 			}
 		}
 	}
