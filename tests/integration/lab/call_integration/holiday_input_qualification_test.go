@@ -63,8 +63,14 @@ func qualifyFixedSchedule(t *testing.T, value *sched.Schedule, name, id string) 
 	}
 	rangeValue := value.FixedSchedule.DateTimeRanges[0]
 	for i, text := range []string{rangeValue.Start, rangeValue.End} {
-		date, err := time.Parse("2006-01-02T15:04:05", text)
-		if err != nil || date.Format("2006-01-02T15:04:05") != []string{"2027-01-01T00:00:00", "2027-01-02T00:00:00"}[i] {
+		// Match the held import adapter's evidenced reply representations;
+		// this does not expand the separate CSV input date contract.
+		matched := false
+		for _, layout := range []string{"2006-01-02T15:04:05", "02/01/2006 15:04"} {
+			date, err := time.Parse(layout, text)
+			matched = matched || (err == nil && date.Format("2006-01-02T15:04:05") == []string{"2027-01-01T00:00:00", "2027-01-02T00:00:00"}[i])
+		}
+		if !matched {
 			t.Fatal("holiday input qualification: owned fixed schedule date boundary differs")
 		}
 	}
