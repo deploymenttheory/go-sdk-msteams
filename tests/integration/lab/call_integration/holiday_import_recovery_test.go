@@ -104,7 +104,7 @@ func TestUnitHolidayImportLostReplyAndPartialFailureRecoverDurableDependencies(t
 	for _, scenario := range []string{"lost-reply", "parent-delete-failed", "partial-row-failure"} {
 		t.Run(scenario, func(t *testing.T) {
 			const binding = "fixture-tenant|fixture-identity"
-			directory := t.TempDir()
+			directory := filepath.Join(t.TempDir(), "journals")
 			journal, err := lab.NewJournal(directory, binding)
 			if err != nil {
 				t.Fatal(err)
