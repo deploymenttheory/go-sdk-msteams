@@ -70,6 +70,7 @@ type App struct {
 	IsBlocked    *bool                      `json:"isBlocked"`
 	AppType      *string                    `json:"appType"`
 	AppName      *string                    `json:"appName"`
+	Metadata     *Metadata                  `json:"metadata"`
 	AvailableTo  *Availability              `json:"availableTo"`
 	InstalledFor *Installation              `json:"deployedTo"`
 	RawFields    map[string]json.RawMessage `json:"-"`
@@ -188,7 +189,7 @@ func (v *PendingApp) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// Metadata describes a pending app's manifest.
+// Metadata describes an app's expanded manifest, including pending apps.
 type Metadata struct {
 	AppName          *string                    `json:"appName"`
 	TermsOfUseURL    *string                    `json:"termsOfUseUrl"`

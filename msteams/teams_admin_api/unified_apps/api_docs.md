@@ -42,8 +42,10 @@ Supplied-token callers must provide the scope-keyed token,
 ## Behaviour
 
 - **Read models.** All models keep absent and null fields as nil, keep timestamp
-  text unparsed, and keep every service field in `RawFields`. The list model
-  doesn't declare the expanded `metadata`, so it's only in `RawFields`.
+  text unparsed, and keep every service field in `RawFields`. `App.Metadata`
+  exposes the expanded manifest using the same `Metadata` model as pending apps.
+  Missing or null metadata stays nil; unknown manifest properties remain in
+  `Metadata.RawFields`, while `App.RawFields` retains the whole metadata object.
 - **Assignment entries.** The pinned model types assignment and installation
   entries' `id`, `assignedBy` and `deployedBy` as string arrays. The SDK follows
   that typing.
@@ -66,5 +68,12 @@ Supplied-token callers must provide the scope-keyed token,
 - **Query encoding.** Query keys and values are percent-encoded, so `$expand`
   goes out as `%24expand`. The module sends it literally.
 
-See [unit tests](service_test.go) and the
-[unit tests](service_test.go).
+The [metadata example](../../../examples/unified-app-metadata/main.go) reads a
+JSON app array from standard input and prints each available manifest name:
+
+```sh
+go run ./examples/unified-app-metadata < apps.json
+```
+
+`List` and `Get` populate the same `App.Metadata` field. The example only decodes
+local JSON; live reads use the delegated authentication profile above.
