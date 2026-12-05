@@ -1,4 +1,15 @@
 # Read-only pinned oracle for the owned holiday import. No import or write cmdlet.
+function ConvertTo-HolidayImportBoundary {
+    param([object]$Value)
+    $culture=[Globalization.CultureInfo]::InvariantCulture
+    if($Value -is [datetime]){
+        return $Value.ToString('yyyy-MM-ddTHH:mm:ss',$culture)
+    }
+    if($Value -isnot [string]){throw 'Unsupported holiday range representation'}
+    $date=[datetime]::ParseExact($Value,[string[]]@('yyyy-MM-ddTHH:mm:ss','dd/MM/yyyy HH:mm'),$culture,[Globalization.DateTimeStyles]::None)
+    return $date.ToString('yyyy-MM-ddTHH:mm:ss',$culture)
+}
+
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $InformationPreference='SilentlyContinue'
@@ -55,9 +66,9 @@ try{
         $ranges=@($schedule.FixedSchedule.DateTimeRanges)
         $holidayRanges=@($holidays[0].DateTimeRanges)
         if($ranges.Count -ne 1 -or $holidayRanges.Count -ne 1){throw 'Range count differs'}
-        $start=([datetime]$ranges[0].Start).ToString('yyyy-MM-ddTHH:mm:ss')
-        $end=([datetime]$ranges[0].End).ToString('yyyy-MM-ddTHH:mm:ss')
-        if(([datetime]$holidayRanges[0].Start).ToString('yyyy-MM-ddTHH:mm:ss') -ne $start -or ([datetime]$holidayRanges[0].End).ToString('yyyy-MM-ddTHH:mm:ss') -ne $end){throw 'Holiday range differs'}
+        $start=ConvertTo-HolidayImportBoundary $ranges[0].Start
+        $end=ConvertTo-HolidayImportBoundary $ranges[0].End
+        if((ConvertTo-HolidayImportBoundary $holidayRanges[0].Start) -ne $start -or (ConvertTo-HolidayImportBoundary $holidayRanges[0].End) -ne $end){throw 'Holiday range differs'}
         $flow=$flows[0]
         $options=@($flow.Menu.MenuOptions)
         if($holidays[0].Name -ne $scheduleName -or $flow.Name -ne $scheduleName -or [string]$holidays[0].CallFlow.Id -ne [string]$flow.Id -or $options.Count -ne 1 -or @($flow.Menu.Prompts | Where-Object {$null -ne $_}).Count -ne 0 -or $null -ne $options[0].CallTarget){throw 'Holiday flow differs'}
