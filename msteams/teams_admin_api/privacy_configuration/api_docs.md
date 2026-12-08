@@ -1,51 +1,26 @@
-# Privacy configuration
+# privacy configuration
 
-`Client.TeamsAdminAPI.PrivacyConfigurations` manages the compiled
-`PrivacyConfiguration` resource with native Go methods.
+Use `sdk.TeamsAdminAPI.PrivacyConfigurations`.
 
-| Method | Baseline command / parameter set | Behavior |
-|---|---|---|
-| GetByIdentity | Get-CsPrivacyConfiguration / Identity | Read one explicit identity |
-| List | Get-CsPrivacyConfiguration / omitted Identity | Read the bare collection; exact Global first |
-| ListFiltered | Get-CsPrivacyConfiguration / Filter | List then apply local Identity/Tag wildcard matching |
-| PatchByIdentity | Set-CsPrivacyConfiguration / Identity | Send one sparse PATCH |
-| UpdateByIdentity | Set-CsPrivacyConfiguration / Identity | Read current, apply selected settings, PATCH once |
+| Method | Result |
+| --- | --- |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]*Configuration, *resty.Response, error` |
+| `ListFiltered` | `[]*Configuration, *resty.Response, error` |
+| `UpdateById` | `*Configuration, *resty.Response, error` |
 
-The four nullable Boolean settings are EnablePrivacyMode, AutoInitiateContacts,
-PublishLocationDataDefault and DisplayPublishedPhotoDefault. Use `policy.Set(false)`
-to bind false, `policy.Null[bool]()` to bind null, and the zero Field to omit a
-setting. At least one setting must be bound; Force alone rejects locally before
-credentials or HTTP. Force, when supplied, uses the compiled `"True"`/`"False"`
-body convention. Inputs use Go Boolean types rather than arbitrary shell coercion.
-ListFiltered rejects a bound empty pattern; use List for an omitted filter. A
-whitespace pattern stays a literal filter, following the source's IsNullOrEmpty rule.
+EnablePrivacyMode, AutoInitiateContacts, PublishLocationDataDefault and DisplayPublishedPhotoDefault retain their nullable Boolean model behavior. Explicit false and null are sent; unselected fields are omitted.
 
-Snapshots retain received absence, null, false and future fields. Decode requires
-typed Boolean values; raw snapshots are intended as received data, while Settings
-express mutations. Ordinary formatting is redacted. Native PATCH defaults body
-Identity to the requested route; Update uses the preceding read model's identity,
-including null when absent, without changing the caller's route.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-UpdateResult retains Before, ReadResponse, PatchInvoked and HTTPAccepted if
-preparation, submission or decoding fails. HTTP acceptance does not prove persisted
-or effective privacy behavior. No implicit read-back, polling, rollback, mutation
-replay or atomicity/ETag guarantee is added. A 204 write has no fabricated result.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-Requests use the selected Teams origin/audience and direct compiled-policy headers:
-MPACmdlet, command name and fresh UUID correlation. Scope/name segments follow the
-pinned escaping rule. No generated forest bootstrap or Graph identity lookup runs.
-The baseline establishes Get and Set; it provides no Create, Delete or assignment
-command for this family.
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
 
-Application/delegated synthetic fixtures prove routing with the selected mode,
-not tenant RBAC, cloud availability or production parity. Teams administrative
-authorization is required independently of token acquisition; exact least-privilege
-role qualification remains open. See [unit tests](service_test.go)
-and the [lab plan](../../../docs/acceptance/privacy-configuration-lab-acceptance.md).
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
 
-The opt-in lab update/restore scenario journals and temporarily changes only
-`DisplayPublishedPhotoDefault`, verifies the other Boolean settings remain
-unchanged, and independently confirms restoration. It requires consequential
-mutation enablement and a separately authorized identity with a readable original.
-It remains pending: normal CI verifies the current identity's exact authorization
-denial. Synthetic offline recovery tests do not establish tenant mutation success.
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
+
+See [manual examples](../../../examples/teams_admin_api/privacy_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
+
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

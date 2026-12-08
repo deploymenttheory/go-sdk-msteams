@@ -25,12 +25,32 @@ func TestUnitRecordingTypedProviderRequests(t *testing.T) {
 	for _, f := range requestInputs(t) {
 		if f.Selector == "auto" {
 			continue
-		} // Random native IDs are checked with a memory sender separately.
+		} // Caller-selected create identifiers are covered separately.
 		for _, mode := range []auth.Mode{auth.Application, auth.Delegated} {
 			x := f.Request.Request
 			var body json.RawMessage
 			if x.Body != "" {
 				body = json.RawMessage(x.Body)
+				// Retain captured setting bytes; the native SDK uses one full identity selector.
+				var fields map[string]json.RawMessage
+				if err := json.Unmarshal(body, &fields); err != nil {
+					t.Fatal(err)
+				}
+				id := relative
+				if f.Selector == "invalid-id" {
+					id = "fixture-non-guid"
+				}
+				identity := "Global/" + id
+				if f.Selector == "identity" {
+					identity = scoped
+				}
+				fields["Identity"], _ = json.Marshal(identity)
+				delete(fields, "Id")
+				if f.Operation == "create" {
+					fields["Id"], _ = json.Marshal(strings.Split(identity, "/")[1])
+				}
+				body, _ = json.Marshal(fields)
+
 			}
 
 			c := testutil.Case{Name: f.Name + "-" + string(mode), Mode: mode, Steps: []testutil.Exchange{wire(x.Method, strings.TrimPrefix(x.Url, origin), x.CmdletName, body, f.Status, f.Response)}}
@@ -55,18 +75,18 @@ func TestUnitRecordingTypedProviderRequests(t *testing.T) {
 				}
 				if f.Operation == "read" {
 					if f.Selector == "identity" {
-						v, r, e := s.GetByIdentity(ctx, scoped)
+						v, r, e := s.GetById(ctx, scoped)
 						return testutil.Observation{Value: v, Response: r, Err: e}
 					}
-					v, r, e := s.GetByID(ctx, id)
+					v, r, e := s.GetById(ctx, "Global/"+id)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
 				if f.Operation == "delete" {
 					if f.Selector == "identity" {
-						v, r, e := s.DeleteByIdentity(ctx, scoped, controls)
+						v, r, e := s.DeleteById(ctx, scoped, controls)
 						return testutil.Observation{Value: v, Response: r, Err: e}
 					}
-					v, r, e := s.DeleteByID(ctx, id, controls)
+					v, r, e := s.DeleteById(ctx, "Global/"+id, controls)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
 				settings := resource.Settings{}
@@ -77,23 +97,22 @@ func TestUnitRecordingTypedProviderRequests(t *testing.T) {
 				}
 				if f.Fields == "all" {
 					settings.Localizations = policy.Set([]*resource.Localization{fixtureLocalization()})
-					input.Localizations = resource.ReplaceLocalizations(fixtureLocalization())
+					input.Localizations = policy.Set([]*resource.Localization{fixtureLocalization()})
 				}
 				if f.Operation == "create" {
 					if f.Selector == "identity" {
-						v, r, e := s.CreateByIdentity(ctx, scoped, input)
+						v, r, e := s.Create(ctx, scoped, input)
 						return testutil.Observation{Value: v, Response: r, Err: e}
 					}
-					v, r, e := s.CreateByID(ctx, id, input)
+					v, r, e := s.Create(ctx, "Global/"+id, input)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
-				patch := resource.PatchRequest{Settings: settings, Controls: controls, BodyIdentity: policy.Set("read-model-identity")}
+				patch := resource.UpdateRequest{Settings: settings, Controls: controls}
 				if f.Selector == "identity" {
-					v, r, e := s.PatchByIdentity(ctx, scoped, patch)
+					v, r, e := s.UpdateById(ctx, scoped, patch)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
-				patch.BodyID = policy.Set(relative)
-				v, r, e := s.PatchByID(ctx, id, patch)
+				v, r, e := s.UpdateById(ctx, "Global/"+id, patch)
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}
 			run(t, c)

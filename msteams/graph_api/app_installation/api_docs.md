@@ -11,23 +11,24 @@ Chat scope is not part of this pinned command contract.
 
 | Method | Pinned conditional command | Request | Success |
 | --- | --- | --- | --- |
-| `Create(ctx, target, CreateRequest)` | Add-TeamsAppInstallation | POST collection | Team: 200 or 201; user: 201; empty body |
-| `List(ctx, target, ListOptions)` / `NewPager` | Get-TeamsAppInstallation | GET collection, expanding teamsAppDefinition | 200 |
-| `GetByID(ctx, target, installationID)` | Get-TeamsAppInstallation | GET installation, expanding teamsAppDefinition | 200 |
-| `UpgradeByID(ctx, target, installationID, *PermissionSet)` | Update-TeamsAppInstallation | POST installation/upgrade | 204 |
-| `UpgradeByCatalogID(ctx, target, catalogID, *PermissionSet)` | Update-TeamsAppInstallation | Resolve catalog ID, then upgrade | 204 |
-| `DeleteByID(ctx, target, installationID)` | Remove-TeamsAppInstallation | DELETE installation | 204 |
-| `DeleteByCatalogID(ctx, target, catalogID)` | Remove-TeamsAppInstallation | Resolve catalog ID, then delete | 204 |
+| `Create(ctx, target, CreateRequest)` | Add-TeamsAppInstallation | POST collection | Team: 200 or 201; user: 201 |
+| `List(ctx, target, ListOptions)` / `ListAll` / `NewPager` | Get-TeamsAppInstallation | GET collection, expanding teamsAppDefinition | 200 |
+| `GetById(ctx, target, installationID)` | Get-TeamsAppInstallation | GET installation, expanding teamsAppDefinition | 200 |
+| `UpgradeById(ctx, target, installationID, *PermissionSet)` | Update-TeamsAppInstallation | POST installation/upgrade | 204 |
+| `UpgradeByCatalogId(ctx, target, catalogID, *PermissionSet)` | Update-TeamsAppInstallation | Resolve catalog ID, then upgrade | 204 |
+| `DeleteById(ctx, target, installationID)` | Remove-TeamsAppInstallation | DELETE installation | 204 |
+| `DeleteByCatalogId(ctx, target, catalogID)` | Remove-TeamsAppInstallation | Resolve catalog ID, then delete | 204 |
 
-`Create` returns an HTTP receipt, not an installation object. Its catalog ID is
-not an installation ID; reconcile with `ListOptions.CatalogID` after creation.
+`Create` returns the actual installation when the response contains one, alongside
+the HTTP response. An empty body returns a nil installation. It never performs a
+readback. A catalog app ID and an installation ID identify different resources.
 The resource has no PATCH operation: the pinned update command upgrades an app.
 Mutations use `ReplayNever`; a lost response is ambiguous and must be reconciled
 before retrying.
 
-`ListOptions.CatalogID` filters `teamsAppDefinition/teamsAppId`. `List` follows
+`ListOptions.CatalogID` filters `teamsAppDefinition/teamsAppId`. `List` reads one page and returns its next link. `ListAll` follows
 opaque next links under the bound Graph destination policy and returns partial
-items plus the last response on a failed later page. `ByCatalogID` methods
+items plus the last response on a failed later page. `ByCatalogId` methods
 require a complete traversal with exactly one result; `ErrNotFound`,
 `ErrAmbiguous` or any traversal error prevents the write.
 
@@ -44,11 +45,10 @@ The SDK does not silently substitute that legacy request or assume provider
 wire equivalence. Callers must explicitly choose native v1.0 consent after
 checking the app definition; no requested consent is discarded.
 
-Catalog-ID mutations return `CatalogMutationResult` and an error. Lookup and
-action responses, complete traversal, the resolved installation ID and whether
-the action method was invoked remain available on failure or cancellation.
-`ActionInvoked` does not prove the service received a lost request; reconcile
-that installation ID before retrying an ambiguous mutation.
+Catalog-ID workflows return `CatalogMutationResult`, the latest HTTP response,
+and an error. The result contains the supplied catalog ID and resolved installation
+ID, including when the subsequent mutation fails. Callers can reconcile that
+installation explicitly after an uncertain response.
 
 Installation permissions differ by team/user scope and whether resource-specific
 consent is requested. See the published [team installation permissions](https://learn.microsoft.com/en-us/graph/api/team-post-installedapps?view=graph-rest-1.0)

@@ -26,7 +26,7 @@ func TestUnitDescriptionLengthIsNotLocallyValidated(t *testing.T) {
 			t.Fatal(err)
 		}
 		run(t, testutil.Case{Name: fmt.Sprintf("description-length-%d", len(description)), Steps: []testutil.Exchange{compiledWire("PATCH", collection+"/configuration/fixture-policy", "Set-CsTeamsAIPolicy", body, 400, "")}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 400}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, r, e := sdk.TeamsAdminAPI.TeamsAIPolicies.PatchByIdentity(ctx, "fixture-policy", resource.PatchRequest{Settings: resource.Settings{Description: policy.Set(description)}})
+			_, r, e := sdk.TeamsAdminAPI.TeamsAIPolicies.UpdateById(ctx, "fixture-policy", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Set(description)}})
 			return testutil.Observation{Response: r, Err: e}
 		}})
 	}

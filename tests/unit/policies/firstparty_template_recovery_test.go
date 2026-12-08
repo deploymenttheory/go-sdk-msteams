@@ -19,7 +19,7 @@ import (
 // later denial/malformed reply and recovery are authored offline. The malformed
 // Description object is rejected by the own pinned DTO probe. Replaying real
 // readbacks does not establish persistence, atomicity or live authorization.
-func TestUnitFirstPartyTemplatePreparedFailureRetainsReceiptsAndCallerRecovery(t *testing.T) {
+func TestUnitFirstPartyTemplateDirectWriteFailureRetainsReceiptsAndCallerRecovery(t *testing.T) {
 	t.Parallel()
 	const resource = "TeamsFirstPartyMeetingTemplateConfiguration"
 	const set = "Set-CsTeamsFirstPartyMeetingTemplateConfiguration"
@@ -56,24 +56,22 @@ func TestUnitFirstPartyTemplatePreparedFailureRetainsReceiptsAndCallerRecovery(t
 			c := testutil.Case{Name: "firstparty-" + tc.name + "-recovery",
 
 				Steps: []testutil.Exchange{
-					pol91ConfigurationWire(resource, "GET", set, nil, 200, base),
 					pol91ConfigurationWire(resource, "PATCH", set, request(changed.Description), 204, nil),
-					pol91ConfigurationWire(resource, "GET", set, nil, 200, updated),
 					pol91ConfigurationWire(resource, "PATCH", set, request(&rejected), tc.status, tc.reply),
 					pol91ConfigurationWire("TeamsMeetingTemplateConfiguration", "GET", "Get-CsTeamsMeetingTemplateConfiguration", nil, 200, independent),
 					pol91ConfigurationWire(resource, "PATCH", set, request(original.Description), 204, nil),
 					pol91ConfigurationWire(resource, "GET", get, nil, 200, restored),
 				}, Want: testutil.Expected{Status: 200, Body: restored}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 					service := sdk.TeamsAdminAPI.TeamsFirstPartyMeetingTemplateConfigurations
-					first, response, err := service.UpdateByIdentity(ctx, "Global", firstparty.UpdateRequest{ScalarSettings: firstparty.ScalarSettings{Description: policy.Set(*changed.Description)}})
-					if err != nil || response == nil || response.StatusCode() != 204 || first == nil || !first.PatchInvoked || !first.HTTPAccepted || first.After != nil || first.Before == nil || first.Before.Identity == nil || *first.Before.Identity != "Global" || first.Before.Description != nil || len(first.Before.TeamsMeetingTemplates) != len(original.TeamsMeetingTemplates) || first.ReadResponse == nil || first.ReadResponse.StatusCode() != 200 || !bytes.Equal(first.ReadResponse.Body(), base) || !bytes.Equal(first.Before.RawJSON, bytes.TrimSpace(base)) {
+					first, response, err := service.UpdateById(ctx, "Global", firstparty.UpdateRequest{Settings: firstparty.Settings{ScalarSettings: firstparty.ScalarSettings{Description: policy.Set(*changed.Description)}}})
+					if err != nil || response == nil || response.StatusCode() != 204 || first != nil {
 						t.Fatal("accepted first update lost preparation or invented a typed write result")
 					}
-					failed, response, err := service.UpdateByIdentity(ctx, "Global", firstparty.UpdateRequest{ScalarSettings: firstparty.ScalarSettings{Description: policy.Set(rejected)}})
-					if !errors.Is(err, tc.want) || response == nil || response.StatusCode() != tc.status || !bytes.Equal(response.Body(), tc.reply) || failed == nil || !failed.PatchInvoked || failed.HTTPAccepted != tc.accepted || failed.After != nil || failed.Before == nil || failed.Before.Description == nil || *failed.Before.Description != *changed.Description || failed.ReadResponse == nil || failed.ReadResponse.StatusCode() != 200 || !bytes.Equal(failed.ReadResponse.Body(), updated) {
+					failed, response, err := service.UpdateById(ctx, "Global", firstparty.UpdateRequest{Settings: firstparty.Settings{ScalarSettings: firstparty.ScalarSettings{Description: policy.Set(rejected)}}})
+					if !errors.Is(err, tc.want) || response == nil || response.StatusCode() != tc.status || !bytes.Equal(response.Body(), tc.reply) || failed != nil {
 						t.Fatal("later write failure lost typed preparation, raw receipt or actual acceptance state")
 					}
-					other, response, err := sdk.TeamsAdminAPI.TeamsMeetingTemplateConfigurations.GetByIdentity(ctx, "Global")
+					other, response, err := sdk.TeamsAdminAPI.TeamsMeetingTemplateConfigurations.GetById(ctx, "Global")
 					if err != nil || response == nil || response.StatusCode() != 200 || other == nil || other.Identity == nil || *other.Identity != "Global" || !bytes.Equal(response.Body(), independent) || !bytes.Equal(other.RawJSON, bytes.TrimSpace(independent)) {
 						t.Fatal("independent same-Global family read was unusable or crossed response state")
 					}
@@ -83,12 +81,12 @@ func TestUnitFirstPartyTemplatePreparedFailureRetainsReceiptsAndCallerRecovery(t
 					if original.Description != nil {
 						restore = policy.Set(*original.Description)
 					}
-					value, response, err := service.PatchByIdentity(ctx, "Global", firstparty.PatchRequest{Settings: firstparty.Settings{ScalarSettings: firstparty.ScalarSettings{Description: restore}}})
+					value, response, err := service.UpdateById(ctx, "Global", firstparty.UpdateRequest{Settings: firstparty.Settings{ScalarSettings: firstparty.ScalarSettings{Description: restore}}})
 					if err != nil || response == nil || response.StatusCode() != 204 || value != nil {
 						t.Fatal("explicit caller restoration failed or fabricated a typed204 value")
 					}
-					readback, response, err := service.GetByIdentity(ctx, "Global")
-					if err == nil && (response == nil || readback == nil || readback.Identity == nil || *readback.Identity != "Global" || readback.Description != nil || len(readback.TeamsMeetingTemplates) != len(original.TeamsMeetingTemplates) || !first.HTTPAccepted || first.After != nil || !bytes.Equal(first.Before.RawJSON, bytes.TrimSpace(base)) || failed.HTTPAccepted != tc.accepted || !bytes.Equal(failed.Before.RawJSON, bytes.TrimSpace(updated)) || !bytes.Equal(other.RawJSON, bytes.TrimSpace(independent))) {
+					readback, response, err := service.GetById(ctx, "Global")
+					if err == nil && (response == nil || readback == nil || readback.Identity == nil || *readback.Identity != "Global" || readback.Description != nil || len(readback.TeamsMeetingTemplates) != len(original.TeamsMeetingTemplates) || !bytes.Equal(other.RawJSON, bytes.TrimSpace(independent))) {
 						t.Fatal("authored restoration/readback changed prior snapshots or confused acceptance with persistence")
 					}
 					return testutil.Observation{Response: response, Err: err}

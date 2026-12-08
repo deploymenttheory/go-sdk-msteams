@@ -32,7 +32,7 @@ func run() error {
 	defer cancel()
 
 	configurationID := "REPLACE_CONFIGURATION_ID" // Delete only a dedicated test configuration.
-	response, callErr := sdk.TeamsAdminAPI.AIAgents.DeleteByID(ctx, configurationID)
+	response, callErr := sdk.TeamsAdminAPI.AIAgents.DeleteById(ctx, configurationID)
 	if response != nil {
 		fmt.Printf("HTTP status: %d\n", response.StatusCode())
 	}

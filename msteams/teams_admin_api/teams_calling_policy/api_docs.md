@@ -1,16 +1,27 @@
 # Teams calling policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_calling_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsCallingPolicies` for the compiled MicrosoftTeams 8.1.0
 TeamsCallingPolicy resource. No PowerShell runtime is required by the SDK.
-
-| Operation | Native API | Behavior |
-|---|---|---|
-| Read | GetById | One compiled GET |
-| List | List / ListFiltered | Bare collection; exact Global first; local Identity/Tag wildcard filter |
-| Create | Create | One POST; no implicit Global comparison/read-back |
-| Update | UpdateById | One sparse PATCH; at least one setting required |
-| Delete | DeleteById | One DELETE with Identity/optional Force JSON body |
-| Assign | AssignUser / AssignTenantDefault / AssignGroup | Compiled scoped grants; exactly one scope via Assign |
 
 Pass the full configuration identity explicitly, such as `Global` or `Tag:Lab`.
 Compiled wildcard filtering keeps whitespace literal. Scoped identities encode
@@ -34,18 +45,6 @@ Native JSON decoding requires actual string, Boolean and Int64 JSON types. The
 source Newtonsoft model additionally coerces some numeric strings/fractions;
 those coercions are observed in the fixture and are not performed by the SDK.
 Typed settings can express their final accepted values without precision loss.
-
-```go
-settings := teamscallingpolicy.Settings{
-    AllowPrivateCalling: policy.Set(false),
-    CallingSpendUserLimit: policy.Set(int64(0)),
-    CallRecordingExpirationDays: policy.Set(int64(120)),
-    Description: policy.Null[string](),
-}
-_, response, err := sdk.TeamsAdminAPI.TeamsCallingPolicies.Create(
-    ctx, "Tag:Lab", teamscallingpolicy.CreateRequest{Settings: settings},
-)
-```
 
 `Create` sends one POST. `UpdateById` sends one sparse PATCH with the supplied
 identity in both the route and JSON body; it does not read or merge the stored
@@ -78,7 +77,6 @@ four partition cleanup entries passed, with no unresolved cleanup.
 This proves configured assignment state on that empty group. User inheritance,
 member propagation, alternate ranks and tenant-default assignment remain open
 under #186. All five commands and nine parameter sets retain their mappings.
-
 
 ### Dedicated user grant and explicit null clear
 

@@ -1,17 +1,27 @@
 # Teams messaging policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `AssignToUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignToGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_messaging_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsMessagingPolicies`. The service runs native Go; PowerShell
 8.1.0 is used only by opt-in acceptance comparisons.
-
-| Operation | Method | Request behavior |
-|---|---|---|
-| Read | `GetById` | Direct compiled-provider GET with explicit identity |
-| List | `List` | Bare collection, exact `Global` first |
-| Filter | `ListFiltered` | Local Identity/Tag wildcard matching; whitespace stays literal |
-| Create | `Create` | POST with identity and selected settings; no implicit read |
-| Update | `UpdateById` | One sparse PATCH; at least one bound setting required |
-| Delete | `DeleteById` | DELETE with Identity and optional Force JSON body |
-| Grant | `Assign`, `AssignToUser`, `AssignTenantDefault`, `AssignToGroup` | Generated ConfigAPI routing, separate from direct CRUD |
 
 All 39 settings from the pinned public New/Set parameter sets have typed
 `policy.Field[T]` request fields and nullable read fields. Zero fields omit a
@@ -63,3 +73,6 @@ Issue #186 tracks remaining grant/clear persistence, effective behavior, remaini
 parameter scenarios, delegated authentication and other clouds still require
 qualification. No tenant-wide defaults or existing user/group assignments were
 changed by the CRUD acceptance tests.
+
+
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response; malformed 202 output retains that response and returns a decoding error.

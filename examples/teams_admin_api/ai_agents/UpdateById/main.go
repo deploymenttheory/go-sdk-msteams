@@ -42,7 +42,7 @@ func run() error {
 		AgentType:                resource.AgentTypeMicrosoftCopilotStudio,
 		AgentTargetTagTemplateID: &targetTagTemplateID, // nil clears an existing target.
 	}
-	result, _, callErr := sdk.TeamsAdminAPI.AIAgents.UpdateByID(ctx, configurationID, request)
+	result, _, callErr := sdk.TeamsAdminAPI.AIAgents.UpdateById(ctx, configurationID, request)
 	out, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return err

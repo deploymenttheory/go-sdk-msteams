@@ -84,14 +84,14 @@ func TestUnitBatchStatusIsOpaqueAndIdentityInputIsNotAURI(t *testing.T) {
 		}
 		run(t, testutil.Case{Name: "status-" + strings.ToLower(set), Steps: []testutil.Exchange{discover(t), batchWire("GET", "/scenarios/"+url.PathEscape("fixture/instance"), nil, 403, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			if identity {
-				v, r, err := sdk.TeamsAdminAPI.BatchDeployments.GetByIdentity(ctx, deployment.Identity{OrchestrationID: "fixture/instance"})
+				v, r, err := sdk.TeamsAdminAPI.BatchDeployments.GetById(ctx, "fixture/instance")
 				var value any
 				if v != nil {
 					value = v.Text
 				}
 				return testutil.Observation{Value: value, Response: r, Err: err}
 			}
-			v, r, err := sdk.TeamsAdminAPI.BatchDeployments.GetByID(ctx, "fixture/instance")
+			v, r, err := sdk.TeamsAdminAPI.BatchDeployments.GetById(ctx, "fixture/instance")
 			var value any
 			if v != nil {
 				value = v.Text
@@ -112,7 +112,7 @@ func TestUnitBatchErrorsRemainErrorsAndSubmissionIsNotReplayed(t *testing.T) {
 	}
 	for _, status := range []int{400, 404} {
 		run(t, testutil.Case{Name: "status-failure", Steps: []testutil.Exchange{discover(t), batchWire("GET", "/scenarios/fixture", nil, status, "raw status failure")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, r, err := sdk.TeamsAdminAPI.BatchDeployments.GetByID(ctx, "fixture")
+			v, r, err := sdk.TeamsAdminAPI.BatchDeployments.GetById(ctx, "fixture")
 			return testutil.Observation{Value: v, Response: r, Err: err}
 		}, Want: testutil.Expected{Status: status, Body: []byte("raw status failure"), APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: status}}})
 	}
@@ -129,7 +129,7 @@ func TestUnitBatchRejectsInvalidInputBeforeDiscovery(t *testing.T) {
 	run(t, testutil.Case{Name: "cancelled-status", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		ctx, stop := context.WithCancel(ctx)
 		stop()
-		v, r, err := sdk.TeamsAdminAPI.BatchDeployments.GetByID(ctx, "fixture")
+		v, r, err := sdk.TeamsAdminAPI.BatchDeployments.GetById(ctx, "fixture")
 		return testutil.Observation{Value: v, Response: r, Err: err}
 	}, Want: testutil.Expected{Error: context.Canceled}})
 }
@@ -174,9 +174,9 @@ func TestUnitBatchAcceptedSubmissionAndOpaqueStatus(t *testing.T) {
 			}
 			var value *deployment.Status
 			if identity {
-				value, r, err = sdk.TeamsAdminAPI.BatchDeployments.GetByIdentity(ctx, deployment.Identity{OrchestrationID: *submission.InstanceID})
+				value, r, err = sdk.TeamsAdminAPI.BatchDeployments.GetById(ctx, *submission.InstanceID)
 			} else {
-				value, r, err = sdk.TeamsAdminAPI.BatchDeployments.GetByID(ctx, *submission.InstanceID)
+				value, r, err = sdk.TeamsAdminAPI.BatchDeployments.GetById(ctx, *submission.InstanceID)
 			}
 			var text any
 			if value != nil {

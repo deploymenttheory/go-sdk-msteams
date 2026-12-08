@@ -30,7 +30,7 @@ func (h configurationCleanup) Resolve(ctx context.Context, entry lab.Entry) (str
 	if !strings.HasPrefix(entry.Fixture, "msteams-sdk-") {
 		return "", lab.ErrUnresolved
 	}
-	values, _, err := h.service.ListConfigurations(ctx, probeType, nil)
+	values, _, err := h.service.List(ctx, probeType, nil)
 	if err != nil {
 		return "", err
 	}
@@ -47,7 +47,7 @@ func (h configurationCleanup) Resolve(ctx context.Context, entry lab.Entry) (str
 		}
 	}
 	if found == "" {
-		if _, _, err := h.service.GetConfiguration(ctx, probeType, entry.Fixture, nil); labkit.IsHTTP(err, 404) {
+		if _, _, err := h.service.GetById(ctx, probeType, entry.Fixture, nil); labkit.IsHTTP(err, 404) {
 			return "", nil
 		} else if err != nil {
 			return "", err
@@ -63,7 +63,7 @@ func (h configurationCleanup) Delete(ctx context.Context, entry lab.Entry) error
 	if !strings.HasPrefix(entry.Fixture, "msteams-sdk-") || !labkit.SamePolicyName(entry.ResourceID, entry.Fixture) {
 		return lab.ErrUnresolved
 	}
-	if _, err := h.service.RemoveConfiguration(ctx, probeType, entry.ResourceID); err != nil && !labkit.IsHTTP(err, 404) {
+	if _, err := h.service.DeleteById(ctx, probeType, entry.ResourceID); err != nil && !labkit.IsHTTP(err, 404) {
 		return err
 	}
 	return h.absent(ctx, entry.ResourceID)
@@ -71,14 +71,14 @@ func (h configurationCleanup) Delete(ctx context.Context, entry lab.Entry) error
 
 func (h configurationCleanup) absent(ctx context.Context, name string) error {
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := h.service.GetConfiguration(ctx, probeType, name, nil)
+		_, _, err := h.service.GetById(ctx, probeType, name, nil)
 		if err == nil {
 			return false, nil
 		}
 		if !labkit.IsHTTP(err, 404) {
 			return false, err
 		}
-		values, _, err := h.service.ListConfigurations(ctx, probeType, nil)
+		values, _, err := h.service.List(ctx, probeType, nil)
 		if err != nil {
 			return false, err
 		}

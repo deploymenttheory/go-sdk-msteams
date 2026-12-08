@@ -54,7 +54,7 @@ func mailPath(literal string) string {
 func TestUnitResolverExplicitUUIDIsUnverifiedAndCredentialFree(t *testing.T) {
 	t.Parallel()
 	runCase(t, testutil.Case{Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		return observed(sdk.GraphAPI.UserResolver.Resolve(ctx, userID, directoryuser.ResolveOptions{}))
+		return observed(sdk.GraphAPI.DirectoryUsers.Resolve(ctx, userID, directoryuser.ResolveOptions{}))
 	},
 		Want: testutil.Expected{JSON: json.RawMessage(`{"id":"` + userID + `","source":"identifier","snapshot":null}`)}})
 }
@@ -74,7 +74,7 @@ func TestUnitResolverDirectAndCurrentReads(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			runCase(t, testutil.Case{Mode: tc.mode, Steps: []testutil.Exchange{wire(auth.GraphAudience, tc.path, 200, `{"id":"`+userID+`"}`)},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					return observed(sdk.GraphAPI.UserResolver.Resolve(ctx, tc.selector, directoryuser.ResolveOptions{AllowCurrent: tc.current}))
+					return observed(sdk.GraphAPI.DirectoryUsers.Resolve(ctx, tc.selector, directoryuser.ResolveOptions{AllowCurrent: tc.current}))
 				},
 				Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"id":"` + userID + `","source":"` + tc.source + `","snapshot":{"id":"` + userID + `"}}`)}})
 		})
@@ -88,14 +88,14 @@ func TestUnitResolverOnly404AllowsEscapedCanonicalMailFallback(t *testing.T) {
 		wire(auth.GraphAudience, directPath(selector), 404, `{"error":{"code":"Request_ResourceNotFound"}}`),
 		wire(auth.GraphAudience, mailPath("o''brien+tag#ext@example.invalid"), 200, `{"value":[{"id":"`+userID+`"}]}`)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			return observed(sdk.GraphAPI.UserResolver.Resolve(ctx, selector, directoryuser.ResolveOptions{}))
+			return observed(sdk.GraphAPI.DirectoryUsers.Resolve(ctx, selector, directoryuser.ResolveOptions{}))
 		},
 		Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"id":"` + userID + `","source":"mail","snapshot":{"id":"` + userID + `"}}`)}})
 	for _, status := range []int{400, 401, 403} {
 		t.Run(strconv.Itoa(status), func(t *testing.T) {
 			runCase(t, testutil.Case{Steps: []testutil.Exchange{wire(auth.GraphAudience, directPath(selector), status, `{"error":{"code":"FixtureError","message":"private"}}`)},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					_, response, err := sdk.GraphAPI.UserResolver.Resolve(ctx, selector, directoryuser.ResolveOptions{})
+					_, response, err := sdk.GraphAPI.DirectoryUsers.Resolve(ctx, selector, directoryuser.ResolveOptions{})
 					return testutil.Observation{Response: response, Err: err}
 				},
 				Want: testutil.Expected{Status: status, APIError: &client.APIError{Backend: client.Graph, StatusCode: status, Codes: []string{"FixtureError"}}}})
@@ -134,7 +134,7 @@ func TestUnitResolverMailUniquenessRequiresCompleteTraversal(t *testing.T) {
 				snapshot = `{"id":"` + tc.id + `"}`
 			}
 			runCase(t, testutil.Case{Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				return observed(sdk.GraphAPI.UserResolver.Resolve(ctx, selector, directoryuser.ResolveOptions{MaxPages: tc.max}))
+				return observed(sdk.GraphAPI.DirectoryUsers.Resolve(ctx, selector, directoryuser.ResolveOptions{MaxPages: tc.max}))
 			},
 				Want: testutil.Expected{Status: 200, Error: tc.want, JSON: json.RawMessage(`{"id":"` + tc.id + `","source":"` + tc.source + `","snapshot":` + snapshot + `}`)}})
 		})
@@ -158,7 +158,7 @@ func TestUnitResolverPendingAndMalformedNeverFallBack(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			runCase(t, testutil.Case{Steps: []testutil.Exchange{wire(auth.GraphAudience, directPath("fixture@example.invalid"), tc.status, tc.body)},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					value, response, err := sdk.GraphAPI.UserResolver.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
+					value, response, err := sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
 					return testutil.Observation{Value: value.ID, Response: response, Err: err}
 				},
 				Want: testutil.Expected{Status: tc.status, Error: tc.want, JSON: json.RawMessage(`""`)}})
@@ -177,7 +177,7 @@ func TestUnitResolverConfiguredCloudRoutes(t *testing.T) {
 				}
 				runCase(t, testutil.Case{Cloud: cloud, Mode: mode, Steps: []testutil.Exchange{wire(env.Endpoints.Graph, directPath("fixture@example.invalid"), 200, `{"id":"`+userID+`"}`)},
 					Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-						_, response, err := sdk.GraphAPI.UserResolver.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
+						_, response, err := sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
 						return testutil.Observation{Response: response, Err: err}
 					}, Want: testutil.Expected{Status: 200}})
 			})
@@ -205,35 +205,35 @@ func TestUnitResolverValidationAndCurrentModeAreLocal(t *testing.T) {
 			var err error
 			switch action {
 			case "missing":
-				_, _, err = sdk.GraphAPI.UserResolver.Resolve(ctx, "", directoryuser.ResolveOptions{})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "", directoryuser.ResolveOptions{})
 			case "whitespace":
-				_, _, err = sdk.GraphAPI.UserResolver.Resolve(ctx, " ", directoryuser.ResolveOptions{})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(ctx, " ", directoryuser.ResolveOptions{})
 			case "control":
-				_, _, err = sdk.GraphAPI.UserResolver.Resolve(ctx, "private\n", directoryuser.ResolveOptions{})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "private\n", directoryuser.ResolveOptions{})
 			case "backslash":
-				_, _, err = sdk.GraphAPI.UserResolver.Resolve(ctx, "private\\selector", directoryuser.ResolveOptions{})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "private\\selector", directoryuser.ResolveOptions{})
 			case "dot":
-				_, _, err = sdk.GraphAPI.UserResolver.Resolve(ctx, "..", directoryuser.ResolveOptions{})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "..", directoryuser.ResolveOptions{})
 			case "negative-pages":
-				_, _, err = sdk.GraphAPI.UserResolver.Resolve(ctx, userID, directoryuser.ResolveOptions{MaxPages: -1})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(ctx, userID, directoryuser.ResolveOptions{MaxPages: -1})
 			case "app-current":
-				_, _, err = sdk.GraphAPI.UserResolver.Resolve(ctx, "", directoryuser.ResolveOptions{AllowCurrent: true})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "", directoryuser.ResolveOptions{AllowCurrent: true})
 			case "cancelled":
 				cancelled, cancel := context.WithCancel(ctx)
 				cancel()
-				_, _, err = sdk.GraphAPI.UserResolver.Resolve(cancelled, userID, directoryuser.ResolveOptions{})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(cancelled, userID, directoryuser.ResolveOptions{})
 			case "closed":
 				if e := sdk.Close(); e != nil {
 					return testutil.Observation{Err: e}
 				}
-				_, _, err = sdk.GraphAPI.UserResolver.Resolve(ctx, userID, directoryuser.ResolveOptions{})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(ctx, userID, directoryuser.ResolveOptions{})
 			case "wrong-backend":
-				_, _, err = directoryuser.NewResolver(sdk.TeamsAdminAPI.Scope()).Resolve(ctx, userID, directoryuser.ResolveOptions{})
+				_, _, err = directoryuser.NewService(sdk.TeamsAdminAPI.Scope()).Resolve(ctx, userID, directoryuser.ResolveOptions{})
 			case "nil-resolver":
-				var r *directoryuser.Resolver
+				var r *directoryuser.Service
 				_, _, err = r.Resolve(ctx, userID, directoryuser.ResolveOptions{})
 			case "bad-select":
-				_, _, err = sdk.GraphAPI.UserResolver.Get(ctx, userID, directoryuser.ReadOptions{Select: []string{""}})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.GetById(ctx, userID, directoryuser.ReadOptions{Select: []string{""}})
 			}
 			return testutil.Observation{Err: err}
 		}, Want: testutil.Expected{Error: want}})

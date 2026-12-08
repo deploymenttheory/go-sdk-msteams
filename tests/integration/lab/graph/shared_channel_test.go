@@ -51,7 +51,7 @@ func TestAccSharedChannelReadOnly(t *testing.T) {
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
 	bounds := client.PagingOptions{MaxPages: 16, MaxItems: 1000}
-	selected, _, err := sdk.GraphAPI.ChannelShares.GetByID(ctx, fixture.HostTeamID, fixture.ChannelID, fixture.SharedTeamID)
+	selected, _, err := sdk.GraphAPI.ChannelShares.GetById(ctx, fixture.HostTeamID, fixture.ChannelID, fixture.SharedTeamID)
 	if err != nil || selected == nil || !strings.EqualFold(selected.ID, fixture.SharedTeamID) {
 		t.Fatal("selected sharing relationship read failed")
 	}
@@ -78,7 +78,7 @@ func TestAccSharedChannelReadOnly(t *testing.T) {
 			t.Fatal("PowerShell and Go selected sharing fields differ")
 		}
 	}
-	allowed, err := sdk.GraphAPI.ChannelShares.ListAllowedMembers(ctx, fixture.HostTeamID, fixture.ChannelID, fixture.SharedTeamID, bounds)
+	allowed, err := sdk.GraphAPI.ChannelShares.ListAllowedMembersAll(ctx, fixture.HostTeamID, fixture.ChannelID, fixture.SharedTeamID, bounds)
 	if err != nil {
 		t.Fatal("complete native allowed-members read failed")
 	}
@@ -91,7 +91,7 @@ func TestAccSharedChannelReadOnly(t *testing.T) {
 			ids = append(ids, string(*value.UserID))
 		}
 		// Directory enrichment belongs to this optional oracle comparison.
-		names, _, err := sdk.GraphAPI.UserResolver.LookupPrincipalNames(ctx, ids, directoryuser.PrincipalNamesOptions{MaxPages: 16})
+		names, _, err := sdk.GraphAPI.DirectoryUsers.LookupPrincipalNames(ctx, ids, directoryuser.PrincipalNamesOptions{MaxPages: 16})
 		if err != nil {
 			t.Fatal("directory principal-name read failed")
 		}
@@ -112,7 +112,7 @@ func TestAccSharedChannelReadOnly(t *testing.T) {
 		}
 	}
 	if fixture.AssociatedUserID != "" {
-		associated, err := sdk.GraphAPI.AssociatedTeams.ListForUser(ctx, fixture.AssociatedUserID, bounds)
+		associated, err := sdk.GraphAPI.AssociatedTeams.ListForUserAll(ctx, fixture.AssociatedUserID, bounds)
 		if err != nil {
 			t.Fatal("complete associated-user view failed")
 		}

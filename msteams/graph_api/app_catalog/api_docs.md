@@ -6,12 +6,12 @@ commands. Constructors perform no authentication or network I/O.
 
 | Method | Public source command | HTTP operation | Accepted statuses |
 | --- | --- | --- | --- |
-| `List` / `NewPager` | `Get-TeamsApp` | GET collection and trusted continuation | Any 2xx, then decode collection |
+| `List` / `ListAll` / `NewPager` | `Get-TeamsApp` | GET collection; explicit aggregation follows trusted continuation | Any 2xx, then decode collection |
 | `Create` | `New-TeamsApp` | POST collection, application/zip bytes | Any 2xx, then decode nullable app |
-| `UpdateByID` | `Set-TeamsApp` | PUT app ID path, application/zip bytes | Any 2xx, no model decode |
+| `UpdateById` | `Set-TeamsApp` | PUT app ID path, application/zip bytes | Any 2xx, no model decode |
 | `SubmitVersion` | Documented Graph app version update | POST `{id}/appDefinitions[?requiresReview=true|false]`, application/zip bytes | 201 for review, 204 for immediate publication |
 | `WithdrawVersion` | Documented Graph review withdrawal | DELETE `{id}/appDefinitions/{definitionId}` | 204 |
-| `DeleteByID` | `Remove-TeamsApp` | DELETE app ID path | Any 2xx, no model decode |
+| `DeleteById` | `Remove-TeamsApp` | DELETE app ID path | Any 2xx, no model decode |
 
 These are HTTP acceptance rules, not proof of publishing completion, persistent
 state or deletion. A malformed accepted response retains its receipt and reports
@@ -19,6 +19,10 @@ state or deletion. A malformed accepted response retains its receipt and reports
 HTTP response and no fabricated identity. Never replay an accepted/uncertain
 write blindly, including after a decoding failure. Uploads and deletion are never
 replayed automatically. Reads use the native shared replay-safe policy.
+
+`List` returns one page and its next link. `ListAll` explicitly collects every page;
+`NewPager` lets the caller advance pages. `Create` sends the upload once and returns
+only the app in that response, without a readback.
 
 ## Nullable response shape
 
@@ -87,7 +91,7 @@ not switch identity or protocol automatically.
 [Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/teamsapp-update?view=graph-rest-1.0)
 (reviewed 2026-12-08). Use the ID from the catalog, not the manifest's external
 ID. The organization app must already exist. This method leaves the legacy
-`UpdateByID` PUT behavior unchanged and never switches protocol automatically.
+`UpdateById` PUT behavior unchanged and never switches protocol automatically.
 
 `VersionRequest.Package` is the ZIP sent without transformation. Nil is unbound
 input; Graph validates a supplied package. `RequiresReview` nil omits the query,

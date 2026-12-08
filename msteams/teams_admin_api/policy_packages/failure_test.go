@@ -36,10 +36,10 @@ func TestUnitPackageInputContextAndBackendBeforeCredentials(t *testing.T) {
 	run(t, testutil.Case{Name: "input-context-before-tokens", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.PolicyPackages
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nid"} {
-			if _, _, e := s.GetByName(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid name accepted")}
 			}
-			if _, _, e := s.DeleteByIdentity(ctx, resource.Identity{PackageName: id}); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.DeleteById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid InputObject accepted")}
 			}
 		}
@@ -95,11 +95,11 @@ func TestUnitPackageMutationErrorsKeepDataAndNeverReplay(t *testing.T) {
 				}
 				switch v := o.Value.(type) {
 				case *resource.MessageResult:
-					if v == nil || v.HTTPAccepted || v.ResponseMessage == nil {
+					if v == nil || v.ResponseMessage == nil {
 						o.Err = errors.New("typed custom-package failure lost")
 					}
 				case *resource.AssignmentResult:
-					if v == nil || v.HTTPAccepted || v.ResponseMessage == nil {
+					if v == nil || v.ResponseMessage == nil {
 						o.Err = errors.New("typed assignment failure lost")
 					}
 				}

@@ -26,9 +26,9 @@ func ExampleService_List() {
 	_ = blocked
 }
 
-func ExampleService_Update() {
+func ExampleService_UpdateById() {
 	allowGroup := func(ctx context.Context, sdk *msteams.Client, appID, groupID string) error {
-		_, err := sdk.TeamsAdminAPI.UnifiedApps.Update(ctx, appID, ua.AppUpdate{
+		_, err := sdk.TeamsAdminAPI.UnifiedApps.UpdateById(ctx, appID, ua.AppUpdate{
 			AssignmentType: ua.TypeUsersAndGroups,
 			Operation:      ua.OperationAdd,
 			Groups:         []string{groupID},

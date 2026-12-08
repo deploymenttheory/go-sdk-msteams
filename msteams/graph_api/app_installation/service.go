@@ -83,9 +83,9 @@ func (s *Service) NewPager(target Target, options ListOptions) (*client.Pager[In
 	return client.NewPager(s.scope, client.Request{Method: http.MethodGet, Path: path, Query: query, Header: headers(), Replay: client.ReplaySafe}, decode, bounds)
 }
 
-// List collects every page, retaining partial items and the last response on
+// ListAll collects every page, retaining partial items and the last response on
 // failure. App IDs must never be substituted for installation IDs.
-func (s *Service) List(ctx context.Context, target Target, options ListOptions) (client.ListResult[Installation], error) {
+func (s *Service) ListAll(ctx context.Context, target Target, options ListOptions) (client.ListResult[Installation], error) {
 	if err := s.ready(ctx); err != nil {
 		return client.ListResult[Installation]{}, err
 	}
@@ -96,8 +96,8 @@ func (s *Service) List(ctx context.Context, target Target, options ListOptions) 
 	return pager.Collect(ctx)
 }
 
-// GetByID reads one installation and its expanded app definition.
-func (s *Service) GetByID(ctx context.Context, target Target, id string) (*Installation, *resty.Response, error) {
+// GetById reads one installation and its expanded app definition.
+func (s *Service) GetById(ctx context.Context, target Target, id string) (*Installation, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -142,17 +142,17 @@ func (s *Service) write(ctx context.Context, target Target, method string, extra
 
 // Create adds an existing catalog app. A lost response remains ambiguous; the
 // mutation is never automatically replayed. Reconcile with List by catalog ID.
-func (s *Service) Create(ctx context.Context, target Target, input CreateRequest) (*resty.Response, error) {
+func (s *Service) Create(ctx context.Context, target Target, input CreateRequest) (*Installation, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !validID(input.CatalogID) {
-		return nil, ErrInput
+		return nil, nil, ErrInput
 	}
 	// Resolve the bound cloud's Graph origin instead of hardcoding commercial.
 	environment, err := s.scope.Session().Environment()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	graph := environment.Endpoints.Graph
 	body := struct {
@@ -160,18 +160,29 @@ func (s *Service) Create(ctx context.Context, target Target, input CreateRequest
 		Consent *PermissionSet `json:"consentedPermissionSet,omitempty"`
 	}{App: strings.TrimRight(graph, "/") + "/v1.0/appCatalogs/teamsApps/" + url.PathEscape(input.CatalogID), Consent: input.Consent}
 	if !validConsent(input.Consent) {
-		return nil, ErrInput
+		return nil, nil, ErrInput
 	}
 	statuses := []int{http.StatusCreated}
 	if target.TeamID != "" {
 		statuses = append(statuses, http.StatusOK)
 	}
-	return s.write(ctx, target, http.MethodPost, nil, body, statuses...)
+	response, err := s.write(ctx, target, http.MethodPost, nil, body, statuses...)
+	if err != nil {
+		return nil, response, err
+	}
+	if len(strings.TrimSpace(string(response.Body()))) == 0 {
+		return nil, response, nil
+	}
+	var result *Installation
+	if json.Unmarshal(response.Body(), &result) != nil {
+		return nil, response, client.ErrDecode
+	}
+	return result, response, nil
 }
 
-// UpgradeByID upgrades one installation. Optional permissions use the
+// UpgradeById upgrades one installation. Optional permissions use the
 // native Graph v1.0 consent schema; no automatic replay occurs.
-func (s *Service) UpgradeByID(ctx context.Context, target Target, id string, consent *PermissionSet) (*resty.Response, error) {
+func (s *Service) UpgradeById(ctx context.Context, target Target, id string, consent *PermissionSet) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
@@ -186,8 +197,8 @@ func (s *Service) UpgradeByID(ctx context.Context, target Target, id string, con
 	}{consent}, http.StatusNoContent)
 }
 
-// DeleteByID removes one installation, never the catalog app.
-func (s *Service) DeleteByID(ctx context.Context, target Target, id string) (*resty.Response, error) {
+// DeleteById removes one installation, never the catalog app.
+func (s *Service) DeleteById(ctx context.Context, target Target, id string) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
@@ -197,6 +208,21 @@ func (s *Service) DeleteByID(ctx context.Context, target Target, id string) (*re
 	return s.write(ctx, target, http.MethodDelete, []string{id}, nil, http.StatusNoContent)
 }
 
+func validConsent(consent *PermissionSet) bool {
+	if consent == nil {
+		return true
+	}
+	if consent.ResourceSpecificPermissions == nil {
+		return false
+	}
+	for _, permission := range consent.ResourceSpecificPermissions {
+		if strings.TrimSpace(permission.PermissionValue) == "" || strings.ContainsFunc(permission.PermissionValue, unicode.IsControl) || permission.PermissionType != "application" && permission.PermissionType != "delegated" {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Service) resolve(ctx context.Context, target Target, catalogID string) (string, *resty.Response, bool, error) {
 	if err := s.ready(ctx); err != nil {
 		return "", nil, false, err
@@ -204,7 +230,7 @@ func (s *Service) resolve(ctx context.Context, target Target, catalogID string) 
 	if !validID(catalogID) {
 		return "", nil, false, ErrInput
 	}
-	result, err := s.List(ctx, target, ListOptions{CatalogID: catalogID})
+	result, err := s.ListAll(ctx, target, ListOptions{CatalogID: catalogID})
 	if err != nil {
 		return "", result.Response, false, err
 	}
@@ -221,57 +247,35 @@ func (s *Service) resolve(ctx context.Context, target Target, catalogID string) 
 	return value.ID, result.Response, true, nil
 }
 
-// DeleteByCatalogID resolves exactly one installation before deletion. The
+// DeleteByCatalogId resolves exactly one installation before deletion. The
 // result retains its ID when a cancellation or ambiguous write loses a response.
-func (s *Service) DeleteByCatalogID(ctx context.Context, target Target, catalogID string) (*CatalogMutationResult, error) {
-	return s.mutateByCatalogID(ctx, target, catalogID, nil, false)
+func (s *Service) DeleteByCatalogId(ctx context.Context, target Target, catalogID string) (*CatalogMutationResult, *resty.Response, error) {
+	return s.mutateByCatalogId(ctx, target, catalogID, nil, false)
 }
 
-// UpgradeByCatalogID resolves exactly one installation before upgrading. Partial
+// UpgradeByCatalogId resolves exactly one installation before upgrading. Partial
 // or duplicate lookup results never trigger a write; action failures retain ID.
-func (s *Service) UpgradeByCatalogID(ctx context.Context, target Target, catalogID string, consent *PermissionSet) (*CatalogMutationResult, error) {
+func (s *Service) UpgradeByCatalogId(ctx context.Context, target Target, catalogID string, consent *PermissionSet) (*CatalogMutationResult, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !validConsent(consent) {
-		return nil, ErrInput
+		return nil, nil, ErrInput
 	}
-	return s.mutateByCatalogID(ctx, target, catalogID, consent, true)
+	return s.mutateByCatalogId(ctx, target, catalogID, consent, true)
 }
 
-func (s *Service) mutateByCatalogID(ctx context.Context, target Target, catalogID string, consent *PermissionSet, upgrade bool) (*CatalogMutationResult, error) {
+func (s *Service) mutateByCatalogId(ctx context.Context, target Target, catalogID string, consent *PermissionSet, upgrade bool) (*CatalogMutationResult, *resty.Response, error) {
 	result := &CatalogMutationResult{CatalogID: catalogID}
-	id, response, complete, err := s.resolve(ctx, target, catalogID)
-	result.LookupResponse = response
-	result.LookupComplete = complete
+	id, response, _, err := s.resolve(ctx, target, catalogID)
 	if err != nil {
-		return result, err
+		return result, response, err
 	}
 	result.InstallationID = id
-	if err := ctx.Err(); err != nil {
-		return result, err
-	}
-	result.ActionInvoked = true
 	if upgrade {
-		result.ActionResponse, err = s.UpgradeByID(ctx, target, id, consent)
+		response, err = s.UpgradeById(ctx, target, id, consent)
 	} else {
-		result.ActionResponse, err = s.DeleteByID(ctx, target, id)
+		response, err = s.DeleteById(ctx, target, id)
 	}
-	result.HTTPAccepted = err == nil
-	return result, err
-}
-
-func validConsent(consent *PermissionSet) bool {
-	if consent == nil {
-		return true
-	}
-	if consent.ResourceSpecificPermissions == nil {
-		return false
-	}
-	for _, permission := range consent.ResourceSpecificPermissions {
-		if strings.TrimSpace(permission.PermissionValue) == "" || strings.ContainsFunc(permission.PermissionValue, unicode.IsControl) || permission.PermissionType != "application" && permission.PermissionType != "delegated" {
-			return false
-		}
-	}
-	return true
+	return result, response, err
 }

@@ -13,7 +13,7 @@ import (
 // TestAccTenantFederationConfigurationReadOnly reads the Global tenant federation configuration and its filtered list.
 func TestAccTenantFederationConfigurationReadOnly(t *testing.T) {
 	labkit.RunFederationGlobal(t, "tenant", func(ctx context.Context, sdk *msteams.Client) (*string, map[string]json.RawMessage, []map[string]json.RawMessage, *resty.Response, error) {
-		v, r, e := sdk.TeamsAdminAPI.TenantFederationConfigurations.GetByIdentity(ctx, "Global")
+		v, r, e := sdk.TeamsAdminAPI.TenantFederationConfigurations.GetById(ctx, "Global")
 		labkit.WriteResponseFixture(t, "tenant_federation_configuration", "get_global", r, nil)
 		if e != nil || v == nil {
 			return nil, nil, nil, r, e

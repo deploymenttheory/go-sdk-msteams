@@ -37,8 +37,8 @@ func (s *Service) ready(ctx context.Context) error {
 	return s.resource.Ready(ctx)
 }
 
-// GetByIdentity reads the supplied identity, including an explicitly selected Global.
-func (s *Service) GetByIdentity(ctx context.Context, id string) (*Configuration, *resty.Response, error) {
+// GetById reads the supplied identity, including an explicitly selected Global.
+func (s *Service) GetById(ctx context.Context, id string) (*Configuration, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -64,9 +64,9 @@ func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]*Configur
 	return s.resource.ListFiltered(ctx, pattern, getCommand)
 }
 
-// PatchByIdentity sends only bound settings, without an implicit preparation read.
+// UpdateById sends only bound settings, without an implicit preparation read.
 // Force alone is not a setting.
-func (s *Service) PatchByIdentity(ctx context.Context, id string, input PatchRequest) (*Configuration, *resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, id string, input UpdateRequest) (*Configuration, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -77,48 +77,8 @@ func (s *Service) PatchByIdentity(ctx context.Context, id string, input PatchReq
 	if len(body) == 0 {
 		return nil, nil, ErrInput
 	}
-	if err := policyrp.Identity(body, id, input.BodyIdentity, input.Controls); err != nil {
+	if err := policyrp.Identity(body, id, policy.Field[string]{}, input.Controls); err != nil {
 		return nil, nil, err
 	}
 	return s.resource.Write(ctx, id, setCommand, http.MethodPatch, body)
-}
-
-// UpdateByIdentity composes Set's read/modify/PATCH. Template edits apply locally
-// to the preparation read and are sent as a complete replacement array; binding
-// the template list also sends the read Description, as the pinned serializer
-// does. Preparation and HTTP acceptance are retained separately.
-func (s *Service) UpdateByIdentity(ctx context.Context, id string, input UpdateRequest) (*UpdateResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
-		return nil, nil, err
-	}
-	if err := validateEdits(input); err != nil {
-		return nil, nil, err
-	}
-	scalars, err := policyrp.Fields(input.ScalarSettings)
-	if err != nil {
-		return nil, nil, err
-	}
-	if len(scalars) == 0 && input.TeamsMeetingTemplates == nil {
-		return nil, nil, ErrInput
-	}
-	before, read, err := s.resource.Get(ctx, id, setCommand)
-	result := &UpdateResult{Before: before, ReadResponse: read}
-	if err != nil {
-		return result, read, err
-	}
-	if before == nil {
-		return result, read, client.ErrDecode
-	}
-	settings, err := resolve(input, before)
-	if err != nil {
-		return result, read, err
-	}
-	identity := policy.Null[string]()
-	if before.Identity != nil {
-		identity = policy.Set(*before.Identity)
-	}
-	result.PatchInvoked = true
-	result.After, read, err = s.PatchByIdentity(ctx, id, PatchRequest{Settings: settings, Controls: input.Controls, BodyIdentity: identity})
-	result.HTTPAccepted = read != nil && read.StatusCode() >= 200 && read.StatusCode() < 300
-	return result, read, err
 }

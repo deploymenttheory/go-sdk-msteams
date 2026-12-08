@@ -1,59 +1,26 @@
-# Teams messaging configuration
+# teams messaging configuration
 
-Use `sdk.TeamsAdminAPI.TeamsMessagingConfigurations` for the compiled public
-MicrosoftTeams 8.1.0 Get and Set commands.
+Use `sdk.TeamsAdminAPI.TeamsMessagingConfigurations`.
 
-| Native operation | PowerShell behavior |
-|---|---|
-| `GetByIdentity` | Get Identity; explicit Global or full scoped identity |
-| `List` | Get with omitted Identity; bare collection, exact Global first |
-| `ListFiltered` | Get Filter; local Identity/Tag wildcard matching |
-| `PatchByIdentity` | One sparse PATCH, with at least one bound setting |
-| `UpdateByIdentity` | Set's preparation GET and sparse PATCH; local list edits |
+| Method | Result |
+| --- | --- |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]*Configuration, *resty.Response, error` |
+| `ListFiltered` | `[]*Configuration, *resty.Response, error` |
+| `UpdateById` | `*Configuration, *resty.Response, error` |
 
-The direct compiled provider sends `MPACmdlet: true` and command metadata without
-modern ConfigAPI discovery. Scoped identities split at the first slash; the
-remaining name stays one escaped segment. Empty identity/filter and malformed
-filters fail before credentials; filter whitespace remains literal.
+FileTypeBlockList is a full replacement string list. policy.NullableStrings preserves null entries. Scalar fields retain their existing typed validation, including Storyline values, explicit false and empty text.
 
-All 12 public settings are represented, including 8.1.0 `FileTypeBlockList` and
-`FileTypeCustomizationSetting`. Scalar `policy.Field[T]` values distinguish
-omission, explicit null and false/zero/empty values. `Storyline` is the pinned
-Int32 enum (Disabled=0, Enabled=1); reads accept its named/numeric forms and retain
-unknown numeric values. String settings have no invented enum restrictions.
-A nonnil `policy.Strings(...)` replaces the full file block list; empty clears it.
-`policy.ReplaceStrings` / `policy.ChangeStrings` on `UpdateRequest` compose local
-replacement or Add/Remove with the preparation read. Nil omits the setting.
-Removal deletes the first ordinal match, then additions append without deduplication.
-Read/modify/write has no concurrency or ETag guarantee.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-Bound Force retains the compiled string form. `BodyIdentity` can explicitly
-control a lower-level PATCH body identity; the Set composition uses the selected
-read identity. `UpdateResult` preserves preparation, mutation invocation and HTTP
-acceptance separately; a 204 receipt is not a persisted-state or client-effect
-claim. Mutations never replay automatically. There are no public create/delete
-commands for this singleton in the assigned baseline.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-All source getters have typed nullable scalars and a materialized file list.
-`RawFields` and owned `RawJSON` retain unknown fields; marshaling a received model
-returns the original snapshot. Build writes from request settings.
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
 
-The SDK lab identity has Teams Administrator. Certificate and client-secret
-acceptance tests read/list Global, compare all 12 getters with pinned PowerShell,
-toggle `EnableVideoMessageCaptions`, verify all omitted getter values including
-the populated file block list, and restore the original Boolean with an independent
-read. Recovery journals the original value before mutation. CI serializes both
-these Global reads and writes. Permanent sanitized acceptance `testdata` supplies
-the unit response fixtures. File-list writes, explicit scalar-null persistence,
-client propagation, delegated authentication and other clouds remain separately
-unqualified; source-backed request tests cover their binding contracts.
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
 
-See [qualification](../../../docs/acceptance/messaging-migration-configuration-lab-acceptance.md).
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
 
-FileTypeBlockList now uses `[]*string` in the response model, preserving null
-entries separately from empty strings. This corrects its former lossy `[]string`
-public field type. NullableStrings/ReplaceNullableStrings/ChangeNullableStrings
-and prepared ApplyNullable own their pointed-to values; existing nonnull builder
-signatures and JSON behavior remain available. Omission, explicit clear and
-null list members are distinct. This source-supported capability does not claim
-that a tenant accepts a particular extension or null-member mutation.
+See [manual examples](../../../examples/teams_admin_api/teams_messaging_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
+
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

@@ -120,11 +120,11 @@ func TestAccMainlineAttendantReads(t *testing.T) {
 	labkit.WriteResponseFixture(t, fixtureService, "spam_detection_templates", response, replacements)
 	t.Log("mainline attendant lists: passed")
 
-	if _, response, err = service.GetFlowByID(ctx, probeID); !labkit.IsHTTP(err, 404) {
+	if _, response, err = service.GetFlowById(ctx, probeID); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing flow was not a 404")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "flow_missing", response, replacements)
-	if _, response, err = service.GetSpamDetectionTemplateByID(ctx, probeID); !labkit.IsHTTP(err, 404) {
+	if _, response, err = service.GetSpamDetectionTemplateById(ctx, probeID); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing spam detection template was not a 404")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "spam_detection_template_missing", response, replacements)
@@ -222,13 +222,13 @@ func TestAccMainlineAttendantLifecycle(t *testing.T) {
 		t.Fatal("spam detection template create lost the module defaults")
 	}
 	disabled, updatedText := false, "SDK lifecycle updated"
-	template, response, err = service.UpdateSpamDetectionTemplateByID(ctx, spamID, ma.UpdateSpamDetectionTemplateRequest{Name: template.Name, Description: &updatedText,
+	template, response, err = service.UpdateSpamDetectionTemplateById(ctx, spamID, ma.UpdateSpamDetectionTemplateRequest{Name: template.Name, Description: &updatedText,
 		EnableSpamDetection: &disabled, Action: template.Action, RelatedConfigurationIDs: []ma.RelatedConfiguration{}})
 	labkit.WriteResponseFixture(t, fixtureService, "spam_detection_template_update", response, replacements)
 	if err != nil || text(template.Description) != updatedText || template.EnableSpamDetection == nil || *template.EnableSpamDetection {
 		t.Fatal("spam detection template update failed")
 	}
-	template, response, err = service.GetSpamDetectionTemplateByID(ctx, spamID)
+	template, response, err = service.GetSpamDetectionTemplateById(ctx, spamID)
 	labkit.WriteResponseFixture(t, fixtureService, "spam_detection_template_get", response, replacements)
 	if err != nil || text(template.Name) != fixtures[spamLabel] || text(template.Description) != updatedText || *template.EnableSpamDetection {
 		t.Fatal("spam detection template read-back failed")
@@ -258,13 +258,13 @@ func TestAccMainlineAttendantLifecycle(t *testing.T) {
 	if text(flow.Type) != ma.FlowTypeAppointmentBooking || text(flow.AppointmentBookingPlatform) != platform {
 		t.Fatal("appointment booking flow create lost its type or platform")
 	}
-	flow, response, err = service.UpdateAppointmentBookingFlowByID(ctx, bookingID, ma.UpdateAppointmentBookingFlowRequest{Name: flow.Name, Description: &updatedText,
+	flow, response, err = service.UpdateAppointmentBookingFlowById(ctx, bookingID, ma.UpdateAppointmentBookingFlowRequest{Name: flow.Name, Description: &updatedText,
 		RelatedConfigurationIDs: []ma.RelatedConfiguration{}, AppointmentBookingPlatform: &platform, BookingLink: &link})
 	labkit.WriteResponseFixture(t, fixtureService, "appointment_booking_flow_update", response, replacements)
 	if err != nil || text(flow.Description) != updatedText {
 		t.Fatal("appointment booking flow update failed")
 	}
-	flow, response, err = service.GetAppointmentBookingFlowByID(ctx, bookingID)
+	flow, response, err = service.GetAppointmentBookingFlowById(ctx, bookingID)
 	labkit.WriteResponseFixture(t, fixtureService, "appointment_booking_flow_get", response, replacements)
 	if err != nil || text(flow.Name) != fixtures[bookingLabel] || text(flow.Description) != updatedText {
 		t.Fatal("appointment booking flow read-back failed")
@@ -290,7 +290,7 @@ func TestAccMainlineAttendantLifecycle(t *testing.T) {
 		t.Fatal("question answer flow create lost its knowledge base status")
 	}
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		value, _, err := service.GetQuestionAnswerFlowByID(ctx, qaID)
+		value, _, err := service.GetQuestionAnswerFlowById(ctx, qaID)
 		if err != nil {
 			return false, err
 		}
@@ -303,13 +303,13 @@ func TestAccMainlineAttendantLifecycle(t *testing.T) {
 	cancel()
 	ctx, cancel = phase()
 	defer cancel()
-	flow, response, err = service.UpdateQuestionAnswerFlowByID(ctx, qaID, ma.UpdateQuestionAnswerFlowRequest{Name: flow.Name, Description: &updatedText,
+	flow, response, err = service.UpdateQuestionAnswerFlowById(ctx, qaID, ma.UpdateQuestionAnswerFlowRequest{Name: flow.Name, Description: &updatedText,
 		RelatedConfigurationIDs: []ma.RelatedConfiguration{}, APIAuthenticationType: flow.APIAuthenticationType, KnowledgeBase: flow.KnowledgeBase})
 	labkit.WriteResponseFixture(t, fixtureService, "question_answer_flow_update", response, replacements)
 	if err != nil || text(flow.Description) != updatedText {
 		t.Fatal("question answer flow update failed")
 	}
-	flow, response, err = service.GetFlowByID(ctx, qaID)
+	flow, response, err = service.GetFlowById(ctx, qaID)
 	labkit.WriteResponseFixture(t, fixtureService, "question_answer_flow_get", response, replacements)
 	if err != nil || text(flow.Name) != fixtures[qaLabel] || text(flow.Description) != updatedText || text(flow.Type) != ma.FlowTypeQuestionAnswer {
 		t.Fatal("question answer flow read-back failed")
@@ -347,30 +347,30 @@ func TestAccMainlineAttendantLifecycle(t *testing.T) {
 	ctx, cancel = phase()
 	defer cancel()
 	handlers := RecoveryHandlers(sdk)
-	response, err = service.DeleteSpamDetectionTemplateByID(ctx, spamID)
+	response, err = service.DeleteSpamDetectionTemplateById(ctx, spamID)
 	labkit.WriteResponseFixture(t, fixtureService, "spam_detection_template_delete", response, replacements)
 	if err != nil || handlers[spamKind].(ownedCleanup).absent(ctx, spamID) != nil {
 		t.Fatal("spam detection template delete failed")
 	}
-	if response, err = service.DeleteSpamDetectionTemplateByID(ctx, spamID); !labkit.IsHTTP(err, 404) {
+	if response, err = service.DeleteSpamDetectionTemplateById(ctx, spamID); !labkit.IsHTTP(err, 404) {
 		t.Fatal("repeated spam detection template delete was not a 404")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "spam_detection_template_delete", response, replacements)
 	t.Log("spam detection template delete/absence: passed")
 
-	response, err = service.DeleteAppointmentBookingFlowByID(ctx, bookingID)
+	response, err = service.DeleteAppointmentBookingFlowById(ctx, bookingID)
 	labkit.WriteResponseFixture(t, fixtureService, "appointment_booking_flow_delete", response, replacements)
 	if err != nil || handlers[bookingKind].(ownedCleanup).absent(ctx, bookingID) != nil {
 		t.Fatal("appointment booking flow delete failed")
 	}
 	t.Log("appointment booking flow delete/absence: passed")
 
-	response, err = service.DeleteQuestionAnswerFlowByID(ctx, qaID)
+	response, err = service.DeleteQuestionAnswerFlowById(ctx, qaID)
 	labkit.WriteResponseFixture(t, fixtureService, "question_answer_flow_delete", response, replacements)
 	if err != nil || handlers[qaKind].(ownedCleanup).absent(ctx, qaID) != nil {
 		t.Fatal("question answer flow delete failed")
 	}
-	if _, response, err = service.GetFlowByID(ctx, qaID); !labkit.IsHTTP(err, 404) {
+	if _, response, err = service.GetFlowById(ctx, qaID); !labkit.IsHTTP(err, 404) {
 		t.Fatal("deleted question answer flow is still readable")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "question_answer_flow_get", response, replacements)

@@ -628,7 +628,7 @@ func TestUnitEducationAssignmentsRequestdBindingValues(t *testing.T) {
 		c.Invoke = func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsEducationAssignmentsAppPolicies
 			if f.Command == setCommand {
-				v, r, e := s.PatchByIdentity(ctx, identity, resource.PatchRequest{Settings: settings, Controls: controls})
+				v, r, e := s.UpdateById(ctx, identity, resource.UpdateRequest{Settings: settings, Controls: controls})
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}
 			if _, ok := bound["Filter"]; ok {
@@ -636,7 +636,7 @@ func TestUnitEducationAssignmentsRequestdBindingValues(t *testing.T) {
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}
 			if _, ok := bound["Identity"]; ok {
-				v, r, e := s.GetByIdentity(ctx, identity)
+				v, r, e := s.GetById(ctx, identity)
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}
 			v, r, e := s.List(ctx)

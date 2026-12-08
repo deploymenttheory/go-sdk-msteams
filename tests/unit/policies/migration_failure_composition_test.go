@@ -39,7 +39,7 @@ func TestUnitPolicyCompositionMigrationDecodeFailureKeepsIndependentReadUsable(t
 
 				Steps: steps, Want: testutil.Expected{Status: 200, Body: []byte(job), JSON: json.RawMessage(job)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 					s := sdk.TeamsAdminAPI.AssignmentMigrations
-					before, _, err := s.GetByID(ctx, jobID)
+					before, _, err := s.GetById(ctx, jobID)
 					if err != nil || before == nil || before.MigrationEventID == nil || *before.MigrationEventID != jobID || before.GroupID == nil || *before.GroupID != group || before.DirectAssignmentsProcessed == nil || *before.DirectAssignmentsProcessed != 0 {
 						t.Fatal("independent migration read lost its typed identity or zero progress")
 					}
@@ -57,7 +57,7 @@ func TestUnitPolicyCompositionMigrationDecodeFailureKeepsIndependentReadUsable(t
 						t.Fatal("malformed submission fabricated a handle or erased earlier evidence")
 					}
 					// Explicit read, never automatic retry, clear, deletion or polling.
-					last, response, err := s.GetByID(ctx, jobID)
+					last, response, err := s.GetById(ctx, jobID)
 					if err == nil && (last == nil || !reflect.DeepEqual(last.RawFields, before.RawFields)) {
 						t.Fatal("submission decode failure poisoned the independent read or snapshot")
 					}

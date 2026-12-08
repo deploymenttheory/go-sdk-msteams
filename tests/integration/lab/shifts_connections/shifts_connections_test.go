@@ -98,10 +98,10 @@ func TestAccShiftsConnectionsAuthorizationDenied(t *testing.T) {
 	if values, response, err := service.ListInstances(ctx); values != nil || !forbidden(response, err) {
 		t.Fatal("expected shifts instance authorization denial changed")
 	}
-	if value, response, err := service.GetConnectionByID(ctx, probeID); value != nil || !forbidden(response, err) {
+	if value, response, err := service.GetConnectionById(ctx, probeID); value != nil || !forbidden(response, err) {
 		t.Fatal("expected shifts connection read denial changed")
 	}
-	if value, response, err := service.GetInstanceByID(ctx, probeID); value != nil || !forbidden(response, err) {
+	if value, response, err := service.GetInstanceById(ctx, probeID); value != nil || !forbidden(response, err) {
 		t.Fatal("expected shifts instance read denial changed")
 	}
 	t.Log("shifts connector read denial: passed")
@@ -135,13 +135,13 @@ func TestAccShiftsConnectionsRejectedWrites(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "create_connection", response, nil)
 	update := sc.ConnectionUpdate{IfMatch: &etag, Name: &name}
-	if _, response, err = service.ReplaceConnectionByID(ctx, probeID, update); !forbidden(response, err) {
+	if _, response, err = service.ReplaceConnectionById(ctx, probeID, update); !forbidden(response, err) {
 		t.Fatal("connection replace denial changed")
 	}
-	if _, response, err = service.UpdateConnectionByID(ctx, probeID, update); !forbidden(response, err) {
+	if _, response, err = service.UpdateConnectionById(ctx, probeID, update); !forbidden(response, err) {
 		t.Fatal("connection update denial changed")
 	}
-	if response, err = service.DeleteConnectionByID(ctx, probeID); !forbidden(response, err) {
+	if response, err = service.DeleteConnectionById(ctx, probeID); !forbidden(response, err) {
 		t.Fatal("connection delete denial changed")
 	}
 	if response, err = service.Validate(ctx, sc.ValidateRequest{Name: name, ConnectorID: probeConnector, ConnectorSpecificSettings: settings}); !forbidden(response, err) {
@@ -154,13 +154,13 @@ func TestAccShiftsConnectionsRejectedWrites(t *testing.T) {
 	if _, response, err = service.CreateInstance(ctx, instance); !forbidden(response, err) {
 		t.Fatal("instance create denial changed")
 	}
-	if _, response, err = service.ReplaceInstanceByID(ctx, probeID, sc.InstanceUpdate{IfMatch: etag, InstanceRequest: instance}); !forbidden(response, err) {
+	if _, response, err = service.ReplaceInstanceById(ctx, probeID, sc.InstanceUpdate{IfMatch: etag, InstanceRequest: instance}); !forbidden(response, err) {
 		t.Fatal("instance replace denial changed")
 	}
-	if _, response, err = service.UpdateInstanceByID(ctx, probeID, sc.InstanceUpdate{IfMatch: etag, InstanceRequest: sc.InstanceRequest{Name: &name}}); !forbidden(response, err) {
+	if _, response, err = service.UpdateInstanceById(ctx, probeID, sc.InstanceUpdate{IfMatch: etag, InstanceRequest: sc.InstanceRequest{Name: &name}}); !forbidden(response, err) {
 		t.Fatal("instance update denial changed")
 	}
-	if response, err = service.DeleteInstanceByID(ctx, probeID); !forbidden(response, err) {
+	if response, err = service.DeleteInstanceById(ctx, probeID); !forbidden(response, err) {
 		t.Fatal("instance delete denial changed")
 	}
 	t.Log("shifts instance write denial: passed")
@@ -187,10 +187,10 @@ func TestAccShiftsSyncAuthorizationDenied(t *testing.T) {
 	if values, response, err := service.ListErrorReports(ctx, &sc.ErrorReportListOptions{Activeness: &activeness, ConnectorInstanceID: ptr(probeID), TeamID: ptr(probeTeamID)}); values != nil || !forbidden(response, err) {
 		t.Fatal("expected filtered shifts error report denial changed")
 	}
-	if value, response, err := service.GetErrorReportByID(ctx, probeID); value != nil || !forbidden(response, err) {
+	if value, response, err := service.GetErrorReportById(ctx, probeID); value != nil || !forbidden(response, err) {
 		t.Fatal("expected shifts error report read denial changed")
 	}
-	if value, response, err := service.GetOperationByID(ctx, probeID); value != nil || !forbidden(response, err) {
+	if value, response, err := service.GetOperationById(ctx, probeID); value != nil || !forbidden(response, err) {
 		t.Fatal("expected shifts operation read denial changed")
 	}
 	if value, response, err := service.GetSyncResult(ctx, probeID, probeTeamID); value != nil || !forbidden(response, err) {

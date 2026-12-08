@@ -94,7 +94,6 @@ func writeBody(identity string, input Settings) map[string]any {
 
 type GroupAssignment struct {
 	OperationID string          `json:"OperationId"`
-	Accepted    bool            `json:"-"`
 	RawJSON     json.RawMessage `json:"-"`
 }
 

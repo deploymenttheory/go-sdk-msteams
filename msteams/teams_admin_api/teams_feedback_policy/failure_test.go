@@ -61,7 +61,7 @@ func TestUnitFeedbackPolicyAllMutationErrorsAreSingleSend(t *testing.T) {
 					o = testutil.Observation{Response: r, Err: e}
 				case "group":
 					v, r, e := s.AssignToGroup(ctx, "fixture/group", "", nil)
-					if v != nil && v.Accepted {
+					if v != nil {
 						return testutil.Observation{Err: errors.New("failed grant reported accepted")}
 					}
 					o = testutil.Observation{Response: r, Err: e}

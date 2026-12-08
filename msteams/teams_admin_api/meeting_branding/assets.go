@@ -27,7 +27,7 @@ type AssuranceSlateOptions struct{ IsDefault *bool }
 type ReactionOptions struct{ SpriteImageURL, BrandedDisplayName *string }
 type ThemeOptions struct {
 	ThemeFields
-	MeetingReactions *AssetEdit[Reaction]
+	MeetingReactions *AssetList[Reaction]
 }
 
 // NewBackgroundImage constructs a local value, with no HTTP, upload or URI read.
@@ -56,8 +56,7 @@ func NewReaction(id, uri, kind string, options ReactionOptions) (*Reaction, erro
 	return &Reaction{ID: &id, ReactionImageURL: &uri, ReactionType: &kind, ReactionSpriteImageURL: copyPointer(options.SpriteImageURL), BrandedDisplayName: copyPointer(options.BrandedDisplayName)}, nil
 }
 
-// NewBrandingTheme constructs a local theme. A nil reaction edit leaves the
-// initialized empty list; explicit edits use the pinned five-field comparison.
+// NewBrandingTheme constructs a local theme with the supplied complete reaction list.
 func NewBrandingTheme(identity string, options ThemeOptions) (*BrandingTheme, error) {
 	if identity == "" {
 		return nil, ErrInput
@@ -72,11 +71,7 @@ func NewBrandingTheme(identity string, options ThemeOptions) (*BrandingTheme, er
 	}
 	value := &BrandingTheme{Identity: &identity, ThemeFields: fields, MeetingReactions: []*Reaction{}}
 	if options.MeetingReactions != nil {
-		list, err := options.MeetingReactions.Apply(nil)
-		if err != nil {
-			return nil, err
-		}
-		value.MeetingReactions, err = list.values()
+		value.MeetingReactions, err = options.MeetingReactions.values()
 		if err != nil {
 			return nil, err
 		}
@@ -102,7 +97,7 @@ type AssetList[T Asset] struct {
 }
 
 // Assets copies the pinned public-property projection, discarding unknown raw
-// snapshot fields. Nil elements remain JSON null, as in the provider serializer.
+// response fields. Nil elements remain JSON null, as in the provider serializer.
 func Assets[T Asset](values ...*T) (*AssetList[T], error) {
 	result := &AssetList[T]{items: []json.RawMessage{}, valid: true}
 	for _, value := range values {

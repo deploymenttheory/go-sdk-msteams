@@ -202,12 +202,12 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 	if err := journal.Applied(audioEntry, id); err != nil {
 		t.Fatal("audio receipt not journaled")
 	}
-	read, response, err := files.GetByID(ctx, audio.TenantGlobal, id, nil)
+	read, response, err := files.GetById(ctx, audio.TenantGlobal, id, nil)
 	capture("audio_prompts", "get", response)
 	if err != nil || !ownedHoldAudio(read, filename, id, false) {
 		t.Fatal("audio/hold upload independent read failed")
 	}
-	content, _, err := files.GetContentByID(ctx, audio.TenantGlobal, id)
+	content, _, err := files.GetContentById(ctx, audio.TenantGlobal, id)
 	if err != nil || len(content) < 44 || !bytes.Equal(content[:4], []byte("RIFF")) || !bytes.Equal(content[8:12], []byte("WAVE")) {
 		t.Fatal("audio/hold stored WAV export failed")
 	}
@@ -280,7 +280,7 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 		}
 	}
 	t.Log("audio-call-hold policy independent absence: passed")
-	read, response, err = files.GetByID(ctx, audio.TenantGlobal, id, nil)
+	read, response, err = files.GetById(ctx, audio.TenantGlobal, id, nil)
 	capture("audio_prompts", "deleted_get", response)
 	if err != nil || !ownedHoldAudio(read, filename, id, true) {
 		t.Fatal("audio/hold owned audio soft deletion not independently confirmed")

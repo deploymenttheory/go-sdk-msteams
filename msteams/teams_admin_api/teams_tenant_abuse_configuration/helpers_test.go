@@ -3,8 +3,6 @@ package teamstenantabuseconfiguration_test
 import (
 	"encoding/json"
 	"net/http"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
@@ -37,25 +35,4 @@ func run(t *testing.T, c testutil.Case) testutil.Result {
 		t.Fatalf("configuration contract %s differs: %v %+v", c.Name, e, r.Differences())
 	}
 	return r
-}
-
-func readResponseFixture(t *testing.T, name string) []byte {
-	t.Helper()
-	directory, e := os.OpenRoot("testdata")
-	if e != nil {
-		t.Fatal(e)
-	}
-	t.Cleanup(func() {
-		if e := directory.Close(); e != nil {
-			t.Error(e)
-		}
-	})
-	raw, e := directory.ReadFile(name)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if (len(raw) != 0 || !strings.HasSuffix(name, ".body")) && !json.Valid(raw) {
-		t.Fatal("invalid acceptance fixture")
-	}
-	return raw
 }

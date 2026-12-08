@@ -11,14 +11,14 @@ import (
 
 // This example compiles a real SDK workflow. It performs no network operation
 // during go test; the application supplies its own auth configuration and context.
-func ExampleService_GetConfiguration() {
+func ExampleService_GetById() {
 	read := func(ctx context.Context, cfg *auth.Config) (identity *string, err error) {
 		sdk, err := msteams.NewClient(cfg)
 		if err != nil {
 			return nil, err
 		}
 		defer func() { err = errors.Join(err, sdk.Close()) }()
-		value, _, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.GetConfiguration(ctx, "TeamsFeedbackPolicy", "Global", nil)
+		value, _, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.GetById(ctx, "TeamsFeedbackPolicy", "Global", nil)
 		if err != nil {
 			return nil, err
 		}
@@ -29,19 +29,19 @@ func ExampleService_GetConfiguration() {
 
 // Create, replace and remove one instance of a configuration type. Set sends
 // the complete instance: omitted properties return to their defaults.
-func ExampleService_CreateConfiguration() {
+func ExampleService_Create() {
 	lifecycle := func(ctx context.Context, sdk *msteams.Client) error {
 		s := sdk.TeamsAdminAPI.ConfigurationDiagnostics
 		name := "Tag:Example"
-		if _, err := s.CreateConfiguration(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: name,
+		if _, err := s.Create(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: name,
 			Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil); err != nil {
 			return err
 		}
-		if _, err := s.SetConfiguration(ctx, "TeamsFeedbackPolicy", name, cd.ConfigurationRequest{Identity: name,
+		if _, err := s.UpdateById(ctx, "TeamsFeedbackPolicy", name, cd.ConfigurationRequest{Identity: name,
 			Settings: map[string]any{"UserInitiatedMode": "Enabled"}}, nil); err != nil {
 			return err
 		}
-		_, err := s.RemoveConfiguration(ctx, "TeamsFeedbackPolicy", name)
+		_, err := s.DeleteById(ctx, "TeamsFeedbackPolicy", name)
 		return err
 	}
 	_ = lifecycle

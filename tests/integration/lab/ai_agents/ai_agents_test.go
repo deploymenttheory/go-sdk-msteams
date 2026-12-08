@@ -98,7 +98,7 @@ func TestAccAIAgentReads(t *testing.T) {
 	if err != nil || len(page.Agents) > 1 {
 		t.Fatal("paged AI agent list failed")
 	}
-	if _, response, err := service.GetByID(ctx, probeConfiguration); !labkit.IsHTTP(err, 404) {
+	if _, response, err := service.GetById(ctx, probeConfiguration); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing AI agent was not a 404")
 	} else {
 		labkit.WriteResponseFixture(t, fixtureService, "get_missing", response, replacements)
@@ -135,12 +135,12 @@ func TestAccAIAgentRejectedWrites(t *testing.T) {
 	} else {
 		labkit.WriteResponseFixture(t, fixtureService, "create_unknown_type", response, replacements)
 	}
-	if _, response, err := service.UpdateByID(ctx, probeConfiguration, request); !labkit.IsHTTP(err, 400) {
+	if _, response, err := service.UpdateById(ctx, probeConfiguration, request); !labkit.IsHTTP(err, 400) {
 		t.Fatal("unknown agent type update was not rejected")
 	} else {
 		labkit.WriteResponseFixture(t, fixtureService, "update_unknown_type", response, replacements)
 	}
-	if response, err := service.DeleteByID(ctx, probeConfiguration); !labkit.IsHTTP(err, 404) {
+	if response, err := service.DeleteById(ctx, probeConfiguration); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing agent delete was not a 404")
 	} else {
 		labkit.WriteResponseFixture(t, fixtureService, "delete_missing", response, replacements)
@@ -224,7 +224,7 @@ func TestAccAIAgentLifecycle(t *testing.T) {
 	}
 	t.Log("AI agent create: passed")
 
-	value, response, err := service.GetByID(ctx, id)
+	value, response, err := service.GetById(ctx, id)
 	if err != nil || !ownedAgent(value, fixture) || *value.ConfigurationID != id {
 		t.Fatal("owned AI agent read-back failed")
 	}
@@ -255,23 +255,23 @@ func TestAccAIAgentLifecycle(t *testing.T) {
 
 	tag := probeTagTemplate
 	renamed := aiagents.AgentRequest{Name: fixture + "-renamed", AgentID: probeAgent, AgentType: aiagents.AgentTypeMicrosoftCopilotStudio, AgentTargetTagTemplateID: &tag}
-	if _, response, err = service.UpdateByID(ctx, id, renamed); !labkit.IsHTTP(err, 400) {
+	if _, response, err = service.UpdateById(ctx, id, renamed); !labkit.IsHTTP(err, 400) {
 		t.Fatal("unknown tag template update was not rejected")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "update_unknown_tag_template", response, replacements)
 	renamed.AgentTargetTagTemplateID = nil
 	replacements[fixture+"-renamed"] = "msteams-sdk-fixture-agent-renamed"
-	updated, response, err := service.UpdateByID(ctx, id, renamed)
+	updated, response, err := service.UpdateById(ctx, id, renamed)
 	labkit.WriteResponseFixture(t, fixtureService, "update", response, replacements)
 	if err != nil || !ownedAgent(updated, fixture) || *updated.Name != renamed.Name {
 		t.Fatal("live AI agent update failed")
 	}
-	if value, _, err = service.GetByID(ctx, id); err != nil || value.Name == nil || *value.Name != renamed.Name {
+	if value, _, err = service.GetById(ctx, id); err != nil || value.Name == nil || *value.Name != renamed.Name {
 		t.Fatal("AI agent rename was not read back")
 	}
 	t.Log("AI agent update/read-back: passed")
 
-	response, err = service.DeleteByID(ctx, id)
+	response, err = service.DeleteById(ctx, id)
 	labkit.WriteResponseFixture(t, fixtureService, "delete", response, replacements)
 	if err != nil {
 		t.Fatal("live AI agent delete failed")

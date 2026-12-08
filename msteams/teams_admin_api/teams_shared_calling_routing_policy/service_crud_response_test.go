@@ -33,7 +33,6 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsSharedCallingRoutingPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"SDK lab non-default initial description","EmergencyNumbers":[]}`), 201, string(create)),
 		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsSharedCallingRoutingPolicy", nil, 200, string(before)),
-		compiledWire("GET", tagged, "Set-CsTeamsSharedCallingRoutingPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", tagged, "Set-CsTeamsSharedCallingRoutingPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"SDK lab non-default updated description"}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsSharedCallingRoutingPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsSharedCallingRoutingPolicy", nil, 200, string(list)),
@@ -53,22 +52,22 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsSharedCallingRoutingPolicies
-			_, response, err := s.CreateByIdentity(ctx, "fixture-policy", resource.CreateRequest{ScalarSettings: resource.ScalarSettings{Description: policy.Set("SDK lab non-default initial description")}, EmergencyNumbers: policy.ReplaceStrings()})
+			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Set("SDK lab non-default initial description")}, EmergencyNumbers: policy.Strings()}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetByIdentity(ctx, "fixture-policy")
+			value, response, err := s.GetById(ctx, "fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != "SDK lab non-default initial description" || value.EmergencyNumbers == nil || len(value.EmergencyNumbers) != 0 {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {
 				t.Fatal("complete actual create snapshot changed")
 			}
-			changed, response, err := s.UpdateByIdentity(ctx, "Tag:fixture-policy", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{Description: policy.Set("SDK lab non-default updated description")}})
-			if err != nil || response == nil || response.StatusCode() != 204 || changed == nil || !changed.HTTPAccepted || changed.Before == nil || changed.Before.EmergencyNumbers == nil || len(changed.Before.EmergencyNumbers) != 0 || !changed.PatchInvoked {
-				t.Fatal("sparse update lost preparation or HTTP acceptance")
+			changed, response, err := s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Set("SDK lab non-default updated description")}}})
+			if err != nil || response == nil || response.StatusCode() != 204 || changed != nil {
+				t.Fatal("sparse update lost its HTTP response")
 			}
-			value, response, err = s.GetByIdentity(ctx, "Tag:fixture-policy")
+			value, response, err = s.GetById(ctx, "Tag:fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Description == nil || *value.Description != "SDK lab non-default updated description" || value.EmergencyNumbers == nil || len(value.EmergencyNumbers) != 0 || value.RawFields["ConfigMetadata"] == nil {
 				t.Fatal("actual update response lost the changed or omitted setting")
 			}
@@ -88,11 +87,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 			if found != 1 {
 				t.Fatal("owned policy missing or duplicated")
 			}
-			_, deleted, err := s.DeleteByIdentity(ctx, "Tag:fixture-policy", policy.Controls{})
+			_, deleted, err := s.DeleteById(ctx, "Tag:fixture-policy", policy.Controls{})
 			if err != nil || deleted.StatusCode() != 204 {
 				t.Fatal("actual delete response changed")
 			}
-			_, response, err = s.GetByIdentity(ctx, "Tag:fixture-policy")
+			_, response, err = s.GetById(ctx, "Tag:fixture-policy")
 			var api *client.APIError
 			if !errors.As(err, &api) || api.StatusCode != 404 {
 				t.Fatal("actual absence response lost its typed error")

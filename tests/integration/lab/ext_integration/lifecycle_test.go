@@ -111,7 +111,7 @@ func TestAccGenericTypedConfigurationComposition(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	generic, typed := sdk.TeamsAdminAPI.ConfigurationDiagnostics, sdk.TeamsAdminAPI.TeamsFeedbackPolicies
-	response, err := generic.CreateConfiguration(ctx, configType, cd.ConfigurationRequest{Identity: name, Settings: map[string]any{"UserInitiatedMode": "Disabled", "ReceiveSurveysMode": "Disabled", "AllowLogCollection": true, "EnableFeatureSuggestions": false}}, nil)
+	response, err := generic.Create(ctx, configType, cd.ConfigurationRequest{Identity: name, Settings: map[string]any{"UserInitiatedMode": "Disabled", "ReceiveSurveysMode": "Disabled", "AllowLogCollection": true, "EnableFeatureSuggestions": false}}, nil)
 	if err != nil || response == nil || response.StatusCode() != 201 {
 		t.Fatal("owned generic configuration create failed; journal retained")
 	}
@@ -130,14 +130,14 @@ func TestAccGenericTypedConfigurationComposition(t *testing.T) {
 	if _, _, err := typed.UpdateById(ctx, *value.Identity, feedback.UpdateRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}}); err != nil {
 		t.Fatal("owned typed sparse update failed")
 	}
-	raw, response, err := generic.GetConfiguration(ctx, configType, *value.Identity, nil)
+	raw, response, err := generic.GetById(ctx, configType, *value.Identity, nil)
 	if err != nil || raw == nil || string(raw.RawFields["AllowLogCollection"]) != "false" || string(raw.RawFields["UserInitiatedMode"]) != `"Disabled"` || string(raw.RawFields["EnableFeatureSuggestions"]) != "false" {
 		t.Fatal("generic service did not observe the typed false update with omitted settings preserved")
 	}
 	labkit.WriteResponseFixture(t, "configuration_diagnostics", "integration_generic_get", response, replacements)
 	compareConfiguration(t, ctx, name, "Disabled", false)
 	t.Log("integrated EXT typed-to-generic update: passed")
-	if _, err := generic.SetConfiguration(ctx, configType, *value.Identity, cd.ConfigurationRequest{Identity: *value.Identity, Settings: map[string]any{"UserInitiatedMode": "Enabled", "ReceiveSurveysMode": "Disabled", "AllowLogCollection": false, "EnableFeatureSuggestions": false}}, nil); err != nil {
+	if _, err := generic.UpdateById(ctx, configType, *value.Identity, cd.ConfigurationRequest{Identity: *value.Identity, Settings: map[string]any{"UserInitiatedMode": "Enabled", "ReceiveSurveysMode": "Disabled", "AllowLogCollection": false, "EnableFeatureSuggestions": false}}, nil); err != nil {
 		t.Fatal("owned generic replacement failed")
 	}
 	changed, response, err := typed.GetById(ctx, *value.Identity)

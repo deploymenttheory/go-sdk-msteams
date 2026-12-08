@@ -90,7 +90,7 @@ func (h lifecycleCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !lifecycleFixtureName.MatchString(entry.Fixture) || !lifecycleDirectoryID.MatchString(entry.ResourceID) {
 		return lab.ErrUnresolved
 	}
-	backing, _, err := h.sdk.GraphAPI.Groups.GetByID(ctx, entry.ResourceID, group.ReadOptions{})
+	backing, _, err := h.sdk.GraphAPI.Groups.GetById(ctx, entry.ResourceID, group.ReadOptions{})
 	if labkit.IsHTTP(err, http.StatusNotFound) {
 		// A prior delete may have completed before the journal was persisted.
 		// Confirm both resources independently; a single missing read is not enough.
@@ -255,7 +255,7 @@ func checkLifecycleTeam(t *testing.T, cfg lab.Config, sdk *msteams.Client, id, f
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	backing, _, err := sdk.GraphAPI.Groups.GetByID(ctx, id, group.ReadOptions{})
+	backing, _, err := sdk.GraphAPI.Groups.GetById(ctx, id, group.ReadOptions{})
 	if err != nil || backing == nil || backing.DisplayName == nil || *backing.DisplayName != fixture {
 		t.Fatal("group read did not confirm creation")
 	}
@@ -282,13 +282,13 @@ func checkLifecycleTeam(t *testing.T, cfg lab.Config, sdk *msteams.Client, id, f
 		}
 	}
 	description, disabled := "SDK lifecycle updated description", false
-	if _, err := sdk.GraphAPI.Groups.UpdateByID(ctx, id, group.UpdateRequest{Description: &description}); err != nil {
+	if _, err := sdk.GraphAPI.Groups.UpdateById(ctx, id, group.UpdateRequest{Description: &description}); err != nil {
 		t.Fatal("group description update failed")
 	}
 	if _, err := sdk.GraphAPI.Teams.UpdateById(ctx, id, team.Settings{FunSettings: &team.FunSettings{AllowGiphy: &disabled}}); err != nil {
 		t.Fatal("team settings update failed")
 	}
-	backing, _, err = sdk.GraphAPI.Groups.GetByID(ctx, id, group.ReadOptions{})
+	backing, _, err = sdk.GraphAPI.Groups.GetById(ctx, id, group.ReadOptions{})
 	if err != nil || backing == nil || backing.Description == nil || *backing.Description != description {
 		t.Fatal("group readback did not confirm description update")
 	}
@@ -394,7 +394,7 @@ func observeOperation(ctx context.Context, read func(context.Context) (*teamoper
 
 func lifecycleObserveAbsent(ctx context.Context, sdk *msteams.Client, id string) error {
 	for {
-		_, _, groupErr := sdk.GraphAPI.Groups.GetByID(ctx, id, group.ReadOptions{})
+		_, _, groupErr := sdk.GraphAPI.Groups.GetById(ctx, id, group.ReadOptions{})
 		_, _, teamErr := sdk.GraphAPI.Teams.GetById(ctx, id)
 		missing := func(err error) bool {
 			var apiError *client.APIError

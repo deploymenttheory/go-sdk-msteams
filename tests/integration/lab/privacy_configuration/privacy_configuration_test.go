@@ -93,7 +93,7 @@ func TestAccPrivacyConfigurationReadOnly(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.GetByIdentity(ctx, "Global")
+	value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "privacy_configuration", "get_global", response, nil)
 	if err != nil {
 		status := 0

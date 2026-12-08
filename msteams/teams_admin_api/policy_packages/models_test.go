@@ -160,7 +160,7 @@ func TestUnitPackageSnapshotsAndRequestsRedactDiagnostics(t *testing.T) {
 	if value.OperationID != nil || value.FailedUserIDs == nil || value.FailedUserErrorMessages == nil || string(value.FailedUserErrorMessages.RawFields["Future"]) != "false" {
 		t.Fatal("null/empty/future distinction lost")
 	}
-	for _, v := range []any{value, value.FailedUserErrorMessages, Package{Name: new("fixture-private")}, MessageResult{ResponseMessage: new("fixture-private")}, CustomPackageRequest{Name: new("fixture-private")}, GroupAssignmentRequest{GroupID: "fixture-private"}, UserAssignmentRequest{UserIDs: []string{"fixture-private"}}, Identity{PackageName: "fixture-private"}} {
+	for _, v := range []any{value, value.FailedUserErrorMessages, Package{Name: new("fixture-private")}, MessageResult{ResponseMessage: new("fixture-private")}, CustomPackageRequest{Name: new("fixture-private")}, GroupAssignmentRequest{GroupID: "fixture-private"}, UserAssignmentRequest{UserIDs: []string{"fixture-private"}}} {
 		if strings.Contains(fmt.Sprintf("%v %#v", v, v), "fixture-private") {
 			t.Fatal("diagnostic formatting leaked package data")
 		}

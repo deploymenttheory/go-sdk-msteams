@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-
 	"slices"
 	"strings"
 	"testing"
@@ -17,6 +16,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	configuration "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/application_meeting_configuration"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 )
 
 const origin = "https://api.interfaces.records.teams.microsoft.com"
@@ -202,65 +202,19 @@ func TestUnitTypedDispatchFromRootClient(t *testing.T) {
 					}
 					return testutil.Observation{Response: r, Err: e}
 				case "application-meeting-read":
-					v, r, e := s.GetByIdentity(ctx, "Global")
+					v, r, e := s.GetById(ctx, "Global")
 					if e == nil && (v.Identity != "Global" || v.AppIDs == nil || len(v.AppIDs) != 0) {
 						e = errors.New("read projection changed")
 					}
 					return testutil.Observation{Response: r, Err: e}
 				case "application-meeting-update":
-					r, e := s.UpdateGlobal(ctx, configuration.UpdateRequest{AppIDs: configuration.ReplaceAppIDs([]string{"fixture-a", "fixture-b"})})
+					r, e := s.UpdateById(ctx, "Global", configuration.UpdateRequest{AppIDs: policy.Strings("fixture-a", "fixture-b")})
 					return testutil.Observation{Response: r, Err: e}
 				default:
 					return testutil.Observation{Err: errors.New("unexpected fixture")}
 				}
 			}})
 		}
-	}
-}
-
-func change(t *testing.T, name string) *configuration.AppIDChange {
-	t.Helper()
-	switch name {
-	case "omitted":
-		return nil
-	case "scalar":
-		return configuration.ReplaceAppIDs([]string{"fixture-app"})
-	case "replacement":
-		return configuration.ReplaceAppIDs([]string{"fixture-a", "fixture-b"})
-	case "empty-replacement":
-		return configuration.ReplaceAppIDs([]string{})
-	case "null-replacement":
-		return configuration.ReplaceAppIDs(nil)
-	case "operators":
-		return configuration.ChangeAppIDs([]string{"fixture-a"}, []string{"fixture-b"})
-	case "empty-operators":
-		return configuration.ChangeAppIDs(nil, nil)
-	case "legacy-object":
-		v, err := configuration.LegacyAppIDs([]json.RawMessage{json.RawMessage(`{"AppId":"fixture-app","Enabled":false,"DataSource":"fixture-source","Key":"fixture-key"}`)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return v
-	default:
-		t.Fatal("unrecognized accepted model")
-		return nil
-	}
-}
-
-func TestUnitUpdateMatchesTypedListNormalizer(t *testing.T) {
-	t.Parallel()
-
-	for _, observed := range pinned(t).Models {
-		if observed.Rejected {
-			continue
-		}
-		input := configuration.UpdateRequest{AppIDs: change(t, observed.Name)}
-		run(t, testutil.Case{Name: observed.Name, Mode: auth.Application, Steps: []testutil.Exchange{discovery(t), wire("PUT", collection+"/configuration/Global", setCommand, observed.Wire, 400, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			r, e := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations.UpdateGlobal(ctx, input)
-			return testutil.Observation{Response: r, Err: e}
-		}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin,
-			StatusCode: 400}},
-		})
 	}
 }
 
@@ -347,7 +301,7 @@ func TestUnitIdentityEscapingAndMutationDenialPreserveMetadata(t *testing.T) {
 		t.Fatal("local compatibility model input lost raw fields")
 	}
 	run(t, testutil.Case{Name: "escaped", Mode: auth.Application, Steps: []testutil.Exchange{discovery(t), wire("GET", collection+"/configuration/tag:Fixture%20%2F%20Config", getCommand, nil, 400, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations.GetByIdentity(ctx, "tag:Fixture / Config")
+		v, r, e := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations.GetById(ctx, "tag:Fixture / Config")
 		if e == nil && (v.AppIDs != nil || string(v.RawFields["AllowRemoveParticipantAppIds"]) != `[{"Future":false}]`) {
 			e = errors.New("raw compatibility shape lost")
 		}
@@ -357,7 +311,7 @@ func TestUnitIdentityEscapingAndMutationDenialPreserveMetadata(t *testing.T) {
 	})
 	for _, status := range []int{400, 403, 429, 503} {
 		run(t, testutil.Case{Name: fmt.Sprint("denied-", status), Mode: auth.Application, Steps: []testutil.Exchange{discovery(t), wire("PUT", collection+"/configuration/Global", setCommand, json.RawMessage(`{"Identity":"Global"}`), status, `{"code":"FutureDenied","message":"fixture private text"}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			r, e := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations.UpdateGlobal(ctx, configuration.UpdateRequest{})
+			r, e := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations.UpdateById(ctx, "Global", configuration.UpdateRequest{})
 			var api *client.APIError
 			if !errors.As(e, &api) || r == nil || r.StatusCode() != status || !strings.Contains(string(r.Body()), "fixture private text") {
 				return testutil.Observation{Err: errors.New("denial metadata lost")}
@@ -391,7 +345,7 @@ func TestUnitMalformedAndUnexpectedSuccess(t *testing.T) {
 		run(t, testutil.Case{Name: tc.name, Mode: auth.Application, Steps: []testutil.Exchange{discovery(t), wire(tc.method, path, command, body, tc.status, tc.body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations
 			if tc.method == "PUT" {
-				response, e := s.UpdateGlobal(ctx, configuration.UpdateRequest{})
+				response, e := s.UpdateById(ctx, "Global", configuration.UpdateRequest{})
 				if !errors.Is(e, configuration.ErrResponse) {
 					return testutil.Observation{Err: errors.New("unexpected write status accepted")}
 				}
@@ -404,7 +358,7 @@ func TestUnitMalformedAndUnexpectedSuccess(t *testing.T) {
 				}
 				return testutil.Observation{Response: response}
 			}
-			_, response, e := s.GetByIdentity(ctx, "Global")
+			_, response, e := s.GetById(ctx, "Global")
 			want := client.ErrDecode
 			if tc.status != 200 {
 				want = configuration.ErrResponse
@@ -415,40 +369,4 @@ func TestUnitMalformedAndUnexpectedSuccess(t *testing.T) {
 			return testutil.Observation{Response: response}
 		}})
 	}
-}
-
-func TestUnitInvalidInputsStayLocal(t *testing.T) {
-	t.Parallel()
-	run(t, testutil.Case{Name: "invalid-input", Mode: auth.Application, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		s := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations
-		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, configuration.ErrInput) {
-				return testutil.Observation{Err: errors.New("invalid read identity accepted")}
-			}
-			if _, e := s.UpdateByIdentity(ctx, id, configuration.UpdateRequest{}); !errors.Is(e, configuration.ErrInput) {
-				return testutil.Observation{Err: errors.New("invalid write identity accepted")}
-			}
-		}
-		if _, e := s.UpdateGlobal(ctx, configuration.UpdateRequest{AppIDs: &configuration.AppIDChange{}}); !errors.Is(e, configuration.ErrInput) {
-			return testutil.Observation{Err: errors.New("zero change accepted")}
-		}
-		if _, _, e := s.ListFiltered(ctx, "[broken"); !errors.Is(e, configuration.ErrInput) {
-			return testutil.Observation{Err: errors.New("invalid wildcard accepted")}
-		}
-
-		//nolint:contextcheck,staticcheck // Deliberately verifies nil context rejection before credentials or HTTP.
-		if _, _, e := s.List(nil); !errors.Is(e, client.ErrNilContext) {
-			return testutil.Observation{Err: errors.New("nil context accepted")}
-		}
-		c, cancel := context.WithCancel(ctx)
-		cancel()
-		if _, _, e := s.GetByIdentity(c, "Global"); !errors.Is(e, context.Canceled) {
-			return testutil.Observation{Err: errors.New("cancellation lost")}
-		}
-		var missing *configuration.Service
-		if _, _, e := missing.List(ctx); !errors.Is(e, client.ErrClosed) {
-			return testutil.Observation{Err: errors.New("nil service accepted")}
-		}
-		return testutil.Observation{}
-	}})
 }

@@ -34,7 +34,7 @@ func TestUnitAuthorizationFailureRetainsRealEnvelopeWithoutReplay(t *testing.T) 
 		codes = []string{envelope.Code}
 	}
 	c := testutil.Case{Name: "denied", Steps: []testutil.Exchange{compiledWire("PATCH", item, "Set-CsTeamsVoiceApplicationsPolicy", json.RawMessage(`{"Identity":"Global","Description":null}`), 403, string(raw))}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 403, Codes: codes, ServiceErrorCodes: []int{envelope.ErrorCode}}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, r, e := sdk.TeamsAdminAPI.TeamsVoiceApplicationsPolicies.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{Description: policy.Null[string]()}})
+		_, r, e := sdk.TeamsAdminAPI.TeamsVoiceApplicationsPolicies.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Null[string]()}})
 		return testutil.Observation{Response: r, Err: e}
 	}}
 	run(t, c)

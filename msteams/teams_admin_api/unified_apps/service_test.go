@@ -92,7 +92,7 @@ func TestUnitUnifiedAppReadsDecodeCatalogShapes(t *testing.T) {
 				list[0].RawFields["metadata"] == nil || !*list[1].IsBlocked || list[1].AvailableTo != nil || string(list[1].RawFields["futureField"]) != "7" {
 				t.Fatalf("list decode changed: %v", err)
 			}
-			value, _, err := s.Get(ctx, app)
+			value, _, err := s.GetById(ctx, app)
 			if err != nil || *value.AppType != "ThirdParty" || value.AvailableTo.Users[0].ID[0] != user || len(value.AvailableTo.Groups) != 0 ||
 				*value.InstalledFor.InstalledSource != "Admin" || value.InstalledFor.Groups[0].ID[0] != group || value.InstalledFor.Groups[0].LastUpdatedDate != nil {
 				t.Fatalf("get decode changed: %v", err)
@@ -120,21 +120,21 @@ func TestUnitUnifiedAppWritesSendModuleBodies(t *testing.T) {
 	}{
 		{"block", "PATCH", admin, "Update-M365TeamsApp", `{"id":"` + app + `","isBlocked":true}`,
 			func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-				return s.Update(ctx, app, ua.AppUpdate{IsBlocked: ptr(true)})
+				return s.UpdateById(ctx, app, ua.AppUpdate{IsBlocked: ptr(true)})
 			}},
 		{"available-users-and-groups", "PATCH", admin, "Update-M365TeamsApp",
 			`{"id":"` + app + `","availableTo":{"type":"UsersAndGroups","users":["` + user + `"],"groups":["` + group + `"],"operation":"remove"}}`,
 			func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-				return s.Update(ctx, app, ua.AppUpdate{AssignmentType: ua.TypeUsersAndGroups, Operation: "Remove", Users: []string{user, user}, Groups: []string{group}})
+				return s.UpdateById(ctx, app, ua.AppUpdate{AssignmentType: ua.TypeUsersAndGroups, Operation: "Remove", Users: []string{user, user}, Groups: []string{group}})
 			}},
 		{"everyone-and-install", "PATCH", admin, "Update-M365TeamsApp",
 			`{"id":"` + app + `","isBlocked":false,"availableTo":{"type":"everyone","operation":"add"},"deployTo":{"type":"UsersAndGroups","users":["` + user + `"],"operation":"add","version":"1.0.0"}}`,
 			func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-				return s.Update(ctx, app, ua.AppUpdate{IsBlocked: ptr(false), AssignmentType: "everyone", InstallType: ua.TypeUsersAndGroups, InstallOperation: ua.OperationAdd, InstallUsers: []string{user}, InstallVersion: "1.0.0"})
+				return s.UpdateById(ctx, app, ua.AppUpdate{IsBlocked: ptr(false), AssignmentType: "everyone", InstallType: ua.TypeUsersAndGroups, InstallOperation: ua.OperationAdd, InstallUsers: []string{user}, InstallVersion: "1.0.0"})
 			}},
 		{"install-noone", "PATCH", admin, "Update-M365TeamsApp", `{"id":"` + app + `","deployTo":{"type":"Noone","operation":"add"}}`,
 			func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-				return s.Update(ctx, app, ua.AppUpdate{InstallType: ua.TypeNoone})
+				return s.UpdateById(ctx, app, ua.AppUpdate{InstallType: ua.TypeNoone})
 			}},
 		{"settings-default", "PATCH", admin + "/settings", "Update-M365UnifiedTenantSettings", `{"settingName":"DefaultApp","settingValue":"None"}`,
 			func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
@@ -213,7 +213,7 @@ func TestUnitUnifiedAppFailuresStayTyped(t *testing.T) {
 			Steps: []testutil.Exchange{wire("GET", admin+"/"+app+"?%24expand=metadata", "Get-M365TeamsApp", nil, 200, []byte(body))},
 			Want:  testutil.Expected{Status: 200, Error: client.ErrDecode},
 			Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				value, response, err := sdk.TeamsAdminAPI.UnifiedApps.Get(ctx, app)
+				value, response, err := sdk.TeamsAdminAPI.UnifiedApps.GetById(ctx, app)
 				return testutil.Observation{Value: value, Response: response, Err: err}
 			}})
 	}
@@ -221,7 +221,7 @@ func TestUnitUnifiedAppFailuresStayTyped(t *testing.T) {
 		Steps: []testutil.Exchange{wire("PATCH", admin, "Update-M365TeamsApp", json.RawMessage(`{"id":"`+app+`","isBlocked":true}`), 201, []byte(`{}`))},
 		Want:  testutil.Expected{Status: 201, Error: ua.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.UnifiedApps.Update(ctx, app, ua.AppUpdate{IsBlocked: ptr(true)})
+			response, err := sdk.TeamsAdminAPI.UnifiedApps.UpdateById(ctx, app, ua.AppUpdate{IsBlocked: ptr(true)})
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -230,37 +230,37 @@ func TestUnitUnifiedAppInvalidInputFailsLocally(t *testing.T) {
 	t.Parallel()
 	for name, invoke := range map[string]write{
 		"update-nothing": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			return s.Update(ctx, app, ua.AppUpdate{})
+			return s.UpdateById(ctx, app, ua.AppUpdate{})
 		},
 		"update-blank-id": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			return s.Update(ctx, " ", ua.AppUpdate{IsBlocked: ptr(true)})
+			return s.UpdateById(ctx, " ", ua.AppUpdate{IsBlocked: ptr(true)})
 		},
 		"update-dot-id": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			return s.Update(ctx, "..", ua.AppUpdate{IsBlocked: ptr(true)})
+			return s.UpdateById(ctx, "..", ua.AppUpdate{IsBlocked: ptr(true)})
 		},
 		"update-unknown-type": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			return s.Update(ctx, app, ua.AppUpdate{AssignmentType: "Some"})
+			return s.UpdateById(ctx, app, ua.AppUpdate{AssignmentType: "Some"})
 		},
 		"update-missing-operation": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			return s.Update(ctx, app, ua.AppUpdate{AssignmentType: ua.TypeUsersAndGroups, Users: []string{user}})
+			return s.UpdateById(ctx, app, ua.AppUpdate{AssignmentType: ua.TypeUsersAndGroups, Users: []string{user}})
 		},
 		"update-missing-members": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			return s.Update(ctx, app, ua.AppUpdate{AssignmentType: ua.TypeUsersAndGroups, Operation: ua.OperationAdd})
+			return s.UpdateById(ctx, app, ua.AppUpdate{AssignmentType: ua.TypeUsersAndGroups, Operation: ua.OperationAdd})
 		},
 		"update-everyone-members": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			return s.Update(ctx, app, ua.AppUpdate{AssignmentType: ua.TypeEveryone, Users: []string{user}})
+			return s.UpdateById(ctx, app, ua.AppUpdate{AssignmentType: ua.TypeEveryone, Users: []string{user}})
 		},
 		"update-orphan-members": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			return s.Update(ctx, app, ua.AppUpdate{IsBlocked: ptr(true), Users: []string{user}})
+			return s.UpdateById(ctx, app, ua.AppUpdate{IsBlocked: ptr(true), Users: []string{user}})
 		},
 		"update-orphan-version": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			return s.Update(ctx, app, ua.AppUpdate{IsBlocked: ptr(true), InstallVersion: "1.0"})
+			return s.UpdateById(ctx, app, ua.AppUpdate{IsBlocked: ptr(true), InstallVersion: "1.0"})
 		},
 		"update-install-noone-user": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			return s.Update(ctx, app, ua.AppUpdate{InstallType: ua.TypeNoone, InstallGroups: []string{group}})
+			return s.UpdateById(ctx, app, ua.AppUpdate{InstallType: ua.TypeNoone, InstallGroups: []string{group}})
 		},
 		"update-blank-member": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			return s.Update(ctx, app, ua.AppUpdate{AssignmentType: ua.TypeUsersAndGroups, Operation: ua.OperationAdd, Users: []string{""}})
+			return s.UpdateById(ctx, app, ua.AppUpdate{AssignmentType: ua.TypeUsersAndGroups, Operation: ua.OperationAdd, Users: []string{""}})
 		},
 		"review-status": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
 			return s.ReviewCustomPending(ctx, pending, "Pending")
@@ -288,7 +288,7 @@ func TestUnitUnifiedAppInvalidInputFailsLocally(t *testing.T) {
 			return r, err
 		},
 		"read-app-control-id": func(ctx context.Context, s *ua.Service) (*resty.Response, error) {
-			_, r, err := s.Get(ctx, "id\t")
+			_, r, err := s.GetById(ctx, "id\t")
 			return r, err
 		},
 	} {
@@ -326,7 +326,7 @@ func TestUnitUnifiedAppLifecycleGuards(t *testing.T) {
 	if _, _, err := s.List(nil); !errors.Is(err, client.ErrNilContext) {
 		t.Fatalf("nil context: %v", err)
 	}
-	if _, err := s.Update(t.Context(), app, ua.AppUpdate{IsBlocked: ptr(true)}); !errors.Is(err, client.ErrClosed) {
+	if _, err := s.UpdateById(t.Context(), app, ua.AppUpdate{IsBlocked: ptr(true)}); !errors.Is(err, client.ErrClosed) {
 		t.Fatalf("nil service: %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())

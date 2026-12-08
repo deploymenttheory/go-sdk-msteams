@@ -31,7 +31,7 @@ func TestUnitGroupGrantUsesAcceptanceReceipt(t *testing.T) {
 	}, Want: testutil.Expected{Status: 204, Body: raw}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		rank := int32(1)
 		value, response, err := sdk.TeamsAdminAPI.TeamsMeetingPolicies.AssignToGroup(ctx, group, "fixture-policy-a", &rank)
-		if err == nil && (value == nil || value.Accepted || value.OperationID != "" || value.RawJSON != nil || response == nil || response.StatusCode() != 204) {
+		if err == nil && (value != nil || response == nil || response.StatusCode() != 204) {
 			t.Error("native204 receipt invented asynchronous acceptance or operation data")
 		}
 		return testutil.Observation{Response: response, Err: err}

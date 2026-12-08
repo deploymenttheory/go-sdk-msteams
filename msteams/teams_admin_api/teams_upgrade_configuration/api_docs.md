@@ -1,22 +1,26 @@
-# Upgrade configuration
+# teams upgrade configuration
 
-`TeamsAdminAPI.TeamsUpgradeConfigurations` implements the three public pinned
-8.1.0 Get/Set parameter sets through compiled PolicyRP. GetByIdentity, List and
-ListFiltered own complete response snapshots. UpdateByIdentity composes Set's
-preparation GET and sparse PATCH, retaining the read receipt and write acceptance;
-PatchByIdentity submits only selected settings directly. No write replays.
+Use `sdk.TeamsAdminAPI.TeamsUpgradeConfigurations`.
 
-DownloadTeams and BlockLegacyAuthorization are nullable booleans;
-SfBMeetingJoinUx is a nullable opaque string. `policy.Field` preserves omitted,
-null, false and empty values. The inspected source imposes no local enums.
-Controls use the shared compiled Identity/Force encoding. There are no public
-create, delete or assignment commands for this configuration.
+| Method | Result |
+| --- | --- |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]*Configuration, *resty.Response, error` |
+| `ListFiltered` | `[]*Configuration, *resty.Response, error` |
+| `UpdateById` | `*Configuration, *resty.Response, error` |
 
-The existing lab Teams Administrator application passed certificate/client-secret
-Global Get/List and pinned comparisons. A journaled DownloadTeams toggle verifies
-all getters, omitted settings, three pinned comparisons and independent original
-restoration. Bound recovery restores only Global DownloadTeams. Permanent actual
-response fixtures supply unit read, model, filter and sparse update replay; fault
-injection remains separate from live outcomes. Other field persistence, delegated
-flows and other clouds have not been qualified. Source notes are in
-the [testing guide](../../../docs/guides/testing.md).
+The service retains its existing typed fields and native endpoint validation. GetById requires an explicit backend identity; use Global where the endpoint manages tenant settings.
+
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
+
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
+
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
+
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
+
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
+
+See [manual examples](../../../examples/teams_admin_api/teams_upgrade_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
+
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

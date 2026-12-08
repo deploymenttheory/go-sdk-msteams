@@ -87,7 +87,7 @@ func TestAccRemoteLogCollectionDeviceReads(t *testing.T) {
 		t.Fatal("remote log collection device list failed")
 	}
 	labkit.WriteResponseFixture(t, deviceFixtures, "list", response, replacements)
-	if _, response, err = devices.GetByID(ctx, probeDevice); !labkit.IsHTTP(err, 404) {
+	if _, response, err = devices.GetById(ctx, "Global/"+probeDevice); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing device was not a 404")
 	}
 	labkit.WriteResponseFixture(t, deviceFixtures, "get_missing", response, replacements)
@@ -121,22 +121,17 @@ func TestAccRemoteLogCollectionDeviceRejectedWrites(t *testing.T) {
 
 	devices := sdk.TeamsAdminAPI.TeamsRemoteLogCollectionDevices
 	expiry := time.Now().UTC().Add(72 * time.Hour).Format(time.RFC3339)
-	_, response, err := devices.CreateByID(ctx, probeDevice, device.CreateRequest{DeviceID: "msteams-sdk-not-a-guid", UserID: probeUser, ExpireAfter: expiry})
+	_, response, err := devices.Create(ctx, "Global/"+probeDevice, device.CreateRequest{Settings: device.Settings{DeviceID: policy.Set("msteams-sdk-not-a-guid"), UserID: policy.Set(probeUser), ExpireAfter: policy.Set(expiry)}})
 	if !labkit.IsHTTP(err, 400) {
 		t.Fatal("device with an invalid DeviceId was not rejected")
 	}
 	labkit.WriteResponseFixture(t, deviceFixtures, "create_invalid_device", response, replacements)
 	update := device.UpdateRequest{Settings: device.Settings{UserID: policy.Set(probeUser)}}
-	if result, response, err := devices.UpdateByID(ctx, probeDevice, update); !labkit.IsHTTP(err, 404) || result == nil || result.PatchInvoked {
-		t.Fatal("update of a missing device was not stopped by its read")
-	} else {
-		labkit.WriteResponseFixture(t, deviceFixtures, "update_missing", response, replacements)
-	}
-	if _, response, err = devices.PatchByID(ctx, probeDevice, device.PatchRequest{Settings: update.Settings, BodyID: policy.Set(probeDevice)}); !labkit.IsHTTP(err, 404) {
+	if _, response, err = devices.UpdateById(ctx, "Global/"+probeDevice, update); !labkit.IsHTTP(err, 404) {
 		t.Fatal("patch of a missing device was not a 404")
 	}
 	labkit.WriteResponseFixture(t, deviceFixtures, "patch_missing", response, replacements)
-	if _, response, err = devices.DeleteByID(ctx, probeDevice, policy.Controls{}); !labkit.IsHTTP(err, 404) {
+	if _, response, err = devices.DeleteById(ctx, "Global/"+probeDevice, policy.Controls{}); !labkit.IsHTTP(err, 404) {
 		t.Fatal("delete of a missing device was not a 404")
 	}
 	labkit.WriteResponseFixture(t, deviceFixtures, "delete_missing", response, replacements)

@@ -229,7 +229,7 @@ func TestUnitVoicemailGeneratedAssignmentRequests(t *testing.T) {
 					priority = &n
 				}
 				v, r, e := s.AssignGroup(ctx, "fixture/group", name, priority)
-				if r != nil && r.StatusCode() == 202 && (v == nil || !v.Accepted) {
+				if e == nil && r != nil && r.StatusCode() == 202 && v == nil {
 					return testutil.Observation{Err: errors.New("group acceptance lost")}
 				}
 				if e == nil && f.Name == "group-empty-id" && v.OperationID != nil {

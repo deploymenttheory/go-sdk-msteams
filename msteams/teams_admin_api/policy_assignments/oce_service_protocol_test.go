@@ -92,33 +92,33 @@ func TestUnitOCEAuthoredTypedResponses(t *testing.T) {
 						t.Fatal("membership lost identity, explicit false/null or group types")
 					}
 				case "batch-status":
-					value, ok := observed.Value.(*resource.RegionalLookup[resource.OCEBatchStatus])
-					if !ok || value == nil || len(value.Attempts) != 1 || value.Attempts[0].Err != nil || value.Region != resource.RegionNOAM {
+					value, ok := observed.Value.(*resource.OCEBatchStatus)
+					if !ok || value == nil || value.Region != resource.RegionNOAM {
 						t.Fatal("status lookup lost its typed region/attempt receipt")
 					}
-					verifyAuthoredOCEStatus(t, value.Value)
-					if len(value.Value.UserState) != 1 || value.Value.UserState[0] == nil || value.Value.UserState[0].AlternateID != nil || string(value.Value.UserState[0].RawFields["AlternateId"]) != "null" || value.Value.UserState[0].Result == nil || *value.Value.UserState[0].Result != "" {
+					verifyAuthoredOCEStatus(t, value)
+					if len(value.UserState) != 1 || value.UserState[0] == nil || value.UserState[0].AlternateID != nil || string(value.UserState[0].RawFields["AlternateId"]) != "null" || value.UserState[0].Result == nil || *value.UserState[0].Result != "" {
 						t.Fatal("extended status lost explicit-null alternate identity or empty outcome")
 					}
 				case "batch-list":
-					value, ok := observed.Value.(*resource.RegionalList[resource.OCEBatchStatus])
-					if !ok || value == nil || len(value.Values) != 1 || len(value.Attempts) != 1 || value.Attempts[0].Err != nil {
+					value, ok := observed.Value.([]*resource.OCEBatchStatus)
+					if !ok || value == nil || len(value) != 1 {
 						t.Fatal("status list lost its typed results or regional receipt")
 					}
-					verifyAuthoredOCEStatus(t, value.Values[0])
+					verifyAuthoredOCEStatus(t, value[0])
 				case "batch-definition":
-					value, ok := observed.Value.(*resource.RegionalLookup[resource.OCEBatchDefinition])
-					if !ok || value == nil || value.Value == nil || value.Region != resource.RegionNOAM || value.Value.Region != resource.RegionNOAM || value.Value.OperationID == nil || *value.Value.OperationID != oceOperation || value.Value.AcceptTime == nil || *value.Value.AcceptTime != 9007199254740993 || len(value.Value.Commands) != 1 || value.Value.Commands[0] == nil || value.Value.Commands[0].RetryCount == nil || *value.Value.Commands[0].RetryCount != 0 || string(value.Value.Commands[0].Properties["Flag"]) != "false" {
+					value, ok := observed.Value.(*resource.OCEBatchDefinition)
+					if !ok || value == nil || value.Region != resource.RegionNOAM || value.OperationID == nil || *value.OperationID != oceOperation || value.AcceptTime == nil || *value.AcceptTime != 9007199254740993 || len(value.Commands) != 1 || value.Commands[0] == nil || value.Commands[0].RetryCount == nil || *value.Commands[0].RetryCount != 0 || string(value.Commands[0].Properties["Flag"]) != "false" {
 						t.Fatal("definition lost its operation, region, exact Int64 or command dictionary")
 					}
 				case "batch-reprocess":
 					value, ok := observed.Value.(*resource.OCEBatchReprocessResult)
-					if !ok || value == nil || !value.HTTPAccepted || value.OperationID == nil || *value.OperationID != oceOperation {
+					if !ok || value == nil || value.OperationID == nil || *value.OperationID != oceOperation {
 						t.Fatal("batch reprocess receipt lost its typed GUID handle")
 					}
 				default:
 					value, ok := observed.Value.(*resource.OCEActionResult)
-					if !ok || value == nil || !value.HTTPAccepted || (vector.name == "group-refresh" && value.Value != nil) || (vector.name == "group-reprocess" && (value.Value == nil || *value.Value != "")) {
+					if !ok || value == nil || (vector.name == "group-refresh" && value.Value != nil) || (vector.name == "group-reprocess" && (value.Value == nil || *value.Value != "")) {
 						t.Fatal("GPA action confused null, empty string and batch handle")
 					}
 				}
@@ -163,8 +163,8 @@ func TestUnitOCEGenericSuccessRangePreservesTypedAndDecodeResults(t *testing.T) 
 					}
 					verifyAuthoredOCEGroup(t, value)
 				} else if tc.operation == "batch-status" {
-					value, ok := observed.Value.(*resource.RegionalLookup[resource.OCEBatchStatus])
-					if !ok || value == nil || value.Value != nil || len(value.Attempts) != 1 || !errors.Is(value.Attempts[0].Err, resource.ErrResponse) {
+					value, ok := observed.Value.(*resource.OCEBatchStatus)
+					if !ok || value != nil {
 						t.Fatal("explicit LROS status list accepted generic 2xx or invented a status value")
 					}
 				}
@@ -202,11 +202,11 @@ func TestUnitOCEActionDecodeFailuresPreserveAcceptedResponse(t *testing.T) {
 				}
 				switch value := observed.Value.(type) {
 				case *resource.OCEActionResult:
-					if value == nil || !value.HTTPAccepted || value.Value != nil {
+					if value == nil || value.Value != nil {
 						t.Fatal("malformed scalar erased acceptance or fabricated a result")
 					}
 				case *resource.OCEBatchReprocessResult:
-					if value == nil || !value.HTTPAccepted || value.OperationID != nil {
+					if value == nil || value.OperationID != nil {
 						t.Fatal("malformed batch handle erased acceptance or fabricated an operation ID")
 					}
 				default:

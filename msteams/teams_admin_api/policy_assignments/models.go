@@ -74,9 +74,8 @@ type BatchStatus struct {
 // operation identifier. It survives a malformed accepted body and implies neither
 // completed processing nor effective policy convergence.
 type OperationResult struct {
-	HTTPAccepted bool
-	OperationID  *string
-	RawFields    map[string]json.RawMessage
+	OperationID *string
+	RawFields   map[string]json.RawMessage
 }
 
 func snapshot(data []byte, value any, raw *map[string]json.RawMessage) error {

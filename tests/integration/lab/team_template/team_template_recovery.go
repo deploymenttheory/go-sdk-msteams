@@ -54,7 +54,7 @@ func (h templateCleanup) Resolve(ctx context.Context, entry lab.Entry) (string, 
 		// never existed; retain it for later reconciliation.
 		return "", lab.ErrUnresolved
 	}
-	value, _, err := h.service.GetByID(ctx, reference)
+	value, _, err := h.service.GetById(ctx, reference)
 	if err != nil {
 		return "", err
 	}
@@ -68,7 +68,7 @@ func (h templateCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !ownedTemplateName(entry.Fixture) || !ownedTemplateReference(entry.ResourceID) {
 		return lab.ErrUnresolved
 	}
-	value, _, err := h.service.GetByID(ctx, entry.ResourceID)
+	value, _, err := h.service.GetById(ctx, entry.ResourceID)
 	if labkit.IsHTTP(err, 404) {
 		return h.absent(ctx, entry)
 	}
@@ -78,7 +78,7 @@ func (h templateCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if value.DisplayName == nil || *value.DisplayName != entry.Fixture {
 		return lab.ErrUnresolved
 	}
-	_, err = h.service.DeleteByID(ctx, entry.ResourceID)
+	_, err = h.service.DeleteById(ctx, entry.ResourceID)
 	if err != nil && !labkit.IsHTTP(err, 404) {
 		return err
 	}
@@ -88,7 +88,7 @@ func (h templateCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 
 func (h templateCleanup) absent(ctx context.Context, entry lab.Entry) error {
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := h.service.GetByID(ctx, entry.ResourceID)
+		_, _, err := h.service.GetById(ctx, entry.ResourceID)
 		if err == nil {
 			return false, nil
 		}

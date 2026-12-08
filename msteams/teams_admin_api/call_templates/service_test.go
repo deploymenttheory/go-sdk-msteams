@@ -133,12 +133,12 @@ func replay[T any](t *testing.T, l lifecycle[T]) {
 			if err != nil || response.StatusCode() != 201 || !is(l.id(value), id) || !l.createdOK(value) {
 				t.Fatal("captured create was not decoded")
 			}
-			value, _, err = s.GetByID(ctx, id)
+			value, _, err = s.GetById(ctx, id)
 			if err != nil || !is(l.id(value), id) || !l.createdOK(value) {
 				t.Fatal("captured read-back was not decoded")
 			}
 			l.edit(value)
-			value, _, err = s.UpdateByID(ctx, id, value)
+			value, _, err = s.UpdateById(ctx, id, value)
 			if err != nil || !is(l.id(value), id) || !l.updatedOK(value) {
 				t.Fatal("captured update was not decoded")
 			}
@@ -146,10 +146,10 @@ func replay[T any](t *testing.T, l lifecycle[T]) {
 			if err != nil || len(values) != 1 || !is(l.id(values[0]), id) || !l.updatedOK(values[0]) {
 				t.Fatal("captured list was not decoded")
 			}
-			if response, err := s.DeleteByID(ctx, id); err != nil || response.StatusCode() != 200 {
+			if response, err := s.DeleteById(ctx, id); err != nil || response.StatusCode() != 200 {
 				t.Fatal("captured delete was not accepted")
 			}
-			response, err = s.DeleteByID(ctx, id)
+			response, err = s.DeleteById(ctx, id)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -321,7 +321,7 @@ func TestUnitAutoRecordingRejectionsUseAcceptanceResponses(t *testing.T) {
 			if values, _, err := s.List(ctx); err != nil || values == nil {
 				t.Fatal("empty auto recording list was not a non-nil slice")
 			}
-			_, response, err := s.UpdateByID(ctx, missing, &ct.AutoRecordingTemplate{Name: ptr(name), TranscriptionEnabled: ptr(false), RecordingEnabled: ptr(false)})
+			_, response, err := s.UpdateById(ctx, missing, &ct.AutoRecordingTemplate{Name: ptr(name), TranscriptionEnabled: ptr(false), RecordingEnabled: ptr(false)})
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -334,7 +334,7 @@ func TestUnitMissingTemplateIsNotFound(t *testing.T) {
 		Steps: []testutil.Exchange{discovery(t), wire("GET", "ivr-tags-template/"+missing, "Get-CsTagsTemplate", nil, 404, body)},
 		Want:  testutil.Expected{Status: 404, Body: body, APIError: apiError(404, body)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetByID(ctx, missing)
+			value, response, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetById(ctx, missing)
 			if value != nil {
 				t.Fatal("missing template returned a value")
 			}
@@ -348,10 +348,10 @@ func TestUnitMissingTemplateIsNotFound(t *testing.T) {
 		Want: testutil.Expected{Status: 404, Body: body, APIError: apiError(404, body)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.CallTemplates.AutoRecording
-			if _, _, err := s.GetByID(ctx, missing); err == nil {
+			if _, _, err := s.GetById(ctx, missing); err == nil {
 				t.Fatal("missing auto recording template was read")
 			}
-			response, err := s.DeleteByID(ctx, missing)
+			response, err := s.DeleteById(ctx, missing)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -370,7 +370,7 @@ func TestUnitMalformedResponsesFailDecode(t *testing.T) {
 			Steps: []testutil.Exchange{discovery(t), wire("GET", "ivr-tags-template/"+missing, "Get-CsTagsTemplate", nil, 200, []byte(reply))},
 			Want:  testutil.Expected{Status: 200, Error: client.ErrDecode},
 			Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				_, response, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetByID(ctx, missing)
+				_, response, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetById(ctx, missing)
 				return testutil.Observation{Response: response, Err: err}
 			}})
 	}
@@ -392,7 +392,7 @@ func TestUnitMalformedResponsesFailDecode(t *testing.T) {
 		Steps: []testutil.Exchange{discovery(t), wire("DELETE", "shared-call-history-template/"+missing, "Remove-CsSharedCallHistoryTemplate", nil, 202, []byte(`{}`))},
 		Want:  testutil.Expected{Status: 202, Error: ct.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.CallTemplates.SharedCallHistory.DeleteByID(ctx, missing)
+			response, err := sdk.TeamsAdminAPI.CallTemplates.SharedCallHistory.DeleteById(ctx, missing)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -404,14 +404,14 @@ func TestUnitInvalidInputFailsBeforeIO(t *testing.T) {
 			AgentViewPermission: ptr(ct.AgentViewPermissionAll), SharePointHostName: ptr("h"), SharePointSiteName: ptr("s"), RecordingDocumentOwner: ptr(missing)}
 	}
 	for name, call := range map[string]func(context.Context, *ct.Service) error{
-		"get-blank": func(ctx context.Context, s *ct.Service) error { _, _, e := s.Tags.GetByID(ctx, " "); return e },
-		"get-slash": func(ctx context.Context, s *ct.Service) error { _, _, e := s.Tags.GetByID(ctx, "a/b"); return e },
+		"get-blank": func(ctx context.Context, s *ct.Service) error { _, _, e := s.Tags.GetById(ctx, " "); return e },
+		"get-slash": func(ctx context.Context, s *ct.Service) error { _, _, e := s.Tags.GetById(ctx, "a/b"); return e },
 		"get-traversal": func(ctx context.Context, s *ct.Service) error {
-			_, _, e := s.AutoRecording.GetByID(ctx, "..")
+			_, _, e := s.AutoRecording.GetById(ctx, "..")
 			return e
 		},
 		"delete-control": func(ctx context.Context, s *ct.Service) error {
-			_, e := s.SharedCallHistory.DeleteByID(ctx, "a\nb")
+			_, e := s.SharedCallHistory.DeleteById(ctx, "a\nb")
 			return e
 		},
 		"create-nil": func(ctx context.Context, s *ct.Service) error { _, _, e := s.Tags.Create(ctx, nil); return e },
@@ -462,19 +462,19 @@ func TestUnitInvalidInputFailsBeforeIO(t *testing.T) {
 			return e
 		},
 		"update-nil": func(ctx context.Context, s *ct.Service) error {
-			_, _, e := s.Tags.UpdateByID(ctx, missing, nil)
+			_, _, e := s.Tags.UpdateById(ctx, missing, nil)
 			return e
 		},
 		"update-no-name": func(ctx context.Context, s *ct.Service) error {
-			_, _, e := s.SharedVoicemailTriageSettings.UpdateByID(ctx, missing, &ct.SharedVoicemailTriageSettingsTemplate{})
+			_, _, e := s.SharedVoicemailTriageSettings.UpdateById(ctx, missing, &ct.SharedVoicemailTriageSettingsTemplate{})
 			return e
 		},
 		"update-other-id": func(ctx context.Context, s *ct.Service) error {
-			_, _, e := s.SharedCallHistory.UpdateByID(ctx, missing, &ct.SharedCallHistoryTemplate{ID: ptr(botID), Name: ptr("n")})
+			_, _, e := s.SharedCallHistory.UpdateById(ctx, missing, &ct.SharedCallHistoryTemplate{ID: ptr(botID), Name: ptr("n")})
 			return e
 		},
 		"update-compliance-count": func(ctx context.Context, s *ct.Service) error {
-			_, _, e := s.ComplianceRecording.UpdateByID(ctx, missing, &ct.ComplianceRecordingTemplate{Name: ptr("n"), ConcurrentInvitationCount: ptr(int32(0))})
+			_, _, e := s.ComplianceRecording.UpdateById(ctx, missing, &ct.ComplianceRecordingTemplate{Name: ptr("n"), ConcurrentInvitationCount: ptr(int32(0))})
 			return e
 		},
 	} {
@@ -492,12 +492,12 @@ func TestUnitNilContextAndServiceAreRejected(t *testing.T) {
 	if _, _, err := tags.List(nil); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
-	if _, err := tags.DeleteByID(t.Context(), missing); !errors.Is(err, client.ErrClosed) {
+	if _, err := tags.DeleteById(t.Context(), missing); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil templates accepted")
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := ct.NewService(nil).Tags.GetByID(ctx, missing); !errors.Is(err, context.Canceled) {
+	if _, _, err := ct.NewService(nil).Tags.GetById(ctx, missing); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled context accepted")
 	}
 }

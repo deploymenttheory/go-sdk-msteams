@@ -163,12 +163,12 @@ func TestUnitAutoAttendantLifecycleUsesAcceptanceResponses(t *testing.T) {
 				*value.CallFlows[0].ID != afterHoursID || *value.VoiceID != "Male" {
 				t.Fatal("create receipt was not decoded")
 			}
-			value, _, err = s.GetByID(ctx, attendantID)
+			value, _, err = s.GetById(ctx, attendantID)
 			if err != nil || *value.LanguageID != "en-US" || len(value.RawFields) != 29 || value.RawFields["AutoRecordingThread"] == nil ||
 				*value.DefaultCallFlow.Menu.MenuOptions[0].CallTarget.ID != redactedTarget || *value.DirectoryLookupScope.InclusionScope.Type != aa.DialScopeDefault {
 				t.Fatal("get lost fields")
 			}
-			records, _, err := s.GetStatusByID(ctx, attendantID, nil)
+			records, _, err := s.GetStatusById(ctx, attendantID, nil)
 			if err != nil || records == nil || len(records) != 0 {
 				t.Fatal("empty status was not a non-nil empty slice")
 			}
@@ -176,14 +176,14 @@ func TestUnitAutoAttendantLifecycleUsesAcceptanceResponses(t *testing.T) {
 			if err != nil || len(values) != 1 || *values[0].ID != attendantID {
 				t.Fatal("list was not decoded")
 			}
-			result, _, err := s.UpdateByID(ctx, attendantID, change(value.Settings()))
+			result, _, err := s.UpdateById(ctx, attendantID, change(value.Settings()))
 			if err != nil || *result.TimeZoneID != "GMT Standard Time" {
 				t.Fatal("update reply was not decoded")
 			}
-			if result, _, err = s.RefreshByID(ctx, attendantID); err != nil || *result.ID != attendantID {
+			if result, _, err = s.RefreshById(ctx, attendantID); err != nil || *result.ID != attendantID {
 				t.Fatal("refresh reply was not decoded")
 			}
-			response, err = s.DeleteByID(ctx, attendantID)
+			response, err = s.DeleteById(ctx, attendantID)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -213,10 +213,10 @@ func TestUnitAutoAttendantReadsUseAcceptanceResponses(t *testing.T) {
 			if zones, _, err := s.ListSupportedTimeZones(ctx); err != nil || len(zones) != 108 {
 				t.Fatal("supported time zones were not decoded")
 			}
-			if english, _, err := s.GetSupportedLanguageByID(ctx, "en-US"); err != nil || len(english.Voices) != 4 || english.VoiceResponseSupported == nil {
+			if english, _, err := s.GetSupportedLanguageById(ctx, "en-US"); err != nil || len(english.Voices) != 4 || english.VoiceResponseSupported == nil {
 				t.Fatal("supported language was not decoded")
 			}
-			result, response, err := s.GetSupportedTimeZoneByID(ctx, "UTC")
+			result, response, err := s.GetSupportedTimeZoneById(ctx, "UTC")
 			return testutil.Observation{Value: result, Response: response, Err: err}
 		}})
 }
@@ -305,7 +305,7 @@ func TestUnitAutoAttendantServiceRejectionsUseAcceptanceResponses(t *testing.T) 
 	}{
 		"get-missing": {"GET", attendants + "/" + probe, "Get-CsAutoAttendant", "get_missing_404.json", nil, 404,
 			func(ctx context.Context, s *aa.Service) (*resty.Response, error) {
-				value, response, err := s.GetByID(ctx, probe)
+				value, response, err := s.GetById(ctx, probe)
 				if value != nil {
 					t.Fatal("missing attendant returned a value")
 				}
@@ -313,11 +313,11 @@ func TestUnitAutoAttendantServiceRejectionsUseAcceptanceResponses(t *testing.T) 
 			}},
 		"delete-missing": {"DELETE", attendants + "/" + attendantID, "Remove-CsAutoAttendant", "delete_missing_404.json", nil, 404,
 			func(ctx context.Context, s *aa.Service) (*resty.Response, error) {
-				return s.DeleteByID(ctx, attendantID)
+				return s.DeleteById(ctx, attendantID)
 			}},
 		"language-missing": {"GET", languagesRoute + "xx-XX", "Get-CsAutoAttendantSupportedLanguage", "language_missing_404.json", nil, 404,
 			func(ctx context.Context, s *aa.Service) (*resty.Response, error) {
-				_, r, e := s.GetSupportedLanguageByID(ctx, "xx-XX")
+				_, r, e := s.GetSupportedLanguageById(ctx, "xx-XX")
 				return r, e
 			}},
 		"dial-scope-missing": {"POST", attendants + "/group-dial-scopes/draft", "New-CsAutoAttendantDialScope", "draft_dial_scope_missing_404.json",
@@ -379,7 +379,7 @@ func TestUnitAutoAttendantOptionalQueriesAndNormalization(t *testing.T) {
 			if _, _, err := s.List(ctx, nil); err != nil {
 				t.Fatal("default list failed")
 			}
-			statuses, _, err := s.GetStatusByID(ctx, attendantID, &aa.StatusOptions{IncludeResources: []string{"AudioFile", "DialByNameVoiceResponses"}})
+			statuses, _, err := s.GetStatusById(ctx, attendantID, &aa.StatusOptions{IncludeResources: []string{"AudioFile", "DialByNameVoiceResponses"}})
 			if err != nil || len(statuses) != 1 || string(statuses[0].Status) != `"Pending"` || statuses[0].RawFields["Future"] == nil {
 				t.Fatal("status records were not decoded")
 			}
@@ -389,7 +389,7 @@ func TestUnitAutoAttendantOptionalQueriesAndNormalization(t *testing.T) {
 				t.Fatal("create with 200 reply failed")
 			}
 			// An empty update reply is a nil value.
-			result, response, err := s.UpdateByID(ctx, attendantID, aa.Settings{Name: ptr("a")})
+			result, response, err := s.UpdateById(ctx, attendantID, aa.Settings{Name: ptr("a")})
 			if result != nil {
 				t.Fatal("empty update reply produced a value")
 			}
@@ -405,11 +405,11 @@ func TestUnitAutoAttendantMalformedResponsesFailDecode(t *testing.T) {
 		return r, e
 	}
 	get := func(ctx context.Context, s *aa.Service) (*resty.Response, error) {
-		_, r, e := s.GetByID(ctx, "x")
+		_, r, e := s.GetById(ctx, "x")
 		return r, e
 	}
 	status := func(ctx context.Context, s *aa.Service) (*resty.Response, error) {
-		_, r, e := s.GetStatusByID(ctx, "x", nil)
+		_, r, e := s.GetStatusById(ctx, "x", nil)
 		return r, e
 	}
 	languages := func(ctx context.Context, s *aa.Service) (*resty.Response, error) {
@@ -432,11 +432,11 @@ func TestUnitAutoAttendantMalformedResponsesFailDecode(t *testing.T) {
 		"languages-missing": {"GET", information, "Get-CsAutoAttendantTenantInformation", `{"TenantInformation":{"DefaultLanguage":"en-US"}}`, 200, languages},
 		"information-array": {"GET", information, "Get-CsAutoAttendantTenantInformation", `{"TenantInformation":[]}`, 200, languages},
 		"refresh-missing": {"POST", attendants + "/x/refresh", "Update-CsAutoAttendant", `{"Diagnostics":[]}`, 200, func(ctx context.Context, s *aa.Service) (*resty.Response, error) {
-			_, r, e := s.RefreshByID(ctx, "x")
+			_, r, e := s.RefreshById(ctx, "x")
 			return r, e
 		}},
 		"update-bad": {"PUT", attendants + "/x", "Set-CsAutoAttendant", `{"AutoAttendant":7}`, 200, func(ctx context.Context, s *aa.Service) (*resty.Response, error) {
-			_, r, e := s.UpdateByID(ctx, "x", aa.Settings{Name: ptr("a")})
+			_, r, e := s.UpdateById(ctx, "x", aa.Settings{Name: ptr("a")})
 			return r, e
 		}},
 	} {
@@ -454,7 +454,7 @@ func TestUnitAutoAttendantMalformedResponsesFailDecode(t *testing.T) {
 	run(t, testutil.Case{Name: "undeclared-status", Steps: []testutil.Exchange{discovery(t), wire("DELETE", attendants+"/x", "Remove-CsAutoAttendant", nil, 202, nil)},
 		Want: testutil.Expected{Status: 202, Error: aa.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.AutoAttendants.DeleteByID(ctx, "x")
+			response, err := sdk.TeamsAdminAPI.AutoAttendants.DeleteById(ctx, "x")
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -471,21 +471,21 @@ func TestUnitAutoAttendantInvalidInputFailsBeforeIO(t *testing.T) {
 		return func(ctx context.Context, s *aa.Service) error { _, _, e := s.Create(ctx, settings); return e }
 	}
 	for label, call := range map[string]func(context.Context, *aa.Service) error{
-		"get-blank":     func(ctx context.Context, s *aa.Service) error { _, _, e := s.GetByID(ctx, " "); return e },
-		"get-slash":     func(ctx context.Context, s *aa.Service) error { _, _, e := s.GetByID(ctx, "a/b"); return e },
-		"delete-dot":    func(ctx context.Context, s *aa.Service) error { _, e := s.DeleteByID(ctx, ".."); return e },
-		"refresh-blank": func(ctx context.Context, s *aa.Service) error { _, _, e := s.RefreshByID(ctx, ""); return e },
-		"status-slash":  func(ctx context.Context, s *aa.Service) error { _, _, e := s.GetStatusByID(ctx, "a/b", nil); return e },
+		"get-blank":     func(ctx context.Context, s *aa.Service) error { _, _, e := s.GetById(ctx, " "); return e },
+		"get-slash":     func(ctx context.Context, s *aa.Service) error { _, _, e := s.GetById(ctx, "a/b"); return e },
+		"delete-dot":    func(ctx context.Context, s *aa.Service) error { _, e := s.DeleteById(ctx, ".."); return e },
+		"refresh-blank": func(ctx context.Context, s *aa.Service) error { _, _, e := s.RefreshById(ctx, ""); return e },
+		"status-slash":  func(ctx context.Context, s *aa.Service) error { _, _, e := s.GetStatusById(ctx, "a/b", nil); return e },
 		"status-comma": func(ctx context.Context, s *aa.Service) error {
-			_, _, e := s.GetStatusByID(ctx, "x", &aa.StatusOptions{IncludeResources: []string{"AudioFile,SipProvisioning"}})
+			_, _, e := s.GetStatusById(ctx, "x", &aa.StatusOptions{IncludeResources: []string{"AudioFile,SipProvisioning"}})
 			return e
 		},
 		"language-slash": func(ctx context.Context, s *aa.Service) error {
-			_, _, e := s.GetSupportedLanguageByID(ctx, "en/US")
+			_, _, e := s.GetSupportedLanguageById(ctx, "en/US")
 			return e
 		},
 		"zone-blank": func(ctx context.Context, s *aa.Service) error {
-			_, _, e := s.GetSupportedTimeZoneByID(ctx, "")
+			_, _, e := s.GetSupportedTimeZoneById(ctx, "")
 			return e
 		},
 		"list-negative": func(ctx context.Context, s *aa.Service) error {
@@ -501,11 +501,11 @@ func TestUnitAutoAttendantInvalidInputFailsBeforeIO(t *testing.T) {
 			s.AutoRecordingTemplateID = ptr("tpl")
 		}),
 		"update-no-name": func(ctx context.Context, s *aa.Service) error {
-			_, _, e := s.UpdateByID(ctx, "x", aa.Settings{})
+			_, _, e := s.UpdateById(ctx, "x", aa.Settings{})
 			return e
 		},
 		"update-blank-id": func(ctx context.Context, s *aa.Service) error {
-			_, _, e := s.UpdateByID(ctx, "", aa.Settings{Name: ptr("a")})
+			_, _, e := s.UpdateById(ctx, "", aa.Settings{Name: ptr("a")})
 			return e
 		},
 		"prompt-no-type": func(ctx context.Context, s *aa.Service) error { _, _, e := s.DraftPrompt(ctx, aa.Prompt{}); return e },
@@ -580,7 +580,7 @@ func TestUnitAutoAttendantNilContextAndServiceAreRejected(t *testing.T) {
 	if _, _, err := s.List(nil, nil); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
-	if _, err := s.DeleteByID(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
+	if _, err := s.DeleteById(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil service accepted")
 	}
 	if _, _, err := s.GetTenantInformation(t.Context()); !errors.Is(err, client.ErrClosed) {
@@ -588,7 +588,7 @@ func TestUnitAutoAttendantNilContextAndServiceAreRejected(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := aa.NewService(nil).GetByID(ctx, "x"); !errors.Is(err, context.Canceled) {
+	if _, _, err := aa.NewService(nil).GetById(ctx, "x"); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled context accepted")
 	}
 }

@@ -36,7 +36,6 @@ func (s *Service) doGrant(ctx context.Context, command string, request client.Re
 
 type GroupAssignment struct {
 	OperationID string          `json:"OperationId"`
-	Accepted    bool            `json:"-"`
 	RawJSON     json.RawMessage `json:"-"`
 }
 

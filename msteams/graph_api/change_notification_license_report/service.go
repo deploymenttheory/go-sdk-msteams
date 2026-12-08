@@ -81,11 +81,11 @@ func collect[T any](ctx context.Context, scope *client.Scope, request client.Req
 	return &result, errors.Join(e, continuationError)
 }
 
-// ListActivity reads only the documented beta JSON report. Its data and source
+// ListActivityAll reads only the documented beta JSON report. Its data and source
 // plan predicate are not subscription entitlement or effective access evidence.
 // Reports.Read.All can support application or delegated report access; the later
 // license-details stage has a different documented mode/permission requirement.
-func (s *Service) ListActivity(ctx context.Context, period Period, options ListOptions) (*client.ListResult[Activity], error) {
+func (s *Service) ListActivityAll(ctx context.Context, period Period, options ListOptions) (*client.ListResult[Activity], error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, e
 	}
@@ -101,9 +101,9 @@ func (s *Service) ListActivity(ctx context.Context, period Period, options ListO
 	return collect[Activity](ctx, s.scope, request, options, guard)
 }
 
-// ListUsers reads the documented directory ID/UPN/display-name projection. IDs
+// ListUsersAll reads the documented directory ID/UPN/display-name projection. IDs
 // are retained separately from UPNs; no user lifecycle operation is exposed.
-func (s *Service) ListUsers(ctx context.Context, options ListOptions) (*client.ListResult[DirectoryUser], error) {
+func (s *Service) ListUsersAll(ctx context.Context, options ListOptions) (*client.ListResult[DirectoryUser], error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, e
 	}
@@ -116,10 +116,10 @@ func (s *Service) ListUsers(ctx context.Context, options ListOptions) (*client.L
 	return collect[DirectoryUser](ctx, s.scope, request, options, guard)
 }
 
-// ListLicenseDetailsByUserID uses only the documented directory-ID path. It
+// ListLicenseDetailsByUserId uses only the documented directory-ID path. It
 // never treats a UPN/guest alias as an interchangeable URL identifier and never
 // falls back from application authentication to a delegated identity.
-func (s *Service) ListLicenseDetailsByUserID(ctx context.Context, id string, options ListOptions) (*client.ListResult[LicenseDetail], error) {
+func (s *Service) ListLicenseDetailsByUserIdAll(ctx context.Context, id string, options ListOptions) (*client.ListResult[LicenseDetail], error) {
 	if e := s.licenseMode(ctx); e != nil {
 		return nil, e
 	}

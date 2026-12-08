@@ -1,10 +1,11 @@
 # Shared-channel relationships
 
 `sdk.GraphAPI.ChannelShares` addresses the beta Graph relationship between an
-explicit host team/channel and a shared-with team. `GetByID`, one-page `List`,
-lazy `NewPager`, complete `ListAll`, and `DeleteByID` use
+explicit host team/channel and a shared-with team. `GetById`, one-page `List`,
+lazy `NewPager`, complete `ListAll`, and `DeleteById` use
 `/teams/{host}/channels/{channel}/sharedWithTeams[/{shared-with}]`.
-`NewAllowedMembersPager`/`ListAllowedMembers` read that relationship's
+`ListAllowedMembers` reads one page; `ListAllowedMembersAll` and
+`NewAllowedMembersPager` explicitly traverse that relationship's
 `allowedMembers` collection. They do not substitute the direct channel roster
 or recipient team's roster. A returned access-record ID is not evidence that
 it can address a direct channel membership mutation.
@@ -17,7 +18,7 @@ reconciliation. Reads use the shared bounded replay/paging controls. Incomplete
 traversals retain prior items/last response and a nonnil error. Opaque
 continuations remain subject to the configured Graph origin checks.
 
-Snapshots retain nullable fields, explicit false, subtype and raw future fields;
+Resources retain nullable fields, explicit false, subtype and raw future fields;
 native member records retain opaque membership IDs, optional directory IDs,
 tenant IDs and roles. A recipient tenant is never rewritten as the host tenant.
 Models describe returned data rather than write requests.

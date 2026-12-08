@@ -101,11 +101,11 @@ func TestUnitPolicyMutationsDoNotReplayUnderDefaultTransportPolicy(t *testing.T)
 			return testutil.Observation{Value: v, Response: r, Err: e}
 		}},
 		{name: "update", fixture: "policy-update-put", command: "Set-CsApplicationAccessPolicy", set: "Identity", invoke: func(ctx context.Context, s *policy.Service) testutil.Observation {
-			r, e := s.UpdateByIdentity(ctx, "tag:Fixture / Policy", policy.UpdateRequest{})
+			r, e := s.UpdateById(ctx, "tag:Fixture / Policy", policy.UpdateRequest{})
 			return testutil.Observation{Response: r, Err: e}
 		}},
 		{name: "delete", fixture: "policy-delete", command: "Remove-CsApplicationAccessPolicy", set: "Identity", invoke: func(ctx context.Context, s *policy.Service) testutil.Observation {
-			r, e := s.DeleteByIdentity(ctx, "tag:Fixture / Policy")
+			r, e := s.DeleteById(ctx, "tag:Fixture / Policy")
 			return testutil.Observation{Response: r, Err: e}
 		}},
 		{name: "user", fixture: "user-assignment", command: "Grant-CsApplicationAccessPolicy", set: "Identity", invoke: func(ctx context.Context, s *policy.Service) testutil.Observation {

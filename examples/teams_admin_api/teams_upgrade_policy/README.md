@@ -1,0 +1,21 @@
+# TeamsUpgradePolicies examples
+
+Run from the repository root using the gitignored `examples/config.local.json` in [the examples guide](../../README.md). Replace the IDs and setting values before running a write example.
+
+```powershell
+go run ./examples/teams_admin_api/teams_upgrade_policy/GetById
+```
+
+| Method | Effect |
+| --- | --- |
+| [AssignToUser](AssignToUser/main.go) | Changes an assignment; record the original policy for restoration. |
+| [AssignTenantDefault](AssignTenantDefault/main.go) | Changes an assignment; record the original policy for restoration. |
+| [AssignToGroup](AssignToGroup/main.go) | Changes an assignment; record the original policy for restoration. |
+| [Assign](Assign/main.go) | Changes an assignment; record the original policy for restoration. |
+| [GetById](GetById/main.go) | Reads policy data. |
+| [List](List/main.go) | Reads policy data. |
+| [ListFiltered](ListFiltered/main.go) | Reads policy data. |
+
+Every example makes one service call. A successful write may return no body. `GetById` is an explicit, separate read; assignment submission does not establish propagation.
+
+See [API details](../../../msteams/teams_admin_api/teams_upgrade_policy/api_docs.md).

@@ -31,7 +31,7 @@ func TestAccBatchDeploymentStatusReadOnly(t *testing.T) {
 	}
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, _, err := sdk.TeamsAdminAPI.BatchDeployments.GetByID(ctx, fixture.OrchestrationID)
+	value, _, err := sdk.TeamsAdminAPI.BatchDeployments.GetById(ctx, fixture.OrchestrationID)
 	if err != nil || value == nil {
 		t.Fatal("selected batch status read failed")
 	}

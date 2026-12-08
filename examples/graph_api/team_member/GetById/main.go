@@ -36,7 +36,7 @@ func run() error {
 	teamID := "REPLACE_TEAM_ID"                                    // Use a dedicated test team.
 	membershipID := resource.MembershipID("REPLACE_MEMBERSHIP_ID") // Not the Entra user ID.
 
-	result, _, callErr := sdk.GraphAPI.TeamMembers.GetByID(ctx, teamID, membershipID)
+	result, _, callErr := sdk.GraphAPI.TeamMembers.GetById(ctx, teamID, membershipID)
 	out, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return err

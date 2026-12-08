@@ -57,14 +57,14 @@ func ExampleService_Create() {
 func ExampleAutoAttendant_Settings() {
 	update := func(ctx context.Context, sdk *msteams.Client, id string) error {
 		s := sdk.TeamsAdminAPI.AutoAttendants
-		attendant, _, err := s.GetByID(ctx, id)
+		attendant, _, err := s.GetById(ctx, id)
 		if err != nil {
 			return err
 		}
 		settings := attendant.Settings()
 		zone := "GMT Standard Time"
 		settings.TimeZoneID = &zone
-		_, _, err = s.UpdateByID(ctx, id, settings)
+		_, _, err = s.UpdateById(ctx, id, settings)
 		return err
 	}
 	_ = update

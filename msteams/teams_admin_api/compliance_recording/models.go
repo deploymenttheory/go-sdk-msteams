@@ -9,7 +9,6 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 // ErrInput identifies a request rejected locally before credentials or I/O.
@@ -147,43 +146,9 @@ type ApplicationSettings struct {
 	ConcurrentInvitationCount             policy.Field[uint32]               `json:"ConcurrentInvitationCount,omitzero"`
 }
 
-// ListEdit is the module's PSListModifier for a list parameter, applied to the
-// value read before the update. Replace (when non-nil) sets the list; Add
-// appends; Remove deletes elements whose Id matches, case-insensitively.
-type ListEdit[T any] struct {
-	Replace []*T
-	Add     []*T
-	Remove  []string
-}
-
-// PolicyUpdate is a Set-CsTeamsComplianceRecordingPolicy composition.
-type PolicyUpdate struct {
-	PolicySettings
-	Applications *ListEdit[Application]
-	policy.Controls
-}
-
-// ApplicationUpdate is a Set-CsTeamsComplianceRecordingApplication composition.
-type ApplicationUpdate struct {
-	ApplicationSettings
-	PairedApplications *ListEdit[PairedApplication]
-	policy.Controls
-}
-
-// UpdateResult keeps the preparation read and acceptance on partial failure.
-type UpdateResult[T any] struct {
-	Before, After              *T
-	ReadResponse               *resty.Response
-	PatchInvoked, HTTPAccepted bool
-}
-
-func (UpdateResult[T]) String() string     { return "compliance recording update result (redacted)" }
-func (v UpdateResult[T]) GoString() string { return v.String() }
-
 // GroupAssignment is an accepted group grant.
 type GroupAssignment struct {
 	OperationID string          `json:"OperationId"`
-	Accepted    bool            `json:"-"`
 	RawJSON     json.RawMessage `json:"-"`
 }
 

@@ -123,18 +123,18 @@ func TestUnitAudioFileLifecycleUsesAcceptanceResponses(t *testing.T) {
 				*created.OriginalFilename != "fixture-audio.wav" || created.Content == nil || len(created.Content) != 0 || created.MarkedForDeletion() {
 				t.Fatal("actual import receipt was changed")
 			}
-			value, _, err := s.GetByID(ctx, "TENANTGLOBAL", fixtureID, nil)
+			value, _, err := s.GetById(ctx, "TENANTGLOBAL", fixtureID, nil)
 			if err != nil || value.Duration == nil || *value.Duration != "00:00:00.2500000" || value.DownloadURI == nil || len(value.RawFields) != 13 {
 				t.Fatal("actual detail was changed")
 			}
-			bytesOut, _, err := s.GetContentByID(ctx, "", fixtureID)
+			bytesOut, _, err := s.GetContentById(ctx, "", fixtureID)
 			if err != nil || len(bytesOut) < 44 || string(bytesOut[:4]) != "RIFF" || string(bytesOut[8:12]) != "WAVE" {
 				t.Fatal("actual export was not decoded to WAV bytes")
 			}
-			if response, err = s.DeleteByID(ctx, fixtureID); err != nil || response.StatusCode() != 204 {
+			if response, err = s.DeleteById(ctx, fixtureID); err != nil || response.StatusCode() != 204 {
 				t.Fatal("actual empty delete reply changed")
 			}
-			value, response, err = s.GetByID(ctx, audio.TenantGlobal, fixtureID, nil)
+			value, response, err = s.GetById(ctx, audio.TenantGlobal, fixtureID, nil)
 			if err != nil || !value.MarkedForDeletion() {
 				t.Fatal("soft-deleted file lost its deletion mark")
 			}
@@ -182,10 +182,10 @@ func TestUnitAudioFileGetSendsDurationOnlyWhenSet(t *testing.T) {
 		Want: testutil.Expected{Status: 200, Body: got},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			zero := int32(0)
-			if _, _, err := sdk.TeamsAdminAPI.AudioFiles.GetByID(ctx, "orgautoattendant", fixtureID, &audio.GetOptions{DurationInMinutes: &zero}); err != nil {
+			if _, _, err := sdk.TeamsAdminAPI.AudioFiles.GetById(ctx, "orgautoattendant", fixtureID, &audio.GetOptions{DurationInMinutes: &zero}); err != nil {
 				t.Fatal("explicit zero duration was not sent")
 			}
-			value, response, err := sdk.TeamsAdminAPI.AudioFiles.GetByID(ctx, audio.OrgAutoAttendant, fixtureID, &audio.GetOptions{})
+			value, response, err := sdk.TeamsAdminAPI.AudioFiles.GetById(ctx, audio.OrgAutoAttendant, fixtureID, &audio.GetOptions{})
 			return testutil.Observation{Value: value != nil, Response: response, Err: err}
 		}})
 }
@@ -197,20 +197,20 @@ func TestUnitAudioFileServiceFailuresStayTyped(t *testing.T) {
 	run(t, testutil.Case{Name: "missing", Steps: []testutil.Exchange{discovery(t), wire("GET", item, "Get-CsOnlineAudioFile", nil, 404, "text/plain; charset=utf-8", missing)},
 		Want: testutil.Expected{Status: 404, Body: missing, APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 404}},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.AudioFiles.GetByID(ctx, "", fixtureID, nil)
+			value, response, err := sdk.TeamsAdminAPI.AudioFiles.GetById(ctx, "", fixtureID, nil)
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}})
 	rejected := []byte(`Exception encountered while validating the audio file before upload.`)
 	run(t, testutil.Case{Name: "repeat-delete", Steps: []testutil.Exchange{discovery(t), wire("DELETE", item, "Remove-CsOnlineAudioFile", nil, 400, "text/plain; charset=utf-8", rejected)},
 		Want: testutil.Expected{Status: 400, Body: rejected, APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 400}},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.AudioFiles.DeleteByID(ctx, fixtureID)
+			response, err := sdk.TeamsAdminAPI.AudioFiles.DeleteById(ctx, fixtureID)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 	run(t, testutil.Case{Name: "undeclared-status", Steps: []testutil.Exchange{discovery(t), wire("DELETE", item, "Remove-CsOnlineAudioFile", nil, 202, "", nil)},
 		Want: testutil.Expected{Status: 202, Error: audio.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.AudioFiles.DeleteByID(ctx, fixtureID)
+			response, err := sdk.TeamsAdminAPI.AudioFiles.DeleteById(ctx, fixtureID)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -232,23 +232,23 @@ func TestUnitAudioFileMalformedResponsesFailDecode(t *testing.T) {
 			return v, r, e
 		}},
 		"get-array": {item, "Get-CsOnlineAudioFile", `[]`, func(ctx context.Context, s *audio.Service) (any, *resty.Response, error) {
-			v, r, e := s.GetByID(ctx, "", fixtureID, nil)
+			v, r, e := s.GetById(ctx, "", fixtureID, nil)
 			return v, r, e
 		}},
 		"get-bad-type": {item, "Get-CsOnlineAudioFile", `{"Id":7}`, func(ctx context.Context, s *audio.Service) (any, *resty.Response, error) {
-			v, r, e := s.GetByID(ctx, "", fixtureID, nil)
+			v, r, e := s.GetById(ctx, "", fixtureID, nil)
 			return v, r, e
 		}},
 		"get-bad-base64": {item, "Get-CsOnlineAudioFile", `{"Content":"!!"}`, func(ctx context.Context, s *audio.Service) (any, *resty.Response, error) {
-			v, r, e := s.GetByID(ctx, "", fixtureID, nil)
+			v, r, e := s.GetById(ctx, "", fixtureID, nil)
 			return v, r, e
 		}},
 		"export-missing": {item + "/content", "Export-CsOnlineAudioFile", `{}`, func(ctx context.Context, s *audio.Service) (any, *resty.Response, error) {
-			v, r, e := s.GetContentByID(ctx, "", fixtureID)
+			v, r, e := s.GetContentById(ctx, "", fixtureID)
 			return v, r, e
 		}},
 		"export-null": {item + "/content", "Export-CsOnlineAudioFile", `null`, func(ctx context.Context, s *audio.Service) (any, *resty.Response, error) {
-			v, r, e := s.GetContentByID(ctx, "", fixtureID)
+			v, r, e := s.GetContentById(ctx, "", fixtureID)
 			return v, r, e
 		}},
 	} {
@@ -283,7 +283,7 @@ func TestUnitAudioFileExportAcceptsURLSafeUnpaddedBase64(t *testing.T) {
 	run(t, testutil.Case{Name: "url-safe", Steps: []testutil.Exchange{discovery(t), wire("GET", "/Teams.MediaStorage/audiofile/HuntGroup/x/content", "Export-CsOnlineAudioFile", nil, 200, "application/json", body)},
 		Want: testutil.Expected{Status: 200, Body: body},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.AudioFiles.GetContentByID(ctx, "HuntGroup", "x")
+			value, response, err := sdk.TeamsAdminAPI.AudioFiles.GetContentById(ctx, "HuntGroup", "x")
 			if err != nil || !bytes.Equal(value, payload) {
 				t.Fatal("URL-safe content was not decoded")
 			}
@@ -294,17 +294,17 @@ func TestUnitAudioFileExportAcceptsURLSafeUnpaddedBase64(t *testing.T) {
 func TestUnitAudioFileInvalidInputFailsBeforeIO(t *testing.T) {
 	t.Parallel()
 	for name, call := range map[string]func(context.Context, *audio.Service) error{
-		"get-empty-id": func(ctx context.Context, s *audio.Service) error { _, _, e := s.GetByID(ctx, "", "", nil); return e },
-		"get-dot":      func(ctx context.Context, s *audio.Service) error { _, _, e := s.GetByID(ctx, "", "..", nil); return e },
-		"get-slash":    func(ctx context.Context, s *audio.Service) error { _, _, e := s.GetByID(ctx, "", "a/b", nil); return e },
+		"get-empty-id": func(ctx context.Context, s *audio.Service) error { _, _, e := s.GetById(ctx, "", "", nil); return e },
+		"get-dot":      func(ctx context.Context, s *audio.Service) error { _, _, e := s.GetById(ctx, "", "..", nil); return e },
+		"get-slash":    func(ctx context.Context, s *audio.Service) error { _, _, e := s.GetById(ctx, "", "a/b", nil); return e },
 		"get-control": func(ctx context.Context, s *audio.Service) error {
-			_, _, e := s.GetByID(ctx, "", "a\nb", nil)
+			_, _, e := s.GetById(ctx, "", "a\nb", nil)
 			return e
 		},
 		"list-bad-app":     func(ctx context.Context, s *audio.Service) error { _, _, e := s.List(ctx, "a\\b"); return e },
 		"list-blank-app":   func(ctx context.Context, s *audio.Service) error { _, _, e := s.List(ctx, "  "); return e },
-		"export-empty":     func(ctx context.Context, s *audio.Service) error { _, _, e := s.GetContentByID(ctx, "", ""); return e },
-		"delete-traversal": func(ctx context.Context, s *audio.Service) error { _, e := s.DeleteByID(ctx, "."); return e },
+		"export-empty":     func(ctx context.Context, s *audio.Service) error { _, _, e := s.GetContentById(ctx, "", ""); return e },
+		"delete-traversal": func(ctx context.Context, s *audio.Service) error { _, e := s.DeleteById(ctx, "."); return e },
 		"import-no-name": func(ctx context.Context, s *audio.Service) error {
 			_, _, e := s.Create(ctx, audio.ImportRequest{Content: []byte{1}})
 			return e
@@ -332,7 +332,7 @@ func TestUnitAudioFileNilContextAndServiceAreRejected(t *testing.T) {
 	if _, _, err := s.List(nil, ""); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
-	if _, err := s.DeleteByID(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
+	if _, err := s.DeleteById(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil service accepted")
 	}
 	if got := (audio.AudioFile{Content: []byte("secret")}).String(); got != "audio file (redacted)" {

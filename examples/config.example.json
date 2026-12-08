@@ -3,5 +3,6 @@
   "tenant_id": "",
   "client_id": "",
   "client_secret": "",
-  "cloud": "commercial"
+  "cloud": "commercial",
+  "shifts_connector_settings": {}
 }

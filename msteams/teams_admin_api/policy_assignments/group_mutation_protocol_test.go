@@ -58,9 +58,9 @@ func TestUnitGroupMutationHandlesPreserveAcceptanceWithoutPolling(t *testing.T) 
 				if tc.method == "PUT" {
 					value, observed.Response, observed.Err = s.CreateGroup(ctx, "fixture-group", "TeamsMeetingPolicy", resource.GroupSettings{PolicyName: policy.Set("fixture-policy")})
 				} else {
-					value, observed.Response, observed.Err = s.DeleteGroup(ctx, "fixture-group", "TeamsMeetingPolicy")
+					value, observed.Response, observed.Err = s.DeleteGroupById(ctx, "fixture-group", "TeamsMeetingPolicy")
 				}
-				if observed.Err != nil || observed.Response == nil || observed.Response.StatusCode() != tc.status || value == nil || !value.HTTPAccepted || value.OperationID == nil || *value.OperationID != "fixture/operation:@" || string(value.RawFields["Future"]) != "false" {
+				if observed.Err != nil || observed.Response == nil || observed.Response.StatusCode() != tc.status || value == nil || value.OperationID == nil || *value.OperationID != "fixture/operation:@" || string(value.RawFields["Future"]) != "false" {
 					t.Fatal("group mutation lost its independent opaque receipt or acceptance")
 				}
 				observed.Value = value

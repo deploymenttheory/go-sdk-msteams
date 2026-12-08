@@ -75,7 +75,7 @@ authority, an empty context list, an empty `CustomFooterText` and a null
 
 The update test journals both original strings (null included) in a bound
 private recovery journal before writing, then sets `CustomFooterText` and
-`HelpURL` to inert acceptance values in one `UpdateByIdentity`. It waits for a
+`HelpURL` to inert acceptance values in one `UpdateById`. It waits for a
 persisted read-back in which the other 19 getters are unchanged, and compares
 that read-back with the pinned getter. The journal handler then restores the
 originals, sending `""` for the footer and an explicit JSON null for the help

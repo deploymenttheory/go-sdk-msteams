@@ -8,10 +8,10 @@ import (
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_voice_applications_policy"
 )
 
-func ExampleService_CreateByIdentity() {
+func ExampleService_Create() {
 	var sdk *msteams.Client
 	if sdk == nil {
 		return
 	}
-	_, _, _ = sdk.TeamsAdminAPI.TeamsVoiceApplicationsPolicies.CreateByIdentity(context.Background(), "sdk-owned-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set("Administrative controls"), AllowCallQueueOptOutChange: policy.Set(true)}})
+	_, _, _ = sdk.TeamsAdminAPI.TeamsVoiceApplicationsPolicies.Create(context.Background(), "sdk-owned-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set("Administrative controls"), AllowCallQueueOptOutChange: policy.Set(true)}})
 }

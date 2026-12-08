@@ -74,12 +74,12 @@ func source() (*csvSource, hierarchy.CSV) {
 	s := &csvSource{Reader: strings.NewReader(csvBytes)}
 	return s, hierarchy.CSV{Filename: `C:\private\fixture.csv`, Body: s, MaxBytes: 4096}
 }
-func uploaded(v hierarchy.UploadResult, err error) testutil.Observation {
+func uploaded(v *hierarchy.ImportResult, response *resty.Response, err error) testutil.Observation {
 	var id *string
-	if v.Import != nil {
-		id = v.Import.RequestID
+	if v != nil {
+		id = v.RequestID
 	}
-	return testutil.Observation{Value: map[string]any{"found": v.LookupHTTPAccepted, "create_attempted": v.CreateAttempted, "created": v.CreationHTTPAccepted, "import_attempted": v.ImportAttempted, "accepted": v.ImportHTTPAccepted, "request_id": id}, Response: v.Response, Err: err}
+	return testutil.Observation{Value: map[string]any{"request_id": id}, Response: response, Err: err}
 }
 
 func TestUnitNativeStatusRoutesAndIndependentHierarchyPrimitives(t *testing.T) {
@@ -97,14 +97,14 @@ func TestUnitNativeStatusRoutesAndIndependentHierarchyPrimitives(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{wire(tc.version, "GET", tc.path, 403, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				if tc.version == hierarchy.V1 {
-					v, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV1().GetOperation(ctx, tc.id)
+					v, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV1().GetOperationById(ctx, tc.id)
 					var value any
 					if v != nil {
 						value = map[string]any{"id": v.ID, "status": v.Status, "raw": v.RawFields}
 					}
 					return testutil.Observation{Value: value, Response: r, Err: err}
 				}
-				v, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV2().GetOperation(ctx, tc.id)
+				v, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV2().GetOperationById(ctx, tc.id)
 				var value any
 				if v != nil {
 					value = map[string]any{"id": v.ID, "status": v.Status, "raw": v.RawFields}
@@ -161,7 +161,7 @@ func TestUnitNativeImportsStreamOriginalCSVWithoutPreparation(t *testing.T) {
 	}
 }
 
-func TestUnitUploadCompositionDenialsRetainPreparationState(t *testing.T) {
+func TestUnitUploadCompositionDenialsRetainLastResponse(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name    string
@@ -171,18 +171,18 @@ func TestUnitUploadCompositionDenialsRetainPreparationState(t *testing.T) {
 		status  int
 		err     error
 	}{
-		{"v1-import-denied", hierarchy.V1, []testutil.Exchange{uploadWire(hierarchy.V1, 403, "")}, `{"found":false,"create_attempted":false,"created":false,"import_attempted":true,"accepted":false,"request_id":null}`, 403, auth.ErrForbidden},
-		{"v2-read-denied", hierarchy.V2, []testutil.Exchange{wire(hierarchy.V2, "GET", hierarchyPath(), 403, "")}, `{"found":false,"create_attempted":false,"created":false,"import_attempted":false,"accepted":false,"request_id":null}`, 403, auth.ErrForbidden},
-		{"v2-create-failed", hierarchy.V2, []testutil.Exchange{wire(hierarchy.V2, "GET", hierarchyPath(), 404, ""), createWire(403, "")}, `{"found":false,"create_attempted":true,"created":false,"import_attempted":false,"accepted":false,"request_id":null}`, 403, auth.ErrForbidden},
+		{"v1-import-denied", hierarchy.V1, []testutil.Exchange{uploadWire(hierarchy.V1, 403, "")}, `{"request_id":null}`, 403, auth.ErrForbidden},
+		{"v2-read-denied", hierarchy.V2, []testutil.Exchange{wire(hierarchy.V2, "GET", hierarchyPath(), 403, "")}, `{"request_id":null}`, 403, auth.ErrForbidden},
+		{"v2-create-failed", hierarchy.V2, []testutil.Exchange{wire(hierarchy.V2, "GET", hierarchyPath(), 404, ""), createWire(403, "")}, `{"request_id":null}`, 403, auth.ErrForbidden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: tc.name, Steps: tc.steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				s, input := source()
-				v, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, tc.version)
+				v, response, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, tc.version)
 				if s.closes != 1 {
 					t.Error("composition lost source ownership")
 				}
-				return uploaded(v, err)
+				return uploaded(v, response, err)
 			}, Want: testutil.Expected{Status: tc.status, JSON: json.RawMessage(tc.want), Error: tc.err}})
 		})
 	}
@@ -205,31 +205,25 @@ func TestUnitHierarchySuccessfulPreparationImportStatusAndDelete(t *testing.T) {
 		status  int
 		err     error
 	}{
-		{"v1-optional-handle", hierarchy.V1, []testutil.Exchange{reviewed(uploadWire(hierarchy.V1, 202, `{}`))}, `{"found":false,"create_attempted":false,"created":false,"import_attempted":true,"accepted":true,"request_id":null}`, 202, nil},
-		{"v2-existing", hierarchy.V2, []testutil.Exchange{reviewed(wire(hierarchy.V2, "GET", hierarchyPath(), 200, "opaque preparation")), reviewed(uploadWire(hierarchy.V2, 202, `{"id":"offline-import"}`))}, `{"found":true,"create_attempted":false,"created":false,"import_attempted":true,"accepted":true,"request_id":"offline-import"}`, 202, nil},
-		{"v2-create", hierarchy.V2, []testutil.Exchange{reviewed(wire(hierarchy.V2, "GET", hierarchyPath(), 404, "")), reviewed(createWire(201, "")), reviewed(uploadWire(hierarchy.V2, 202, `{"id":"offline-import"}`))}, `{"found":false,"create_attempted":true,"created":true,"import_attempted":true,"accepted":true,"request_id":"offline-import"}`, 202, nil},
-		{"v2-import-denied-after-create", hierarchy.V2, []testutil.Exchange{reviewed(wire(hierarchy.V2, "GET", hierarchyPath(), 404, "")), reviewed(createWire(201, "")), uploadWire(hierarchy.V2, 403, "")}, `{"found":false,"create_attempted":true,"created":true,"import_attempted":true,"accepted":false,"request_id":null}`, 403, auth.ErrForbidden},
+		{"v1-optional-handle", hierarchy.V1, []testutil.Exchange{reviewed(uploadWire(hierarchy.V1, 202, `{}`))}, `{"request_id":null}`, 202, nil},
+		{"v2-existing", hierarchy.V2, []testutil.Exchange{reviewed(wire(hierarchy.V2, "GET", hierarchyPath(), 200, "opaque preparation")), reviewed(uploadWire(hierarchy.V2, 202, `{"id":"offline-import"}`))}, `{"request_id":"offline-import"}`, 202, nil},
+		{"v2-create", hierarchy.V2, []testutil.Exchange{reviewed(wire(hierarchy.V2, "GET", hierarchyPath(), 404, "")), reviewed(createWire(201, "")), reviewed(uploadWire(hierarchy.V2, 202, `{"id":"offline-import"}`))}, `{"request_id":"offline-import"}`, 202, nil},
+		{"v2-import-denied-after-create", hierarchy.V2, []testutil.Exchange{reviewed(wire(hierarchy.V2, "GET", hierarchyPath(), 404, "")), reviewed(createWire(201, "")), uploadWire(hierarchy.V2, 403, "")}, `{"request_id":null}`, 403, auth.ErrForbidden},
 	} {
 		run(t, testutil.Case{Name: tc.name, Steps: tc.steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			src, input := source()
-			v, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, tc.version)
+			v, response, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, tc.version)
 			if src.closes != 1 {
 				t.Fatal("CSV ownership was lost")
 			}
-			if tc.version == hierarchy.V2 && tc.name != "v2-existing" && (v.CreationResponse == nil || v.CreationResponse.StatusCode() != 201) {
-				t.Fatal("successful preparation receipt was lost")
+			if err == nil && tc.version == hierarchy.V2 && (v == nil || string(v.RawFields["id"]) != `"offline-import"`) {
+				t.Fatal("native import receipt lost")
 			}
-			if tc.name == "v2-existing" && (v.LookupResponse == nil || v.LookupResponse.StatusCode() != 200) {
-				t.Fatal("lookup receipt lost")
-			}
-			if v.ImportHTTPAccepted && tc.version == hierarchy.V2 && (v.Import == nil || string(v.Import.RawFields["id"]) != `"offline-import"`) {
-				t.Fatal("native import handle lost")
-			}
-			return uploaded(v, err)
+			return uploaded(v, response, err)
 		}, Want: testutil.Expected{Status: tc.status, JSON: json.RawMessage(tc.want), Error: tc.err}})
 	}
 	for _, version := range []hierarchy.Version{hierarchy.V1, hierarchy.V2} {
-		path, body, wantStatus := "/api/rest/v1/nodes/upload/status", `{"id":"offline-operation","status":"Successful","lastUpdatedAt":"2026-11-20T12:00:00Z","filename":"fixture.csv","future":false}`, "Successful"
+		path, body := "/api/rest/v1/nodes/upload/status", `{"id":"offline-operation","status":"Successful","lastUpdatedAt":"2026-11-20T12:00:00Z","filename":"fixture.csv","future":false}`
 		deletePath := "/api/rest/v1/nodes/hierarchy"
 		if version == hierarchy.V2 {
 			path = hierarchyPath() + "/operations/latest"
@@ -237,19 +231,23 @@ func TestUnitHierarchySuccessfulPreparationImportStatusAndDelete(t *testing.T) {
 			deletePath = hierarchyPath()
 		}
 		run(t, testutil.Case{Name: "status-then-delete-v" + string(version), Steps: []testutil.Exchange{reviewed(wire(version, "GET", path, 200, body)), reviewed(wire(version, "DELETE", deletePath, 204, ""))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.GetStatus(ctx, "", version)
+			v, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.GetOperationById(ctx, "", version)
 			if err != nil {
 				return testutil.Observation{Response: r, Err: err}
 			}
-			if v == nil || v.ID != "offline-operation" || v.Status == nil || *v.Status != wantStatus || v.Filename == nil || *v.Filename != "fixture.csv" || v.LastUpdatedAt == nil || *v.LastUpdatedAt != "2026-11-20T12:00:00Z" {
-				t.Fatal("status projection lost native operation")
+			if v == nil {
+				t.Fatal("native operation missing")
 			}
 			if version == hierarchy.V2 {
-				if v.RawStatus == nil || *v.RawStatus != "Succeeded" || v.Hierarchy == nil || string(v.Hierarchy.RawFields["future"]) != "false" {
-					t.Fatal("v2 projection lost raw state")
+				value := v.Hierarchy
+				if v.Retail != nil || value == nil || value.ID != "offline-operation" || value.Status == nil || *value.Status != "Succeeded" || value.Filename == nil || *value.Filename != "fixture.csv" || value.LastActionDateTime == nil || *value.LastActionDateTime != "2026-11-20T12:00:00Z" || string(value.RawFields["future"]) != "false" {
+					t.Fatal("v2 native operation changed")
 				}
-			} else if v.Retail == nil || string(v.Retail.RawFields["future"]) != "false" {
-				t.Fatal("v1 projection lost native state")
+			} else {
+				value := v.Retail
+				if v.Hierarchy != nil || value == nil || value.ID != "offline-operation" || value.Status == nil || *value.Status != "Successful" || value.Filename == nil || *value.Filename != "fixture.csv" || value.LastUpdatedAt == nil || *value.LastUpdatedAt != "2026-11-20T12:00:00Z" || string(value.RawFields["future"]) != "false" {
+					t.Fatal("v1 native operation changed")
+				}
 			}
 			r, err = sdk.TeamsAdminAPI.TargetingHierarchy.Delete(ctx, version)
 			return testutil.Observation{Response: r, Err: err}

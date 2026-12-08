@@ -170,7 +170,7 @@ func expectedCreateBody(t *testing.T, definition json.RawMessage) json.RawMessag
 	return raw
 }
 
-func TestUnitServiceGetByID(t *testing.T) {
+func TestUnitServiceGetById(t *testing.T) {
 	t.Parallel()
 
 	for _, set := range []string{"Get", "GetViaIdentity"} {
@@ -184,7 +184,7 @@ func TestUnitServiceGetByID(t *testing.T) {
 					identity := template.Identity{ODataID: opaqueID}
 					id = identity.ODataID
 				}
-				value, response, err := sdk.TeamsAdminAPI.TeamTemplates.GetByID(ctx, id)
+				value, response, err := sdk.TeamsAdminAPI.TeamTemplates.GetById(ctx, id)
 				if err == nil && (value.DisplayName == nil || *value.DisplayName != "fixture-template" || value.Description == nil || *value.Description != "SDK lab non-default initial description" || value.ShortDescription == nil || *value.ShortDescription != "SDK lab non-default initial summary" || len(value.Channels) != 1 || value.Channels[0].DisplayName == nil || *value.Channels[0].DisplayName != "General") {
 					t.Error("captured template detail lost typed flattened fields")
 				}
@@ -268,7 +268,7 @@ func TestUnitServiceCreate(t *testing.T) {
 	}
 }
 
-func TestUnitServiceUpdateByID(t *testing.T) {
+func TestUnitServiceUpdateById(t *testing.T) {
 	t.Parallel()
 
 	for _, set := range []string{"Update", "UpdateExpanded", "UpdateViaIdentity", "UpdateViaIdentityExpanded"} {
@@ -298,7 +298,7 @@ func TestUnitServiceUpdateByID(t *testing.T) {
 							identity := template.Identity{ODataID: id}
 							id = identity.ODataID
 						}
-						value, response, err := sdk.TeamsAdminAPI.TeamTemplates.UpdateByID(ctx, id, definition)
+						value, response, err := sdk.TeamsAdminAPI.TeamTemplates.UpdateById(ctx, id, definition)
 						return testutil.Observation{Value: value, Response: response, Err: err}
 					}
 					passCase(t, c)
@@ -309,7 +309,7 @@ func TestUnitServiceUpdateByID(t *testing.T) {
 	}
 }
 
-func TestUnitServiceDeleteByID(t *testing.T) {
+func TestUnitServiceDeleteById(t *testing.T) {
 	t.Parallel()
 
 	for _, set := range []string{"Delete", "DeleteViaIdentity"} {
@@ -333,7 +333,7 @@ func TestUnitServiceDeleteByID(t *testing.T) {
 						if set == "DeleteViaIdentity" {
 							id = (template.Identity{ODataID: id}).ODataID
 						}
-						response, err := sdk.TeamsAdminAPI.TeamTemplates.DeleteByID(ctx, id)
+						response, err := sdk.TeamsAdminAPI.TeamTemplates.DeleteById(ctx, id)
 						return testutil.Observation{Response: response, Err: err}
 					}
 					passCase(t, c)
@@ -403,13 +403,13 @@ func operationCase(t *testing.T, operation, name string) testutil.Case {
 			value, response, err := service.Create(ctx, "en-US", definition)
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		case "update":
-			value, response, err := service.UpdateByID(ctx, opaqueID, definition)
+			value, response, err := service.UpdateById(ctx, opaqueID, definition)
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		case "delete":
-			response, err := service.DeleteByID(ctx, opaqueID)
+			response, err := service.DeleteById(ctx, opaqueID)
 			return testutil.Observation{Response: response, Err: err}
 		default:
-			value, response, err := service.GetByID(ctx, opaqueID)
+			value, response, err := service.GetById(ctx, opaqueID)
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}
 	}
@@ -528,15 +528,15 @@ func TestUnitServiceValidationCancellationAndCloseHaveNoIO(t *testing.T) {
 		call func(context.Context, *msteams.Client) testutil.Observation
 	}{
 		{name: "empty id", want: template.ErrInput, call: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamTemplates.GetByID(ctx, "")
+			value, response, err := sdk.TeamsAdminAPI.TeamTemplates.GetById(ctx, "")
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}},
 		{name: "dot segment", want: template.ErrInput, call: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.TeamTemplates.DeleteByID(ctx, "/api/../fixture")
+			response, err := sdk.TeamsAdminAPI.TeamTemplates.DeleteById(ctx, "/api/../fixture")
 			return testutil.Observation{Response: response, Err: err}
 		}},
 		{name: "control segment", want: template.ErrInput, call: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamTemplates.UpdateByID(ctx, "fixture\n", template.Definition{})
+			value, response, err := sdk.TeamsAdminAPI.TeamTemplates.UpdateById(ctx, "fixture\n", template.Definition{})
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}},
 		{name: "empty locale", want: template.ErrInput, call: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
@@ -550,7 +550,7 @@ func TestUnitServiceValidationCancellationAndCloseHaveNoIO(t *testing.T) {
 		}},
 		{name: "nil context", want: client.ErrNilContext, call: func(_ context.Context, sdk *msteams.Client) testutil.Observation {
 			//nolint:contextcheck,staticcheck // Deliberately verifies nil context rejection before any I/O.
-			value, response, err := sdk.TeamsAdminAPI.TeamTemplates.GetByID(nil, opaqueID)
+			value, response, err := sdk.TeamsAdminAPI.TeamTemplates.GetById(nil, opaqueID)
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}},
 		{name: "canceled", want: context.Canceled, call: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
@@ -620,7 +620,7 @@ func TestUnitServiceCloudAndModeRouting(t *testing.T) {
 					}
 
 					c.Invoke = func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-						value, response, err := sdk.TeamsAdminAPI.TeamTemplates.GetByID(ctx, opaqueID)
+						value, response, err := sdk.TeamsAdminAPI.TeamTemplates.GetById(ctx, opaqueID)
 						return testutil.Observation{Value: value, Response: response, Err: err}
 					}
 					// This proves routing and binding, not service availability or

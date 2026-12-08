@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-
 	"strconv"
 	"strings"
 	"testing"
@@ -21,7 +20,7 @@ import (
 )
 
 const teamID = "11111111-1111-4111-8111-111111111111"
-const operationID = "opaque/operation+#雪"
+const operationID = "opaque/operation+#Ã©â€ºÂª"
 
 func path() string { return "/beta/teams/" + teamID + "/operations/" + url.PathEscape(operationID) }
 

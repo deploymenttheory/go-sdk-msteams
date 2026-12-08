@@ -38,7 +38,7 @@ func TestUnitGetGlobalResponseFixture(t *testing.T) {
 		Steps: responseFixtureSteps(t, "/Skype.Policy/configurations/TeamsVdiPolicy/configuration/Global", 200, raw),
 		Want:  testutil.Expected{Status: http.StatusOK, Body: raw, JSON: raw},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamsVDIPolicies.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.TeamsVDIPolicies.GetById(ctx, "Global")
 			if err == nil {
 				if value == nil || value.Identity == nil || *value.Identity != "Global" || !reflect.DeepEqual(value.VDI2Optimization, expected.Field) {
 					t.Fatal("typed identity or VDI2Optimization differs from the real response")

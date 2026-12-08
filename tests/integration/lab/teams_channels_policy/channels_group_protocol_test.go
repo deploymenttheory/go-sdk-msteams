@@ -89,14 +89,14 @@ func TestUnitChannelsNativeGroupReceiptsAndIndependentRead(t *testing.T) {
 				if responseObservation.Err != nil {
 					return responseObservation
 				}
-				if grant == nil || grant.Accepted != (tc.Status == 202) || responseObservation.Response == nil || responseObservation.Response.StatusCode() != tc.Status {
+				if (grant != nil) != (tc.Status == 202) || responseObservation.Response == nil || responseObservation.Response.StatusCode() != tc.Status {
 					t.Fatal("Channels generated202/204 receipt lost")
 				}
 				if tc.Rank != nil && *tc.Rank != originalRank {
 					t.Fatal("native rank binding changed caller input")
 				}
 				if tc.Status == 204 {
-					if grant.OperationID != "" || grant.RawJSON != nil {
+					if grant != nil {
 						t.Fatal("empty204 invented metadata")
 					}
 				} else {
@@ -109,7 +109,7 @@ func TestUnitChannelsNativeGroupReceiptsAndIndependentRead(t *testing.T) {
 				}
 				// Channels exposes no operation getter. Only the actual independent group
 				// definition read below establishes persisted configuration.
-				value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, channelsTestGroup, "TeamsChannelsPolicy")
+				value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, channelsTestGroup, "TeamsChannelsPolicy")
 				if err == nil && (value == nil || value.PolicyName == nil || *value.PolicyName != "fixture-policy-a" || value.Priority == nil || *value.Priority != 1) {
 					t.Fatal("native grant was mistaken for persisted configuration")
 				}

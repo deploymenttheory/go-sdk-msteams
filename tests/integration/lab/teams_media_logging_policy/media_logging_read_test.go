@@ -28,7 +28,7 @@ func TestAccMediaLoggingPolicyReadOnly(t *testing.T) {
 		identity, fixture string
 		allow             bool
 	}{{"Global", "get_global", false}, {"Tag:Enabled", "get_tag_enabled", true}} {
-		v, response, err := s.GetByIdentity(ctx, tc.identity)
+		v, response, err := s.GetById(ctx, tc.identity)
 		labkit.WriteResponseFixture(t, "teams_media_logging_policy", tc.fixture, response, nil)
 		if err != nil || v == nil {
 			labkit.LogAccessResponse(t, response, err)
@@ -65,7 +65,7 @@ func TestAccMediaLoggingPolicyReadOnly(t *testing.T) {
 	if err != nil || len(filtered) != 1 || filtered[0].Identity != "Tag:Enabled" {
 		t.Fatal("media logging Tag filter differs")
 	}
-	missing, response, err := s.GetByIdentity(ctx, "Tag:msteams-sdk-absent-media-logging")
+	missing, response, err := s.GetById(ctx, "Tag:msteams-sdk-absent-media-logging")
 	labkit.WriteResponseFixture(t, "teams_media_logging_policy", "get_missing", response, nil)
 	if missing != nil || !labkit.IsHTTP(err, 404) {
 		t.Fatal("absent media logging instance did not return HTTP404")

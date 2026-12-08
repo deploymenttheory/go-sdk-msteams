@@ -1,16 +1,25 @@
 # Teams notification and feeds policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_notification_and_feeds_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsNotificationAndFeedsPolicies`. The pinned public module
 exports compiled Get, Set and Remove commands. The native SDK additionally offers
 the POST create operation evidenced by the package's compiled New implementation
 and verified against the lab. This does not add an exported cmdlet to the baseline.
-
-| Method | Behavior |
-|---|---|
-| `GetById`, `List`, `ListFiltered` | Direct compiled GET; bare list, exact Global first, local Identity/Tag filter |
-| `Create` | Native POST |
-| `UpdateById` | One sparse PATCH; requires at least one bound setting |
-| `DeleteById` | Compiled DELETE with Identity and optional Force body |
 
 Description, SuggestedFeedsEnabledType and TrendingFeedsEnabledType are nullable
 source strings, with policy.Field[string] write bindings for omitted/null/empty

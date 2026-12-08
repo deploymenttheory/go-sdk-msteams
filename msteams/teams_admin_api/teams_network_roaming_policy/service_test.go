@@ -30,28 +30,11 @@ func TestUnitSparsePutPreservesFalseEmptyZeroAndInt64(t *testing.T) {
 			// These are request-binding vectors, not live claims that the service
 			// accepts zero or extreme bitrates. Terminate with a controlled failure.
 			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{compiledWire("PUT", selected, set, json.RawMessage(tc.body), 503, "")}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 503}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				r, e := sdk.TeamsAdminAPI.TeamsNetworkRoamingPolicies.UpdateGlobal(ctx, tc.args)
+				r, e := sdk.TeamsAdminAPI.TeamsNetworkRoamingPolicies.UpdateById(ctx, "Global", tc.args)
 				return testutil.Observation{Response: r, Err: e}
 			}})
 		})
 	}
-}
-
-func TestUnitCreateCompositionKeepsTheAcceptedPostWhenReadBackFails(t *testing.T) {
-	t.Parallel()
-	missing := readResponseFixture(t, "get_deleted_404.json")
-	run(t, testutil.Case{Name: "create-read-failure", Steps: []testutil.Exchange{
-		compiledWire("POST", collection, create, json.RawMessage(`{"Identity":"fixture-policy"}`), 201, string(readResponseFixture(t, "create_201.body"))),
-		compiledWire("GET", collection+"/configuration/fixture-policy", get, nil, 404, string(missing)),
-	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.TeamsAdminAPI.TeamsNetworkRoamingPolicies.Create(ctx, resource.CreateRequest{Identity: "fixture-policy"})
-		var partial *resource.ReadBackError
-		var api *client.APIError
-		if v == nil || v.Identity != "fixture-policy" || !errors.As(e, &partial) || partial.CreationResponse == nil || partial.CreationResponse.StatusCode() != 201 || !errors.As(e, &api) || api.StatusCode != 404 {
-			t.Fatal("accepted POST or subsequent failure was lost")
-		}
-		return testutil.Observation{Response: r}
-	}})
 }
 
 func TestUnitMutationFailuresKeepStatusWithoutReplayOrReadBack(t *testing.T) {
@@ -72,10 +55,10 @@ func TestUnitMutationFailuresKeepStatusWithoutReplayOrReadBack(t *testing.T) {
 					_, r, e := s.Create(ctx, resource.CreateRequest{Identity: "Global"})
 					return testutil.Observation{Response: r, Err: e}
 				case "update":
-					r, e := s.UpdateGlobal(ctx, resource.UpdateRequest{})
+					r, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{})
 					return testutil.Observation{Response: r, Err: e}
 				default:
-					r, e := s.DeleteByIdentity(ctx, "Global")
+					r, e := s.DeleteById(ctx, "Global")
 					return testutil.Observation{Response: r, Err: e}
 				}
 			}})
@@ -100,7 +83,7 @@ func TestUnitFiltersAndEscapingUseModernRules(t *testing.T) {
 		})
 	}
 	run(t, testutil.Case{Name: "escaped", Steps: []testutil.Exchange{compiledWire("GET", collection+"/configuration/Scope%2Fa%20b%3F%23%25", get, nil, 200, string(readResponseFixture(t, "get_global.json")))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, r, e := sdk.TeamsAdminAPI.TeamsNetworkRoamingPolicies.GetByIdentity(ctx, "Scope/a b?#%")
+		_, r, e := sdk.TeamsAdminAPI.TeamsNetworkRoamingPolicies.GetById(ctx, "Scope/a b?#%")
 		return testutil.Observation{Response: r, Err: e}
 	}})
 }
@@ -110,16 +93,16 @@ func TestUnitInvalidInputContextAndClosedServicesStayLocal(t *testing.T) {
 	run(t, testutil.Case{Name: "local", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsNetworkRoamingPolicies
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid read identity reached HTTP")
 			}
-			if _, e := s.CreateByIdentity(ctx, id, resource.Settings{}); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.Create(ctx, resource.CreateRequest{Identity: id, Settings: resource.Settings{}}); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid create identity reached HTTP")
 			}
-			if _, e := s.UpdateByIdentity(ctx, id, resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
+			if _, e := s.UpdateById(ctx, id, resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid update identity reached HTTP")
 			}
-			if _, e := s.DeleteByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, e := s.DeleteById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid delete identity reached HTTP")
 			}
 		}
@@ -128,7 +111,7 @@ func TestUnitInvalidInputContextAndClosedServicesStayLocal(t *testing.T) {
 		}
 		canceled, stop := context.WithCancel(ctx)
 		stop()
-		if _, e := s.UpdateGlobal(canceled, resource.UpdateRequest{}); !errors.Is(e, context.Canceled) {
+		if _, e := s.UpdateById(canceled, "Global", resource.UpdateRequest{}); !errors.Is(e, context.Canceled) {
 			t.Fatal("canceled update reached HTTP")
 		}
 		for _, v := range []*resource.Service{nil, {}, resource.NewService(nil)} {

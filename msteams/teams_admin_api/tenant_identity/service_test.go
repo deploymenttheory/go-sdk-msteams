@@ -176,7 +176,7 @@ func TestUnitTenantIdentityDenialsUseAcceptanceResponses(t *testing.T) {
 			}},
 		{"tenant-licensing-global", "/Skype.Policy/configurations/TenantLicensingConfiguration/configuration/Global", "Get-CsTenantLicensingConfiguration", "tenant_licensing_global_forbidden_403.json", 403, []string{"Identity"},
 			func(ctx context.Context, s *ti.Service) (any, *resty.Response, error) {
-				return s.GetTenantLicensingConfigurationByIdentity(ctx, "Global")
+				return s.GetTenantLicensingConfigurationById(ctx, "Global")
 			}},
 	} {
 		reply := readFile(t, "testdata/"+c.fixture)
@@ -228,7 +228,7 @@ func TestUnitTenantIdentitySuccessShapesPreserveFields(t *testing.T) {
 				string(listed[1].RawFields["Enabled"]) != "true" {
 				t.Fatal("configuration list was not ordered Global first")
 			}
-			one, _, err := s.GetHostingProviderByIdentity(ctx, "Tag:Custom")
+			one, _, err := s.GetHostingProviderById(ctx, "Tag:Custom")
 			if err != nil || *one.Identity != "Global" {
 				t.Fatal("configuration read was not decoded")
 			}
@@ -289,8 +289,8 @@ func TestUnitTenantIdentityRejectsInputBeforeIO(t *testing.T) {
 		"blank-aad-user":    func() error { _, _, err := s.GetAadUser(ctx, ""); return err },
 		"dot-aad-user":      func() error { _, _, err := s.GetAadUser(ctx, ".."); return err },
 		"blank-cloud-user":  func() error { _, _, err := s.GetCloudUser(ctx, "\t"); return err },
-		"blank-hosting":     func() error { _, _, err := s.GetHostingProviderByIdentity(ctx, ""); return err },
-		"backslash-licence": func() error { _, _, err := s.GetTenantLicensingConfigurationByIdentity(ctx, `a\b`); return err },
+		"blank-hosting":     func() error { _, _, err := s.GetHostingProviderById(ctx, ""); return err },
+		"backslash-licence": func() error { _, _, err := s.GetTenantLicensingConfigurationById(ctx, `a\b`); return err },
 		"bad-filter": func() error {
 			_, _, err := s.ListTenantLicensingConfigurationsFiltered(ctx, "[")
 			return err

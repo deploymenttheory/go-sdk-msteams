@@ -112,7 +112,7 @@ func TestUnitGroupAcceptanceKeepsMalformedReceiptStatus(t *testing.T) {
 		}
 		run(t, testutil.Case{Name: fmt.Sprintf("bad-receipt-%d", index), Steps: steps, Want: testutil.Expected{Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			value, response, err := sdk.TeamsAdminAPI.TeamsMessagingPolicies.AssignToGroup(ctx, "group", "fixture-policy", new(int32(0)))
-			if value == nil || !value.Accepted || response == nil || response.StatusCode() != 202 || !errors.Is(err, client.ErrDecode) {
+			if value != nil || response == nil || response.StatusCode() != 202 || !errors.Is(err, client.ErrDecode) {
 				t.Fatal("accepted POST status was lost on invalid group receipt")
 			}
 			return testutil.Observation{Response: response, Err: err}

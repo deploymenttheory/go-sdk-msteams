@@ -77,7 +77,7 @@ func TestAccApplicationMeetingConfigurationReadOnly(t *testing.T) {
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
 	s := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations
-	value, fixtureResponse, err := s.GetByIdentity(ctx, "Global")
+	value, fixtureResponse, err := s.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "application_meeting_configuration", "get_global", fixtureResponse, nil)
 	if err != nil || value == nil || !strings.EqualFold(value.Identity, "Global") {
 		t.Fatal("application meeting Global read failed")

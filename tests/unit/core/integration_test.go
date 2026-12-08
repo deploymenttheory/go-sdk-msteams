@@ -80,14 +80,14 @@ func TestUnitIntegratedCoreOwnerAndNativeMembershipIdentity(t *testing.T) {
 			if response, err := sdk.GraphAPI.GroupOwners.AddReference(ctx, integratedGroup, relationship.Reference{ID: relationship.DirectoryObjectID(integratedUser)}); err != nil {
 				return testutil.Observation{Response: response, Err: err}
 			}
-			value, response, err := sdk.GraphAPI.TeamMembers.GetByID(ctx, integratedGroup, teammember.MembershipID(integratedMembership))
+			value, response, err := sdk.GraphAPI.TeamMembers.GetById(ctx, integratedGroup, teammember.MembershipID(integratedMembership))
 			if err != nil {
 				return testutil.Observation{Response: response, Err: err}
 			}
 			if string(value.ID) != integratedMembership || value.UserID == nil || string(*value.UserID) != integratedUser || len(value.Roles) != 1 || value.Roles[0] != teammember.Owner {
 				t.Error("native membership identity was substituted with a directory identity")
 			}
-			response, err = sdk.GraphAPI.TeamMembers.DeleteByID(ctx, integratedGroup, value.ID)
+			response, err = sdk.GraphAPI.TeamMembers.DeleteById(ctx, integratedGroup, value.ID)
 			return testutil.Observation{Response: response, Err: err}
 		},
 	})
@@ -137,7 +137,7 @@ func TestUnitIntegratedCoreChannelMembershipOwnershipAndRecovery(t *testing.T) {
 			}
 			runIntegratedCore(t, testutil.Case{Name: tc.name, Steps: steps, Want: want,
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					teamMember, response, err := sdk.GraphAPI.TeamMembers.GetByID(ctx, integratedGroup, teammember.MembershipID(integratedMembership))
+					teamMember, response, err := sdk.GraphAPI.TeamMembers.GetById(ctx, integratedGroup, teammember.MembershipID(integratedMembership))
 					if err != nil {
 						return testutil.Observation{Response: response, Err: err}
 					}
@@ -166,7 +166,7 @@ func TestUnitIntegratedCoreChannelMembershipOwnershipAndRecovery(t *testing.T) {
 					}
 					// The confirmed creation receipt owns only this channel relationship.
 					// Explicit recovery must not target the team membership, user or group.
-					response, err = sdk.GraphAPI.ChannelMembers.DeleteByID(ctx, integratedGroup, channelID, created.ID)
+					response, err = sdk.GraphAPI.ChannelMembers.DeleteById(ctx, integratedGroup, channelID, created.ID)
 					if err != nil {
 						return testutil.Observation{Response: response, Err: err}
 					}
@@ -177,7 +177,7 @@ func TestUnitIntegratedCoreChannelMembershipOwnershipAndRecovery(t *testing.T) {
 					if remaining.Pages != 1 || len(remaining.Items) != 0 {
 						t.Error("channel recovery did not establish complete membership absence")
 					}
-					retained, response, err := sdk.GraphAPI.TeamMembers.GetByID(ctx, integratedGroup, teamMember.ID)
+					retained, response, err := sdk.GraphAPI.TeamMembers.GetById(ctx, integratedGroup, teamMember.ID)
 					if err == nil && (retained.ID != teamMember.ID || retained.UserID == nil || string(*retained.UserID) != integratedUser || len(retained.Roles) != 1 || retained.Roles[0] != teammember.Owner) {
 						t.Error("channel recovery altered independent team membership")
 					}

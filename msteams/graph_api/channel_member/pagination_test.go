@@ -124,13 +124,13 @@ func TestUnitCancellationClosedBackendAndInvalidPagerAreLocal(t *testing.T) {
 				var err error
 				switch action {
 				case "get":
-					_, _, err = sdk.GraphAPI.ChannelMembers.GetByID(cancelled, teamID, channelID, memberID)
+					_, _, err = sdk.GraphAPI.ChannelMembers.GetById(cancelled, teamID, channelID, memberID)
 				case "create":
 					_, _, err = sdk.GraphAPI.ChannelMembers.Create(cancelled, teamID, channelID, channelmember.CreateRequest{UserID: userID})
 				case "update":
-					_, _, err = sdk.GraphAPI.ChannelMembers.UpdateByID(cancelled, teamID, channelID, memberID, channelmember.UpdateRequest{})
+					_, _, err = sdk.GraphAPI.ChannelMembers.UpdateById(cancelled, teamID, channelID, memberID, channelmember.UpdateRequest{})
 				case "delete":
-					_, err = sdk.GraphAPI.ChannelMembers.DeleteByID(cancelled, teamID, channelID, memberID)
+					_, err = sdk.GraphAPI.ChannelMembers.DeleteById(cancelled, teamID, channelID, memberID)
 				case "list":
 					_, _, err = sdk.GraphAPI.ChannelMembers.List(cancelled, teamID, channelID, channelmember.ListOptions{})
 				case "all":
@@ -141,9 +141,9 @@ func TestUnitCancellationClosedBackendAndInvalidPagerAreLocal(t *testing.T) {
 					}
 					_, err = sdk.GraphAPI.ChannelMembers.NewPager(teamID, channelID, channelmember.ListOptions{}, client.PagingOptions{})
 				case "wrong-backend":
-					_, _, err = channelmember.NewService(sdk.TeamsAdminAPI.Scope()).GetByID(ctx, teamID, channelID, memberID)
+					_, _, err = channelmember.NewService(sdk.TeamsAdminAPI.Scope()).GetById(ctx, teamID, channelID, memberID)
 				case "invalid-team":
-					_, _, err = sdk.GraphAPI.ChannelMembers.GetByID(ctx, "../private", channelID, memberID)
+					_, _, err = sdk.GraphAPI.ChannelMembers.GetById(ctx, "../private", channelID, memberID)
 				case "invalid-user":
 					_, _, err = sdk.GraphAPI.ChannelMembers.Create(ctx, teamID, channelID, channelmember.CreateRequest{UserID: "../private"})
 				case "invalid-projection":
@@ -156,7 +156,7 @@ func TestUnitCancellationClosedBackendAndInvalidPagerAreLocal(t *testing.T) {
 					_, err = sdk.GraphAPI.ChannelMembers.NewPager(teamID, channelID, channelmember.ListOptions{}, client.PagingOptions{MaxPages: -1})
 				case "nil-service":
 					var service *channelmember.Service
-					_, _, err = service.GetByID(ctx, teamID, channelID, memberID)
+					_, _, err = service.GetById(ctx, teamID, channelID, memberID)
 				}
 				return testutil.Observation{Err: err}
 			}, Want: testutil.Expected{Error: want}})

@@ -117,7 +117,7 @@ func TestAccAssignmentMigrationReadOnly(t *testing.T) {
 			}
 		}
 		projected = append(projected, migrationProjection{ID: strings.ToLower(*job.MigrationEventID), State: string(state)})
-		value, fixtureResponse, err := sdk.TeamsAdminAPI.AssignmentMigrations.GetByID(ctx, *job.MigrationEventID)
+		value, fixtureResponse, err := sdk.TeamsAdminAPI.AssignmentMigrations.GetById(ctx, *job.MigrationEventID)
 		labkit.WriteResponseFixture(t, "assignment_migration", "get_by_id", fixtureResponse, nil)
 		if err != nil || value == nil || value.MigrationEventID == nil || !strings.EqualFold(*value.MigrationEventID, *job.MigrationEventID) {
 			t.Fatal("migration read did not return the selected job")

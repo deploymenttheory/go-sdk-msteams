@@ -21,8 +21,7 @@ func TestUnitCallParkCreateDenialNeverReadsBack(t *testing.T) {
 			run(t, testutil.Case{Name: "create-denial", Steps: []testutil.Exchange{discovery(t), wire("POST", collection, newCommand, json.RawMessage(`{"Identity":"Global","AllowCallPark":false,"Description":"","ParkTimeoutSeconds":0,"PickupRangeStart":9007199254740993,"PickupRangeEnd":9223372036854775807}`), status, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				v, r, e := sdk.TeamsAdminAPI.TeamsCallParkPolicies.Create(ctx, resource.CreateRequest{Identity: "Global", Settings: fixtureSettings()})
 				var apiError *client.APIError
-				var readBack *resource.ReadBackError
-				if !errors.As(e, &apiError) || apiError.StatusCode != status || v != nil || errors.As(e, &readBack) {
+				if !errors.As(e, &apiError) || apiError.StatusCode != status || v != nil {
 					t.Error("failed POST fabricated creation or attempted a success read-back")
 				}
 				return testutil.Observation{Response: r}
@@ -38,7 +37,7 @@ func TestUnitCallParkGroupGrantDenialsNeverReportAcceptance(t *testing.T) {
 			run(t, testutil.Case{Name: "group-denial", Steps: []testutil.Exchange{discovery(t), wire("POST", "/Skype.Policy/groupPolicyAssignments/fixture%2Fgroup/policyTypes/TeamsCallParkPolicy", grantCommand, json.RawMessage(`{"policyName":"Fixture"}`), status, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				v, r, e := sdk.TeamsAdminAPI.TeamsCallParkPolicies.AssignToGroup(ctx, "fixture/group", "Fixture", nil)
 				var apiError *client.APIError
-				if !errors.As(e, &apiError) || apiError.StatusCode != status || v != nil && v.Accepted {
+				if !errors.As(e, &apiError) || apiError.StatusCode != status || v != nil {
 					t.Error("denied group grant lost its HTTP failure or invented acceptance")
 				}
 				return testutil.Observation{Response: r}
@@ -80,7 +79,7 @@ func TestUnitCallParkGrantRankAndSparseGlobalCompositionRequestDenials(t *testin
 			input.PickupRangeEnd = new(int64(0))
 		}
 		run(t, testutil.Case{Want: testutil.Expected{Error: auth.ErrForbidden}, Name: name, Steps: []testutil.Exchange{discovery(t), wire("PUT", item, setCommand, json.RawMessage(body), 403, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			r, e := sdk.TeamsAdminAPI.TeamsCallParkPolicies.UpdateGlobal(ctx, input)
+			r, e := sdk.TeamsAdminAPI.TeamsCallParkPolicies.UpdateById(ctx, "Global", input)
 			return testutil.Observation{Response: r, Err: e}
 		}})
 	}

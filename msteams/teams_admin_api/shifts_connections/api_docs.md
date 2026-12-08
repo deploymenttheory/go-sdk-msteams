@@ -11,21 +11,21 @@ or this service performs no network I/O.
 | --- | --- | --- | --- |
 | `ListConnectors(ctx)` | `Get-CsTeamsShiftsConnectionConnector` | GET `/Teams.ShiftsConnector/api/v2/connectors` | 200 |
 | `ListConnections(ctx)` | `Get-CsTeamsShiftsConnection` | GET `/Teams.ShiftsConnector/api/v2/connections` | 200 |
-| `GetConnectionByID(ctx, id)` | `Get-CsTeamsShiftsConnection -ConnectionId` | GET `…/v2/connections/{id}` | 200 |
+| `GetConnectionById(ctx, id)` | `Get-CsTeamsShiftsConnection -ConnectionId` | GET `…/v2/connections/{id}` | 200 |
 | `CreateConnection(ctx, request)` | `New-CsTeamsShiftsConnection` | POST `…/v2/connections` | 200, 201 |
-| `ReplaceConnectionByID(ctx, id, update)` | `Set-CsTeamsShiftsConnection` | PUT `…/v2/connections/{id}` | 200 |
-| `UpdateConnectionByID(ctx, id, update)` | `Update-CsTeamsShiftsConnection` | PATCH `…/v2/connections/{id}` | 200 |
-| `DeleteConnectionByID(ctx, id)` | `Remove-CsTeamsShiftsConnection` | DELETE `…/v2/connections/{id}` | 200, 204 |
+| `ReplaceConnectionById(ctx, id, update)` | `Set-CsTeamsShiftsConnection` | PUT `…/v2/connections/{id}` | 200 |
+| `UpdateConnectionById(ctx, id, update)` | `Update-CsTeamsShiftsConnection` | PATCH `…/v2/connections/{id}` | 200 |
+| `DeleteConnectionById(ctx, id)` | `Remove-CsTeamsShiftsConnection` | DELETE `…/v2/connections/{id}` | 200, 204 |
 | `Validate(ctx, request)` | `Test-CsTeamsShiftsConnectionValidate` | POST `/Teams.ShiftsConnector/api/v1/connect` | 200, 204 |
 | `ListInstances(ctx)` | `Get-CsTeamsShiftsConnectionInstance` | GET `…/v2/connectorinstances` | 200 |
-| `GetInstanceByID(ctx, id)` | `Get-CsTeamsShiftsConnectionInstance -ConnectorInstanceId` | GET `…/v2/connectorinstances/{id}` | 200 |
+| `GetInstanceById(ctx, id)` | `Get-CsTeamsShiftsConnectionInstance -ConnectorInstanceId` | GET `…/v2/connectorinstances/{id}` | 200 |
 | `CreateInstance(ctx, request)` | `New-CsTeamsShiftsConnectionInstance` | POST `…/v2/connectorinstances` | 200, 201 |
-| `ReplaceInstanceByID(ctx, id, update)` | `Set-CsTeamsShiftsConnectionInstance` | PUT `…/v2/connectorinstances/{id}` | 200 |
-| `UpdateInstanceByID(ctx, id, update)` | `Update-CsTeamsShiftsConnectionInstance` | PATCH `…/v2/connectorinstances/{id}` | 200 |
-| `DeleteInstanceByID(ctx, id)` | `Remove-CsTeamsShiftsConnectionInstance` | DELETE `…/v2/connectorinstances/{id}` | 200, 204 |
+| `ReplaceInstanceById(ctx, id, update)` | `Set-CsTeamsShiftsConnectionInstance` | PUT `…/v2/connectorinstances/{id}` | 200 |
+| `UpdateInstanceById(ctx, id, update)` | `Update-CsTeamsShiftsConnectionInstance` | PATCH `…/v2/connectorinstances/{id}` | 200 |
+| `DeleteInstanceById(ctx, id)` | `Remove-CsTeamsShiftsConnectionInstance` | DELETE `…/v2/connectorinstances/{id}` | 200, 204 |
 | `ListErrorReports(ctx, options)` | `Get-CsTeamsShiftsConnectionErrorReport` | GET `…/v2/reports/errors?…` | 200 |
-| `GetErrorReportByID(ctx, id)` | `Get-CsTeamsShiftsConnectionErrorReport -ErrorReportId` | GET `…/v2/reports/errors/{id}` | 200 |
-| `GetOperationByID(ctx, id)` | `Get-CsTeamsShiftsConnectionOperation` | GET `…/v1/operations/{id}` | 200 |
+| `GetErrorReportById(ctx, id)` | `Get-CsTeamsShiftsConnectionErrorReport -ErrorReportId` | GET `…/v2/reports/errors/{id}` | 200 |
+| `GetOperationById(ctx, id)` | `Get-CsTeamsShiftsConnectionOperation` | GET `…/v1/operations/{id}` | 200 |
 | `GetSyncResult(ctx, instanceID, teamID)` | `Get-CsTeamsShiftsConnectionSyncResult` | GET `…/v1/connectorinstances/{id}/usersync/{teamId}` | 200 |
 | `ListTeamMaps(ctx, instanceID)` | `Get-CsTeamsShiftsConnectionTeamMap` | GET `…/v1/connectorinstances/{id}/teamconnects` | 200 |
 | `ListInstanceWfmTeams(ctx, instanceID)` | `Get-CsTeamsShiftsConnectionWfmTeam -ConnectorInstanceId` | GET `…/v1/connectorinstances/{id}/wfmteams` | 200 |
@@ -49,7 +49,7 @@ does. A missing or null envelope is `client.ErrDecode`.
 
 `MapTeams` sends `{"teamMappings":[{teamId, wfmTeamId, timeZone}]}`. The
 service accepts the batch with HTTP 202 and returns `{operationId, status, …}`;
-poll `GetOperationByID` with that ID (the operation's identifier is `Id` on the
+poll `GetOperationById` with that ID (the operation's identifier is `Id` on the
 wire). `DeleteTeamMap` also returns 202, with no body.
 
 `ListErrorReports` sends only the filters you set (`activeness`,
@@ -65,7 +65,7 @@ when set.
 
 ## Set versus Update, and etags
 
-`Replace…ByID` (PUT, the module's Set) and `Update…ByID` (PATCH) send the same
+`Replace…ById` (PUT, the module's Set) and `Update…ById` (PATCH) send the same
 body shape; nil fields are omitted. `Etag` is sent as the body `_etag`;
 `IfMatch` is the `If-Match` header. The module makes `If-Match` optional for
 connections and required for instances, and the SDK does the same.
@@ -92,3 +92,5 @@ every read and write, including the synchronization routes, returns HTTP 403
 `Forbidden` ("Access Denied."), before any validation. PowerShell returns that body as an output object rather than
 an error. Successful response shapes are modelled from the module's
 serializers and are not yet live-qualified.
+
+[Manual examples](../../../examples/teams_admin_api/shifts_connections/README.md) provide one program per public remote method. Run from the repository root; authentication is loaded from the ignored `examples/config.local.json`. The examples supply typed inputs and call the selected method once.

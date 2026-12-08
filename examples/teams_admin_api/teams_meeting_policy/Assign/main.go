@@ -35,12 +35,7 @@ func run() error {
 
 	assignment := resource.Assignment{User: &resource.UserAssignment{Identity: "REPLACE_USER_ID_OR_UPN", PolicyName: "SDK-Manual-Example"}}
 
-	assigned, _, callErr := sdk.TeamsAdminAPI.TeamsMeetingPolicies.Assign(ctx, assignment)
-	var result any
-	if assigned != nil {
-		// Accepted group assignments may still be propagating.
-		result = map[string]any{"operation_id": assigned.OperationID, "accepted": assigned.Accepted}
-	}
+	result, _, callErr := sdk.TeamsAdminAPI.TeamsMeetingPolicies.Assign(ctx, assignment)
 	out, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return err

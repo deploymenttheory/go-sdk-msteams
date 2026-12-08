@@ -34,9 +34,9 @@ func ExampleService_CreateConnection() {
 }
 
 // Instance writes need the current etag in If-Match.
-func ExampleService_UpdateInstanceByID() {
+func ExampleService_UpdateInstanceById() {
 	slowDown := func(ctx context.Context, sdk *msteams.Client, id string) error {
-		instance, _, err := sdk.TeamsAdminAPI.ShiftsConnections.GetInstanceByID(ctx, id)
+		instance, _, err := sdk.TeamsAdminAPI.ShiftsConnections.GetInstanceById(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -44,7 +44,7 @@ func ExampleService_UpdateInstanceByID() {
 			return errors.New("instance has no etag")
 		}
 		minutes := int32(30)
-		_, _, err = sdk.TeamsAdminAPI.ShiftsConnections.UpdateInstanceByID(ctx, id, sc.InstanceUpdate{
+		_, _, err = sdk.TeamsAdminAPI.ShiftsConnections.UpdateInstanceById(ctx, id, sc.InstanceUpdate{
 			IfMatch:         *instance.Etag,
 			InstanceRequest: sc.InstanceRequest{SyncFrequencyInMin: &minutes},
 		})
@@ -54,7 +54,7 @@ func ExampleService_UpdateInstanceByID() {
 }
 
 // Team mapping runs asynchronously: MapTeams returns the accepted operation,
-// which GetOperationByID reports on.
+// which GetOperationById reports on.
 func ExampleService_MapTeams() {
 	mapTeam := func(ctx context.Context, sdk *msteams.Client, instanceID, teamID, wfmTeamID string) (string, error) {
 		zone := "America/Los_Angeles"
@@ -67,7 +67,7 @@ func ExampleService_MapTeams() {
 		if accepted.OperationID == nil {
 			return "", errors.New("mapping has no operation ID")
 		}
-		operation, _, err := sdk.TeamsAdminAPI.ShiftsConnections.GetOperationByID(ctx, *accepted.OperationID)
+		operation, _, err := sdk.TeamsAdminAPI.ShiftsConnections.GetOperationById(ctx, *accepted.OperationID)
 		if err != nil {
 			return "", err
 		}

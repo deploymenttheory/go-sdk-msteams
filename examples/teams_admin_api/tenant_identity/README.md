@@ -16,10 +16,10 @@ for permissions, support-only restrictions and exact response semantics.
 | [GetCloudUser](GetCloudUser/main.go) | `GetCloudUser` | Support-only user read |
 | [ListHostingProviders](ListHostingProviders/main.go) | `ListHostingProviders` | Reads hosting-provider configurations |
 | [ListHostingProvidersFiltered](ListHostingProvidersFiltered/main.go) | `ListHostingProvidersFiltered` | Reads and locally filters hosting providers |
-| [GetHostingProviderByIdentity](GetHostingProviderByIdentity/main.go) | `GetHostingProviderByIdentity` | Reads a hosting provider |
+| [GetHostingProviderById](GetHostingProviderById/main.go) | `GetHostingProviderById` | Reads a hosting provider |
 | [ListTenantLicensingConfigurations](ListTenantLicensingConfigurations/main.go) | `ListTenantLicensingConfigurations` | Reads licensing configurations |
 | [ListTenantLicensingConfigurationsFiltered](ListTenantLicensingConfigurationsFiltered/main.go) | `ListTenantLicensingConfigurationsFiltered` | Reads and locally filters licensing configurations |
-| [GetTenantLicensingConfigurationByIdentity](GetTenantLicensingConfigurationByIdentity/main.go) | `GetTenantLicensingConfigurationByIdentity` | Reads a licensing configuration |
+| [GetTenantLicensingConfigurationById](GetTenantLicensingConfigurationById/main.go) | `GetTenantLicensingConfigurationById` | Reads a licensing configuration |
 | [RemoveUserLicenseGracePeriod](RemoveUserLicenseGracePeriod/main.go) | `RemoveUserLicenseGracePeriod` | Immediately ends a user's license grace period |
 
 Example: `go run ./examples/teams_admin_api/tenant_identity/GetTenant`

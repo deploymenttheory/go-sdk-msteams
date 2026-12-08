@@ -1,35 +1,26 @@
-# SIP devices configuration
+# teams sip devices configuration
 
-Use `TeamsAdminAPI.TeamsSipDevicesConfigurations` for the public compiled
-MicrosoftTeams 8.1.0 Get/Set commands and their three parameter sets.
+Use `sdk.TeamsAdminAPI.TeamsSipDevicesConfigurations`.
 
-`GetByIdentity`, `List` and `ListFiltered` use direct PolicyRP with stable
-Global-first ordering and local Identity/Tag wildcard filtering. The bare
-collection is not treated as an invented paged envelope. `PatchByIdentity` sends
-one sparse PATCH; `UpdateByIdentity` explicitly composes Set's preparation GET and
-PATCH and retains both preparation and HTTP acceptance on partial failure.
+| Method | Result |
+| --- | --- |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]*Configuration, *resty.Response, error` |
+| `ListFiltered` | `[]*Configuration, *resty.Response, error` |
+| `UpdateById` | `*Configuration, *resty.Response, error` |
 
-`BulkSignIn` is an opaque nullable string. `policy.Field[string]` distinguishes
-omission, JSON null and a bound empty string. The pinned setter imposes no local
-enum. An empty Set or Force alone is rejected before authentication. Optional
-Force preserves the compiled string representation. The pinned runtime requires
-an explicit Set Identity; callers can select Global. No New, Remove or Grant
-operation is invented. Caller context and no-replay mutations use shared transport.
+The service retains its existing typed fields and native endpoint validation. GetById requires an explicit backend identity; use Global where the endpoint manages tenant settings.
 
-Read models own complete raw snapshots and project nullable Identity/BulkSignIn.
-Unknown server fields remain available. Construction performs no I/O.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-Both certificate/client-secret modes passed Global read/list and a journaled
-Enabled/Disabled update/restoration with three pinned PowerShell comparisons.
-Recovery `sip-devices-configuration` accepts only Global and the original bound
-Enabled/Disabled lab snapshot, restores it and independently reads it back.
-The tests do not register devices, sign in users or exercise effective SIP behavior.
-Their Global reads and writes share the CI tenant lock. Five actual sanitized
-responses supply unit tests. Null/empty persistence, other identities, delegated
-modes and other clouds remain separately qualified scenarios.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-Tested permission: dedicated Teams Administrator application role. Primary sources:
-pinned Core TeamsSipDevicesConfiguration/Get/Set classes, BaseTpm/provider code and
-runtime metadata. Current [Microsoft reference](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/get-csteamssipdevicesconfiguration?view=teams-ps)
-may show a narrower syntax than the pinned runtime. See the repository
-[qualification](../../../docs/acceptance/sip-template-lab-acceptance.md).
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
+
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
+
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
+
+See [manual examples](../../../examples/teams_admin_api/teams_sip_devices_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
+
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

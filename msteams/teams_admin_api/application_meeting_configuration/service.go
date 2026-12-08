@@ -55,9 +55,9 @@ func (s *Service) do(ctx context.Context, command string, request client.Request
 	return response, err
 }
 
-// GetByIdentity reads one explicit configuration, escaping the identity as one
+// GetById reads one explicit configuration, escaping the identity as one
 // segment. The documented Global-only contract is not an invented local enum.
-func (s *Service) GetByIdentity(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -100,9 +100,9 @@ func (s *Service) List(ctx context.Context) ([]Configuration, *resty.Response, e
 	return values, response, nil
 }
 
-// UpdateByIdentity sends one sparse PUT including Identity, requiring HTTP 204.
+// UpdateById sends one sparse PUT including Identity, requiring HTTP 204.
 // It never substitutes PATCH, replays a mutation or inserts setting defaults.
-func (s *Service) UpdateByIdentity(ctx context.Context, identity string, input UpdateRequest) (*resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, identity string, input UpdateRequest) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
@@ -118,9 +118,4 @@ func (s *Service) UpdateByIdentity(ctx context.Context, identity string, input U
 		body["AllowRemoveParticipantAppIds"] = json.RawMessage(encoded)
 	}
 	return s.do(ctx, "Set-CsApplicationMeetingConfiguration", client.Request{Method: http.MethodPut, Path: path(identity), Body: body}, http.StatusNoContent, nil)
-}
-
-// UpdateGlobal explicitly applies the pinned omitted-Identity default.
-func (s *Service) UpdateGlobal(ctx context.Context, input UpdateRequest) (*resty.Response, error) {
-	return s.UpdateByIdentity(ctx, "Global", input)
 }

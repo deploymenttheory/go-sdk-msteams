@@ -33,7 +33,7 @@ func run() error {
 
 	groupID := "REPLACE_GROUP_ID" // Use only a dedicated test group.
 	// This also deletes associated group resources, including any team.
-	_, err = sdk.GraphAPI.Groups.DeleteByID(ctx, groupID)
+	_, err = sdk.GraphAPI.Groups.DeleteById(ctx, groupID)
 	if err != nil {
 		return err
 	}

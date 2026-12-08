@@ -19,7 +19,7 @@ func TestUnitFeedbackPolicyGroupGrantDenialsNeverReportAcceptance(t *testing.T) 
 			run(t, testutil.Case{Name: "group-denial", Steps: []testutil.Exchange{discovery(t), modernWire("POST", "/Skype.Policy/groupPolicyAssignments/fixture%2Fgroup/policyTypes/TeamsFeedbackPolicy", json.RawMessage(`{"policyName":"Fixture"}`), status, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				v, r, e := sdk.TeamsAdminAPI.TeamsFeedbackPolicies.AssignToGroup(ctx, "fixture/group", "Fixture", nil)
 				var apiError *client.APIError
-				if !errors.As(e, &apiError) || apiError.StatusCode != status || v != nil && v.Accepted {
+				if !errors.As(e, &apiError) || apiError.StatusCode != status || v != nil {
 					t.Error("denied group grant lost its HTTP failure or invented acceptance")
 				}
 				return testutil.Observation{Response: r}

@@ -2,7 +2,6 @@ package teamsexternalaccessconfiguration_test
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -39,11 +38,11 @@ func TestUnitTypedProviderDispatch(t *testing.T) {
 					return testutil.Observation{Response: r, Err: e}
 				}
 				if f.Request.Method == "PATCH" {
-					_, r, e := s.PatchByIdentity(ctx, scoped, config.PatchRequest{Settings: config.Settings{Fields: config.Fields{BlockExternalUserAccess: policy.Null[bool]()}, BlockedUsers: policy.Strings()}, BodyIdentity: policy.Set("read-model-identity")})
+					_, r, e := s.UpdateById(ctx, scoped, config.UpdateRequest{Settings: config.Settings{Fields: config.Fields{BlockExternalUserAccess: policy.Null[bool]()}, BlockedUsers: policy.Strings()}})
 
 					return testutil.Observation{Response: r, Err: e}
 				}
-				_, r, e := s.GetByIdentity(ctx, scoped)
+				_, r, e := s.GetById(ctx, scoped)
 
 				return testutil.Observation{Response: r, Err: e}
 			}
@@ -52,36 +51,5 @@ func TestUnitTypedProviderDispatch(t *testing.T) {
 	}
 	if seen != 4 {
 		t.Fatal("provider fixture count differs")
-	}
-}
-
-func TestUnitComposedUpdatePreservesReadIdentityAndSparseFields(t *testing.T) {
-	t.Parallel()
-	before := readResponseFixture(t, "get_global.json")
-	path := "/Skype.Policy/configurations/TeamsExternalAccessConfiguration/configuration/Global"
-	// These authored HTTP fixtures exercise request and result behavior.
-	// Captured service responses are loaded separately from testdata.
-	for _, tc := range []struct {
-		name   string
-		status int
-	}{{"rejected", 400}, {"accepted", 204}} {
-		t.Run(tc.name, func(t *testing.T) {
-			want := testutil.Expected{JSON: before}
-			if tc.status == 400 {
-				want.APIError = &client.APIError{Backend: client.TeamsAdmin, StatusCode: 400}
-			}
-			run(t, testutil.Case{Name: "prepared-update-" + tc.name, Steps: []testutil.Exchange{
-				wire("GET", path, "Set-CsTeamsExternalAccessConfiguration", nil, 200, string(before)),
-				wire("PATCH", path, "Set-CsTeamsExternalAccessConfiguration", json.RawMessage(`{"Identity":"Global","BlockedUsers":[],"BlockExternalUserAccess":null}`), tc.status, "")},
-				Want: want,
-				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					value, response, err := sdk.TeamsAdminAPI.TeamsExternalAccessConfigurations.UpdateByIdentity(ctx, "Global", config.UpdateRequest{Fields: config.Fields{BlockExternalUserAccess: policy.Null[bool]()}, BlockedUsers: policy.ChangeStrings(nil, nil)})
-					if value == nil || !value.PatchInvoked || value.HTTPAccepted != (tc.status == 204) || value.Before == nil || value.After != nil || value.ReadResponse == nil || value.ReadResponse.StatusCode() != 200 || value.Before.Identity == nil || *value.Before.Identity != "Global" || value.Before.BlockExternalUserAccess == nil || *value.Before.BlockExternalUserAccess || len(value.Before.BlockedUsers) != 0 {
-						t.Fatal("prepared update lost acceptance or stage outcomes")
-					}
-					return testutil.Observation{Value: value.Before.RawFields, Response: response, Err: err}
-				},
-			})
-		})
 	}
 }

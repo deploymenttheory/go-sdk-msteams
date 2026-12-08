@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-
 	"strconv"
 	"testing"
 
@@ -43,7 +42,7 @@ func TestUnitNativeRelationshipReadListAndUnshare(t *testing.T) {
 
 	raw := `{"id":"` + targetID + `","displayName":null,"tenantId":"foreign-tenant","isHostTeam":false,"future":{"v":7}}`
 	run(t, testutil.Case{Name: "read-target", Steps: []testutil.Exchange{wire("GET", base()+"/"+targetID, 200, raw)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.GraphAPI.ChannelShares.GetByID(ctx, hostID, channelID, targetID)
+		v, r, e := sdk.GraphAPI.ChannelShares.GetById(ctx, hostID, channelID, targetID)
 
 		var value any
 		if v != nil {
@@ -58,12 +57,12 @@ func TestUnitNativeRelationshipReadListAndUnshare(t *testing.T) {
 		return testutil.Observation{Value: map[string]int{"items": len(v.Items), "pages": v.Pages}, Response: v.Response, Err: e}
 	}, Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"items":1,"pages":2}`)}})
 	run(t, testutil.Case{Name: "unshare-only-relationship", Steps: []testutil.Exchange{wire("DELETE", base()+"/"+targetID, 204, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		r, e := sdk.GraphAPI.ChannelShares.DeleteByID(ctx, hostID, channelID, targetID)
+		r, e := sdk.GraphAPI.ChannelShares.DeleteById(ctx, hostID, channelID, targetID)
 
 		return testutil.Observation{Response: r, Err: e}
 	}, Want: testutil.Expected{Status: 204}})
 	run(t, testutil.Case{Name: "allowed-members-exact-relationship", Steps: []testutil.Exchange{wire("GET", base()+"/"+targetID+"/allowedMembers", 200, `{"value":[{"id":"opaque-allowed","userId":null,"tenantId":"foreign","roles":["future"],"future":5}]}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, e := sdk.GraphAPI.ChannelShares.ListAllowedMembers(ctx, hostID, channelID, targetID, client.PagingOptions{})
+		v, e := sdk.GraphAPI.ChannelShares.ListAllowedMembersAll(ctx, hostID, channelID, targetID, client.PagingOptions{})
 
 		var value any
 		if len(v.Items) == 1 {
@@ -79,7 +78,7 @@ func TestUnitUnshareFailureIsNotReplayed(t *testing.T) {
 	for _, status := range []int{403, 429, 503} {
 		t.Run(strconv.Itoa(status), func(t *testing.T) {
 			run(t, testutil.Case{Name: "unshare-" + strconv.Itoa(status), Steps: []testutil.Exchange{wire("DELETE", base()+"/"+targetID, status, `{"error":{"code":"Denied","message":"private"}}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				r, e := sdk.GraphAPI.ChannelShares.DeleteByID(ctx, hostID, channelID, targetID)
+				r, e := sdk.GraphAPI.ChannelShares.DeleteById(ctx, hostID, channelID, targetID)
 
 				return testutil.Observation{Response: r, Err: e}
 			}, Want: testutil.Expected{Status: status, APIError: &client.APIError{Backend: client.Graph, StatusCode: status, Codes: []string{"Denied"}}}})
@@ -116,14 +115,14 @@ func TestUnitSharingLocalValidationAndUnexpectedStatus(t *testing.T) {
 	for _, tc := range []struct{ name, host, channel, target string }{{"bad-host", "not-a-uuid", channelID, targetID}, {"empty-channel", hostID, "", targetID}, {"bad-target", hostID, channelID, "bad"}, {"empty-target", hostID, channelID, ""}} {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: tc.name, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				r, e := sdk.GraphAPI.ChannelShares.DeleteByID(ctx, tc.host, tc.channel, tc.target)
+				r, e := sdk.GraphAPI.ChannelShares.DeleteById(ctx, tc.host, tc.channel, tc.target)
 
 				return testutil.Observation{Response: r, Err: e}
 			}, Want: testutil.Expected{Error: client.ErrRequest}})
 		})
 	}
 	run(t, testutil.Case{Name: "read-202", Steps: []testutil.Exchange{wire("GET", base()+"/"+targetID, 202, `{"id":"`+targetID+`"}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.GraphAPI.ChannelShares.GetByID(ctx, hostID, channelID, targetID)
+		v, r, e := sdk.GraphAPI.ChannelShares.GetById(ctx, hostID, channelID, targetID)
 
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	}, Want: testutil.Expected{Status: 202, Error: share.ErrUnexpectedStatus}})

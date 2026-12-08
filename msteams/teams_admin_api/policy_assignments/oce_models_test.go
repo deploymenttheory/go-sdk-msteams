@@ -172,7 +172,7 @@ func TestUnitOCEReadModelsDoNotMaterializeDefaultsOrLeakData(t *testing.T) {
 	if status.CompletedCount == nil || *status.CompletedCount != 0 || status.ErrorCount != nil || status.NotStartedCount != nil || status.CreatedBy != nil || len(status.UserState) != 1 || status.UserState[0].AlternateID != nil || string(status.RawFields["ErrorCount"]) != "null" {
 		t.Fatal("OCE wire presence changed")
 	}
-	for _, value := range []any{status, status.UserState[0], OCEGroupMember{RawFields: status.RawFields}, OCEUserMembership{RawFields: status.RawFields}, OCEBatchDefinition{RawFields: status.RawFields}, OCEBatchCommand{RawFields: status.RawFields}, RegionAttempt{}, RegionalLookup[OCEBatchStatus]{Value: &status}, RegionalList[OCEBatchStatus]{Values: []*OCEBatchStatus{&status}}, OCEActionResult{Value: new("fixture-private")}, OCEContext{TenantID: "fixture-private"}} {
+	for _, value := range []any{status, status.UserState[0], OCEGroupMember{RawFields: status.RawFields}, OCEUserMembership{RawFields: status.RawFields}, OCEBatchDefinition{RawFields: status.RawFields}, OCEBatchCommand{RawFields: status.RawFields}, OCEActionResult{Value: new("fixture-private")}, OCEContext{TenantID: "fixture-private"}} {
 		if strings.Contains(fmt.Sprintf("%v %#v", value, value), "fixture-private") {
 			t.Fatal("OCE diagnostic formatter leaked data")
 		}

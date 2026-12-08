@@ -28,3 +28,5 @@ The SDK retains successful HTTP/model metadata and typed HTTP failures. No live
 mode/consent/region/tenant behavior is qualified by offline tests. See
 [unit tests](service_test.go)
 and [unit tests](service_test.go).
+
+[Manual examples](../../../examples/teams_admin_api/region/README.md) provide one program per public remote method. Run from the repository root; authentication is loaded from the ignored `examples/config.local.json`. The examples supply typed inputs and call the selected method once.

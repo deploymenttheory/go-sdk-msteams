@@ -31,18 +31,18 @@ func (h multiTenantConfigurationCleanup) Restore(ctx context.Context, entry lab.
 	if entry.ResourceID != "Global" || d.Decode(&snapshot) != nil || d.Decode(new(any)) != io.EOF || snapshot.Value == nil || (*snapshot.Value != "Enabled" && *snapshot.Value != "Disabled") {
 		return lab.ErrUnresolved
 	}
-	before, _, err := h.service.GetByIdentity(ctx, "Global")
+	before, _, err := h.service.GetById(ctx, "Global")
 	if err != nil {
 		return err
 	}
 	if before != nil && before.CopilotFromHomeTenant != nil && *before.CopilotFromHomeTenant == *snapshot.Value {
 		return nil
 	}
-	if _, _, err := h.service.UpdateByIdentity(ctx, "Global", configuration.UpdateRequest{Settings: configuration.Settings{CopilotFromHomeTenant: policy.Set(*snapshot.Value)}}); err != nil {
+	if _, _, err := h.service.UpdateById(ctx, "Global", configuration.UpdateRequest{Settings: configuration.Settings{CopilotFromHomeTenant: policy.Set(*snapshot.Value)}}); err != nil {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, _, e := h.service.GetByIdentity(ctx, "Global")
+		v, _, e := h.service.GetById(ctx, "Global")
 		return e == nil && v != nil && v.CopilotFromHomeTenant != nil && *v.CopilotFromHomeTenant == *snapshot.Value, e
 	})
 }

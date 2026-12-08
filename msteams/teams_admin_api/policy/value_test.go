@@ -3,7 +3,6 @@ package policy_test
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
@@ -43,82 +42,23 @@ func TestUnitFieldPreservesOmittedNullFalseAndEmpty(t *testing.T) {
 	}
 }
 
-func TestUnitListEditsPreserveOrderDuplicatesAndCase(t *testing.T) {
+func TestUnitStringListsPreserveReplacementAndOwnInputs(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		Name   string
-		Values []string
-	}{
-		{Name: "null", Values: []string{}},
-		{Name: "empty-operators", Values: []string{}},
-		{Name: "replacement", Values: []string{"b", "b", ""}},
-		{Name: "remove-one", Values: []string{"a", "A", "b"}},
-		{Name: "remove-missing", Values: []string{"a", "a", "A", "b"}},
-		{Name: "add-existing", Values: []string{"a", "a", "A", "b", "a", "c", "c"}},
-		{Name: "remove-and-add", Values: []string{"a", "A", "b", "a"}},
-	}
-	for _, c := range cases {
-		var edit *policy.ListEdit
-		switch c.Name {
-		case "null":
-			edit = policy.ReplaceStrings()
-		case "empty-operators":
-			edit = policy.ChangeStrings(nil, nil)
-		case "replacement":
-			edit = policy.ReplaceStrings("b", "b", "")
-		case "remove-one":
-			edit = policy.ChangeStrings(nil, []string{"a"})
-		case "remove-missing":
-			edit = policy.ChangeStrings(nil, []string{"missing"})
-		case "add-existing":
-			edit = policy.ChangeStrings([]string{"a", "c", "c"}, nil)
-		case "remove-and-add":
-			edit = policy.ChangeStrings([]string{"b", "a"}, []string{"a", "b"})
-		default:
-			t.Fatal("unknown modifier observation")
-		}
-		current := []string{"a", "a", "A", "b"}
-		value, err := edit.Apply(current)
-		if err != nil {
-			t.Fatal(err)
-		}
-		encoded, err := json.Marshal(value)
-		var actual []string
-		if err != nil || json.Unmarshal(encoded, &actual) != nil || !reflect.DeepEqual(actual, c.Values) || !reflect.DeepEqual(current, []string{"a", "a", "A", "b"}) {
-			t.Fatal("compiled modifier differs or mutates current state")
-		}
-	}
-}
-
-func TestUnitPolicyListsOwnInputsAndInvalidEditStaysInvalid(t *testing.T) {
-	t.Parallel()
-	values := []string{"fixture"}
+	values := []string{"fixture", "fixture", ""}
 	list := policy.Strings(values...)
-	edit := policy.ReplaceStrings(values...)
-	add, remove := []string{"added"}, []string{"fixture"}
-	delta := policy.ChangeStrings(add, remove)
 	values[0] = "changed"
-	add[0] = "changed"
-	remove[0] = "changed"
-	for _, value := range []*policy.StringList{list, mustApply(t, edit, nil), mustApply(t, delta, []string{"fixture"})} {
-		raw, err := json.Marshal(value)
-		if err != nil || string(raw) != `["fixture"]` && string(raw) != `["added"]` {
-			t.Fatal("policy value borrowed input")
+	if raw, err := json.Marshal(list); err != nil || string(raw) != `["fixture","fixture",""]` {
+		t.Fatal("replacement lost ownership, duplicates or empty strings")
+	}
+	for _, list := range []*policy.StringList{policy.Strings(), policy.Strings(nil...), {}} {
+		if raw, err := json.Marshal(list); err != nil || string(raw) != `[]` {
+			t.Fatal("empty list did not serialize as an empty array")
 		}
 	}
-	if _, err := (&policy.ListEdit{}).Apply(nil); !errors.Is(err, policy.ErrInput) {
-		t.Fatal("zero edit accepted")
+	var input struct {
+		List *policy.StringList `json:"list,omitempty"`
 	}
-	var missing *policy.ListEdit
-	if _, err := missing.Apply(nil); !errors.Is(err, policy.ErrInput) {
-		t.Fatal("nil edit applied")
+	if raw, err := json.Marshal(input); err != nil || string(raw) != `{}` {
+		t.Fatal("omitted list became a clear")
 	}
-}
-func mustApply(t *testing.T, edit *policy.ListEdit, current []string) *policy.StringList {
-	t.Helper()
-	v, e := edit.Apply(current)
-	if e != nil {
-		t.Fatal(e)
-	}
-	return v
 }

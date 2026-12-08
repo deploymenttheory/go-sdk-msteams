@@ -42,18 +42,18 @@ func (h guestMessagingConfigurationCleanup) Restore(ctx context.Context, entry l
 		return lab.ErrUnresolved
 	}
 	// A previous restoration may have succeeded before its receipt was saved.
-	before, _, err := h.service.GetByIdentity(ctx, "Global")
+	before, _, err := h.service.GetById(ctx, "Global")
 	if err != nil {
 		return err
 	}
 	if snapshot.matches(before) {
 		return nil
 	}
-	if _, err := h.service.UpdateGlobal(ctx, guestmessaging.UpdateRequest{AllowMemes: snapshot.AllowMemes, GiphyRatingType: snapshot.GiphyRatingType}); err != nil {
+	if _, err := h.service.UpdateById(ctx, "Global", guestmessaging.UpdateRequest{AllowMemes: snapshot.AllowMemes, GiphyRatingType: snapshot.GiphyRatingType}); err != nil {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, _, e := h.service.GetByIdentity(ctx, "Global")
+		v, _, e := h.service.GetById(ctx, "Global")
 		return e == nil && snapshot.matches(v), e
 	})
 }

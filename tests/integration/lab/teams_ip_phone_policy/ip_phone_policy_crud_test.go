@@ -59,7 +59,7 @@ func TestAccIPPhonePolicyCRUD(t *testing.T) {
 	const timeout = int64(30)
 	const homeScreen = "Disabled"
 	const betterTogether = "Disabled"
-	response, err := service.CreateByIdentity(ctx, name, ipphone.Settings{Description: new(initial), AllowHotDesking: new(false), HotDeskingIdleTimeoutInMinutes: new(timeout), SignInMode: new(signIn)})
+	_, response, err := service.Create(ctx, ipphone.CreateRequest{Identity: name, Settings: ipphone.Settings{Description: new(initial), AllowHotDesking: new(false), HotDeskingIdleTimeoutInMinutes: new(timeout), SignInMode: new(signIn)}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("IP phone policy create failed; recovery journal retained")
@@ -67,7 +67,7 @@ func TestAccIPPhonePolicyCRUD(t *testing.T) {
 	labkit.WriteResponseFixture(t, "teams_ip_phone_policy", "create", response, replacements)
 	var value *ipphone.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -104,14 +104,14 @@ func TestAccIPPhonePolicyCRUD(t *testing.T) {
 	t.Log("policy create/read-back: passed")
 	compare(value)
 	updated := "SDK lab non-default updated description"
-	response, err = service.UpdateByIdentity(ctx, identity, ipphone.UpdateRequest{Description: new(updated), AllowHomeScreen: new(homeScreen), AllowBetterTogether: new(betterTogether)})
+	response, err = service.UpdateById(ctx, identity, ipphone.UpdateRequest{Description: new(updated), AllowHomeScreen: new(homeScreen), AllowBetterTogether: new(betterTogether)})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("IP phone sparse update failed")
 	}
 	labkit.WriteResponseFixture(t, "teams_ip_phone_policy", "update", response, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, identity)
+		read, response, err := service.GetById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -141,7 +141,7 @@ func TestAccIPPhonePolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "teams_ip_phone_policy", "owned_list", listResponse, replacements)
 	t.Log("policy list: passed")
-	if deletedResponse, err := service.DeleteByIdentity(ctx, identity); err != nil {
+	if deletedResponse, err := service.DeleteById(ctx, identity); err != nil {
 		labkit.LogAccessResponse(t, deletedResponse, err)
 		t.Fatal("owned policy delete failed")
 	} else {
@@ -150,7 +150,7 @@ func TestAccIPPhonePolicyCRUD(t *testing.T) {
 	if err := (ipPhonePolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("IP phone deletion and independent absence were not verified")
 	}
-	_, response, err = service.GetByIdentity(ctx, identity)
+	_, response, err = service.GetById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("IP phone deleted policy did not return typed404")
 	}

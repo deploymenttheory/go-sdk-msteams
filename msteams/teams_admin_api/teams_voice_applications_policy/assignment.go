@@ -26,7 +26,7 @@ func (s *Service) AssignTenantDefault(ctx context.Context, policyName string, fo
 	return s.doGrant(ctx, grantCommand, client.Request{Method: http.MethodPatch, Path: []string{"Skype.Policy", "tenants", "policies", resourceName}, Body: map[string]any{"policyName": policyName, "forceSwitchPresent": force}, Replay: client.ReplayNever}, nil, http.StatusOK)
 }
 
-// AssignToGroup retains 202 acceptance separately from 204, without polling.
+// AssignToGroup returns the native operation receipt on 202 and nil on 204.
 // A nonnil priority explicitly sends zero; Assign applies source Rank-zero omission.
 func (s *Service) AssignToGroup(ctx context.Context, group, policyName string, priority *int32) (*GroupAssignment, *resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
@@ -42,28 +42,20 @@ func (s *Service) AssignToGroup(ctx context.Context, group, policyName string, p
 	var raw json.RawMessage
 	r, e := s.doGrant(ctx, grantCommand, client.Request{Method: http.MethodPost, Path: []string{"Skype.Policy", "groupPolicyAssignments", group, "policyTypes", resourceName}, Body: body, Replay: client.ReplayNever}, &raw, http.StatusAccepted, http.StatusNoContent)
 	if e != nil {
-		// A malformed accepted body must not hide the successful HTTP submission.
-		// ConfigAPI can return GET discovery metadata on error. Acceptance
-		// requires metadata from the actual POST, even when body decoding fails.
-		if r != nil && r.StatusCode() == http.StatusAccepted && r.Request != nil && r.Request.Method == http.MethodPost {
-			return &GroupAssignment{Accepted: true}, r, e
-		}
 		return nil, r, e
 	}
-	out := &GroupAssignment{Accepted: r.StatusCode() == http.StatusAccepted}
-	if out.Accepted {
-		if len(raw) == 0 {
-			return out, r, client.ErrDecode
-		}
-		out.RawJSON = append(json.RawMessage(nil), raw...)
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(raw, &fields) != nil {
-			return out, r, client.ErrDecode
-		}
-		if v, ok := fields["OperationId"]; ok {
-			_ = json.Unmarshal(v, &out.OperationID)
-		}
+	if r.StatusCode() == http.StatusNoContent {
+		return nil, r, nil
 	}
+	var fields map[string]json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &fields) != nil || fields == nil {
+		return nil, r, client.ErrDecode
+	}
+	out := &GroupAssignment{}
+	if json.Unmarshal(raw, out) != nil {
+		return nil, r, client.ErrDecode
+	}
+	out.RawJSON = append(json.RawMessage(nil), raw...)
 	return out, r, nil
 }
 

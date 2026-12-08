@@ -82,11 +82,14 @@ func TestAccUnifiedAppsApplicationIdentityRefused(t *testing.T) {
 
 	calls := map[string]func() error{
 		"list":     func() error { _, _, err := service.List(ctx); return err },
-		"get":      func() error { _, _, err := service.Get(ctx, probeApp); return err },
+		"get":      func() error { _, _, err := service.GetById(ctx, probeApp); return err },
 		"pending":  func() error { _, _, err := service.ListCustomPending(ctx); return err },
 		"settings": func() error { _, _, err := service.GetTenantSettings(ctx); return err },
-		"update":   func() error { _, err := service.Update(ctx, probeApp, ua.AppUpdate{IsBlocked: new(bool)}); return err },
-		"review":   func() error { _, err := service.ReviewCustomPending(ctx, probeApp, ua.ReviewRejected); return err },
+		"update": func() error {
+			_, err := service.UpdateById(ctx, probeApp, ua.AppUpdate{IsBlocked: new(bool)})
+			return err
+		},
+		"review": func() error { _, err := service.ReviewCustomPending(ctx, probeApp, ua.ReviewRejected); return err },
 		"settings-update": func() error {
 			_, err := service.UpdateTenantSettings(ctx, ua.TenantSettingsUpdate{SettingName: ua.SettingDefaultApp, SettingValue: ua.SettingValueAll})
 			return err
@@ -156,7 +159,7 @@ func TestAccUnifiedAppsDelegatedReadOnly(t *testing.T) {
 		t.Fatal("unified app list failed")
 	}
 	if len(apps) > 0 && apps[0].ID != nil {
-		if app, _, err := service.Get(ctx, *apps[0].ID); err != nil || app == nil {
+		if app, _, err := service.GetById(ctx, *apps[0].ID); err != nil || app == nil {
 			t.Fatal("unified app get failed")
 		}
 	}

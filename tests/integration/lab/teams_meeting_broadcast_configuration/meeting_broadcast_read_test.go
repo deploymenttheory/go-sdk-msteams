@@ -31,7 +31,7 @@ func TestAccMeetingBroadcastConfigurationReadOnly(t *testing.T) {
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
 	service := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations
-	value, response, err := service.GetByIdentity(ctx, "Global", broadcast.ReadOptions{})
+	value, response, err := service.GetById(ctx, "Global", broadcast.ReadOptions{})
 	labkit.WriteResponseFixture(t, "teams_meeting_broadcast_configuration", "get_global", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -50,7 +50,7 @@ func TestAccMeetingBroadcastConfigurationReadOnly(t *testing.T) {
 		t.Log(labkit.ResponseComparisonFailure(value.RawFields, selected.RawFields))
 		t.Fatal("meeting broadcast configuration read/list snapshots differ")
 	}
-	exposed, response, err := service.GetByIdentity(ctx, "Global", broadcast.ReadOptions{ExposeSDNConfigurationJsonBlob: true})
+	exposed, response, err := service.GetById(ctx, "Global", broadcast.ReadOptions{ExposeSDNConfigurationJsonBlob: true})
 	labkit.WriteResponseFixture(t, "teams_meeting_broadcast_configuration", "get_global_sdn", response, nil)
 	if err != nil || exposed == nil || exposed.Identity == nil || !strings.EqualFold(*exposed.Identity, "Global") {
 		labkit.LogAccessResponse(t, response, err)

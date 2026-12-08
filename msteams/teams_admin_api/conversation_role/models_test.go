@@ -14,8 +14,8 @@ import (
 
 func TestUnitConversationLocalBuildersMatchActualPinnedOutputAndCopyNullableValues(t *testing.T) {
 	t.Parallel()
-	parameters := parameters(t)
-	raw, e := json.Marshal(parameters.Permissions)
+	permissions := permissionsFixture(t)
+	raw, e := json.Marshal(permissions)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -39,7 +39,7 @@ func TestUnitConversationLocalBuildersMatchActualPinnedOutputAndCopyNullableValu
 	if chat.AddParticipants == nil || *chat.AddParticipants {
 		t.Fatal("nullable constructor retained caller pointer instead of CLR value")
 	}
-	if _, e := roles.NewPermissions(nil, parameters.Permissions.Calling); !errors.Is(e, roles.ErrInput) {
+	if _, e := roles.NewPermissions(nil, permissions.Calling); !errors.Is(e, roles.ErrInput) {
 		t.Fatal("required local constructor input accepted nil")
 	}
 }

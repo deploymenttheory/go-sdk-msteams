@@ -7,9 +7,9 @@ import (
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_migration_configuration"
 )
 
-func ExampleService_GetByIdentity() {
+func ExampleService_GetById() {
 	read := func(ctx context.Context, sdk *msteams.Client) (*resource.Configuration, error) {
-		value, _, err := sdk.TeamsAdminAPI.TeamsMigrationConfigurations.GetByIdentity(ctx, "Global")
+		value, _, err := sdk.TeamsAdminAPI.TeamsMigrationConfigurations.GetById(ctx, "Global")
 		return value, err
 	}
 	_ = read

@@ -8,10 +8,10 @@ for permissions, routes and server restrictions.
 | Call | SDK method | Effect |
 | --- | --- | --- |
 | [List](List/main.go) | `List` | Reads one page of configurations |
-| [GetById](GetById/main.go) | `GetByID` | Reads one configuration |
+| [GetById](GetById/main.go) | `GetById` | Reads one configuration |
 | [Create](Create/main.go) | `Create` | Creates a configuration |
-| [UpdateById](UpdateById/main.go) | `UpdateByID` | Replaces all configuration fields |
-| [DeleteById](DeleteById/main.go) | `DeleteByID` | Deletes a configuration |
+| [UpdateById](UpdateById/main.go) | `UpdateById` | Replaces all configuration fields |
+| [DeleteById](DeleteById/main.go) | `DeleteById` | Deletes a configuration |
 | [QueryPlatformAgents](QueryPlatformAgents/main.go) | `QueryPlatformAgents` | Reads one catalog page |
 | [ListKnowledgeContainers](ListKnowledgeContainers/main.go) | `ListKnowledgeContainers` | Reads knowledge-container URLs; delegated auth required |
 | [DeleteKnowledge](DeleteKnowledge/main.go) | `DeleteKnowledge` | Permanently deletes knowledge; delegated auth required |

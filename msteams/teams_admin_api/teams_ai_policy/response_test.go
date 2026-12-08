@@ -50,7 +50,7 @@ func TestUnitGetGlobalResponseFixture(t *testing.T) {
 		Steps: responseFixtureSteps(t, "/Skype.Policy/configurations/TeamsAIPolicy/configuration/Global", 200, raw),
 		Want:  testutil.Expected{Status: http.StatusOK, Body: raw, JSON: raw},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamsAIPolicies.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.TeamsAIPolicies.GetById(ctx, "Global")
 			if err == nil {
 				if value == nil || value.Identity == nil || *value.Identity != "Global" || !reflect.DeepEqual(project(value), expected) {
 					t.Fatal("typed identity or settings differ from the real response")

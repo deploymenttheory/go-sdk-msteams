@@ -110,7 +110,7 @@ func TestAccMeetingBrandingReadOnly(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, response, err := sdk.TeamsAdminAPI.MeetingBrandingPolicies.GetByIdentity(ctx, "Global")
+	value, response, err := sdk.TeamsAdminAPI.MeetingBrandingPolicies.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "meeting_branding", "get_global", response, nil)
 	if err != nil {
 		status := 0

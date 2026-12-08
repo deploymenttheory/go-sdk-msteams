@@ -59,13 +59,10 @@ func TestUnitPopulatedCRUDAndListEditsUseAcceptanceResponses(t *testing.T) {
 	steps := []testutil.Exchange{
 		compiledWire("POST", collection, "New-CsTeamsTemplatePermissionPolicy", body(map[string]any{"Identity": "fixture-policy", "Description": before.Description, "HiddenTemplates": templates(before.HiddenTemplates)}), 201, string(readResponseFixture(t, "populated_create_201.body"))),
 		compiledWire("GET", selected, "Get-CsTeamsTemplatePermissionPolicy", nil, 200, string(beforeRaw)),
-		compiledWire("GET", selected, "Set-CsTeamsTemplatePermissionPolicy", nil, 200, string(beforeRaw)),
 		compiledWire("PATCH", selected, "Set-CsTeamsTemplatePermissionPolicy", body(map[string]any{"Identity": id, "Description": updated.Description}), 204, string(readResponseFixture(t, "populated_update_204.body"))),
 		compiledWire("GET", selected, "Get-CsTeamsTemplatePermissionPolicy", nil, 200, string(updatedRaw)),
-		compiledWire("GET", selected, "Set-CsTeamsTemplatePermissionPolicy", nil, 200, string(updatedRaw)),
 		compiledWire("PATCH", selected, "Set-CsTeamsTemplatePermissionPolicy", body(map[string]any{"Identity": id, "HiddenTemplates": templates(edited.HiddenTemplates)}), 204, string(readResponseFixture(t, "populated_list_edit_204.body"))),
 		compiledWire("GET", selected, "Get-CsTeamsTemplatePermissionPolicy", nil, 200, string(editedRaw)),
-		compiledWire("GET", selected, "Set-CsTeamsTemplatePermissionPolicy", nil, 200, string(editedRaw)),
 		compiledWire("PATCH", selected, "Set-CsTeamsTemplatePermissionPolicy", body(map[string]any{"Identity": id, "HiddenTemplates": templates(cleared.HiddenTemplates)}), 204, string(readResponseFixture(t, "populated_list_clear_204.body"))),
 		compiledWire("GET", selected, "Get-CsTeamsTemplatePermissionPolicy", nil, 200, string(clearedRaw)),
 		compiledWire("GET", collection, "Get-CsTeamsTemplatePermissionPolicy", nil, 200, string(readResponseFixture(t, "populated_owned_list.json"))),
@@ -75,7 +72,7 @@ func TestUnitPopulatedCRUDAndListEditsUseAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "populated-crud", Steps: steps, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 404, Codes: []string{envelope.Code}, ServiceErrorCodes: []int{envelope.ErrorCode}}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsTemplatePermissionPolicies
 		check := func(want *resource.Policy) {
-			got, _, e := s.GetByIdentity(ctx, id)
+			got, _, e := s.GetById(ctx, id)
 			if e != nil || got == nil || !reflect.DeepEqual(got.RawFields, want.RawFields) || len(got.HiddenTemplates) != len(want.HiddenTemplates) || !reflect.DeepEqual(got.Description, want.Description) {
 				t.Fatal("populated read lost actual settings or raw fields")
 			}
@@ -85,18 +82,14 @@ func TestUnitPopulatedCRUDAndListEditsUseAcceptanceResponses(t *testing.T) {
 				}
 			}
 		}
-		if _, _, e := s.CreateByIdentity(ctx, "fixture-policy", resource.CreateRequest{ScalarSettings: resource.ScalarSettings{Description: policy.Set(*before.Description)}, HiddenTemplates: resource.ReplaceHiddenTemplates(resource.NewHiddenTemplate(*before.HiddenTemplates[0].ID))}); e != nil {
+		if _, _, e := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Set(*before.Description)}, HiddenTemplates: policy.Set([]*resource.HiddenTemplate{resource.NewHiddenTemplate(*before.HiddenTemplates[0].ID)})}}); e != nil {
 			t.Fatal("populated create request differs")
 		}
 		check(before)
-		changes := []resource.UpdateRequest{
-			{ScalarSettings: resource.ScalarSettings{Description: policy.Set(*updated.Description)}},
-			{HiddenTemplates: resource.ChangeHiddenTemplates([]*resource.HiddenTemplate{resource.NewHiddenTemplate(*edited.HiddenTemplates[0].ID)}, []*resource.HiddenTemplate{resource.NewHiddenTemplate(*before.HiddenTemplates[0].ID)})},
-			{HiddenTemplates: resource.ClearHiddenTemplates()},
-		}
+		changes := []resource.UpdateRequest{{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Set(*updated.Description)}}}, {Settings: resource.Settings{HiddenTemplates: policy.Set([]*resource.HiddenTemplate{resource.NewHiddenTemplate(*edited.HiddenTemplates[0].ID)})}}, {Settings: resource.Settings{HiddenTemplates: policy.Set([]*resource.HiddenTemplate{})}}}
 		for i, want := range []*resource.Policy{updated, edited, cleared} {
-			receipt, r, e := s.UpdateByIdentity(ctx, id, changes[i])
-			if e != nil || r == nil || r.StatusCode() != 204 || receipt == nil || !receipt.PatchInvoked || !receipt.HTTPAccepted || receipt.ReadResponse == nil {
+			receipt, r, e := s.UpdateById(ctx, id, changes[i])
+			if e != nil || r == nil || r.StatusCode() != 204 || receipt != nil {
 				t.Fatal("populated update lost request or preparation receipt")
 			}
 			check(want)
@@ -114,10 +107,10 @@ func TestUnitPopulatedCRUDAndListEditsUseAcceptanceResponses(t *testing.T) {
 		if count != 1 {
 			t.Fatal("populated owned policy missing or ambiguous")
 		}
-		if _, _, e := s.DeleteByIdentity(ctx, id, policy.Controls{}); e != nil {
+		if _, _, e := s.DeleteById(ctx, id, policy.Controls{}); e != nil {
 			t.Fatal("populated delete differs")
 		}
-		_, r, e := s.GetByIdentity(ctx, id)
+		_, r, e := s.GetById(ctx, id)
 		return testutil.Observation{Response: r, Err: e}
 	}})
 }

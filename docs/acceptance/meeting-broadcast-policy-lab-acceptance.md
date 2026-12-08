@@ -20,7 +20,8 @@ Identity (user) set; New/Set/Remove each have one Identity set. New and Set bind
 Description, BroadcastAttendeeVisibilityMode and BroadcastRecordingMode as
 `System.String` and AllowBroadcastScheduling/AllowBroadcastTranscription as
 non-nullable `System.Boolean`, with no validation attributes. The Set helper
-defaults an omitted Identity to Global (`UpdateGlobal`).
+defaults an omitted Identity to Global; SDK callers pass `"Global"` explicitly
+to `UpdateById`.
 
 Wire shape: `/Skype.Policy/configurations/TeamsMeetingBroadcastPolicy` collection
 GET, `.../configuration/{identity}` GET, POST/201, sparse PUT/204 and bodyless

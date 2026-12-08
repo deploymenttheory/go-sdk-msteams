@@ -77,7 +77,7 @@ func TestUnitConfigurationCanceledPatchRetainsResponseAndAllowsIndependentRead(t
 	if response.StatusCode() != http.StatusOK || string(response.Body()) != string(before) {
 		t.Fatal("canceled mutation lost its HTTP response")
 	}
-	value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.GetByIdentity(t.Context(), "Global")
+	value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.GetById(t.Context(), "Global")
 	if err != nil || response == nil || value == nil || value.Identity == nil || *value.Identity != "Global" || value.EnablePrivacyMode == nil || *value.EnablePrivacyMode || calls != 2 {
 		t.Fatal("canceled operation poisoned an independent context or resource")
 	}

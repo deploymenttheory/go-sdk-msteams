@@ -7,8 +7,9 @@ the delegated `/me/teamwork/associatedTeams` route. Application sessions fail
 locally before acquiring credentials for a current-user request. Blank explicit
 IDs never silently select `/me`.
 
-Lists are complete bounded traversals of HTTP-200 pages; failures retain partial
-items and last response with an error. Snapshots preserve host tenant,
+`ListMine` and `ListForUser` read one HTTP-200 page and expose its next link.
+`ListMineAll` and `ListForUserAll` explicitly collect bounded pages. Aggregation
+failures retain partial items and the last response. Resources preserve host tenant,
 nullable display name and raw future fields. The view does not provide team
 lifecycle mutations; use `GraphAPI.Teams` and `GraphAPI.Groups` explicitly.
 

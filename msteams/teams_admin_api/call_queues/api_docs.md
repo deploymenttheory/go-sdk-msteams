@@ -9,10 +9,10 @@ no network I/O.
 | --- | --- | --- | --- |
 | `List(ctx, options)` | `Get-CsCallQueue` | GET `/Teams.VoiceApps/callqueues?FilterInvalidObos=False[&First=&Skip=&ExcludeContent=&NameFilter=&SortBy=&Descending=]` | 200 |
 | `ListAll(ctx, options, limits)` | Explicit SDK traversal | Repeated list GETs using `First` and advancing `Skip` by the returned item count | 200 per page |
-| `GetByID(ctx, identity)` | `Get-CsCallQueue -Identity` | GET `/Teams.VoiceApps/callqueues/{identity}?FilterInvalidObos=False` | 200 |
+| `GetById(ctx, identity)` | `Get-CsCallQueue -Identity` | GET `/Teams.VoiceApps/callqueues/{identity}?FilterInvalidObos=False` | 200 |
 | `Create(ctx, settings, options)` | `New-CsCallQueue` | POST `/Teams.VoiceApps/callqueues[?channelUserObjectId=]` | 200, 201 |
-| `UpdateByID(ctx, identity, settings, options)` | `Set-CsCallQueue` | PUT `/Teams.VoiceApps/callqueues/{identity}[?channelUserObjectId=]` | 200, 204 |
-| `DeleteByID(ctx, identity)` | `Remove-CsCallQueue` | DELETE `/Teams.VoiceApps/callqueues/{identity}` | 200, 204 |
+| `UpdateById(ctx, identity, settings, options)` | `Set-CsCallQueue` | PUT `/Teams.VoiceApps/callqueues/{identity}[?channelUserObjectId=]` | 200, 204 |
+| `DeleteById(ctx, identity)` | `Remove-CsCallQueue` | DELETE `/Teams.VoiceApps/callqueues/{identity}` | 200, 204 |
 
 Every method takes a context and returns the actual Resty response alongside
 its value/error. Reads are replay-safe; writes are never replayed
@@ -57,18 +57,18 @@ queue and fills every unchanged property from it; do the same with
 `CallQueue.Settings`:
 
 ```go
-queue, _, err := sdk.TeamsAdminAPI.CallQueues.GetByID(ctx, id)
+queue, _, err := sdk.TeamsAdminAPI.CallQueues.GetById(ctx, id)
 settings := queue.Settings()
 settings.AgentAlertTime = &alert
-_, _, err = sdk.TeamsAdminAPI.CallQueues.UpdateByID(ctx, id, settings, nil)
+_, _, err = sdk.TeamsAdminAPI.CallQueues.UpdateById(ctx, id, settings, nil)
 ```
 
 `Settings()` copies resource IDs (`WelcomeMusicResourceId` →
 `WelcomeMusicAudioFileId`, `MusicOnHoldResourceId` →
 `MusicOnHoldAudioFileId`, `OboResourceAccounts` → `OboResourceAccountIds`) and
 reduces action targets to their identifiers. The update reply carries only
-diagnostics, so `UpdateByID` usually returns a nil queue; read it back with
-`GetByID`.
+diagnostics, so `UpdateById` usually returns a nil queue; read it back with
+`GetById`.
 
 ## Local rules
 
@@ -89,3 +89,5 @@ are not sent by the module and have no SDK field. `WriteOptions` carries the
 
 `CallQueue` types common properties and keeps every property, including
 nulls and unknown ones such as `ETag`, in `RawFields`.
+
+[Manual examples](../../../examples/teams_admin_api/call_queues/README.md) provide one program per public remote method. Run from the repository root; authentication is loaded from the ignored `examples/config.local.json`. The examples supply typed inputs and call the selected method once.

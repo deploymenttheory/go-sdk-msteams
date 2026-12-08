@@ -21,7 +21,7 @@ Description, AllowBetterTogether, AllowHomeScreen, SearchOnCommonAreaPhoneMode
 and SignInMode as `System.String`, AllowHotDesking as non-nullable
 `System.Boolean` and HotDeskingIdleTimeoutInMinutes as non-nullable
 `System.Int64`, with no validation attributes. The Set helper defaults an
-omitted Identity to Global (`UpdateGlobal`).
+omitted Identity to Global; SDK callers pass `"Global"` explicitly to `UpdateById`.
 
 Wire shape: `/Skype.Policy/configurations/TeamsIPPhonePolicy` collection GET,
 `.../configuration/{identity}` GET, POST/201, sparse PUT/204 and bodyless

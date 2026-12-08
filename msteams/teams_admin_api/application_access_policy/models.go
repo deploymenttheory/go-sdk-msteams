@@ -132,5 +132,4 @@ func writeBody(identity string, ids *ListChange, description *string) (map[strin
 // GroupAssignment distinguishes acceptance from completion; it never polls implicitly.
 type GroupAssignment struct {
 	OperationID string `json:"OperationId"`
-	Accepted    bool   `json:"-"`
 }

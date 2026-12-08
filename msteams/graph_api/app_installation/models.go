@@ -9,20 +9,16 @@ import (
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
 )
 
 var (
+	ErrAmbiguous        = errors.New("ambiguous app installation")
+	ErrIdentityMismatch = errors.New("app installation catalog identity mismatch")
+	ErrNotFound         = errors.New("app installation not found")
 	// ErrInput identifies an invalid local request.
 	ErrInput = errors.New("invalid app installation request")
 	// ErrResponse identifies an undeclared successful response status.
 	ErrResponse = errors.New("unexpected app installation response")
-	// ErrNotFound means no installation matched the catalog app ID.
-	ErrNotFound = errors.New("app installation not found")
-	// ErrIdentityMismatch means an expanded app definition contradicts the requested catalog ID.
-	ErrIdentityMismatch = errors.New("app installation catalog identity mismatch")
-	// ErrAmbiguous means more than one installation matched the catalog app ID.
-	ErrAmbiguous = errors.New("ambiguous app installation")
 )
 
 // Target selects exactly one team or user's personal scope. Chat scope is not
@@ -112,25 +108,15 @@ type CreateRequest struct {
 	Consent   *PermissionSet
 }
 
-// CatalogMutationResult retains the resolved installation receipt even when
-// the action fails or its response is lost. ActionInvoked means the resource
-// method was called, not proof that the service received the HTTP request.
-type CatalogMutationResult struct {
-	CatalogID      string
-	InstallationID string
-	LookupResponse *resty.Response
-	ActionResponse *resty.Response
-	LookupComplete bool
-	ActionInvoked  bool
-	HTTPAccepted   bool
-}
-
-func (CatalogMutationResult) String() string     { return "app installation mutation result (redacted)" }
-func (v CatalogMutationResult) GoString() string { return v.String() }
-
-// ListOptions optionally selects a catalog app ID and bounds Graph pagination.
-// Each request expands teamsAppDefinition, as the pinned cmdlets do.
+// ListOptions selects catalog filtering and optional aggregate paging limits.
 type ListOptions struct {
 	CatalogID string
 	Paging    client.PagingOptions
+}
+
+// CatalogMutationResult identifies the catalog app and resolved installation.
+// A later write error does not discard the selected installation ID.
+type CatalogMutationResult struct {
+	CatalogID      string `json:"catalogId"`
+	InstallationID string `json:"installationId,omitempty"`
 }

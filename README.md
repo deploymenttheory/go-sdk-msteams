@@ -56,7 +56,7 @@ func main() {
 
     ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
     defer cancel()
-    policy, _, err := sdk.TeamsAdminAPI.TeamsMeetingPolicies.GetByIdentity(ctx, "Global")
+    policy, _, err := sdk.TeamsAdminAPI.TeamsMeetingPolicies.GetById(ctx, "Global")
     if err != nil {
         log.Print(err)
         return

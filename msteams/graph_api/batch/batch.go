@@ -48,7 +48,7 @@ func (r Request) GoString() string  { return r.String() }
 func (Response) String() string     { return "msteams Graph batch response (redacted)" }
 func (r Response) GoString() string { return r.String() }
 
-// Execute sends 1–20 operations once. It never retries the outer batch or
+// Execute sends 1Ã¢â‚¬â€œ20 operations once. It never retries the outer batch or
 // automatically resubmits throttled/dependent items, because other items may have
 // committed. It returns all valid item outcomes alongside ErrItems for mixed
 // failures, or ErrResponse for missing/duplicate/unknown/malformed outcomes.

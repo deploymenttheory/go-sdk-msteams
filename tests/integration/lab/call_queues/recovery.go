@@ -73,7 +73,7 @@ func (h queueCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !ownedQueueFixture(entry.Fixture) || !queueID.MatchString(entry.ResourceID) {
 		return lab.ErrUnresolved
 	}
-	value, _, err := h.service.GetByID(ctx, entry.ResourceID)
+	value, _, err := h.service.GetById(ctx, entry.ResourceID)
 	if missingQueue(err) {
 		return nil
 	}
@@ -83,7 +83,7 @@ func (h queueCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !ownedQueue(value, entry.Fixture) || *value.Identity != entry.ResourceID {
 		return lab.ErrUnresolved
 	}
-	if _, err := h.service.DeleteByID(ctx, entry.ResourceID); err != nil && !missingQueue(err) {
+	if _, err := h.service.DeleteById(ctx, entry.ResourceID); err != nil && !missingQueue(err) {
 		return err
 	}
 	return h.absent(ctx, entry)
@@ -91,7 +91,7 @@ func (h queueCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 
 func (h queueCleanup) absent(ctx context.Context, entry lab.Entry) error {
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := h.service.GetByID(ctx, entry.ResourceID)
+		_, _, err := h.service.GetById(ctx, entry.ResourceID)
 		if missingQueue(err) {
 			return true, nil
 		}

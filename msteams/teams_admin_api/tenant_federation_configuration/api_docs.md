@@ -1,37 +1,26 @@
-# Tenant federation configuration
+# tenant federation configuration
 
-`Client.TeamsAdminAPI.TenantFederationConfigurations` implements the modern generated
-ConfigAPI path for TenantFederationSettings. GetByIdentity/List require 200;
-UpdateByIdentity/UpdateGlobal send sparse PUT and require 204. ListFiltered composes
-the bare list with local Identity/Tag wildcard matching. It uses shared same-origin
-forest discovery and the Teams resource token. Create/Delete, paging and PATCH
-are not established for this resource.
+Use `sdk.TeamsAdminAPI.TenantFederationConfigurations`.
 
-UpdateGlobal explicitly names the omitted-Identity Global default. The primitive
-requires an identity escaped as one complete segment. Nil scalar pointers omit;
-pointers to false/empty strings send those values. Strings remain open; no default,
-enum restriction or domain limit is invented.
+| Method | Result |
+| --- | --- |
+| `ListFiltered` | `[]Configuration, *resty.Response, error` |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]Configuration, *resty.Response, error` |
+| `UpdateById` | `*resty.Response, error` |
 
-NewDomainPattern is a local Domain value with a required nonempty string; it does
-not prove DNS syntax, ownership or reachability. NewAllowList copies strings,
-preserving order, duplicates and empties; nil/omitted input emits [].
-NewAllowAllKnownDomains emits ["AllowAllKnownDomains"]. AllowedDomains JSON is the
-flattened request value, distinct from the PowerShell formatting wrapper.
+AllowedDomains retains its native typed allow-all/list choice. AllowedDomainsAsAList, BlockedDomains and AllowedTrialTenantDomains accept complete policy.StringList values. AllowedDomains and AllowedDomainsAsAList are mutually exclusive. UpdateById sends the native PUT with the caller-supplied fields.
 
-AllowedDomains and AllowedDomainsAsAList are mutually exclusive; the latter's wire
-key is AllowedDomains. ReplaceDomains/ChangeDomains emit replacement versus
-Add/Remove shapes. Empty operators are omitted; both empty sends {}.
-ReplaceDomainValues/ChangeDomainValues preserve mixed strings/legacy objects after
-removing only serialization metadata, without asserting arbitrary object acceptance.
-Nil list fields omit; invalid zero choices/changes reject before discovery.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-Response choice/discriminator semantics remain unproven. Configuration retains raw
-AllowedDomains, BlockedDomains, AllowedTrialTenantDomains and all received fields.
-Nullable values are not translated into asserted allow-all defaults. Marshaling a
-snapshot preserves omission/null/future data; separate write requests prevent an
-accidental full-object update.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-Updates send once without implicit read-back, rollback or propagation wait. Shared
-transport supplies context, cancellation, raw metadata, redacted errors and token/
-destination isolation. Modern flight/legacy eligibility, confirmation semantics
-and actual permissions remain separately qualified. [unit tests](service_test.go).
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
+
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
+
+Requests retain the existing ConfigAPI routing and lazy authentication/discovery. Discovery selects the endpoint and does not load the resource being changed.
+
+See [manual examples](../../../examples/teams_admin_api/tenant_federation_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
+
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

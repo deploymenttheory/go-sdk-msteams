@@ -1,6 +1,6 @@
 # Supporting directory-user resolution
 
-`sdk.GraphAPI.UserResolver` supports team compositions; it does not expose
+`sdk.GraphAPI.DirectoryUsers` supports team compositions; it does not expose
 directory-user creation/deletion or grant access. Construction is local. Every
 read uses the root Graph session and caller context.
 
@@ -15,8 +15,8 @@ objects in those fields fail decoding. Known fields match ASCII case aliases
 in wire order, including last assignment and null reset; unknown Unicode keys
 are retained raw and are not mistaken for ASCII fields. A response ID is not required to be a
 UUID. Missing/null IDs use the existing empty Go string representation in a
-read snapshot; completed resolution rejects empty IDs with `ErrDecode` and
-retains its snapshot/receipt without mail fallback. Downstream reference, owner,
+read resource; completed resolution rejects empty IDs with `ErrDecode` and
+retains its resource and response without mail fallback. Downstream reference, owner,
 team and membership validators retain their independent constraints.
 
 The [unit tests](../../../docs/guides/testing.md)
@@ -27,7 +27,7 @@ does not establish a remotely valid mutation target.
 `Resolve` accepts a UUID unchanged without network or existence/type/authority
 verification. Non-UUID selectors first use direct lookup with `$select=id`.
 Only an actual HTTP 404 permits fallback to canonical `/v1.0/users`, using an
-escaped `mail eq '…'` literal, `$select=id` and `$top=2`. It does not use the
+escaped `mail eq 'Ã¢â‚¬Â¦'` literal, `$select=id` and `$top=2`. It does not use the
 pinned `myorganization` alias or silently choose its first result. Authentication,
 authorization, malformed responses and other failures do not trigger fallback.
 
@@ -43,7 +43,7 @@ uniqueness, and exposes no usable resolved ID. Response metadata is retained.
 An omitted selector means current user only with `AllowCurrent` explicitly set.
 All errors and formatted resolution values omit selectors/IDs. A documented
 202 accepted user read is surfaced as `ErrPending`, retaining response and an
-available snapshot for inspection; it does not establish a usable completed
+available resource for inspection; it does not establish a usable completed
 lookup or trigger mail fallback, polling or a mutation.
 
 Resolving other users needs the appropriate delegated basic-profile or
@@ -68,3 +68,9 @@ Failures retain only earlier completely validated groups and the last response;
 a failing/ambiguous group is not partially published. Unrequested IDs fail
 validation. Callers retain their initial UPN/email only for absent keys. The
 channel-user and shared-channel projections reuse this supporting operation.
+
+`DirectoryUsers.List` returns one page with its next link. `ListAll` and
+`NewPager` explicitly traverse pages with caller limits. `ListOptions.Version`
+selects `v1.0` (default) or `beta`; select, filter, and top are caller inputs.
+`GetById` and `Current` each read one user. `Resolve` and `LookupPrincipalNames`
+remain explicitly named identity lookup workflows.

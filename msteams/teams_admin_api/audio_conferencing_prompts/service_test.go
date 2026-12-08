@@ -3,7 +3,6 @@ package audioconferencingprompts_test
 import (
 	"context"
 	"encoding/json"
-
 	"strings"
 	"testing"
 
@@ -32,7 +31,7 @@ func TestUnitPromptsRejectedProviderRequests(t *testing.T) {
 			c.Invoke = func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				s := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts
 				if f.Operation == "read" {
-					v, r, e := s.GetByIdentity(ctx, scoped)
+					v, r, e := s.GetById(ctx, scoped)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
 				if f.Operation == "list" {
@@ -45,7 +44,7 @@ func TestUnitPromptsRejectedProviderRequests(t *testing.T) {
 					prompts = []*resource.Prompt{{Identity: new("prompt-meta"), ID: new(firstID), Name: new(""), TextPrompt: new("text"), Type: new("FutureType"), Locale: new("xx-future")}}
 					packages = []*resource.PromptPackage{{Identity: new("package-meta"), ID: new(secondID), DefaultLocale: new(""), InboundStartRecordingPrompt: []*string{new(firstID), new(firstID), nil}, InboundEndRecordingPrompt: []*string{new("")}, OutboundStartRecordingPrompt: []*string{new("future-reference")}, OutboundEndRecordingPrompt: []*string{new(firstID)}, MeetingStartRecordingPrompt: []*string{new(secondID)}}}
 				}
-				input := resource.PatchRequest{BodyIdentity: policy.Set("read-model-identity")}
+				input := resource.UpdateRequest{}
 				if f.Fields != "packages" {
 					input.Prompts = policy.Set(prompts)
 				}
@@ -55,7 +54,7 @@ func TestUnitPromptsRejectedProviderRequests(t *testing.T) {
 				if f.ForceMode >= 0 {
 					input.Force = new(f.ForceMode == 1)
 				}
-				v, r, e := s.PatchByIdentity(ctx, scoped, input)
+				v, r, e := s.UpdateById(ctx, scoped, input)
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}
 			run(t, c)

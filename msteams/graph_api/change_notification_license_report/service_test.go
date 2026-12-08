@@ -61,11 +61,12 @@ func TestUnitLicenseReportNativeIDCompositionAndUnboundedWireCount(t *testing.T)
 		wire("GET", graph+"/v1.0/users?$select=id,displayName,userPrincipalName&$top=999", "", 200, users),
 		wire("POST", graph+"/v1.0/$batch", batchRequest(userID), 200, `{"responses":[{"id":"0","status":200,"body":`+licenses+`}]}`),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+		result, response, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+		_ = response
 		if e != nil {
 			return testutil.Observation{Err: e}
 		}
-		if result == nil || !result.Complete || !result.ActivityComplete || !result.UsersComplete || !result.LicensesComplete || len(result.Rows) != 1 {
+		if result == nil || len(result.Rows) != 1 {
 			t.Fatal("composed stages missing")
 		}
 		row := result.Rows[0]
@@ -74,9 +75,6 @@ func TestUnitLicenseReportNativeIDCompositionAndUnboundedWireCount(t *testing.T)
 		}
 		if row.MessageCount == nil || row.MessageCount.String() != "2147483648" || row.HasMatchingSourcePlan == nil || !*row.HasMatchingSourcePlan {
 			t.Fatal("native wide count or source-plan predicate changed")
-		}
-		if !result.Licenses[0].PlanDataComplete {
-			t.Fatal("complete plan data not retained")
 		}
 		return testutil.Observation{}
 	}})
@@ -89,7 +87,7 @@ func TestUnitLicenseReportAllPeriodValuesUseDocumentedJSONRoute(t *testing.T) {
 	}{{report.Period7Days, "D7"}, {report.Period30Days, "D30"}, {report.Period90Days, "D90"}, {report.Period180Days, "D180"}} {
 		t.Run(p.text, func(t *testing.T) {
 			run(t, testutil.Case{Name: strings.ToLower(p.text), Steps: []testutil.Exchange{wire("GET", activityURL(p.text), "", 200, `{"value":[]}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.ListActivity(ctx, p.value, report.ListOptions{})
+				result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.ListActivityAll(ctx, p.value, report.ListOptions{})
 				if e == nil && (result == nil || result.Pages != 1) {
 					t.Fatal("period read completion missing")
 				}
@@ -103,8 +101,9 @@ func TestUnitLicenseReportUnsafeContinuationAndPartialReadNeverStartsJoin(t *tes
 	for _, next := range []string{"https://evil.example.invalid/beta/reports/next", graph + "/v1.0/users"} {
 		t.Run(next, func(t *testing.T) {
 			run(t, testutil.Case{Name: "unsafe-continuation", Steps: []testutil.Exchange{wire("GET", activityURL("D7"), "", 200, `{"value":[`+activity+`],"@odata.nextLink":"`+next+`"}`)}, Want: testutil.Expected{Error: client.ErrDestination}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
-				if !errors.Is(e, client.ErrDestination) || result == nil || result.ActivityComplete || len(result.Activity.Items) != 1 || result.UsersComplete {
+				result, response, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+				_ = response
+				if !errors.Is(e, client.ErrDestination) || result == nil || len(result.Activity) != 1 {
 					t.Fatal("unsafe continuation lost partial data or authorized a join")
 				}
 				return testutil.Observation{Err: e}
@@ -117,8 +116,9 @@ func TestUnitLicenseReportDeniedLicenseIsUnknownAndRetainsReceipt(t *testing.T) 
 	run(t, testutil.Case{Name: "license-denied", Steps: []testutil.Exchange{
 		wire("GET", activityURL("D7"), "", 200, `{"value":[`+activity+`]}`), wire("GET", graph+"/v1.0/users?$select=id,displayName,userPrincipalName&$top=999", "", 200, users), wire("POST", graph+"/v1.0/$batch", batchRequest(userID), 200, `{"responses":[{"id":"0","status":403,"body":{"error":{"code":"Authorization_RequestDenied","message":"private fixture"}}}]}`),
 	}, Want: testutil.Expected{Error: auth.ErrForbidden}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
-		if !errors.Is(e, report.ErrPartial) || !errors.Is(e, auth.ErrForbidden) || result == nil || result.Complete || len(result.Rows) != 1 || result.Rows[0].HasMatchingSourcePlan != nil || len(result.Licenses) != 1 || result.Licenses[0].Response == nil {
+		result, response, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+		_ = response
+		if !errors.Is(e, report.ErrPartial) || !errors.Is(e, auth.ErrForbidden) || result == nil || len(result.Rows) != 1 || result.Rows[0].HasMatchingSourcePlan != nil || len(result.Licenses) != 1 || response == nil {
 			t.Fatal("denial became a negative verdict or lost stages")
 		}
 		return testutil.Observation{Err: e}
@@ -129,8 +129,9 @@ func TestUnitLicenseReportDeclaredIDCannotFallBackToDifferentUPNOwner(t *testing
 	run(t, testutil.Case{Name: "identity-mismatch", Steps: []testutil.Exchange{
 		wire("GET", activityURL("D7"), "", 200, `{"value":[`+activity+`]}`), wire("GET", graph+"/v1.0/users?$select=id,displayName,userPrincipalName&$top=999", "", 200, `{"value":[{"id":"`+secondID+`","userPrincipalName":"$guest'#EXT#@example.invalid"}]}`),
 	}, Want: testutil.Expected{Error: report.ErrIdentity}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
-		if !errors.Is(e, report.ErrIdentity) || result == nil || result.Complete || len(result.Licenses) != 0 || result.Rows[0].DirectoryUserID != "" || result.Rows[0].HasMatchingSourcePlan != nil {
+		result, response, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+		_ = response
+		if !errors.Is(e, report.ErrIdentity) || result == nil || len(result.Licenses) != 0 || result.Rows[0].DirectoryUserID != "" || result.Rows[0].HasMatchingSourcePlan != nil {
 			t.Fatal("report identity retargeted through reused UPN")
 		}
 		return testutil.Observation{Err: e}
@@ -139,14 +140,15 @@ func TestUnitLicenseReportDeclaredIDCannotFallBackToDifferentUPNOwner(t *testing
 func TestUnitLicenseReportModeAndInputBoundariesDoNotAcquireCredentials(t *testing.T) {
 	t.Parallel()
 	run(t, testutil.Case{Name: "app-mode", Mode: auth.Application, Want: testutil.Expected{Error: report.ErrLicenseMode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
-		if result == nil || result.DocumentedLicenseMode || result.Complete {
+		result, response, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+		_ = response
+		if result == nil {
 			t.Fatal("unsupported documented mode labeled complete")
 		}
 		return testutil.Observation{Err: e}
 	}})
 	run(t, testutil.Case{Name: "bad-period", Want: testutil.Expected{Error: report.ErrInput}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, e := sdk.GraphAPI.ChangeNotificationLicenseReports.ListActivity(ctx, 8, report.ListOptions{})
+		_, e := sdk.GraphAPI.ChangeNotificationLicenseReports.ListActivityAll(ctx, 8, report.ListOptions{})
 		return testutil.Observation{Err: e}
 	}})
 }
@@ -183,9 +185,10 @@ func TestUnitLicenseReportTwentyItemBatchesCorrelateReorderedReplies(t *testing.
 		steps = append(steps, wire("POST", graph+"/v1.0/$batch", encode(map[string]any{"requests": requests}), 200, encode(map[string]any{"responses": responses})))
 	}
 	run(t, testutil.Case{Name: "bounded-batches", Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+		result, response, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+		_ = response
 		if e == nil {
-			if result == nil || !result.Complete || len(result.Licenses) != 21 || len(result.Rows) != 21 {
+			if result == nil || len(result.Licenses) != 21 || len(result.Rows) != 21 {
 				t.Fatal("bounded complete outcomes missing")
 			}
 			for i, row := range result.Rows {
@@ -217,15 +220,16 @@ func TestUnitLicenseReportLicenseContinuationIsSubjectBoundAndPageBounded(t *tes
 				steps = append(steps, wire("GET", next, "", 200, licenses))
 			}
 			run(t, testutil.Case{Name: scenario, Steps: steps, Want: testutil.Expected{Error: want}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, options)
+				result, response, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, options)
+				_ = response
 				if result == nil || len(result.Rows) != 1 || len(result.Licenses) != 1 {
 					t.Fatal("license stages missing")
 				}
 				if want != nil {
-					if !errors.Is(e, want) || result.Complete || result.Rows[0].HasMatchingSourcePlan != nil {
+					if !errors.Is(e, want) || result.Rows[0].HasMatchingSourcePlan != nil {
 						t.Fatal("partial/retargeted licenses became a verdict")
 					}
-				} else if e == nil && (!result.Complete || result.Licenses[0].Pages != 2 || result.Rows[0].HasMatchingSourcePlan == nil || !*result.Rows[0].HasMatchingSourcePlan) {
+				} else if e == nil && (result.Rows[0].HasMatchingSourcePlan == nil || !*result.Rows[0].HasMatchingSourcePlan) {
 					t.Fatal("complete continuation evidence missing")
 				}
 				return testutil.Observation{Err: e}
@@ -237,8 +241,9 @@ func TestUnitLicenseReportPartialDirectoryCannotEstablishResolution(t *testing.T
 	t.Parallel()
 	next := graph + "/v1.0/users?$skiptoken=opaque"
 	run(t, testutil.Case{Name: "directory-partial", Steps: []testutil.Exchange{wire("GET", activityURL("D7"), "", 200, `{"value":[`+activity+`]}`), wire("GET", graph+"/v1.0/users?$select=id,displayName,userPrincipalName&$top=999", "", 200, `{"value":[{"id":"`+userID+`","userPrincipalName":"a@example.invalid"}],"@odata.nextLink":"`+next+`"}`), wire("GET", next, "", 403, `{"error":{"code":"Forbidden"}}`)}, Want: testutil.Expected{Error: auth.ErrForbidden}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
-		if !errors.Is(e, auth.ErrForbidden) || result == nil || result.UsersComplete || len(result.Users.Items) != 1 || len(result.Licenses) != 0 || result.Rows[0].HasMatchingSourcePlan != nil {
+		result, response, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+		_ = response
+		if !errors.Is(e, auth.ErrForbidden) || result == nil || len(result.Users) != 1 || len(result.Licenses) != 0 || result.Rows[0].HasMatchingSourcePlan != nil {
 			t.Fatal("partial directory established an identity/license verdict")
 		}
 		return testutil.Observation{Err: e}
@@ -258,8 +263,9 @@ func TestUnitLicenseReportOpaqueDirectoryIDRemainsAuthoritativeAndSubjectBound(t
 		wire("POST", graph+"/v1.0/$batch", batchRequest(escaped), 200, `{"responses":[{"id":"0","status":200,"body":{"value":[],"@odata.nextLink":"`+next+`"}}]}`),
 		wire("GET", next, "", 200, `{"value":[]}`),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
-		if e == nil && (result == nil || !result.Complete || result.Rows[0].DirectoryUserID != id || result.Licenses[0].Pages != 2 || result.Rows[0].HasMatchingSourcePlan == nil || *result.Rows[0].HasMatchingSourcePlan) {
+		result, response, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+		_ = response
+		if e == nil && (result == nil || result.Rows[0].DirectoryUserID != id || result.Rows[0].HasMatchingSourcePlan == nil || *result.Rows[0].HasMatchingSourcePlan) {
 			t.Fatal("opaque ID was rejected, normalized or retargeted")
 		}
 		return testutil.Observation{Err: e}
@@ -267,7 +273,7 @@ func TestUnitLicenseReportOpaqueDirectoryIDRemainsAuthoritativeAndSubjectBound(t
 	run(t, testutil.Case{Name: "opaque-id-primitive", Steps: []testutil.Exchange{
 		wire("GET", graph+"/v1.0/users/"+escaped+"/licenseDetails", "", 200, `{"value":[]}`),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.ListLicenseDetailsByUserID(ctx, id, report.ListOptions{})
+		result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.ListLicenseDetailsByUserIdAll(ctx, id, report.ListOptions{})
 		if e == nil && (result == nil || len(result.Items) != 0) {
 			t.Fatal("opaque-ID primitive result changed")
 		}
@@ -277,7 +283,8 @@ func TestUnitLicenseReportOpaqueDirectoryIDRemainsAuthoritativeAndSubjectBound(t
 		wire("GET", activityURL("D7"), "", 200, `{"value":[`+row+`]}`),
 		wire("GET", graph+"/v1.0/users?$select=id,displayName,userPrincipalName&$top=999", "", 200, `{"value":[{"id":"opaque#user-1","userPrincipalName":"old@example.invalid"}]}`),
 	}, Want: testutil.Expected{Error: report.ErrIdentity}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+		result, response, e := sdk.GraphAPI.ChangeNotificationLicenseReports.Get(ctx, report.Period7Days, report.GetOptions{})
+		_ = response
 		if !errors.Is(e, report.ErrIdentity) || result == nil || len(result.Licenses) != 0 || result.Rows[0].DirectoryUserID != "" {
 			t.Fatal("opaque ID was case folded or fell back to UPN")
 		}

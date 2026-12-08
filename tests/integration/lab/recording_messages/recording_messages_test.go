@@ -189,7 +189,7 @@ func TestAccRecordingMessagesReadOnly(t *testing.T) {
 		if v == nil || v.Identity == nil || *v.Identity == "" {
 			t.Fatal("recording identity unavailable")
 		}
-		read, fixtureResponse, e := sdk.TeamsAdminAPI.RecordingMessages.GetByIdentity(ctx, *v.Identity)
+		read, fixtureResponse, e := sdk.TeamsAdminAPI.RecordingMessages.GetById(ctx, *v.Identity)
 		labkit.WriteResponseFixture(t, "recording_messages", "get_by_id", fixtureResponse, nil)
 		if e != nil || read == nil || read.Identity == nil || *read.Identity != *v.Identity {
 			t.Fatal("selected recording read failed; no output retained")
@@ -199,7 +199,7 @@ func TestAccRecordingMessagesReadOnly(t *testing.T) {
 			t.Fatal("recording list/read projections differ")
 		}
 		if v.ID != nil && labkit.DirectoryID.MatchString(*v.ID) && *v.Identity == "Global/"+*v.ID {
-			relative, _, e := sdk.TeamsAdminAPI.RecordingMessages.GetByID(ctx, *v.ID)
+			relative, _, e := sdk.TeamsAdminAPI.RecordingMessages.GetById(ctx, "Global/"+*v.ID)
 			if e != nil || relative == nil || relative.Identity == nil || *relative.Identity != *v.Identity || !bytes.Equal(after, recordingProjection(relative)) {
 				t.Fatal("recording relative-ID read differs")
 			}

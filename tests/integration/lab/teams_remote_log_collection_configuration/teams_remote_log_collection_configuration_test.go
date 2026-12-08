@@ -34,7 +34,7 @@ func TestAccRemoteLogCollectionConfigurationReads(t *testing.T) {
 		t.Fatal("remote log collection configuration list failed")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "list", response, replacements)
-	global, response, err := service.GetByIdentity(ctx, "Global")
+	global, response, err := service.GetById(ctx, "Global")
 	if err != nil || global == nil || global.RawFields["Devices"] == nil {
 		t.Fatal("global remote log collection configuration read failed")
 	}

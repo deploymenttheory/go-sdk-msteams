@@ -56,7 +56,7 @@ func TestUnitAllPinnedSettingsBindExactValuesAndNull(t *testing.T) {
 			t.Fatal(e)
 		}
 		run(t, testutil.Case{Name: "all-bound", Steps: []testutil.Exchange{compiledWire("PATCH", "/Skype.Policy/configurations/TeamsUpdateManagementPolicy/configuration/fixture-policy", "Set-CsTeamsUpdateManagementPolicy", body, 503, "")}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 503}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, r, e := sdk.TeamsAdminAPI.TeamsUpdateManagementPolicies.PatchByIdentity(ctx, "fixture-policy", resource.PatchRequest{Settings: resource.Settings{ScalarSettings: settings, DisabledInProductMessages: policy.Strings("future-value")}, Controls: policy.Controls{Force: new(false)}})
+			_, r, e := sdk.TeamsAdminAPI.TeamsUpdateManagementPolicies.UpdateById(ctx, "fixture-policy", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: settings, DisabledInProductMessages: policy.Strings("future-value")}, Controls: policy.Controls{Force: new(false)}})
 			return testutil.Observation{Response: r, Err: e}
 		}})
 	}

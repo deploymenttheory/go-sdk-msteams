@@ -35,10 +35,10 @@ func run() error {
 	teamID := "REPLACE_TEAM_ID"                                    // Use a dedicated test team.
 	membershipID := resource.MembershipID("REPLACE_MEMBERSHIP_ID") // Not the Entra user ID.
 
-	_, err = sdk.GraphAPI.TeamMembers.DeleteByID(ctx, teamID, membershipID)
+	_, err = sdk.GraphAPI.TeamMembers.DeleteById(ctx, teamID, membershipID)
 	if err != nil {
 		return err
 	}
-	fmt.Println("DeleteByID completed; read back the resource to verify the change.")
+	fmt.Println("DeleteById completed; read back the resource to verify the change.")
 	return nil
 }

@@ -26,11 +26,11 @@ func ExampleService_Create() {
 	}
 	_, _, _ = sdk.TeamsAdminAPI.TeamsCallParkPolicies.Create(context.Background(), resource.CreateRequest{Identity: "Tag:Fixture", Settings: resource.Settings{Description: new(""), AllowCallPark: new(false), ParkTimeoutSeconds: new(int64(120)), PickupRangeStart: new(int64(100)), PickupRangeEnd: new(int64(199))}})
 }
-func ExampleService_UpdateGlobal() {
+func ExampleService_UpdateById() {
 	var sdk *msteams.Client
 	if sdk == nil {
 		return
 	}
 	// Bound zero stays present; omitted fields do not acquire defaults.
-	_, _ = sdk.TeamsAdminAPI.TeamsCallParkPolicies.UpdateGlobal(context.Background(), resource.Settings{ParkTimeoutSeconds: new(int64(0))})
+	_, _ = sdk.TeamsAdminAPI.TeamsCallParkPolicies.UpdateById(context.Background(), "Global", resource.Settings{ParkTimeoutSeconds: new(int64(0))})
 }

@@ -74,7 +74,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsEducationConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"ParentGuardianPreferredContactMethod\": \"FutureContact\",\n  \"EduGenerativeAIEnhancements\": \"FutureEnhancement\",\n  \"UpdateParentInformation\": \"FutureUpdate\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"ParentGuardianPreferredContactMethod\": \"FutureContact\",\n  \"EduGenerativeAIEnhancements\": \"FutureEnhancement\",\n  \"UpdateParentInformation\": \"FutureUpdate\"\n}",
 
 					CmdletName: "Set-CsTeamsEducationConfiguration",
 				},
@@ -91,7 +91,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsEducationConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"ParentGuardianPreferredContactMethod\": null,\n  \"EduGenerativeAIEnhancements\": null,\n  \"UpdateParentInformation\": null\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"ParentGuardianPreferredContactMethod\": null,\n  \"EduGenerativeAIEnhancements\": null,\n  \"UpdateParentInformation\": null\n}",
 
 					CmdletName: "Set-CsTeamsEducationConfiguration",
 				},
@@ -108,7 +108,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsEducationConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"ParentGuardianPreferredContactMethod\": \"\",\n  \"EduGenerativeAIEnhancements\": \"\",\n  \"UpdateParentInformation\": \"\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"ParentGuardianPreferredContactMethod\": \"\",\n  \"EduGenerativeAIEnhancements\": \"\",\n  \"UpdateParentInformation\": \"\"\n}",
 
 					CmdletName: "Set-CsTeamsEducationConfiguration",
 				},
@@ -125,7 +125,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsEducationConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"UpdateParentInformation\": \"\",\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"UpdateParentInformation\": \"\",\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsEducationConfiguration",
 				},
@@ -142,7 +142,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsEducationConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"UpdateParentInformation\": \"\",\n  \"Force\": \"True\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"UpdateParentInformation\": \"\",\n  \"Force\": \"True\"\n}",
 
 					CmdletName: "Set-CsTeamsEducationConfiguration",
 				},

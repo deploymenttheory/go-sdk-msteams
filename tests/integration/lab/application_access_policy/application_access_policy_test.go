@@ -108,13 +108,13 @@ func TestAccApplicationAccessPolicyCRUD(t *testing.T) {
 	t.Log("policy create/read-back: passed")
 	comparePowerShellPolicy(t, ctx, name, initial, appID)
 	updated := "SDK lab non-default updated description"
-	updateResponse, err := service.UpdateByIdentity(ctx, name, policy.UpdateRequest{Description: &updated})
+	updateResponse, err := service.UpdateById(ctx, name, policy.UpdateRequest{Description: &updated})
 	if err != nil {
 		t.Fatal("live policy update failed")
 	}
 	labkit.WriteResponseFixture(t, "application_access_policy", "update", updateResponse, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if err != nil {
 			return false, err
 		}
@@ -147,7 +147,7 @@ func TestAccApplicationAccessPolicyCRUD(t *testing.T) {
 	if err := (policyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: name}); err != nil {
 		t.Fatal("policy deletion and independent read/list absence were not verified")
 	}
-	_, deletedResponse, err := service.GetByIdentity(ctx, name)
+	_, deletedResponse, err := service.GetById(ctx, name)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("deleted policy did not return a typed 404")
 	}

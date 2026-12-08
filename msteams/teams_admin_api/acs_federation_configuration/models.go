@@ -6,7 +6,6 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 var ErrInput = policy.ErrInput
@@ -59,31 +58,7 @@ type Settings struct {
 	AllowedAcsResources *policy.StringList `json:"AllowedAcsResources,omitempty"`
 }
 
-// PatchRequest is one native sparse PATCH. BodyIdentity defaults to the route
-// identity; compositions bind the preceding read model's identity explicitly.
-type PatchRequest struct {
+type UpdateRequest struct {
 	Settings
 	policy.Controls
-	BodyIdentity policy.Field[string]
 }
-
-// UpdateRequest composes a read, local list edits and one sparse PATCH. No ETag,
-// atomic Add/Remove, automatic retry or rollback is inferred.
-type UpdateRequest struct {
-	Fields
-	policy.Controls
-	AllowedAcsResources *policy.ListEdit
-}
-
-// UpdateResult preserves preparation and HTTP acceptance if the later step fails.
-// PatchInvoked records the SDK call, not proof of a network send or propagation.
-type UpdateResult struct {
-	Before       *Configuration
-	After        *Configuration
-	ReadResponse *resty.Response
-	PatchInvoked bool
-	HTTPAccepted bool
-}
-
-func (UpdateResult) String() string     { return "compiled policy update result (redacted)" }
-func (v UpdateResult) GoString() string { return v.String() }

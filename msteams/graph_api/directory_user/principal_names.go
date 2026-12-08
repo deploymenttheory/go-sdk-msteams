@@ -19,7 +19,7 @@ type PrincipalNamesOptions struct{ MaxPages int }
 // A present nil value means the server returned that user with an absent/null
 // UPN; a missing key means no directory match. Empty input performs no HTTP.
 // On failure, only names from earlier fully validated groups are retained.
-func (r *Resolver) LookupPrincipalNames(ctx context.Context, userIDs []string, options PrincipalNamesOptions) (map[string]*string, *resty.Response, error) {
+func (r *Service) LookupPrincipalNames(ctx context.Context, userIDs []string, options PrincipalNamesOptions) (map[string]*string, *resty.Response, error) {
 	if err := r.ready(ctx); err != nil {
 		return nil, nil, err
 	}

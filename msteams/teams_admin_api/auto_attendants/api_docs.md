@@ -9,17 +9,17 @@ performs no network I/O.
 | --- | --- | --- | --- |
 | `List(ctx, options)` | `Get-CsAutoAttendant` | GET `/Teams.VoiceApps/auto-attendants[?First=&Skip=&ExcludeContent=&NameFilter=&SortBy=&Descending=&IncludeStatus=]` | 200 |
 | `ListAll(ctx, options, limits)` | Explicit SDK traversal | Repeated list GETs using `First` and advancing `Skip` by returned item count | 200 per page |
-| `GetByID(ctx, identity)` | `Get-CsAutoAttendant -Identity` | GET `/Teams.VoiceApps/auto-attendants/{identity}` | 200 |
-| `GetStatusByID(ctx, identity, options)` | `Get-CsAutoAttendantStatus` | GET `/Teams.VoiceApps/auto-attendants/status/{identity}[?includeResources=]` | 200 |
+| `GetById(ctx, identity)` | `Get-CsAutoAttendant -Identity` | GET `/Teams.VoiceApps/auto-attendants/{identity}` | 200 |
+| `GetStatusById(ctx, identity, options)` | `Get-CsAutoAttendantStatus` | GET `/Teams.VoiceApps/auto-attendants/status/{identity}[?includeResources=]` | 200 |
 | `Create(ctx, settings)` | `New-CsAutoAttendant` | POST `/Teams.VoiceApps/auto-attendants` | 200, 201 |
-| `UpdateByID(ctx, identity, settings)` | `Set-CsAutoAttendant` | PUT `/Teams.VoiceApps/auto-attendants/{identity}` | 200, 204 |
-| `RefreshByID(ctx, identity)` | `Update-CsAutoAttendant` | POST `/Teams.VoiceApps/auto-attendants/{identity}/refresh` | 200 |
-| `DeleteByID(ctx, identity)` | `Remove-CsAutoAttendant` | DELETE `/Teams.VoiceApps/auto-attendants/{identity}` | 200, 204 |
+| `UpdateById(ctx, identity, settings)` | `Set-CsAutoAttendant` | PUT `/Teams.VoiceApps/auto-attendants/{identity}` | 200, 204 |
+| `RefreshById(ctx, identity)` | `Update-CsAutoAttendant` | POST `/Teams.VoiceApps/auto-attendants/{identity}/refresh` | 200 |
+| `DeleteById(ctx, identity)` | `Remove-CsAutoAttendant` | DELETE `/Teams.VoiceApps/auto-attendants/{identity}` | 200, 204 |
 | `GetTenantInformation(ctx)` | `Get-CsAutoAttendantTenantInformation` | GET `/Teams.VoiceApps/information` | 200 |
 | `ListSupportedLanguages(ctx)` | `Get-CsAutoAttendantSupportedLanguage` | GET `/Teams.VoiceApps/information` | 200 |
-| `GetSupportedLanguageByID(ctx, identity)` | `Get-CsAutoAttendantSupportedLanguage -Identity` | GET `/Teams.VoiceApps/supported-languages/{identity}` | 200 |
+| `GetSupportedLanguageById(ctx, identity)` | `Get-CsAutoAttendantSupportedLanguage -Identity` | GET `/Teams.VoiceApps/supported-languages/{identity}` | 200 |
 | `ListSupportedTimeZones(ctx)` | `Get-CsAutoAttendantSupportedTimeZone` | GET `/Teams.VoiceApps/information` | 200 |
-| `GetSupportedTimeZoneByID(ctx, identity)` | `Get-CsAutoAttendantSupportedTimeZone -Identity` | GET `/Teams.VoiceApps/supported-timezones/{identity}` | 200 |
+| `GetSupportedTimeZoneById(ctx, identity)` | `Get-CsAutoAttendantSupportedTimeZone -Identity` | GET `/Teams.VoiceApps/supported-timezones/{identity}` | 200 |
 | `DraftPrompt(ctx, prompt)` | `New-CsAutoAttendantPrompt` | POST `/Teams.VoiceApps/auto-attendants/prompts/draft` | 200 |
 | `DraftMenuOption(ctx, option)` | `New-CsAutoAttendantMenuOption` | POST `/Teams.VoiceApps/auto-attendants/menus/menu-options/draft` | 200 |
 | `DraftMenu(ctx, menu)` | `New-CsAutoAttendantMenu` | POST `/Teams.VoiceApps/auto-attendants/menus/draft` | 200 |
@@ -114,10 +114,10 @@ The service replaces the whole attendant on update, as
 `Set-CsAutoAttendant -Instance` does. Start from `AutoAttendant.Settings`:
 
 ```go
-attendant, _, err := sdk.TeamsAdminAPI.AutoAttendants.GetByID(ctx, id)
+attendant, _, err := sdk.TeamsAdminAPI.AutoAttendants.GetById(ctx, id)
 settings := attendant.Settings()
 settings.TimeZoneID = &zone
-_, _, err = sdk.TeamsAdminAPI.AutoAttendants.UpdateByID(ctx, id, settings)
+_, _, err = sdk.TeamsAdminAPI.AutoAttendants.UpdateById(ctx, id, settings)
 ```
 
 `Settings()` copies every writable property, skipping nulls and empty lists;
@@ -126,7 +126,7 @@ attendant.
 
 ## Status
 
-`GetStatusByID` returns the provisioning status records (a non-nil empty
+`GetStatusById` returns the provisioning status records (a non-nil empty
 slice for a healthy attendant). The pinned module's
 `Get-CsAutoAttendantStatus` parses these records but never writes them to
 the pipeline; the SDK returns them. `IncludeResources` values (for example
@@ -140,3 +140,5 @@ properties and keep every property, including nulls and unknown ones such as
 fields (`DefaultLanguage` → `DefaultLanguageId`, `DefaultTimeZone` →
 `DefaultTimeZoneId`, `EnabledFeatures` → `FlightedFeatures`); the SDK keeps
 the wire names.
+
+[Manual examples](../../../examples/teams_admin_api/auto_attendants/README.md) provide one program per public remote method. Run from the repository root; authentication is loaded from the ignored `examples/config.local.json`. The examples supply typed inputs and call the selected method once.

@@ -45,11 +45,11 @@ func TestUnitHierarchyOptionsProfilesAndSourceValidationAreLocal(t *testing.T) {
 	} {
 		run(t, testutil.Case{Name: tc.name, Cloud: tc.cloud, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s, input := source()
-			v, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, tc.version)
+			v, response, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, tc.version)
 			if s.closes != 1 {
 				t.Error("rejected profile/version lost source ownership")
 			}
-			return testutil.Observation{Value: v.ImportAttempted, Response: v.Response, Err: err}
+			return testutil.Observation{Value: v != nil, Response: response, Err: err}
 		}, Want: testutil.Expected{Error: tc.err, JSON: json.RawMessage(`false`)}})
 	}
 	for _, name := range []string{"empty-filename", "dot-filename", "zero-limit", "negative-limit", "nil-source", "typed-nil-source"} {
@@ -73,11 +73,11 @@ func TestUnitHierarchyOptionsProfilesAndSourceValidationAreLocal(t *testing.T) {
 				input.Body = missing
 				hasBody = false
 			}
-			v, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, hierarchy.V2)
+			v, response, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, hierarchy.V2)
 			if hasBody && s.closes != 1 || !hasBody && s.closes != 0 {
 				t.Error("invalid CSV ownership differs")
 			}
-			return testutil.Observation{Value: v.CreateAttempted, Response: v.Response, Err: err}
+			return testutil.Observation{Value: v != nil, Response: response, Err: err}
 		}, Want: testutil.Expected{Error: client.ErrRequest, JSON: json.RawMessage(`false`)}})
 	}
 }
@@ -88,11 +88,11 @@ func TestUnitHierarchyRequiresBoundCanonicalTenantBeforeV2Calls(t *testing.T) {
 	// canonical tenant in the session; this API accepts no substitutable tenant ID.
 	c := testutil.Case{Name: "bound-tenant-required", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s, input := source()
-		v, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, hierarchy.V2)
-		if s.closes != 1 || v.CreateAttempted || v.ImportAttempted {
+		v, response, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, hierarchy.V2)
+		if s.closes != 1 || v != nil {
 			t.Error("invalid bound tenant reached preparation or lost stream")
 		}
-		return testutil.Observation{Response: v.Response, Err: err}
+		return testutil.Observation{Response: response, Err: err}
 	}, Want: testutil.Expected{Error: hierarchy.ErrTenantIdentity}}
 	result, err := testutil.Run(t.Context(), c)
 	if err != nil || !result.Passed() {
@@ -107,11 +107,11 @@ func TestUnitHierarchyCancellationAndCloseFailuresRetainClassification(t *testin
 		stop()
 		s, input := source()
 		s.closeErr = errors.New("private-close-canary")
-		v, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, hierarchy.V2)
+		_, response, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, hierarchy.V2)
 		if !errors.Is(err, client.ErrStreamClose) || s.closes != 1 || strings.Contains(err.Error(), "private-close-canary") {
 			t.Error("close classification/ownership/redaction differs")
 		}
-		return testutil.Observation{Response: v.Response, Err: err}
+		return testutil.Observation{Response: response, Err: err}
 	}, Want: testutil.Expected{Error: context.Canceled}})
 	for _, name := range []string{"closed", "wrong-backend", "nil-native", "nil-composition"} {
 		want := client.ErrClosed
@@ -144,7 +144,7 @@ func TestUnitMalformedNativeHierarchyReadsAndImportHandles(t *testing.T) {
 	t.Parallel()
 	for _, body := range []string{`null`, `[]`, `{}`, `{"id":"operation","status":false}`} {
 		run(t, testutil.Case{Name: "malformed-status", Steps: []testutil.Exchange{wire(hierarchy.V2, "GET", hierarchyPath()+"/operations/latest", 200, body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV2().GetOperation(ctx, "")
+			v, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV2().GetOperationById(ctx, "")
 			return testutil.Observation{Value: v, Response: r, Err: err}
 		}, Want: testutil.Expected{Status: 200, Error: client.ErrDecode}})
 	}
@@ -165,11 +165,11 @@ func TestUnitFailedImportClosesSourceWithoutAcknowledgement(t *testing.T) {
 	run(t, testutil.Case{Name: "denied-close-failure", Steps: []testutil.Exchange{uploadWire(hierarchy.V1, 403, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s, input := source()
 		s.closeErr = errors.New("private-close-canary")
-		v, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, hierarchy.V1)
-		if s.closes != 1 || !v.ImportAttempted || v.ImportHTTPAccepted || !errors.Is(err, client.ErrStreamClose) || strings.Contains(err.Error(), "private-close-canary") {
+		v, response, err := sdk.TeamsAdminAPI.TargetingHierarchy.UploadCSV(ctx, input, hierarchy.V1)
+		if s.closes != 1 || v != nil || !errors.Is(err, client.ErrStreamClose) || strings.Contains(err.Error(), "private-close-canary") {
 			t.Error("failed import lost ownership or invented acknowledgement")
 		}
-		return testutil.Observation{Response: v.Response, Err: err}
+		return testutil.Observation{Response: response, Err: err}
 	}, Want: testutil.Expected{Status: 403, Error: auth.ErrForbidden}})
 }
 
@@ -178,7 +178,7 @@ func TestUnitNilHierarchyContextIsLocal(t *testing.T) {
 	run(t, testutil.Case{Name: "nil-context", Invoke: func(_ context.Context, sdk *msteams.Client) testutil.Observation {
 		var missing context.Context
 		//nolint:contextcheck // Deliberately verifies nil context rejection before credentials or HTTP.
-		_, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.GetStatus(missing, "", hierarchy.V1)
+		_, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.GetOperationById(missing, "", hierarchy.V1)
 		return testutil.Observation{Response: r, Err: err}
 	}, Want: testutil.Expected{Error: client.ErrNilContext}})
 }

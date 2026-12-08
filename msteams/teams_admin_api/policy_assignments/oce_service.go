@@ -302,7 +302,7 @@ func (s *Service) ReprocessOCEGroupAssignment(ctx context.Context, input OCECont
 }
 
 func oceAction(r *resty.Response) (*OCEActionResult, error) {
-	result := &OCEActionResult{HTTPAccepted: true}
+	result := &OCEActionResult{}
 	value, err := oceObject[string](r)
 	if err != nil {
 		return result, err

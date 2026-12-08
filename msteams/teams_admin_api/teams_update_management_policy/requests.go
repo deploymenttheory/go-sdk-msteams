@@ -2,7 +2,6 @@ package teamsupdatemanagementpolicy
 
 import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 // ScalarSettings distinguishes omission, explicit null and bound zero values.
@@ -23,24 +22,10 @@ type Settings struct {
 	ScalarSettings
 	DisabledInProductMessages *policy.StringList `json:"DisabledInProductMessages,omitempty"`
 }
-type PatchRequest struct {
+type UpdateRequest struct {
 	Settings
 	policy.Controls
-	BodyIdentity policy.Field[string]
-}
-type UpdateRequest struct {
-	ScalarSettings
-	DisabledInProductMessages *policy.ListEdit
-	policy.Controls
-}
-type UpdateResult struct {
-	Before, After              *Policy
-	ReadResponse               *resty.Response
-	PatchInvoked, HTTPAccepted bool
 }
 
-func (UpdateResult) String() string     { return "TeamsUpdateManagementPolicy update result (redacted)" }
-func (v UpdateResult) GoString() string { return v.String() }
-
-// CreateRequest applies bound list edits to a fresh empty list.
+// CreateRequest contains the settings and replacement arrays sent in one POST.
 type CreateRequest = UpdateRequest

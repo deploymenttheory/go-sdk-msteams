@@ -10,10 +10,10 @@ network I/O.
 | Resource method | PowerShell command | Wire operation | Declared successful statuses |
 | --- | --- | --- | --- |
 | `List(ctx, options)` | `Get-CsOnlineSchedule` | GET `/Teams.VoiceApps/schedules[?First=&Skip=&…]` | 200 |
-| `GetByID(ctx, id)` | `Get-CsOnlineSchedule -Id` | GET `/Teams.VoiceApps/schedules/{id}` | 200 |
+| `GetById(ctx, id)` | `Get-CsOnlineSchedule -Id` | GET `/Teams.VoiceApps/schedules/{id}` | 200 |
 | `Create(ctx, request)` | `New-CsOnlineSchedule` | POST `/Teams.VoiceApps/schedules` | 200, 201 |
-| `UpdateByID(ctx, id, schedule)` | `Set-CsOnlineSchedule -Instance` | PUT `/Teams.VoiceApps/schedules/{id}` | 200 |
-| `DeleteByID(ctx, id)` | `Remove-CsOnlineSchedule` | DELETE `/Teams.VoiceApps/schedules/{id}` | 200, 204 |
+| `UpdateById(ctx, id, schedule)` | `Set-CsOnlineSchedule -Instance` | PUT `/Teams.VoiceApps/schedules/{id}` | 200 |
+| `DeleteById(ctx, id)` | `Remove-CsOnlineSchedule` | DELETE `/Teams.VoiceApps/schedules/{id}` | 200, 204 |
 | `NewDateTimeRange(ctx, start, end)` | `New-CsOnlineDateTimeRange` | POST `/Teams.VoiceApps/schedules/schedules/date-time-ranges/draft` | 200 |
 | `NewTimeRange(ctx, start, end)` | `New-CsOnlineTimeRange` | POST `/Teams.VoiceApps/schedules/schedules/time-ranges/draft` | 200 |
 | `ListHolidays(ctx, autoAttendantID, options)` | `Get-CsAutoAttendantHolidays` | GET `/Teams.VoiceApps/auto-attendants/{id}/holidays?ResponseType=0[&Years=&Names=]` | 200 |
@@ -34,7 +34,7 @@ before discovery or credentials are used.
 does `Create`. Empty weekdays are omitted from the body and an empty fixed
 schedule is sent as `"DateTimeRanges": []`, as in the module.
 
-`UpdateByID` replaces the schedule. Read it with `GetByID`, change it and pass
+`UpdateById` replaces the schedule. Read it with `GetById`, change it and pass
 it back: the body carries `Name`, `Type` and the populated schedule part. `ID`
 and `AssociatedConfigurationIDs` are read-only and are not sent; schedules are
 attached to auto attendants through the auto attendant itself.
@@ -64,3 +64,5 @@ escapes every item after the first twice. `GetHolidaysContent` returns the
 exported file bytes and `ImportHolidays` sends them back; per-holiday import
 outcomes are in `HolidayImportResult.Statuses` (the service's
 `DataTimeRanges` spelling is mapped to `DateTimeRanges`).
+
+[Manual examples](../../../examples/teams_admin_api/schedules/README.md) provide one program per public remote method. Run from the repository root; authentication is loaded from the ignored `examples/config.local.json`. The examples supply typed inputs and call the selected method once.

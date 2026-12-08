@@ -67,57 +67,6 @@ func selectedVersion(value Version) (Version, error) {
 	return value, nil
 }
 
-// UploadCSV implements Set-TeamTargetingHierarchy. Version zero selects v1.
-// Body ownership is immediate, including invalid options and failed preparation.
-// V2 creates only after a received 404; every other failed read stops. Successful
-// create plus failed import remains explicit; no automatic cleanup/replay occurs.
-func (s *Service) UploadCSV(ctx context.Context, input CSV, version Version) (result UploadResult, err error) {
-	ctx, stop, err := s.begin(ctx)
-	if err != nil {
-		return result, rejectCSV(ctx, input, err)
-	}
-	defer stop()
-	version, err = selectedVersion(version)
-	result.Version = version
-	if err != nil {
-		return result, rejectCSV(ctx, input, err)
-	}
-	if _, err := csvPart(input); err != nil {
-		return result, rejectCSV(ctx, input, err)
-	}
-	if version == V1 {
-		if err := s.v1.ready(ctx); err != nil {
-			return result, rejectCSV(ctx, input, err)
-		}
-	}
-	if version == V2 {
-		result.LookupResponse, err = s.v2.GetHierarchy(ctx)
-		result.Response = result.LookupResponse
-		var apiError *client.APIError
-		if errors.As(err, &apiError) && apiError.StatusCode == http.StatusNotFound {
-			result.CreateAttempted = true
-			result.CreationResponse, err = s.v2.CreateHierarchy(ctx)
-			result.Response = result.CreationResponse
-			if err != nil {
-				return result, rejectCSV(ctx, input, err)
-			}
-			result.CreationHTTPAccepted = true
-		} else if err != nil {
-			return result, rejectCSV(ctx, input, err)
-		} else {
-			result.LookupHTTPAccepted = true
-		}
-	}
-	result.ImportAttempted = true
-	if version == V1 {
-		result.Import, result.Response, err = s.v1.ImportCSV(ctx, input)
-	} else {
-		result.Import, result.Response, err = s.v2.ImportCSV(ctx, input)
-	}
-	result.ImportHTTPAccepted = result.Response != nil && result.Response.StatusCode() >= 200 && result.Response.StatusCode() < 300
-	return result, err
-}
-
 // Delete dispatches Remove-TeamTargetingHierarchy to one native singleton delete.
 // Version zero selects v1. It does not require a preceding read or accept a caller
 // tenant ID, and never restores the tenant's prior hierarchy automatically.
@@ -137,10 +86,38 @@ func (s *Service) Delete(ctx context.Context, version Version) (*resty.Response,
 	return s.v2.Delete(ctx)
 }
 
-// GetStatus performs one read and the pinned public projection. It never polls,
-// starts/replays an import or borrows Graph's operation polling interval.
-// Projection errors retain the readable native operation and response metadata.
-func (s *Service) GetStatus(ctx context.Context, requestID string, version Version) (*Status, *resty.Response, error) {
+// UploadCSV explicitly checks for a v2 hierarchy, creates it after a 404,
+// then submits the CSV once. It returns the native import receipt and last response.
+// The caller owns any follow-up status reads or recovery after partial failure.
+func (s *Service) UploadCSV(ctx context.Context, input CSV, version Version) (*ImportResult, *resty.Response, error) {
+	callCtx, stop, err := s.begin(ctx)
+	if err != nil {
+		return nil, nil, rejectCSV(ctx, input, err)
+	}
+	defer stop()
+	version, err = selectedVersion(version)
+	if err != nil {
+		return nil, nil, rejectCSV(callCtx, input, err)
+	}
+	if _, err := csvPart(input); err != nil {
+		return nil, nil, rejectCSV(callCtx, input, err)
+	}
+	if version == V1 {
+		return s.v1.ImportCSV(callCtx, input)
+	}
+	response, err := s.v2.GetHierarchy(callCtx)
+	var apiError *client.APIError
+	if errors.As(err, &apiError) && apiError.StatusCode == http.StatusNotFound {
+		response, err = s.v2.CreateHierarchy(callCtx)
+	}
+	if err != nil {
+		return nil, response, rejectCSV(callCtx, input, err)
+	}
+	return s.v2.ImportCSV(callCtx, input)
+}
+
+// GetOperationById reads one native operation from the selected protocol.
+func (s *Service) GetOperationById(ctx context.Context, requestID string, version Version) (*Operation, *resty.Response, error) {
 	ctx, stop, err := s.begin(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -151,17 +128,15 @@ func (s *Service) GetStatus(ctx context.Context, requestID string, version Versi
 		return nil, nil, err
 	}
 	if version == V1 {
-		value, response, err := s.v1.GetOperation(ctx, requestID)
-		if err != nil {
+		value, response, err := s.v1.GetOperationById(ctx, requestID)
+		if value == nil {
 			return nil, response, err
 		}
-		status, err := projectRetail(value)
-		return status, response, err
+		return &Operation{Retail: value}, response, err
 	}
-	value, response, err := s.v2.GetOperation(ctx, requestID)
-	if err != nil {
+	value, response, err := s.v2.GetOperationById(ctx, requestID)
+	if value == nil {
 		return nil, response, err
 	}
-	status, err := projectHierarchy(value)
-	return status, response, err
+	return &Operation{Hierarchy: value}, response, err
 }

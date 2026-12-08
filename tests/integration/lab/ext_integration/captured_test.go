@@ -59,10 +59,10 @@ func TestUnitCapturedGenericConfigurationPreservesIdentityAndSettings(t *testing
 		exchange(false, "GET", configPath+"/configuration/"+identity, "Get-CsConfiguration", "", 200, string(raw)),
 	}, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		generic := sdk.TeamsAdminAPI.ConfigurationDiagnostics
-		if _, err := generic.CreateConfiguration(ctx, configType, cd.ConfigurationRequest{Identity: identity, Settings: map[string]any{"UserInitiatedMode": "Disabled", "AllowLogCollection": false}}, nil); err != nil {
+		if _, err := generic.Create(ctx, configType, cd.ConfigurationRequest{Identity: identity, Settings: map[string]any{"UserInitiatedMode": "Disabled", "AllowLogCollection": false}}, nil); err != nil {
 			return testutil.Observation{Err: err}
 		}
-		value, _, err := generic.GetConfiguration(ctx, configType, identity, nil)
+		value, _, err := generic.GetById(ctx, configType, identity, nil)
 		if err == nil && (value == nil || value.Identity == nil || *value.Identity != identity || value.ConfigID == nil || observed.ConfigID == nil || *value.ConfigID != *observed.ConfigID || string(value.RawFields["AllowLogCollection"]) != "false" || value.RawFields["Key"] == nil || value.RawFields["ConfigMetadata"] == nil) {
 			t.Fatal("captured generic result lost identity, false or metadata")
 		}
@@ -136,7 +136,7 @@ func TestUnitCapturedTemplateAgentHandoffPreservesNestedDefaults(t *testing.T) {
 		if agent == nil || agent.ConfigurationID == nil || *agent.ConfigurationID != agentID || agent.AgentTargetTagTemplateID == nil || *agent.AgentTargetTagTemplateID != *value.ID {
 			t.Fatal("captured agent lost created template reference")
 		}
-		observed, _, err := sdk.TeamsAdminAPI.AIAgents.GetByID(ctx, *agent.ConfigurationID)
+		observed, _, err := sdk.TeamsAdminAPI.AIAgents.GetById(ctx, *agent.ConfigurationID)
 		if err == nil && (observed == nil || observed.AgentTargetTagTemplateID == nil || *observed.AgentTargetTagTemplateID != *value.ID || observed.AgentID == nil || *observed.AgentID != providerID) {
 			t.Fatal("captured agent read lost provider or template identity")
 		}

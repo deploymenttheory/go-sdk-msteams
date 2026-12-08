@@ -13,11 +13,11 @@ runtime. Constructing the root client or this service performs no network I/O.
 | Resource method | PowerShell command | Wire operation | Declared successful statuses |
 | --- | --- | --- | --- |
 | `List(ctx, options)` | `Get-CsAgent` | GET `/Teams.VoiceApps/aiagents[?First=&Skip=&ExcludeContent=&NameFilter=&TypeFilter=&SortBy=&Descending=]` | 200 |
-| `GetByID(ctx, id)` | `Get-CsAgent -Id` | GET `/Teams.VoiceApps/aiagents/{id}` | 200 |
+| `GetById(ctx, id)` | `Get-CsAgent -Id` | GET `/Teams.VoiceApps/aiagents/{id}` | 200 |
 | `Create(ctx, request)` | `New-CsAgent` | POST `/Teams.VoiceApps/aiagents` | 201 |
-| `UpdateByID(ctx, id, request)` | `Set-CsAgent` | PUT `/Teams.VoiceApps/aiagents/{id}` | 200 |
-| `DeleteByID(ctx, id)` | `Remove-CsAgent` | DELETE `/Teams.VoiceApps/aiagents/{id}` | 200 |
-| `QueryPlatformAgents(ctx, request)` | `Get-CsAiAgents` | GET `/Teams.PlatformService/AiAgents?providerId=…` | 200 |
+| `UpdateById(ctx, id, request)` | `Set-CsAgent` | PUT `/Teams.VoiceApps/aiagents/{id}` | 200 |
+| `DeleteById(ctx, id)` | `Remove-CsAgent` | DELETE `/Teams.VoiceApps/aiagents/{id}` | 200 |
+| `QueryPlatformAgents(ctx, request)` | `Get-CsAiAgents` | GET `/Teams.PlatformService/AiAgents?providerId=â€¦` | 200 |
 | `ListKnowledgeContainers(ctx, request)` | `Get-AIGeneratedKnowledgeContainer` | GET `https://teams.microsoft.com/api/mcps/df/mkb/crux/container-urls?threadId=[&callId=]` | any 2xx |
 | `DeleteKnowledge(ctx, request)` | `Remove-AIGeneratedKnowledge` | DELETE `https://teams.microsoft.com/api/mcps/df/mkb/crux?threadId=[&callId=]` | any 2xx |
 
@@ -38,7 +38,7 @@ credentials are used.
   (`AIAgent_AgentTypeNotRecognized`).
 - A non-nil `AgentTargetTagTemplateID` must name an existing tag template, or
   the service answers 400 (`AIAgent_InvalidTagsTemplateId`).
-- `UpdateByID` replaces the whole configuration, so send every field back.
+- `UpdateById` replaces the whole configuration, so send every field back.
   Set-CsAgent does the same with the instance it is given.
 - A missing configuration is an HTTP 404 with top-level `code` 100004 on get,
   update and delete.

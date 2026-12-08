@@ -134,17 +134,17 @@ func TestUnitTemplateCRUDUsesAcceptanceResponses(t *testing.T) {
 				if err != nil || response == nil || response.StatusCode() != 201 || value == nil || value.ODataID == nil || *value.ODataID != receipt.Reference || !reflect.DeepEqual(value.RawFields, mustTemplateObject(t, created)) {
 					t.Fatal("actual creation receipt was changed")
 				}
-				selected, response, err := s.GetByID(ctx, receipt.Reference)
+				selected, response, err := s.GetById(ctx, receipt.Reference)
 				if err != nil || response == nil || response.StatusCode() != 200 {
 					t.Fatal("actual template detail was not decoded")
 				}
 				verifyActualTemplate(t, selected, before, initialShort, initialDescription)
 				update.Channels = selected.Channels
-				value, response, err = s.UpdateByID(ctx, receipt.Reference, update)
+				value, response, err = s.UpdateById(ctx, receipt.Reference, update)
 				if err != nil || response == nil || response.StatusCode() != 200 || value == nil || !reflect.DeepEqual(value.RawFields, mustTemplateObject(t, updated)) {
 					t.Fatal("actual update receipt was changed")
 				}
-				selected, response, err = s.GetByID(ctx, receipt.Reference)
+				selected, response, err = s.GetById(ctx, receipt.Reference)
 				if err != nil || response == nil || response.StatusCode() != 200 {
 					t.Fatal("updated template detail was not decoded")
 				}
@@ -162,11 +162,11 @@ func TestUnitTemplateCRUDUsesAcceptanceResponses(t *testing.T) {
 				if found != 1 {
 					t.Fatal("owned template absent or ambiguous in actual list")
 				}
-				response, err = s.DeleteByID(ctx, receipt.Reference)
+				response, err = s.DeleteById(ctx, receipt.Reference)
 				if err != nil || response == nil || response.StatusCode() != 204 {
 					t.Fatal("actual empty delete reply changed")
 				}
-				_, response, err = s.GetByID(ctx, receipt.Reference)
+				_, response, err = s.GetById(ctx, receipt.Reference)
 				var failure *template.Error
 				if !errors.As(err, &failure) || failure.Envelope == nil || len(failure.Envelope.Errors) != 1 || failure.Envelope.Errors[0].Code == nil || *failure.Envelope.Errors[0].Code != failureReceipt.Errors[0].Code {
 					t.Fatal("actual template absence lost its error envelope")

@@ -183,9 +183,9 @@ func (s *Service) List(ctx context.Context, options *ListOptions) ([]*Schedule, 
 	return values, response, nil
 }
 
-// GetByID reads one schedule (Get-CsOnlineSchedule -Id). A missing schedule
+// GetById reads one schedule (Get-CsOnlineSchedule -Id). A missing schedule
 // is an HTTP 404 API error.
-func (s *Service) GetByID(ctx context.Context, id string) (*Schedule, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, id string) (*Schedule, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -237,10 +237,10 @@ func (s *Service) Create(ctx context.Context, request CreateRequest) (*Schedule,
 	return value, response, nil
 }
 
-// UpdateByID replaces a schedule (Set-CsOnlineSchedule -Instance). Like the
+// UpdateById replaces a schedule (Set-CsOnlineSchedule -Instance). Like the
 // module it sends Name, Type and the populated schedule body; ID and
-// AssociatedConfigurationIDs are not sent. Pass a schedule read with GetByID.
-func (s *Service) UpdateByID(ctx context.Context, id string, schedule *Schedule) (*Schedule, *resty.Response, error) {
+// AssociatedConfigurationIDs are not sent. Pass a schedule read with GetById.
+func (s *Service) UpdateById(ctx context.Context, id string, schedule *Schedule) (*Schedule, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -275,9 +275,9 @@ func (s *Service) UpdateByID(ctx context.Context, id string, schedule *Schedule)
 	return value, response, nil
 }
 
-// DeleteByID removes a schedule (Remove-CsOnlineSchedule). A missing schedule
+// DeleteById removes a schedule (Remove-CsOnlineSchedule). A missing schedule
 // is an HTTP 404 API error.
-func (s *Service) DeleteByID(ctx context.Context, id string) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}

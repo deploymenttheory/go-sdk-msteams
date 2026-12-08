@@ -29,14 +29,14 @@ func TestUnitReadsRetainAuthorizationAndDecodeFailures(t *testing.T) {
 						_, r, e := sdk.TeamsAdminAPI.TeamsTemplatePermissionPolicies.ListFiltered(ctx, "Global")
 						return testutil.Observation{Response: r, Err: e}
 					}
-					_, r, e := sdk.TeamsAdminAPI.TeamsTemplatePermissionPolicies.GetByIdentity(ctx, "Global")
+					_, r, e := sdk.TeamsAdminAPI.TeamsTemplatePermissionPolicies.GetById(ctx, "Global")
 					return testutil.Observation{Response: r, Err: e}
 				}})
 			}
 		}
 		for index, body := range []string{`{"Description":false}`, `[]`, `{`} {
 			run(t, testutil.Case{Name: fmt.Sprintf("read-decode-%s-%d", mode, index), Mode: mode, Steps: []testutil.Exchange{compiledWire("GET", "/Skype.Policy/configurations/TeamsTemplatePermissionPolicy/configuration/Global", "Get-CsTeamsTemplatePermissionPolicy", nil, 200, body)}, Want: testutil.Expected{Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				_, r, e := sdk.TeamsAdminAPI.TeamsTemplatePermissionPolicies.GetByIdentity(ctx, "Global")
+				_, r, e := sdk.TeamsAdminAPI.TeamsTemplatePermissionPolicies.GetById(ctx, "Global")
 				return testutil.Observation{Response: r, Err: e}
 			}})
 		}

@@ -4,7 +4,8 @@ Owners: #144 (POL-71) and #145 (POL-72). Baseline: MicrosoftTeams 8.1.0.
 
 The public Shifts app Get/Set Functions dispatch through modern ConfigAPI helpers,
 with optional Identity, local Filter and non-nullable Boolean setter. Native
-Get/List/ListFiltered and sparse PUT/UpdateGlobal preserve those behaviors.
+`GetById`/`List`/`ListFiltered` and sparse `UpdateById` preserve those behaviors.
+Callers pass `"Global"` explicitly when updating the tenant-wide policy.
 The public Shifts commands are compiled Core/PolicyRP, with six nullable settings,
 CRUD/list/filter and four grant parameter sets. Source setters add no enums or
 numeric range validation. Requests preserve omission/null/zero/false distinctions,

@@ -52,7 +52,7 @@ authority and AllowMeetNow true.
 
 The update test refuses a missing or null original AllowMeetNow. It persists the
 original in a bound private recovery journal and toggles only AllowMeetNow through
-`UpdateByIdentity`. It waits for a persisted read-back in which the other seven
+`UpdateById`. It waits for a persisted read-back in which the other seven
 getters are unchanged, and compares that read-back with the pinned getter. It then
 restores the original value through the journal handler, independently reads the
 complete original projection back, and compares again. Both application auth modes

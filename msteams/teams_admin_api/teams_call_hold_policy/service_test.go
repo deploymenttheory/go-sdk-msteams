@@ -200,7 +200,7 @@ func TestUnitCallHoldTypedModernGrant(t *testing.T) {
 					name, priority = "", nil
 				}
 				v, r, e := s.AssignToGroup(ctx, "fixture/group", name, priority)
-				if e == nil && (v == nil || v.Accepted != (f.Status == 202)) {
+				if e == nil && (r == nil || r.StatusCode() != f.Status || (v != nil) != (f.Status == 202)) {
 					e = errors.New("modern group acceptance changed")
 				}
 				return testutil.Observation{Response: r, Err: e}

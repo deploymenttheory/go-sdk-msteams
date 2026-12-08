@@ -8,14 +8,14 @@ for permissions and server restrictions.
 | Call | SDK method | Effect |
 | --- | --- | --- |
 | [Create](Create/main.go) | `Create` | Adds a team member |
-| [DeleteById](DeleteById/main.go) | `DeleteByID` | Deletes the selected resource |
+| [DeleteById](DeleteById/main.go) | `DeleteById` | Deletes the selected resource |
 | [DemoteOwner](DemoteOwner/main.go) | `DemoteOwner` | Changes membership owner role |
-| [GetById](GetById/main.go) | `GetByID` | Read only |
+| [GetById](GetById/main.go) | `GetById` | Read only |
 | [List](List/main.go) | `List` | Read only |
 | [ListAll](ListAll/main.go) | `ListAll` | Read only |
 | [NewPager](NewPager/main.go) | `NewPager` | Read only |
 | [PromoteOwner](PromoteOwner/main.go) | `PromoteOwner` | Changes membership owner role |
-| [UpdateById](UpdateById/main.go) | `UpdateByID` | Changes the selected resource |
+| [UpdateById](UpdateById/main.go) | `UpdateById` | Changes the selected resource |
 
 Example: `go run ./examples/graph_api/team_member/List`
 

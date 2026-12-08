@@ -60,7 +60,7 @@ func TestUnitGetGlobalResponseFixture(t *testing.T) {
 		Steps: responseFixtureSteps(t, "/Skype.Policy/configurations/TeamsEducationAssignmentsAppPolicy/configuration/Global", 200, raw),
 		Want:  testutil.Expected{Status: http.StatusOK, Body: raw, JSON: raw},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamsEducationAssignmentsAppPolicies.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.TeamsEducationAssignmentsAppPolicies.GetById(ctx, "Global")
 			if err == nil {
 				if value == nil || value.Identity == nil || *value.Identity != "Global" || !reflect.DeepEqual(value.ParentDigestEnabledType, expected.Field) {
 					t.Fatal("typed identity or ParentDigestEnabledType differs from the real response")

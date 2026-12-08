@@ -52,13 +52,13 @@ func TestAccCallTemplateReads(t *testing.T) {
 	if _, _, err := s.Tags.List(ctx); err != nil {
 		t.Fatal("tags template list failed")
 	}
-	_, response, err := s.Tags.GetByID(ctx, missingID)
+	_, response, err := s.Tags.GetById(ctx, missingID)
 	labkit.WriteResponseFixture(t, fixtureService, "get_missing", response, nil)
 	var apiErr *client.APIError
 	if !labkit.IsHTTP(err, 404) || !errors.As(err, &apiErr) || len(apiErr.Codes) == 0 || apiErr.Codes[0] != "100004" {
 		t.Fatal("missing template read was not a 100004 not-found error")
 	}
-	if _, _, err := s.AutoRecording.GetByID(ctx, missingID); !labkit.IsHTTP(err, 404) {
+	if _, _, err := s.AutoRecording.GetById(ctx, missingID); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing auto recording template read was not a 404")
 	}
 	t.Log("call template reads: passed")
@@ -127,7 +127,7 @@ func runLifecycle[T any](t *testing.T, l lifecycle[T]) {
 	if err := journal.Applied(entry, id); err != nil {
 		t.Fatal("created call template ID was not journaled")
 	}
-	value, response, err := service.GetByID(ctx, id)
+	value, response, err := service.GetById(ctx, id)
 	labkit.WriteResponseFixture(t, fixtureService, l.label+"_get", response, replacements)
 	if err != nil || !cleanup.owned(value, fixture) || *cleanup.id(value) != id || !l.created(value) {
 		t.Fatal("owned call template read-back failed")
@@ -135,12 +135,12 @@ func runLifecycle[T any](t *testing.T, l lifecycle[T]) {
 	t.Log("call template create/read-back: passed")
 
 	l.edit(value)
-	updated, response, err := service.UpdateByID(ctx, id, value)
+	updated, response, err := service.UpdateById(ctx, id, value)
 	labkit.WriteResponseFixture(t, fixtureService, l.label+"_update", response, replacements)
 	if err != nil || !cleanup.owned(updated, fixture) || !l.updated(updated) {
 		t.Fatal("owned call template update failed")
 	}
-	value, _, err = service.GetByID(ctx, id)
+	value, _, err = service.GetById(ctx, id)
 	if err != nil || !cleanup.owned(value, fixture) || !l.updated(value) {
 		t.Fatal("owned call template update read-back failed")
 	}
@@ -163,7 +163,7 @@ func runLifecycle[T any](t *testing.T, l lifecycle[T]) {
 	}
 	t.Log("call template list: passed")
 
-	response, err = service.DeleteByID(ctx, id)
+	response, err = service.DeleteById(ctx, id)
 	labkit.WriteResponseFixture(t, fixtureService, l.label+"_delete", response, replacements)
 	if err != nil || response.StatusCode() != 200 {
 		t.Fatal("live call template delete failed")
@@ -171,7 +171,7 @@ func runLifecycle[T any](t *testing.T, l lifecycle[T]) {
 	if err := cleanup.absent(ctx, id); err != nil {
 		t.Fatal("call template absence was not observed")
 	}
-	response, err = service.DeleteByID(ctx, id)
+	response, err = service.DeleteById(ctx, id)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("repeated call template delete was not a 404")
 	}
@@ -419,12 +419,12 @@ func TestAccAutoRecordingTemplateCreateDenied(t *testing.T) {
 	}
 	// The module checks the template exists before Set; the API itself
 	// validates the body first, so an incomplete body is a 400.
-	_, response, err = service.UpdateByID(ctx, missingID, &ct.AutoRecordingTemplate{Name: &fixture, TranscriptionEnabled: ptr(false), RecordingEnabled: ptr(false)})
+	_, response, err = service.UpdateById(ctx, missingID, &ct.AutoRecordingTemplate{Name: &fixture, TranscriptionEnabled: ptr(false), RecordingEnabled: ptr(false)})
 	labkit.WriteResponseFixture(t, fixtureService, "recording_update_invalid", response, map[string]string{fixture: "fixture-template"})
 	if !labkit.IsHTTP(err, 400) {
 		t.Fatal("auto recording update without recording or transcription was not rejected")
 	}
-	if _, err := service.DeleteByID(ctx, missingID); !labkit.IsHTTP(err, 404) {
+	if _, err := service.DeleteById(ctx, missingID); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing auto recording template delete was not a 404")
 	}
 	t.Log("auto recording missing-template writes: passed")

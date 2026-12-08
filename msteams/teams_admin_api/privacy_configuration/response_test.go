@@ -64,7 +64,7 @@ func TestUnitGetGlobalResponseFixtureError(t *testing.T) {
 		Steps: responseFixtureSteps(t, "/Skype.Policy/configurations/PrivacyConfiguration/configuration/Global", 403, raw),
 		Want:  testutil.Expected{Status: 403, Body: raw, APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 403, Codes: codes, ServiceErrorCodes: []int{envelope.ErrorCode}}},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.GetById(ctx, "Global")
 			var apiErr *client.APIError
 			if value != nil || !errors.As(err, &apiErr) || apiErr.StatusCode != 403 {
 				t.Fatal("actual error response did not remain a typed API failure")

@@ -42,7 +42,7 @@ func TestAccGuestCallingConfigurationUpdateRestore(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, response, err := s.GetByIdentity(ctx, "Global")
+	before, response, err := s.GetById(ctx, "Global")
 	if err != nil || before == nil || before.AllowPrivateCalling == nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("supported original guest calling setting unavailable; update refused")
@@ -67,7 +67,7 @@ func TestAccGuestCallingConfigurationUpdateRestore(t *testing.T) {
 		t.Fatal("guest calling restoration intent not journaled")
 	}
 	want := !*before.AllowPrivateCalling
-	response, err = s.UpdateGlobal(ctx, guestcalling.UpdateRequest{AllowPrivateCalling: &want})
+	response, err = s.UpdateById(ctx, "Global", guestcalling.UpdateRequest{AllowPrivateCalling: &want})
 	labkit.WriteResponseFixture(t, "teams_guest_calling_configuration", "update", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -78,7 +78,7 @@ func TestAccGuestCallingConfigurationUpdateRestore(t *testing.T) {
 	}
 	var updated *guestcalling.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global")
+		v, r, e := s.GetById(ctx, "Global")
 		matched := e == nil && v != nil && v.AllowPrivateCalling != nil && *v.AllowPrivateCalling == want
 		if matched {
 			updated = v
@@ -93,7 +93,7 @@ func TestAccGuestCallingConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("guest calling original setting restoration failed")
 	}
-	restored, response, err := s.GetByIdentity(ctx, "Global")
+	restored, response, err := s.GetById(ctx, "Global")
 	if err != nil || restored == nil || restored.AllowPrivateCalling == nil || *restored.AllowPrivateCalling != *before.AllowPrivateCalling {
 		t.Fatal("guest calling original state not independently restored")
 	}

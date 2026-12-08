@@ -128,7 +128,7 @@ func TestAccCallQueueLifecycle(t *testing.T) {
 	replacements := tenantReplacements(t, binding)
 	replacements[fixture] = "msteams-sdk-fixture-queue"
 
-	if _, response, err := service.GetByID(ctx, probeQueue); !missingQueue(err) {
+	if _, response, err := service.GetById(ctx, probeQueue); !missingQueue(err) {
 		t.Fatal("missing call queue was not a 400 identity error")
 	} else {
 		labkit.WriteResponseFixture(t, fixtureService, "get_missing", response, replacements)
@@ -158,7 +158,7 @@ func TestAccCallQueueLifecycle(t *testing.T) {
 	}
 	t.Log("call queue create: passed")
 
-	value, response, err := service.GetByID(ctx, id)
+	value, response, err := service.GetById(ctx, id)
 	if err != nil || !ownedQueue(value, fixture) || *value.Identity != id || *value.TimeoutThreshold != 1200 || *value.LanguageID != "en-US" {
 		t.Fatal("owned call queue read-back failed")
 	}
@@ -191,12 +191,12 @@ func TestAccCallQueueLifecycle(t *testing.T) {
 	// rebuilt from the read-back and prove the rest survive.
 	update := value.Settings()
 	update.AgentAlertTime, update.AllowOptOut, update.RoutingMethod = ptr(int32(45)), ptr(true), ptr(cq.RoutingRoundRobin)
-	_, response, err = service.UpdateByID(ctx, id, update, nil)
+	_, response, err = service.UpdateById(ctx, id, update, nil)
 	labkit.WriteResponseFixture(t, fixtureService, "update", response, replacements)
 	if err != nil {
 		t.Fatal("live call queue update failed")
 	}
-	value, response, err = service.GetByID(ctx, id)
+	value, response, err = service.GetById(ctx, id)
 	if err != nil || !ownedQueue(value, fixture) || *value.AgentAlertTime != 45 || !*value.AllowOptOut || *value.RoutingMethod != cq.RoutingRoundRobin ||
 		*value.TimeoutThreshold != 1200 || *value.OverflowThreshold != 50 || *value.LanguageID != "en-US" || !*value.UseDefaultMusicOnHold {
 		t.Fatal("call queue update was not read back with unchanged settings preserved")
@@ -205,7 +205,7 @@ func TestAccCallQueueLifecycle(t *testing.T) {
 	comparePowerShellQueue(t, ctx, fixture, value)
 	t.Log("call queue update/read-back: passed")
 
-	response, err = service.DeleteByID(ctx, id)
+	response, err = service.DeleteById(ctx, id)
 	labkit.WriteResponseFixture(t, fixtureService, "delete", response, replacements)
 	if err != nil {
 		t.Fatal("live call queue delete failed")
@@ -213,7 +213,7 @@ func TestAccCallQueueLifecycle(t *testing.T) {
 	if err := cleanup.absent(ctx, lab.Entry{Fixture: fixture, ResourceID: id}); err != nil {
 		t.Fatal("call queue deletion was not observed")
 	}
-	if response, err = service.DeleteByID(ctx, id); !missingQueue(err) {
+	if response, err = service.DeleteById(ctx, id); !missingQueue(err) {
 		t.Fatal("repeated call queue delete was not rejected")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "delete_missing", response, replacements)

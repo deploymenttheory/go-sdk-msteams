@@ -63,8 +63,8 @@ func (s *Service) do(ctx context.Context, command string, request client.Request
 	return r, ErrResponse
 }
 
-// GetByIdentity reads one explicit identity, escaped as one whole route segment.
-func (s *Service) GetByIdentity(ctx context.Context, id string) (*Policy, *resty.Response, error) {
+// GetById reads one explicit identity, escaped as one whole route segment.
+func (s *Service) GetById(ctx context.Context, id string) (*Policy, *resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}

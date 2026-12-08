@@ -12,12 +12,12 @@ import (
 func migrationSingleton(sdk *msteams.Client) labkit.SingletonConfiguration {
 	s := sdk.TeamsAdminAPI.TeamsMigrationConfigurations
 	return labkit.SingletonConfiguration{Kind: "migration", Field: "EnableLegacyClientInterop", Get: func(ctx context.Context) (map[string]any, *resty.Response, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global")
+		v, r, e := s.GetById(ctx, "Global")
 		if e != nil || v == nil {
 			return nil, r, e
 		}
 		return migrationConfigurationProjection(v), r, nil
 	}, Set: func(ctx context.Context, value bool) (*resty.Response, error) {
-		return s.UpdateGlobal(ctx, migration.UpdateRequest{EnableLegacyClientInterop: &value})
+		return s.UpdateById(ctx, "Global", migration.UpdateRequest{EnableLegacyClientInterop: &value})
 	}}
 }

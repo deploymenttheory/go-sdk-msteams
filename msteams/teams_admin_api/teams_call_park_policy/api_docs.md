@@ -1,17 +1,27 @@
 # Teams call park policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `AssignToUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignToGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `UpdateById` | One sparse PUT using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_call_park_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsCallParkPolicies`. Construction injects the root
 client's shared Teams ConfigAPI backend without authentication or network I/O.
-
-| Method | Selected modern behavior |
-| --- | --- |
-| `GetByIdentity`, `List`, `ListFiltered` | GET with an opaque identity or bare collection and local Identity/Tag filtering |
-| `CreateByIdentity` | One POST with creation metadata |
-| `Create` | Explicit POST/Get composition matching mapped New |
-| `UpdateByIdentity`, `UpdateGlobal` | Sparse PUT, with explicit Global default adapter |
-| `DeleteByIdentity` | Bodyless DELETE |
-| `AssignToUser`, `AssignTenantDefault`, `AssignToGroup` | Native generated scoped grant operations |
-| `Assign` | One scope with mapped Rank-zero omission |
 
 All five baseline exports use remoting/modern mappings. Calls share forest
 discovery, Teams audience, command/correlation headers and replay controls.
@@ -39,24 +49,13 @@ future/overflow shapes remain inspectable without projecting them as zero.
 Marshaling a received policy returns the original raw snapshot. Write models
 include only explicit known settings and do not copy unknown response data.
 
-Create retains the requested identity and ReadBackError.CreationResponse if POST
-succeeds but the separate read fails. Update sends a sparse PUT without reading
-first, including identity-only updates. The wire form does not establish backend
-replacement/default semantics. No successful mutation is automatically repeated,
-deleted, restored or polled; mutations use ReplayNever and reads ReplaySafe.
-
 PolicyName is an explicit native string argument. Empty is the source clear
 form; source bound null string binding becomes empty. Assign omits Rank nil/zero;
 AssignToGroup can send explicit native priority zero. Tenant force is an option
 of the mapped helper/DTO, although this public Grant wrapper does not expose it.
 Bound PassThru true/false is rejected by the mapped modern function.
 
-Group Accepted means the actual POST returned 202, independently of completion.
-Discovery 202 cannot establish acceptance. Malformed/empty accepted POSTs retain
-acceptance with a decoding error; 204 remains distinct and raw future response
-fields are retained. Identity/assignment paths use one complete escaped segment;
-tests normalize equivalent Go/.NET colon spellings per segment once while
-retaining encoded slashes. A server-specific byte-spelling rule is not claimed.
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response. Malformed or empty 202 bodies return a decoding error with the HTTP response retained. Native mutations do not poll or retry automatically.
 
 A historical Global read returned 403 with client-secret and certificate
 credentials on 2026-11-21. Owned CRUD and empty-group configuration subsequently
@@ -80,7 +79,6 @@ loads them to exercise requests, typed fields, update behavior, native statuses
 and deleted-resource errors. The description-only update preserves `AllowCallPark: true` and `ParkTimeoutSeconds: 180`. User/tenant grants, native clear forms, effective client behavior,
 delegated authentication and other clouds remain unqualified.
 
-
 ## Owned empty-group assignment scenario
 
 `TestAccCallParkPolicyGroupAssignment` creates two owned policies with the existing
@@ -89,13 +87,12 @@ records their independently observed identities, and exercises group configurati
 create/update/delete plus native `AssignToGroup` with explicit rank pointer 1.
 Six pinned PowerShell comparisons and selected/list reads qualify configuration
 persistence; three private journals and shared guarded recovery verify cleanup.
-HTTP202 Accepted=true and successful empty HTTP204 Accepted=false remain distinct
-native receipt states, with no invented operation completion or Policy model.
+HTTP 202 returns its native receipt; successful empty HTTP 204 returns nil. The response status remains available separately, with no inferred operation completion.
 [Tenant run 47408466274](https://github.com/deploymenttheory/go-sdk-msteams/actions/runs/47408466274)
 passed at `f11d925`: six group comparisons, four cleaned partition journal entries,
 zero unresolved cleanup and no skips. All 16 captured payloads matched their
 manifest and are retained in ordinary SDK regression coverage. The actual native
-grant returned HTTP 204 with Accepted=false and no operation payload; the 202
+grant returned HTTP 204 with no operation payload; the 202
 variant remains offline coverage. Empty-group configuration does not prove
 user inheritance, alternate ranks/cross-group ordering, licence eligibility, call
 parking effects, user/tenant grants or default restoration semantics.

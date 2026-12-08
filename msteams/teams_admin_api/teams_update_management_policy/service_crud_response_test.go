@@ -56,16 +56,12 @@ func TestUnitOwnedCRUDDateTimeAndListEditsUseAcceptanceResponses(t *testing.T) {
 	steps := []testutil.Exchange{
 		compiledWire("POST", collection, "New-CsTeamsUpdateManagementPolicy", body(map[string]any{"Identity": "fixture-policy", "Description": before.Description, "AllowManagedUpdates": true, "UpdateDayOfWeek": int64(3), "UpdateTime": "19:30", "AllowPublicPreview": "Enabled", "DisabledInProductMessages": before.DisabledInProductMessages}), 201, string(readResponseFixture(t, "create_201.body"))),
 		compiledWire("GET", selected, "Get-CsTeamsUpdateManagementPolicy", nil, 200, string(beforeRaw)),
-		compiledWire("GET", selected, "Set-CsTeamsUpdateManagementPolicy", nil, 200, string(beforeRaw)),
 		compiledWire("PATCH", selected, "Set-CsTeamsUpdateManagementPolicy", body(map[string]any{"Identity": id, "Description": updated.Description}), 204, string(readResponseFixture(t, "update_204.body"))),
 		compiledWire("GET", selected, "Get-CsTeamsUpdateManagementPolicy", nil, 200, string(updatedRaw)),
-		compiledWire("GET", selected, "Set-CsTeamsUpdateManagementPolicy", nil, 200, string(updatedRaw)),
 		compiledWire("PATCH", selected, "Set-CsTeamsUpdateManagementPolicy", body(map[string]any{"Identity": id, "UpdateTimeOfDay": date}), 204, string(readResponseFixture(t, "datetime_update_204.body"))),
 		compiledWire("GET", selected, "Get-CsTeamsUpdateManagementPolicy", nil, 200, string(datedRaw)),
-		compiledWire("GET", selected, "Set-CsTeamsUpdateManagementPolicy", nil, 200, string(datedRaw)),
 		compiledWire("PATCH", selected, "Set-CsTeamsUpdateManagementPolicy", body(map[string]any{"Identity": id, "DisabledInProductMessages": edited.DisabledInProductMessages}), 204, string(readResponseFixture(t, "list_edit_204.body"))),
 		compiledWire("GET", selected, "Get-CsTeamsUpdateManagementPolicy", nil, 200, string(editedRaw)),
-		compiledWire("GET", selected, "Set-CsTeamsUpdateManagementPolicy", nil, 200, string(editedRaw)),
 		compiledWire("PATCH", selected, "Set-CsTeamsUpdateManagementPolicy", body(map[string]any{"Identity": id, "DisabledInProductMessages": []string{}}), 204, string(readResponseFixture(t, "list_clear_204.body"))),
 		compiledWire("GET", selected, "Get-CsTeamsUpdateManagementPolicy", nil, 200, string(clearedRaw)),
 		compiledWire("GET", collection, "Get-CsTeamsUpdateManagementPolicy", nil, 200, string(readResponseFixture(t, "owned_list.json"))),
@@ -75,25 +71,20 @@ func TestUnitOwnedCRUDDateTimeAndListEditsUseAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud-datetime-list", Steps: steps, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 404, Codes: []string{envelope.Code}, ServiceErrorCodes: []int{envelope.ErrorCode}}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsUpdateManagementPolicies
 		check := func(expected *resource.Policy) {
-			v, _, e := s.GetByIdentity(ctx, id)
+			v, _, e := s.GetById(ctx, id)
 			if e != nil || v == nil || !reflect.DeepEqual(v.RawFields, expected.RawFields) || !reflect.DeepEqual(v.UpdateTimeOfDay, expected.UpdateTimeOfDay) || !reflect.DeepEqual(v.DisabledInProductMessages, expected.DisabledInProductMessages) {
 				t.Fatal("actual settings or complete response fields changed")
 			}
 		}
-		_, _, e := s.CreateByIdentity(ctx, "fixture-policy", resource.CreateRequest{ScalarSettings: resource.ScalarSettings{Description: policy.Set(*before.Description), AllowManagedUpdates: policy.Set(true), UpdateDayOfWeek: policy.Set(int64(3)), UpdateTime: policy.Set("19:30"), AllowPublicPreview: policy.Set("Enabled")}, DisabledInProductMessages: policy.ReplaceStrings(before.DisabledInProductMessages...)})
+		_, _, e := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Set(*before.Description), AllowManagedUpdates: policy.Set(true), UpdateDayOfWeek: policy.Set(int64(3)), UpdateTime: policy.Set("19:30"), AllowPublicPreview: policy.Set("Enabled")}, DisabledInProductMessages: policy.Strings(before.DisabledInProductMessages...)}})
 		if e != nil {
 			t.Fatal("owned create differs")
 		}
 		check(before)
-		requests := []resource.UpdateRequest{
-			{ScalarSettings: resource.ScalarSettings{Description: policy.Set(*updated.Description)}},
-			{ScalarSettings: resource.ScalarSettings{UpdateTimeOfDay: policy.Set(date)}},
-			{DisabledInProductMessages: policy.ChangeStrings(edited.DisabledInProductMessages, before.DisabledInProductMessages)},
-			{DisabledInProductMessages: policy.ReplaceStrings()},
-		}
+		requests := []resource.UpdateRequest{{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Set(*updated.Description)}}}, {Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{UpdateTimeOfDay: policy.Set(date)}}}, {Settings: resource.Settings{DisabledInProductMessages: policy.Strings(edited.DisabledInProductMessages...)}}, {Settings: resource.Settings{DisabledInProductMessages: policy.Strings()}}}
 		for i, expected := range []*resource.Policy{updated, dated, edited, cleared} {
-			receipt, r, e := s.UpdateByIdentity(ctx, id, requests[i])
-			if e != nil || receipt == nil || !receipt.HTTPAccepted || !receipt.PatchInvoked || receipt.ReadResponse == nil || r == nil || r.StatusCode() != 204 {
+			receipt, r, e := s.UpdateById(ctx, id, requests[i])
+			if e != nil || receipt != nil || r == nil || r.StatusCode() != 204 {
 				t.Fatal("owned update lost preparation or acceptance")
 			}
 			check(expected)
@@ -111,10 +102,10 @@ func TestUnitOwnedCRUDDateTimeAndListEditsUseAcceptanceResponses(t *testing.T) {
 		if count != 1 {
 			t.Fatal("owned policy missing or duplicated")
 		}
-		if _, _, e := s.DeleteByIdentity(ctx, id, policy.Controls{}); e != nil {
+		if _, _, e := s.DeleteById(ctx, id, policy.Controls{}); e != nil {
 			t.Fatal("owned delete differs")
 		}
-		_, r, e := s.GetByIdentity(ctx, id)
+		_, r, e := s.GetById(ctx, id)
 		return testutil.Observation{Response: r, Err: e}
 	}})
 }

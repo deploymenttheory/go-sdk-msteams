@@ -2,11 +2,11 @@ package conversationrolessetting
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	"github.com/go-resty/resty/v2"
 )
 
@@ -33,7 +33,7 @@ func (s *Service) ready(ctx context.Context) error {
 	}
 	return s.resource.Ready(ctx)
 }
-func (s *Service) GetByIdentity(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}
@@ -55,53 +55,20 @@ func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]*Configur
 	return s.resource.ListFiltered(ctx, pattern, getCommand)
 }
 
-// PrepareUpdateByIdentity reads only, applies the pinned local transition, and
-// freezes its exact projected body for inspection. No PATCH occurs here.
-func (s *Service) PrepareUpdateByIdentity(ctx context.Context, identity string, input UpdateParameters) (*UpdateRequest, *resty.Response, error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, nil, e
+// UpdateById sends selected settings in one PATCH using the full backend identity.
+func (s *Service) UpdateById(ctx context.Context, id string, input UpdateRequest) (*Configuration, *resty.Response, error) {
+	if err := s.ready(ctx); err != nil {
+		return nil, nil, err
 	}
-	if !policyrp.ValidIdentity(identity) {
+	body, err := fields(input.Settings)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(body) == 0 {
 		return nil, nil, ErrInput
 	}
-	request := &UpdateRequest{owner: s, identity: identity}
-	if !input.ConversationRoles.IsSet() {
-		return nil, nil, ErrInput
+	if err := policyrp.Identity(body, id, policy.Field[string]{}, input.Controls); err != nil {
+		return nil, nil, err
 	}
-	before, response, e := s.resource.Get(ctx, identity, setCommand)
-	request.before, request.read = before, response
-	if e != nil {
-		return request, response, e
-	}
-	if before == nil {
-		return request, response, client.ErrDecode
-	}
-	if e = ctx.Err(); e != nil {
-		return request, response, e
-	}
-	request.projection, e = project(before, identity, input)
-	request.prepared = e == nil
-	return request, response, e
-}
-
-// UpdateByIdentity applies a frozen plan only to the exact preparing service and
-// resource identity. Projection copies, inputs and exposed before snapshots do
-// not permit cross-client transfer or retargeting of the prepared wire request.
-func (s *Service) UpdateByIdentity(ctx context.Context, identity string, input UpdateRequest) (*UpdateResult, *resty.Response, error) {
-	result := &UpdateResult{Before: input.Before(), ReadResponse: input.read, Projection: input.Projection()}
-	if e := s.ready(ctx); e != nil {
-		return result, nil, e
-	}
-	if !input.prepared || input.owner != s || input.identity != identity {
-		return result, nil, ErrInput
-	}
-	var body map[string]json.RawMessage
-	if json.Unmarshal(input.projection.Body, &body) != nil {
-		return result, nil, ErrInput
-	}
-	result.PatchInvoked = true
-	after, response, e := s.resource.Write(ctx, input.identity, setCommand, http.MethodPatch, body)
-	result.After = after
-	result.HTTPAccepted = response != nil && response.StatusCode() >= 200 && response.StatusCode() < 300
-	return result, response, e
+	return s.resource.Write(ctx, id, setCommand, http.MethodPatch, body)
 }

@@ -85,7 +85,7 @@ func validOperationID(value string) bool {
 
 // GetOperation performs one native status read. Blank requestID selects latest;
 // a supplied selector is encoded as a query value, never interpolated into a URL.
-func (s *V1Service) GetOperation(ctx context.Context, requestID string) (*RetailOperation, *resty.Response, error) {
+func (s *V1Service) GetOperationById(ctx context.Context, requestID string) (*RetailOperation, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -138,7 +138,7 @@ func (s *V2Service) CreateHierarchy(ctx context.Context) (*resty.Response, error
 	return s.scope.Do(ctx, req, nil)
 }
 
-func (s *V2Service) GetOperation(ctx context.Context, operationID string) (*HierarchyOperation, *resty.Response, error) {
+func (s *V2Service) GetOperationById(ctx context.Context, operationID string) (*HierarchyOperation, *resty.Response, error) {
 	tenant, err := s.tenant(ctx)
 	if err != nil {
 		return nil, nil, err

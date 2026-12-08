@@ -1,5 +1,8 @@
 # Banner text tenant tests
 
+> Historical pre-refactor acceptance evidence. The current SDK uses explicit resource reads and direct native writes; earlier workflow/preparation descriptions below document the prior API. No live acceptance was performed for this refactor. Current methods and runnable examples are documented in the service's `api_docs.md`.
+
+
 `teams_custom_banner_text` runs bounded list/full-identity/relative-ID reads against
 the configured tenant. Current reads pass with the lab application identity; the
 earlier 403 and administrator-grant notes are historical, not current prerequisites.

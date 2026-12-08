@@ -13,7 +13,7 @@ import (
 // Keys are auth_method (client-secret), tenant_id, client_id, client_secret and
 // optional cloud. It performs local validation only; it never acquires a token.
 func LoadAuthConfigFromFile(path string) (*auth.Config, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- The caller explicitly selects the local credential configuration file.
 	if err != nil {
 		return nil, fmt.Errorf("read auth config file: %w", err)
 	}

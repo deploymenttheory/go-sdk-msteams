@@ -9,6 +9,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/application_meeting_configuration"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
@@ -33,7 +34,7 @@ func TestAccApplicationMeetingConfigurationUpdateRestore(t *testing.T) {
 	s := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, response, err := s.GetByIdentity(ctx, "Global")
+	before, response, err := s.GetById(ctx, "Global")
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("readable original application meeting setting required; update refused")
@@ -79,7 +80,7 @@ func TestAccApplicationMeetingConfigurationUpdateRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal("application meeting restoration intent not journaled")
 	}
-	response, err = s.UpdateGlobal(ctx, resource.UpdateRequest{AppIDs: resource.ReplaceAppIDs([]string{appID})})
+	response, err = s.UpdateById(ctx, "Global", resource.UpdateRequest{AppIDs: policy.Strings(appID)})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("application meeting update failed; recovery intent retained")
@@ -88,7 +89,7 @@ func TestAccApplicationMeetingConfigurationUpdateRestore(t *testing.T) {
 		t.Fatal("application meeting receipt not journaled")
 	}
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, _, err := s.GetByIdentity(ctx, "Global")
+		v, _, err := s.GetById(ctx, "Global")
 		if err != nil {
 			return false, err
 		}
@@ -102,7 +103,7 @@ func TestAccApplicationMeetingConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("application meeting original restoration failed")
 	}
-	restored, _, err := s.GetByIdentity(ctx, "Global")
+	restored, _, err := s.GetById(ctx, "Global")
 	if err != nil {
 		t.Fatal("application meeting restoration read failed")
 	}

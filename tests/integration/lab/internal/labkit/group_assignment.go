@@ -118,7 +118,7 @@ func (h *GroupAssignmentRecovery) Absent(ctx context.Context) (bool, error) {
 	if h == nil || h.service == nil || h.ownerA == nil {
 		return false, lab.ErrUnresolved
 	}
-	current, _, err := h.service.GetGroup(ctx, h.groupID, h.policyType)
+	current, _, err := h.service.GetGroupById(ctx, h.groupID, h.policyType)
 	if !IsHTTP(err, 404) {
 		if err != nil {
 			return false, err
@@ -163,7 +163,7 @@ func (h *GroupAssignmentRecovery) Restore(ctx context.Context, entry lab.Entry) 
 	if err != nil {
 		return err
 	}
-	current, _, err := h.service.GetGroup(ctx, h.groupID, h.policyType)
+	current, _, err := h.service.GetGroupById(ctx, h.groupID, h.policyType)
 	if IsHTTP(err, 404) {
 		return ObserveUntil(ctx, h.Absent)
 	}
@@ -173,7 +173,7 @@ func (h *GroupAssignmentRecovery) Restore(ctx context.Context, entry lab.Entry) 
 	if len(names) == 0 || !h.valid(current) || *current.PolicyType != h.policyType || (!SamePolicyName(*current.PolicyName, names[0]) && !SamePolicyName(*current.PolicyName, names[1])) {
 		return lab.ErrUnresolved
 	}
-	if _, _, err := h.service.DeleteGroup(ctx, h.groupID, h.policyType); err != nil && !IsHTTP(err, 404) {
+	if _, _, err := h.service.DeleteGroupById(ctx, h.groupID, h.policyType); err != nil && !IsHTTP(err, 404) {
 		return err
 	}
 	return ObserveUntil(ctx, h.Absent)

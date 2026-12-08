@@ -33,7 +33,6 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsPersonalAttendantPolicy", json.RawMessage(`{"Identity":"fixture-policy","AutomaticTranscription":"EnabledUserOverride","AutomaticRecording":"Disabled"}`), 201, string(create)),
 		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsPersonalAttendantPolicy", nil, 200, string(before)),
-		compiledWire("GET", selected, "Set-CsTeamsPersonalAttendantPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", selected, "Set-CsTeamsPersonalAttendantPolicy", json.RawMessage(`{"Identity":"fixture-policy","AutomaticTranscription":"Disabled"}`), 204, string(patch)),
 		compiledWire("GET", selected, "Get-CsTeamsPersonalAttendantPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsPersonalAttendantPolicy", nil, 200, string(list)),
@@ -53,22 +52,22 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsPersonalAttendantPolicies
-			_, response, err := s.CreateByIdentity(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{AutomaticTranscription: policy.Set("EnabledUserOverride"), AutomaticRecording: policy.Set("Disabled")}})
+			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{AutomaticTranscription: policy.Set("EnabledUserOverride"), AutomaticRecording: policy.Set("Disabled")}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetByIdentity(ctx, "fixture-policy")
+			value, response, err := s.GetById(ctx, "fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "fixture-policy") || value.AutomaticTranscription == nil || *value.AutomaticTranscription != "EnabledUserOverride" || value.AutomaticRecording == nil || *value.AutomaticRecording != "Disabled" {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {
 				t.Fatal("complete actual create snapshot changed")
 			}
-			changed, response, err := s.UpdateByIdentity(ctx, "fixture-policy", resource.UpdateRequest{Settings: resource.Settings{AutomaticTranscription: policy.Set("Disabled")}})
-			if err != nil || response == nil || response.StatusCode() != 204 || changed == nil || !changed.HTTPAccepted || changed.Before == nil || changed.Before.AutomaticRecording == nil || *changed.Before.AutomaticRecording != "Disabled" || !changed.PatchInvoked {
-				t.Fatal("sparse update lost preparation or HTTP acceptance")
+			changed, response, err := s.UpdateById(ctx, "fixture-policy", resource.UpdateRequest{Settings: resource.Settings{AutomaticTranscription: policy.Set("Disabled")}})
+			if err != nil || response == nil || response.StatusCode() != 204 || changed != nil {
+				t.Fatal("sparse update lost its HTTP response")
 			}
-			value, response, err = s.GetByIdentity(ctx, "fixture-policy")
+			value, response, err = s.GetById(ctx, "fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.AutomaticTranscription == nil || *value.AutomaticTranscription != "Disabled" || value.AutomaticRecording == nil || *value.AutomaticRecording != "Disabled" || value.RawFields["ConfigMetadata"] == nil {
 				t.Fatal("actual update response lost the changed or omitted setting")
 			}
@@ -88,11 +87,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 			if found != 1 {
 				t.Fatal("owned policy missing or duplicated")
 			}
-			_, deleted, err := s.DeleteByIdentity(ctx, "fixture-policy", policy.Controls{})
+			_, deleted, err := s.DeleteById(ctx, "fixture-policy", policy.Controls{})
 			if err != nil || deleted.StatusCode() != 204 {
 				t.Fatal("actual delete response changed")
 			}
-			_, response, err = s.GetByIdentity(ctx, "fixture-policy")
+			_, response, err = s.GetById(ctx, "fixture-policy")
 			var api *client.APIError
 			if !errors.As(err, &api) || api.StatusCode != 404 {
 				t.Fatal("actual absence response lost its typed error")

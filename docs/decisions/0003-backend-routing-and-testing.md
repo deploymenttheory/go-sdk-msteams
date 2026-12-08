@@ -21,27 +21,18 @@ The SDK retains safe transport retries for the request being made. Streaming
 ownership and cleanup are documented for binary/multipart operations; batch
 results preserve per-item failures.
 
-The 2026-12-08 pilot implements this boundary in Graph `team` and Teams Admin
-`teams_messaging_policy`, and removes `team_management`. Team operation reads use
-v1.0 and return the existing operation resource model; the separate beta service
-keeps its route. The subsequent ten-service batch removes Graph channel and
-team-operation waiters, the unused Graph operation wrapper, and three further
-Graph composition services. Channel creation returns either the response's
-channel or a receipt, with HTTP metadata separate. Five additional Teams Admin
-services perform direct sparse updates; meeting authentication contexts are an
-explicit caller-supplied replacement list. With no remaining resource consumers,
-the shared waiter, snapshots and batch-status wrapper are removed. Typed batch
-results preserve server status and per-user outcomes without synthetic lifecycle
-states. Ordinary transport retries retain their minimum-delay support. No
-replacement workflow package is introduced.
+All native resource writes follow this boundary. Graph team/channel creation
+returns the resource body or a typed operation receipt. The explicit operation
+GET returns server status and per-item outcomes without SDK lifecycle mapping.
+Admin updates accept sparse settings or complete replacement payloads according
+to their actual endpoint. Empty responses do not fabricate typed resources.
+Tests assert the write sequence and retain HTTP metadata on decode failure.
 
-The next ten Teams Admin services use direct sparse PATCH updates: app
-permissions, app setup, app configuration, calling, call hold, channels, files,
-feedback, recording rollout and notifications/feeds. App list fields accept the
-complete intended list. Any read or merge is explicit caller work. Update
-results contain the server resource and separate HTTP response; empty responses
-return no invented resource. Tests assert the mutation request without a
-preparation GET and retain response metadata on decode failure.
+Named management workflows remain available and document each native call they
+combine. They return resources or minimal receipts, with the last HTTP response
+separate from the result. Snapshots, stage histories, preparation tokens and
+automatic polling or rollback are not part of these interfaces. Pagination and
+cross-region aggregation remain explicitly named operations.
 
 ## Versioning and supported behaviour
 

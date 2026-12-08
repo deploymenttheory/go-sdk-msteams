@@ -1,70 +1,26 @@
-# Teams meeting broadcast configuration
+# teams meeting broadcast configuration
 
-Use `sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations` for the public 8.1.0
-Get-CsTeamsMeetingBroadcastConfiguration and
-Set-CsTeamsMeetingBroadcastConfiguration functions. Both are `Remoting` proxies
-whose pinned `CmdletConfig.json` selects
-`Get-CsConfigurationModern`/`Set-CsConfigurationModern` with
-`ConfigType=TeamsMeetingBroadcastConfiguration` as their modern candidate.
-Default dispatch still depends on session flights; the native service implements
-the evidenced modern path. The separate legacy branch remains unqualified.
+Use `sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations`.
 
-| Native operation | PowerShell behavior |
-|---|---|
-| `GetByIdentity` | Get Identity; one escaped configuration-name segment |
-| `List` | Omitted/blank Get Identity; bare list, case-insensitive Global first |
-| `ListFiltered` | Get Filter; local Identity/Tag wildcard filter; blank selects all |
-| `ReadOptions.ExposeSDNConfigurationJsonBlob` | Get switch (both sets); appends `?ExposeSDNConfigurationJsonBlob=true` |
-| `UpdateByIdentity` | Set Identity; sparse PUT, explicit Identity, requires HTTP 204 |
-| `UpdateGlobal` | Explicitly applies Set's omitted-Identity Global default |
+| Method | Result |
+| --- | --- |
+| `ListFiltered` | `[]Configuration, *resty.Response, error` |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]Configuration, *resty.Response, error` |
+| `UpdateById` | `*resty.Response, error` |
 
-Routes are `/Skype.Policy/configurations/TeamsMeetingBroadcastConfiguration` and
-`.../configuration/{Identity}`. The shared modern adapter performs tenant service
-discovery and supplies target routing. Requests use `Accept: application/json`
-and `X-MS-CmdletName` without `MPACmdlet`. This service does not use the compiled
-PATCH provider. Context/cancellation and invalid input checks precede credential
-acquisition.
+The service retains its existing typed fields and native endpoint validation. GetById requires an explicit backend identity; use Global where the endpoint manages tenant settings.
 
-Default reads return Identity, SupportURL and AllowSdnProviderForBroadcastMeeting.
-With the exposure switch the service also returns the SDN provider fields
-`SdnName`, `SdnLicenseId`, `SdnAzureSubscriptionId`, `SdnApiTemplateUrl`,
-`SdnApiToken`, `SdnRuntimeconfiguration` and `SdnAttendeeFallbackCount`. Note that
-Set binds the provider as `SdnProviderName` and the runtime blob as
-`SdnRuntimeConfiguration`; the SDK sends and decodes each exact wire spelling.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-Every `UpdateRequest` field is a pointer: nil omits the property, and a non-nil
-value (false or an empty string included) binds it. The public proxy declares a
-non-nullable Boolean and plain strings, so no JSON null is sent. Identity-only Set
-is permitted by the pinned wrapper; there is no implicit preparation read or Force
-setting. PUT never replays. The service rejects enabling
-AllowSdnProviderForBroadcastMeeting without `SdnProviderName` (HTTP 400, errorCode
-40013, `SkypecastSdnMissingParameter`); the SDK returns that `client.APIError`
-unchanged rather than duplicating the rule. `Configuration` preserves dynamic
-read values, unknown `RawFields` and an owned `RawJSON` snapshot. Its typed
-fields are convenience views: a matching string, Boolean or Int64 JSON value
-populates the corresponding pointer; null, omission and other kinds leave that
-pointer nil. Consult raw data to distinguish those cases. No scalar coercion is
-performed: for example a Boolean SupportURL or string-valued attendee count is
-retained in raw data without failing the read. Exact duplicate keys and
-case-colliding keys are rejected recursively, including in unknown objects,
-matching the generated parser and later modern JSON conversion stages.
-The raw snapshot retains all received fields even when the PowerShell exposure
-format would select only ten fields. There are no
-public create/delete commands for this singleton.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-`SdnAPIToken` is a provider credential. `UpdateRequest` and `Configuration` never
-print it through `String`/`GoString`/`fmt`, and the transport never logs bodies.
-An exposed read returns it in `SdnAPIToken`, `RawFields` and `RawJSON`, so callers
-must not log those.
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
 
-Certificate and client-secret lab runs using Teams Administrator read/list Global
-with and without the exposure switch, compare both getters with PowerShell 8.1.0,
-update SupportURL, verify read-back and that the unbound Boolean and SDN settings
-are unchanged, restore the original value and independently verify restoration.
-CI requires three pinned comparisons and a cleaned journal entry. Global
-read/update tests share the tenant lock. Permanent sanitized acceptance responses
-provide unit decoding and request fixtures. Enabling the SDN provider, writing SDN
-provider settings or tokens, effective live event behavior, delegated
-authentication and other clouds are not qualified.
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
 
-See [qualification](../../../docs/acceptance/meeting-broadcast-configuration-lab-acceptance.md).
+Requests retain the existing ConfigAPI routing and lazy authentication/discovery. Discovery selects the endpoint and does not load the resource being changed.
+
+See [manual examples](../../../examples/teams_admin_api/teams_meeting_broadcast_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
+
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

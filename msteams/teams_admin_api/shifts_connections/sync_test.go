@@ -59,11 +59,11 @@ func TestUnitShiftsSyncAuthorizationDenialUsesAcceptanceResponses(t *testing.T) 
 			}},
 		{"error-report", "GET", v2 + "/reports/errors/" + probe, "Get-CsTeamsShiftsConnectionErrorReport", "", reports,
 			func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-				return s.GetErrorReportByID(ctx, probe)
+				return s.GetErrorReportById(ctx, probe)
 			}},
 		{"operation", "GET", v1 + "/operations/" + probe, "Get-CsTeamsShiftsConnectionOperation", "", reports,
 			func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-				return s.GetOperationByID(ctx, probe)
+				return s.GetOperationById(ctx, probe)
 			}},
 		{"sync-result", "GET", v1 + "/connectorinstances/" + probe + "/usersync/" + team, "Get-CsTeamsShiftsConnectionSyncResult", "", reports,
 			func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
@@ -161,11 +161,11 @@ func TestUnitShiftsSyncSuccessShapesPreserveFields(t *testing.T) {
 			if err != nil || len(listed) != 1 || listed[0].RawFields["future"] == nil || listed[0].TenantID != nil || *listed[0].ScheduleSequenceNumber != 9007199254740993 {
 				t.Fatal("error report list lost null, unknown or 64-bit fields")
 			}
-			report, _, err := s.GetErrorReportByID(ctx, probe)
+			report, _, err := s.GetErrorReportById(ctx, probe)
 			if err != nil || *report.TotalIncidents != 3 || !*report.ErrorNotificationSent || report.Parameters[1] != "b" || *report.ReferenceLinks["help"] != "https://example.invalid/help" || report.ResolvedAt != nil {
 				t.Fatal("error report detail was not decoded")
 			}
-			operation, _, err := s.GetOperationByID(ctx, probe)
+			operation, _, err := s.GetOperationById(ctx, probe)
 			if err != nil || *operation.ID != probe || *operation.Status != "Completed" || *operation.Details[0].Error != "WfmTeamNotFound" || string(operation.Details[0].Properties["attempt"]) != "2" {
 				t.Fatal("operation was not decoded")
 			}
@@ -245,11 +245,11 @@ func TestUnitShiftsSyncMalformedResponsesFailDecode(t *testing.T) {
 			}},
 		"operation-null": {v1 + "/operations/x", "Get-CsTeamsShiftsConnectionOperation", `null`,
 			func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-				return s.GetOperationByID(ctx, "x")
+				return s.GetOperationById(ctx, "x")
 			}},
 		"report-bad-type": {v2 + "/reports/errors/x", "Get-CsTeamsShiftsConnectionErrorReport", `{"totalIncidents":"three"}`,
 			func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-				return s.GetErrorReportByID(ctx, "x")
+				return s.GetErrorReportById(ctx, "x")
 			}},
 		"sync-result-bad-users": {v1 + "/connectorinstances/x/usersync/t", "Get-CsTeamsShiftsConnectionSyncResult", `{"successfulUsers":{}}`,
 			func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
@@ -296,7 +296,7 @@ func TestUnitShiftsSyncMalformedResponsesFailDecode(t *testing.T) {
 func TestUnitShiftsSyncInvalidInputFailsBeforeIO(t *testing.T) {
 	t.Parallel()
 	for name, call := range map[string]func(context.Context, *sc.Service) error{
-		"error-report-blank": func(ctx context.Context, s *sc.Service) error { _, _, e := s.GetErrorReportByID(ctx, " "); return e },
+		"error-report-blank": func(ctx context.Context, s *sc.Service) error { _, _, e := s.GetErrorReportById(ctx, " "); return e },
 		"error-reports-control-filter": func(ctx context.Context, s *sc.Service) error {
 			_, _, e := s.ListErrorReports(ctx, &sc.ErrorReportListOptions{Code: ptr("a\nb")})
 			return e
@@ -305,7 +305,7 @@ func TestUnitShiftsSyncInvalidInputFailsBeforeIO(t *testing.T) {
 			_, _, e := s.ListErrorReports(ctx, &sc.ErrorReportListOptions{TeamID: ptr("")})
 			return e
 		},
-		"operation-slash":     func(ctx context.Context, s *sc.Service) error { _, _, e := s.GetOperationByID(ctx, "a/b"); return e },
+		"operation-slash":     func(ctx context.Context, s *sc.Service) error { _, _, e := s.GetOperationById(ctx, "a/b"); return e },
 		"sync-result-no-team": func(ctx context.Context, s *sc.Service) error { _, _, e := s.GetSyncResult(ctx, "x", ""); return e },
 		"team-maps-traversal": func(ctx context.Context, s *sc.Service) error { _, _, e := s.ListTeamMaps(ctx, ".."); return e },
 		"instance-teams-dot":  func(ctx context.Context, s *sc.Service) error { _, _, e := s.ListInstanceWfmTeams(ctx, "."); return e },

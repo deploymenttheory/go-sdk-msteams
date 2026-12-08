@@ -100,7 +100,7 @@ func (h membershipCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !strings.EqualFold(teamData.ID, entry.ResourceID) || teamData.DisplayName == nil || *teamData.DisplayName != entry.Fixture {
 		return lab.ErrUnresolved
 	}
-	groupData, _, err := h.sdk.GraphAPI.Groups.GetByID(ctx, entry.ResourceID, group.ReadOptions{Select: []string{"id", "displayName", "groupTypes"}})
+	groupData, _, err := h.sdk.GraphAPI.Groups.GetById(ctx, entry.ResourceID, group.ReadOptions{Select: []string{"id", "displayName", "groupTypes"}})
 	if labkit.IsHTTP(err, http.StatusNotFound) {
 		return lifecycleObserveAbsent(ctx, h.sdk, entry.ResourceID)
 	}
@@ -209,7 +209,7 @@ func TestAccTeamMembershipCRUD(t *testing.T) {
 	if err := observeNativeMember(ctx, sdk, teamID, created.ID, users.Member, false); err != nil {
 		t.Fatal("native membership read/list did not confirm demotion")
 	}
-	if _, err := sdk.GraphAPI.TeamMembers.DeleteByID(ctx, teamID, created.ID); err != nil {
+	if _, err := sdk.GraphAPI.TeamMembers.DeleteById(ctx, teamID, created.ID); err != nil {
 		t.Fatal("native membership delete failed")
 	}
 	if err := observeNativeAbsence(ctx, sdk, teamID, created.ID); err != nil {
@@ -247,7 +247,7 @@ func TestAccTeamMembershipCRUD(t *testing.T) {
 
 func observeNativeMember(ctx context.Context, sdk *msteams.Client, teamID string, id member.MembershipID, userID string, owner bool) error {
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		value, _, err := sdk.GraphAPI.TeamMembers.GetByID(ctx, teamID, id)
+		value, _, err := sdk.GraphAPI.TeamMembers.GetById(ctx, teamID, id)
 		if err != nil {
 			return false, err
 		}
@@ -287,7 +287,7 @@ func observeNativeMember(ctx context.Context, sdk *msteams.Client, teamID string
 
 func observeNativeAbsence(ctx context.Context, sdk *msteams.Client, teamID string, id member.MembershipID) error {
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := sdk.GraphAPI.TeamMembers.GetByID(ctx, teamID, id)
+		_, _, err := sdk.GraphAPI.TeamMembers.GetById(ctx, teamID, id)
 		var apiError *client.APIError
 		if err == nil {
 			return false, nil

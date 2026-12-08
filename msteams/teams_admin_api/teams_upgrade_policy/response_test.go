@@ -26,7 +26,7 @@ func TestUnitActualModernReadAndCollection(t *testing.T) {
 		run(t, testutil.Case{Name: strings.TrimSuffix(file, ".json"), Steps: []testutil.Exchange{compiledWire("GET", path, "Get-CsTeamsUpgradePolicy", nil, 200, string(raw))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsUpgradePolicies
 			if !list {
-				v, r, e := s.GetByIdentity(ctx, "Global")
+				v, r, e := s.GetById(ctx, "Global")
 				if e == nil && (v.Identity != "Global" || v.Mode == nil || v.NotifySfbUsers == nil || v.Action == nil) {
 					t.Fatal("actual getter projection lost")
 				}
@@ -75,7 +75,7 @@ func TestUnitGrantScopeMigrationAndCancellationRejectBeforeHTTP(t *testing.T) {
 			}
 		}
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid identity reached HTTP")
 			}
 		}

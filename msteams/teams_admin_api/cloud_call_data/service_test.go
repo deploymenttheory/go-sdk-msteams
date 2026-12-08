@@ -2,12 +2,10 @@ package cloudcalldata_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
@@ -64,13 +62,13 @@ func run(t *testing.T, c testutil.Case) {
 	}
 }
 
-type invocation func(context.Context, *ccd.Service) (*ccd.Connection, *resty.Response, error)
+type invocation func(context.Context, *ccd.Service) ([]*ccd.Connection, *resty.Response, error)
 
-func get(ctx context.Context, s *ccd.Service) (*ccd.Connection, *resty.Response, error) {
-	return s.Get(ctx)
+func get(ctx context.Context, s *ccd.Service) ([]*ccd.Connection, *resty.Response, error) {
+	return s.List(ctx)
 }
 
-func create(ctx context.Context, s *ccd.Service) (*ccd.Connection, *resty.Response, error) {
+func create(ctx context.Context, s *ccd.Service) ([]*ccd.Connection, *resty.Response, error) {
 	return s.Create(ctx)
 }
 
@@ -84,7 +82,7 @@ func TestUnitCloudCallDataGetDenialUsesAcceptanceResponse(t *testing.T) {
 		Steps: []testutil.Exchange{discovery(t), wire("GET", getCommand, 403, denied)},
 		Want:  testutil.Expected{Status: 403, Body: denied, APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 403, Codes: []string{"Forbidden"}}},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.CloudCallData.Get(ctx)
+			value, response, err := sdk.TeamsAdminAPI.CloudCallData.List(ctx)
 			if !errors.Is(err, auth.ErrForbidden) {
 				t.Fatal("403 was not classified as forbidden")
 			}
@@ -126,10 +124,10 @@ func TestUnitCloudCallDataReturnsTokenWithoutPrintingIt(t *testing.T) {
 			Want:  testutil.Expected{Status: c.status, Body: body},
 			Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				value, response, err := c.invoke(ctx, sdk.TeamsAdminAPI.CloudCallData)
-				if err != nil || value.Token == nil || *value.Token != "synthetic-token-value" || value.RawFields["Future"] == nil {
+				if err != nil || len(value) != 1 || value[0] == nil || value[0].Token == nil || *value[0].Token != "synthetic-token-value" || value[0].RawFields["Future"] == nil {
 					t.Fatal("connection token or unknown field was lost")
 				}
-				if fmt.Sprintf("%v %+v %#v", *value, *value, *value) != "cloud call data connection (redacted) cloud call data connection (redacted) cloud call data connection (redacted)" {
+				if fmt.Sprintf("%v %+v %#v", *value[0], *value[0], *value[0]) != "cloud call data connection (redacted) cloud call data connection (redacted) cloud call data connection (redacted)" {
 					t.Fatal("connection formatting exposed the token")
 				}
 				return testutil.Observation{Response: response, Err: err}
@@ -140,8 +138,8 @@ func TestUnitCloudCallDataReturnsTokenWithoutPrintingIt(t *testing.T) {
 		Steps: []testutil.Exchange{discovery(t), wire("GET", getCommand, 200, null)},
 		Want:  testutil.Expected{Status: 200, Body: null},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.CloudCallData.Get(ctx)
-			if err != nil || value.Token != nil {
+			value, response, err := sdk.TeamsAdminAPI.CloudCallData.List(ctx)
+			if err != nil || len(value) != 1 || value[0] == nil || value[0].Token != nil {
 				t.Fatal("null token was not preserved as nil")
 			}
 			return testutil.Observation{Response: response, Err: err}
@@ -160,7 +158,7 @@ func TestUnitCloudCallDataFailuresStayTyped(t *testing.T) {
 		"get-object-root": {"GET", getCommand, 200, `{}`, client.ErrDecode, get},
 		"get-null":        {"GET", getCommand, 200, `null`, client.ErrDecode, get},
 
-		"create-empty": {"POST", newCommand, 200, ``, ccd.ErrCardinality, create},
+		"create-empty": {"POST", newCommand, 200, ``, nil, create},
 		"create-201":   {"POST", newCommand, 201, `[]`, ccd.ErrResponse, create},
 		"create-202":   {"POST", newCommand, 202, `{}`, ccd.ErrResponse, create},
 	} {
@@ -181,7 +179,7 @@ func TestUnitCloudCallDataNilContextAndServiceAreRejected(t *testing.T) {
 	t.Parallel()
 	var s *ccd.Service
 	//nolint:staticcheck // A nil context is the guarded input.
-	if _, _, err := s.Get(nil); !errors.Is(err, client.ErrNilContext) {
+	if _, _, err := s.List(nil); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
 	if _, _, err := s.Create(t.Context()); !errors.Is(err, client.ErrClosed) {
@@ -189,7 +187,7 @@ func TestUnitCloudCallDataNilContextAndServiceAreRejected(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := ccd.NewService(nil).Get(ctx); !errors.Is(err, context.Canceled) {
+	if _, _, err := ccd.NewService(nil).List(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled context accepted")
 	}
 }
@@ -239,44 +237,7 @@ func TestUnitCloudCallDataListFollowsObservedModernArrayParser(t *testing.T) {
 		})
 	}
 }
-func TestUnitCloudCallDataCardinalityRetainsReadAndAcceptedActionOutcomes(t *testing.T) {
-	t.Parallel()
-	for _, body := range []string{`[]`, `[{"Token":"first"},{"Token":"second"}]`, `[null]`} {
-		for _, action := range []bool{false, true} {
-			method, command, invoke := "GET", getCommand, invocation(get)
-			if action {
-				method, command, invoke = "POST", newCommand, create
-			}
-			run(t, testutil.Case{Name: fmt.Sprintf("cardinality-%t-%d", action, len(body)), Steps: []testutil.Exchange{discovery(t), wire(method, command, 200, []byte(body))}, Want: testutil.Expected{Status: 200, Error: ccd.ErrCardinality}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				value, response, e := invoke(ctx, sdk.TeamsAdminAPI.CloudCallData)
-				var cardinality *ccd.CardinalityError
-				if value != nil || !errors.Is(e, ccd.ErrCardinality) || !errors.As(e, &cardinality) || cardinality.Response != response || response == nil {
-					t.Fatal("unique-result convenience lost outcome or selected an arbitrary model")
-				}
-				var expected []json.RawMessage
-				if json.Unmarshal([]byte(body), &expected) != nil || len(cardinality.Returned) != len(expected) {
-					t.Fatal("cardinality error discarded typed returned data")
-				}
-				if action && (cardinality.CreateOutcome == nil || !cardinality.CreateOutcome.CreateInvoked || !cardinality.CreateOutcome.HTTPAccepted || cardinality.CreateOutcome.Response != response || len(cardinality.CreateOutcome.Returned) != len(expected)) {
-					t.Fatal("accepted action error discarded full receipt/outcome")
-				}
-				if !action && cardinality.CreateOutcome != nil {
-					t.Fatal("read was labeled a creation")
-				}
-				for _, v := range []any{cardinality, *cardinality, cardinality.CreateOutcome} {
-					for _, format := range []string{"%v", "%+v", "%#v"} {
-						text := fmt.Sprintf(format, v)
-						if strings.Contains(text, "first") || strings.Contains(text, "second") {
-							t.Fatal("cardinality diagnostics exposed returned tokens")
-						}
-					}
-				}
-				return testutil.Observation{Response: response, Err: e}
-			}})
-		}
-	}
-}
-func TestUnitCloudCallDataCreateResultSeparatesHTTPReceiptFromSourceSuccess(t *testing.T) {
+func TestUnitCloudCallDataCreateReturnsFullArrayAndHTTPResponse(t *testing.T) {
 	t.Parallel()
 	for _, status := range []int{200, 201} {
 		var want error
@@ -284,8 +245,8 @@ func TestUnitCloudCallDataCreateResultSeparatesHTTPReceiptFromSourceSuccess(t *t
 			want = ccd.ErrResponse
 		}
 		run(t, testutil.Case{Name: fmt.Sprintf("action-receipt-%d", status), Steps: []testutil.Exchange{discovery(t), wire("POST", newCommand, status, []byte(`[{"Token":"first"},{"Token":"second"}]`))}, Want: testutil.Expected{Status: status, Error: want}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			result, response, e := sdk.TeamsAdminAPI.CloudCallData.CreateWithResult(ctx)
-			if result == nil || !result.CreateInvoked || !result.HTTPAccepted || result.Response != response || response == nil || (status == 200 && len(result.Returned) != 2) || (status == 201 && (result.Returned != nil || !errors.Is(e, ccd.ErrResponse))) {
+			result, response, e := sdk.TeamsAdminAPI.CloudCallData.Create(ctx)
+			if response == nil || (status == 200 && len(result) != 2) || (status == 201 && (result != nil || !errors.Is(e, ccd.ErrResponse))) {
 				t.Fatal("2xx receipt was confused with declared parsed source success")
 			}
 			return testutil.Observation{Response: response, Err: e}

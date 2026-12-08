@@ -37,7 +37,7 @@ func run() error {
 	membershipID := resource.MembershipID("REPLACE_MEMBERSHIP_ID") // Not the Entra user ID.
 	request := resource.UpdateRequest{Roles: &[]resource.Role{resource.Owner}}
 
-	result, _, callErr := sdk.GraphAPI.TeamMembers.UpdateByID(ctx, teamID, membershipID, request)
+	result, _, callErr := sdk.GraphAPI.TeamMembers.UpdateById(ctx, teamID, membershipID, request)
 	out, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return err

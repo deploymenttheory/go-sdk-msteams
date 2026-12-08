@@ -63,12 +63,12 @@ func TestUnitTargetingRequestVectors(t *testing.T) {
 				case "list":
 					o.Value, o.Response, o.Err = s.List(ctx)
 				case "read":
-					o.Value, o.Response, o.Err = s.GetByIdentity(ctx, "Global")
+					o.Value, o.Response, o.Err = s.GetById(ctx, "Global")
 				case "update":
 					enabled, empty := "Enabled", ""
-					o.Response, o.Err = s.UpdateGlobal(ctx, policy.UpdateRequest{CustomTagsMode: &enabled, Description: &empty})
+					o.Response, o.Err = s.UpdateById(ctx, "Global", policy.UpdateRequest{CustomTagsMode: &enabled, Description: &empty})
 				case "delete":
-					o.Response, o.Err = s.DeleteByIdentity(ctx, "Global")
+					o.Response, o.Err = s.DeleteById(ctx, "Global")
 				}
 				return o
 			}, Want: testutil.Expected{Status: 403, Error: auth.ErrForbidden}})
@@ -81,12 +81,12 @@ func TestUnitSparseIdentityUpdateAndOpenValues(t *testing.T) {
 	identity := "tag:Fixture / Policy"
 	mode, empty := "FutureServerMode", ""
 	run(t, testutil.Case{Name: "sparse-open-mode", Steps: []testutil.Exchange{discovery(t), wire("PUT", collection+"/configuration/"+url.PathEscape(identity), "Set-CsTeamsTargetingPolicy", json.RawMessage(`{"Identity":"tag:Fixture / Policy","ManageTagsPermissionMode":"FutureServerMode","SuggestedPresetTags":""}`), 403, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		r, err := sdk.TeamsAdminAPI.TargetingPolicies.UpdateByIdentity(ctx, identity, policy.UpdateRequest{ManageTagsPermissionMode: &mode, SuggestedPresetTags: &empty})
+		r, err := sdk.TeamsAdminAPI.TargetingPolicies.UpdateById(ctx, identity, policy.UpdateRequest{ManageTagsPermissionMode: &mode, SuggestedPresetTags: &empty})
 		return testutil.Observation{Response: r, Err: err}
 	}, Want: testutil.Expected{Status: 403, Error: auth.ErrForbidden}})
 	for _, id := range []string{"", " ", "..", "bad\nidentity"} {
 		run(t, testutil.Case{Name: "invalid-identity", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			r, err := sdk.TeamsAdminAPI.TargetingPolicies.UpdateByIdentity(ctx, id, policy.UpdateRequest{})
+			r, err := sdk.TeamsAdminAPI.TargetingPolicies.UpdateById(ctx, id, policy.UpdateRequest{})
 			return testutil.Observation{Response: r, Err: err}
 		}, Want: testutil.Expected{Error: policy.ErrInput}})
 	}
@@ -105,7 +105,7 @@ func TestUnitCanceledPolicyDoesNotDiscoverOrAcquireCredentials(t *testing.T) {
 	run(t, testutil.Case{Name: "cancelled", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		ctx, stop := context.WithCancel(ctx)
 		stop()
-		r, err := sdk.TeamsAdminAPI.TargetingPolicies.UpdateGlobal(ctx, policy.UpdateRequest{})
+		r, err := sdk.TeamsAdminAPI.TargetingPolicies.UpdateById(ctx, "Global", policy.UpdateRequest{})
 		return testutil.Observation{Response: r, Err: err}
 	}, Want: testutil.Expected{Error: context.Canceled}})
 	var value policy.Policy
@@ -140,14 +140,14 @@ func TestUnitTargetingFailuresDoNotInventSuccessOrReplayWrites(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{discovery(t), wire("GET", collection+"/configuration/Global", "Get-CsTeamsTargetingPolicy", nil, tc.status, tc.body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				v, r, err := sdk.TeamsAdminAPI.TargetingPolicies.GetByIdentity(ctx, "Global")
+				v, r, err := sdk.TeamsAdminAPI.TargetingPolicies.GetById(ctx, "Global")
 				return testutil.Observation{Value: v, Response: r, Err: err}
 			}, Want: testutil.Expected{Status: tc.status, Error: tc.err}})
 		})
 	}
 	for _, status := range []int{429, 503} {
 		run(t, testutil.Case{Name: "delete-no-replay", Steps: []testutil.Exchange{discovery(t), wire("DELETE", collection+"/configuration/Global", "Remove-CsTeamsTargetingPolicy", nil, status, `{"code":"Unavailable","message":"private"}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			r, err := sdk.TeamsAdminAPI.TargetingPolicies.DeleteByIdentity(ctx, "Global")
+			r, err := sdk.TeamsAdminAPI.TargetingPolicies.DeleteById(ctx, "Global")
 			return testutil.Observation{Response: r, Err: err}
 		}, Want: testutil.Expected{Status: status, APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: status, Codes: []string{"Unavailable"}}}})
 	}
@@ -174,7 +174,7 @@ func TestUnitTargetingSuccessfulReadFilterAndSparseMutation(t *testing.T) {
 			s := sdk.TeamsAdminAPI.TargetingPolicies
 			switch tc.name {
 			case "read":
-				v, r, err := s.GetByIdentity(ctx, "Global")
+				v, r, err := s.GetById(ctx, "Global")
 				if err == nil && (v == nil || v.Identity != "Global" || v.CustomTagsMode == nil || *v.CustomTagsMode != "Enabled" || v.Description != nil || string(v.RawFields["Description"]) != "null" || string(v.RawFields["future"]) != "false") {
 					t.Fatal("policy snapshot lost typed/raw fields")
 				}
@@ -193,10 +193,10 @@ func TestUnitTargetingSuccessfulReadFilterAndSparseMutation(t *testing.T) {
 				return testutil.Observation{Response: r, Err: err}
 			case "update":
 				empty := ""
-				r, err := s.UpdateGlobal(ctx, policy.UpdateRequest{Description: &empty})
+				r, err := s.UpdateById(ctx, "Global", policy.UpdateRequest{Description: &empty})
 				return testutil.Observation{Response: r, Err: err}
 			default:
-				r, err := s.DeleteByIdentity(ctx, "Global")
+				r, err := s.DeleteById(ctx, "Global")
 				return testutil.Observation{Response: r, Err: err}
 			}
 		}, Want: testutil.Expected{Status: tc.status, Body: []byte(tc.reply)}})

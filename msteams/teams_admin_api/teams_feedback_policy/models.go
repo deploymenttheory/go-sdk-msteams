@@ -68,7 +68,6 @@ type UpdateRequest struct {
 // GroupAssignment retains HTTP acceptance and future operation payload fields.
 type GroupAssignment struct {
 	OperationID string          `json:"OperationId"`
-	Accepted    bool            `json:"-"`
 	RawJSON     json.RawMessage `json:"-"`
 }
 

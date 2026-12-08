@@ -119,7 +119,7 @@ func TestUnitResourceAccountReadsUseAcceptanceResponses(t *testing.T) {
 			if err != nil || found == nil || len(found) != 0 {
 				t.Fatal("empty search was not a non-nil empty slice")
 			}
-			record, response, err := s.GetAssociationStatusByID(ctx, probe)
+			record, response, err := s.GetAssociationStatusById(ctx, probe)
 			if err != nil || !record.Failed() || *record.ErrorCode != "ApplicationInstanceAssociationStatusProvider_AppEndpointNotFound" ||
 				*record.Status != 0 || string(record.AuxiliaryData) != "null" || len(record.RawFields) != 6 {
 				t.Fatal("actual status record was changed")
@@ -130,14 +130,14 @@ func TestUnitResourceAccountReadsUseAcceptanceResponses(t *testing.T) {
 		Steps: []testutil.Exchange{discovery(t), wire("GET", legacy+"?identity="+probe, "Get-CsOnlineApplicationInstance", nil, 404, missing)},
 		Want:  testutil.Expected{Status: 404, Body: missing, APIError: apiError(404, missing)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.ResourceAccounts.GetByID(ctx, probe)
+			value, response, err := sdk.TeamsAdminAPI.ResourceAccounts.GetById(ctx, probe)
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}})
 	run(t, testutil.Case{Name: "actual-association-missing",
 		Steps: []testutil.Exchange{discovery(t), wire("GET", associations+"/"+probe, "Get-CsOnlineApplicationInstanceAssociation", nil, 404, noAssociation)},
 		Want:  testutil.Expected{Status: 404, Body: noAssociation, APIError: apiError(404, noAssociation)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.ResourceAccounts.GetAssociationByID(ctx, probe)
+			value, response, err := sdk.TeamsAdminAPI.ResourceAccounts.GetAssociationById(ctx, probe)
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}})
 }
@@ -160,21 +160,21 @@ func TestUnitResourceAccountRejectedWritesUseAcceptanceResponses(t *testing.T) {
 		{"update-without-application", "PATCH", instances + "/" + probe, "Set-CsOnlineApplicationInstance", "update_without_application_400.json",
 			`{"displayName":"` + name + `"}`,
 			func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) {
-				return s.UpdateByID(ctx, probe, ra.UpdateRequest{DisplayName: &name})
+				return s.UpdateById(ctx, probe, ra.UpdateRequest{DisplayName: &name})
 			}},
 		{"update-app-only", "PATCH", instances + "/" + probe, "Set-CsOnlineApplicationInstance", "update_app_only_400.json",
 			`{"applicationId":"` + app + `"}`,
 			func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) {
-				return s.UpdateByID(ctx, probe, ra.UpdateRequest{ApplicationID: &app})
+				return s.UpdateById(ctx, probe, ra.UpdateRequest{ApplicationID: &app})
 			}},
 		{"telephone-number-deprecated", "PATCH", instances + "/" + probe + "/telephoneNumber", "Set-CsOnlineVoiceApplicationInstance", "telephone_number_deprecated_400.json",
 			`{"telephoneNumber":"+15555550100"}`,
 			func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) {
-				return s.UpdateTelephoneNumberByID(ctx, probe, ptr("+15555550100"))
+				return s.UpdateTelephoneNumberById(ctx, probe, ptr("+15555550100"))
 			}},
 		{"sync-without-ids", "POST", instances + "/" + probe + "/sync", "Sync-CsOnlineApplicationInstance", "sync_without_ids_400.json", "",
 			func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) {
-				response, err := s.SyncByID(ctx, probe, ra.SyncRequest{})
+				response, err := s.SyncById(ctx, probe, ra.SyncRequest{})
 				return nil, response, err
 			}},
 	} {
@@ -209,7 +209,7 @@ func TestUnitResourceAccountAssociationWritesUseAcceptanceResponses(t *testing.T
 		Want: testutil.Expected{Status: 200, Body: unassociated},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.ResourceAccounts
-			if response, err := s.SyncByID(ctx, probe, ra.SyncRequest{ApplicationID: ptr(ra.CallQueueApplicationID)}); err != nil || response.StatusCode() != 204 {
+			if response, err := s.SyncById(ctx, probe, ra.SyncRequest{ApplicationID: ptr(ra.CallQueueApplicationID)}); err != nil || response.StatusCode() != 204 {
 				t.Fatal("sync was not accepted")
 			}
 			results, _, err := s.CreateAssociations(ctx, ra.AssociationRequest{EndpointIDs: []string{probe}, ConfigurationID: configuration,
@@ -218,7 +218,7 @@ func TestUnitResourceAccountAssociationWritesUseAcceptanceResponses(t *testing.T
 				*results[0].Status.ErrorCode != "CreateApplicationInstanceAssociation_AppEndpointNotFound" {
 				t.Fatal("per-account association failure was not preserved")
 			}
-			results, response, err := s.DeleteAssociationByID(ctx, probe)
+			results, response, err := s.DeleteAssociationById(ctx, probe)
 			if err != nil || len(results) != 1 || *results[0].Status.ErrorCode != "RemoveApplicationInstanceAssociation_AssociationNotFound" {
 				t.Fatal("per-account removal failure was not preserved")
 			}
@@ -254,7 +254,7 @@ func TestUnitResourceAccountSuccessShapesPreserveFields(t *testing.T) {
 				t.Fatal("list lost null or unknown fields")
 			}
 			for _, identity := range []string{"ra@example.invalid", probe} {
-				value, _, err := s.GetByID(ctx, identity)
+				value, _, err := s.GetById(ctx, identity)
 				if err != nil || *value.ObjectID != probe {
 					t.Fatal("array and object detail shapes were not both accepted")
 				}
@@ -265,7 +265,7 @@ func TestUnitResourceAccountSuccessShapesPreserveFields(t *testing.T) {
 			}
 			// Braced uppercase GUIDs are normalized as a bound System.Guid is.
 			upper := "{00000000-0000-4000-8000-000000000001}"
-			value, _, err = s.UpdateByID(ctx, "ra@example.invalid", ra.UpdateRequest{ApplicationID: &upper, AcsResourceID: ptr("00000000000040008000000000000002")})
+			value, _, err = s.UpdateById(ctx, "ra@example.invalid", ra.UpdateRequest{ApplicationID: &upper, AcsResourceID: ptr("00000000000040008000000000000002")})
 			if err != nil || value != nil {
 				t.Fatal("empty update reply was not a nil value")
 			}
@@ -273,7 +273,7 @@ func TestUnitResourceAccountSuccessShapesPreserveFields(t *testing.T) {
 			if err != nil || len(results) != 1 || results[0].ApplicationID != nil || results[0].IsOnPrem == nil || *results[0].IsOnPrem || results[0].RawFields["Extra"] == nil {
 				t.Fatal("search result lost fields")
 			}
-			got, response, err := s.GetAssociationByID(ctx, "ra@example.invalid")
+			got, response, err := s.GetAssociationById(ctx, "ra@example.invalid")
 			if err != nil || *got.ApplicationConfigurationType != "CallQueue" || *got.CallPriority != 2 {
 				t.Fatal("association was not decoded")
 			}
@@ -289,16 +289,16 @@ func TestUnitResourceAccountMalformedResponsesFailDecode(t *testing.T) {
 	}{
 		"list-object":    {legacy, "Get-CsOnlineApplicationInstance", `{}`, func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) { return s.List(ctx, nil) }},
 		"list-null-item": {legacy, "Get-CsOnlineApplicationInstance", `[null]`, func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) { return s.List(ctx, nil) }},
-		"get-two":        {legacy + "?identity=x", "Get-CsOnlineApplicationInstance", `[{},{}]`, func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) { return s.GetByID(ctx, "x") }},
-		"get-bad-type":   {legacy + "?identity=x", "Get-CsOnlineApplicationInstance", `{"objectId":7}`, func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) { return s.GetByID(ctx, "x") }},
+		"get-two":        {legacy + "?identity=x", "Get-CsOnlineApplicationInstance", `[{},{}]`, func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) { return s.GetById(ctx, "x") }},
+		"get-bad-type":   {legacy + "?identity=x", "Get-CsOnlineApplicationInstance", `{"objectId":7}`, func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) { return s.GetById(ctx, "x") }},
 		"search-missing": {"/Teams.VoiceApps/applicationinstances?SearchQuery=x", "Find-CsOnlineApplicationInstance", `{}`, func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) {
 			return s.Search(ctx, ra.SearchRequest{SearchQuery: "x"})
 		}},
 		"association-null": {associations + "/x", "Get-CsOnlineApplicationInstanceAssociation", `{"ApplicationInstanceAssociation":null}`, func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) {
-			return s.GetAssociationByID(ctx, "x")
+			return s.GetAssociationById(ctx, "x")
 		}},
 		"status-missing": {associations + "/x/status", "Get-CsOnlineApplicationInstanceAssociationStatus", `{"Diagnostics":[]}`, func(ctx context.Context, s *ra.Service) (any, *resty.Response, error) {
-			return s.GetAssociationStatusByID(ctx, "x")
+			return s.GetAssociationStatusById(ctx, "x")
 		}},
 	} {
 		run(t, testutil.Case{Name: name, Steps: []testutil.Exchange{discovery(t), wire("GET", c.path, c.command, nil, 200, []byte(c.body))},
@@ -312,13 +312,13 @@ func TestUnitResourceAccountMalformedResponsesFailDecode(t *testing.T) {
 	run(t, testutil.Case{Name: "results-null", Steps: []testutil.Exchange{discovery(t), wire("DELETE", associations+"/x", "Remove-CsOnlineApplicationInstanceAssociation", nil, 200, results)},
 		Want: testutil.Expected{Status: 200, Error: client.ErrDecode},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, response, err := sdk.TeamsAdminAPI.ResourceAccounts.DeleteAssociationByID(ctx, "x")
+			_, response, err := sdk.TeamsAdminAPI.ResourceAccounts.DeleteAssociationById(ctx, "x")
 			return testutil.Observation{Response: response, Err: err}
 		}})
 	run(t, testutil.Case{Name: "undeclared-status", Steps: []testutil.Exchange{discovery(t), wire("POST", instances+"/"+probe+"/sync?acsResourceId="+probe, "Sync-CsOnlineApplicationInstance", nil, 202, nil)},
 		Want: testutil.Expected{Status: 202, Error: ra.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.ResourceAccounts.SyncByID(ctx, probe, ra.SyncRequest{AcsResourceID: ptr(probe)})
+			response, err := sdk.TeamsAdminAPI.ResourceAccounts.SyncById(ctx, probe, ra.SyncRequest{AcsResourceID: ptr(probe)})
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -327,8 +327,8 @@ func TestUnitResourceAccountInvalidInputFailsBeforeIO(t *testing.T) {
 	t.Parallel()
 	bad := "not-a-guid"
 	for name, call := range map[string]func(context.Context, *ra.Service) error{
-		"get-blank":    func(ctx context.Context, s *ra.Service) error { _, _, e := s.GetByID(ctx, " "); return e },
-		"get-control":  func(ctx context.Context, s *ra.Service) error { _, _, e := s.GetByID(ctx, "a\nb"); return e },
+		"get-blank":    func(ctx context.Context, s *ra.Service) error { _, _, e := s.GetById(ctx, " "); return e },
+		"get-control":  func(ctx context.Context, s *ra.Service) error { _, _, e := s.GetById(ctx, "a\nb"); return e },
 		"search-blank": func(ctx context.Context, s *ra.Service) error { _, _, e := s.Search(ctx, ra.SearchRequest{}); return e },
 		"search-negative-max": func(ctx context.Context, s *ra.Service) error {
 			_, _, e := s.Search(ctx, ra.SearchRequest{SearchQuery: "x", MaxResults: ptr(int32(-1))})
@@ -340,28 +340,28 @@ func TestUnitResourceAccountInvalidInputFailsBeforeIO(t *testing.T) {
 			return e
 		},
 		"update-traversal": func(ctx context.Context, s *ra.Service) error {
-			_, _, e := s.UpdateByID(ctx, "..", ra.UpdateRequest{})
+			_, _, e := s.UpdateById(ctx, "..", ra.UpdateRequest{})
 			return e
 		},
 		"update-bad-acs": func(ctx context.Context, s *ra.Service) error {
-			_, _, e := s.UpdateByID(ctx, "x", ra.UpdateRequest{AcsResourceID: &bad})
+			_, _, e := s.UpdateById(ctx, "x", ra.UpdateRequest{AcsResourceID: &bad})
 			return e
 		},
 		"phone-slash": func(ctx context.Context, s *ra.Service) error {
-			_, _, e := s.UpdateTelephoneNumberByID(ctx, "a/b", nil)
+			_, _, e := s.UpdateTelephoneNumberById(ctx, "a/b", nil)
 			return e
 		},
 		"sync-upn": func(ctx context.Context, s *ra.Service) error {
-			_, e := s.SyncByID(ctx, "a@b", ra.SyncRequest{})
+			_, e := s.SyncById(ctx, "a@b", ra.SyncRequest{})
 			return e
 		},
 		"sync-half-braced": func(ctx context.Context, s *ra.Service) error {
-			_, e := s.SyncByID(ctx, "{"+probe, ra.SyncRequest{})
+			_, e := s.SyncById(ctx, "{"+probe, ra.SyncRequest{})
 			return e
 		},
-		"association-blank": func(ctx context.Context, s *ra.Service) error { _, _, e := s.GetAssociationByID(ctx, ""); return e },
+		"association-blank": func(ctx context.Context, s *ra.Service) error { _, _, e := s.GetAssociationById(ctx, ""); return e },
 		"status-slash": func(ctx context.Context, s *ra.Service) error {
-			_, _, e := s.GetAssociationStatusByID(ctx, "a/b")
+			_, _, e := s.GetAssociationStatusById(ctx, "a/b")
 			return e
 		},
 		"associate-none": func(ctx context.Context, s *ra.Service) error {
@@ -380,7 +380,7 @@ func TestUnitResourceAccountInvalidInputFailsBeforeIO(t *testing.T) {
 			_, _, e := s.CreateAssociations(ctx, ra.AssociationRequest{EndpointIDs: []string{"e"}, ConfigurationID: "c", ConfigurationType: "CallQueue", CallPriority: ptr(int16(6))})
 			return e
 		},
-		"unassociate-dot": func(ctx context.Context, s *ra.Service) error { _, _, e := s.DeleteAssociationByID(ctx, "."); return e },
+		"unassociate-dot": func(ctx context.Context, s *ra.Service) error { _, _, e := s.DeleteAssociationById(ctx, "."); return e },
 	} {
 		run(t, testutil.Case{Name: name, Want: testutil.Expected{Error: ra.ErrInput},
 			Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
@@ -396,12 +396,12 @@ func TestUnitResourceAccountNilContextAndServiceAreRejected(t *testing.T) {
 	if _, _, err := s.List(nil, nil); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
-	if _, _, err := s.DeleteAssociationByID(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
+	if _, _, err := s.DeleteAssociationById(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil service accepted")
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := ra.NewService(nil).SyncByID(ctx, probe, ra.SyncRequest{}); !errors.Is(err, context.Canceled) {
+	if _, err := ra.NewService(nil).SyncById(ctx, probe, ra.SyncRequest{}); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled context accepted")
 	}
 }

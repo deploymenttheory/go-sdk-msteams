@@ -59,9 +59,8 @@ func TestUnitConfigurationGlobalIdentitiesKeepPartialFailureAndExplicitRecoveryS
 	steps := []testutil.Exchange{
 		pol91ConfigurationWire("TeamsClientConfiguration", "GET", "Get-CsTeamsClientConfiguration", nil, 200, clientRead),
 		pol91ConfigurationWire("TeamsClientConfiguration", "PATCH", "Set-CsTeamsClientConfiguration", json.RawMessage(`{"Identity":"Global","AllowEmailIntoChannel":true}`), 204, nil),
-		pol91ConfigurationWire("PrivacyConfiguration", "GET", "Set-CsPrivacyConfiguration", nil, 200, privacyRead),
+		pol91ConfigurationWire("PrivacyConfiguration", "GET", "Get-CsPrivacyConfiguration", nil, 200, privacyRead),
 		pol91ConfigurationWire("PrivacyConfiguration", "PATCH", "Set-CsPrivacyConfiguration", json.RawMessage(`{"Identity":"Global","EnablePrivacyMode":null,"PublishLocationDataDefault":false}`), 204, nil),
-		pol91ConfigurationWire("OnlineVoicemailValidationConfiguration", "GET", "Set-CsOnlineVoicemailValidationConfiguration", nil, 200, validationRead),
 		pol91ConfigurationWire("OnlineVoicemailValidationConfiguration", "PATCH", "Set-CsOnlineVoicemailValidationConfiguration", json.RawMessage(`{"Identity":"Global","AudioFileValidationEnabled":false,"AudioFileValidationUri":null}`), 403, []byte(`{"Message":"fixture denied"}`)),
 		pol91ConfigurationWire("OnlineVoicemailValidationConfiguration", "GET", "Get-CsOnlineVoicemailValidationConfiguration", nil, 200, validationRead),
 		pol91ConfigurationWire("PrivacyConfiguration", "PATCH", "Set-CsPrivacyConfiguration", json.RawMessage(`{"Identity":"Global","EnablePrivacyMode":false,"PublishLocationDataDefault":true}`), 204, nil),
@@ -81,22 +80,26 @@ func TestUnitConfigurationGlobalIdentitiesKeepPartialFailureAndExplicitRecoveryS
 			if err != nil || response == nil || response.StatusCode() != 204 || first != nil || clientBefore == nil || clientBefore.Identity == nil || *clientBefore.Identity != "Global" || clientBefore.AllowEmailIntoChannel == nil || *clientBefore.AllowEmailIntoChannel {
 				t.Fatal("client update lost typed preparation or confused its receipt with persistence")
 			}
-			second, response, err := privacies.UpdateByIdentity(ctx, "Global", privacy.UpdateRequest{Settings: privacy.Settings{EnablePrivacyMode: policy.Null[bool](), PublishLocationDataDefault: policy.Set(false)}})
-			if err != nil || response == nil || response.StatusCode() != 204 || second == nil || !second.PatchInvoked || !second.HTTPAccepted || second.After != nil || second.Before == nil || second.Before.Identity == nil || *second.Before.Identity != "Global" || second.Before.EnablePrivacyMode == nil || *second.Before.EnablePrivacyMode || second.Before.PublishLocationDataDefault == nil || !*second.Before.PublishLocationDataDefault || string(second.Before.RawFields["Future"]) != "false" {
+			privacyBefore, _, err := privacies.GetById(ctx, "Global")
+			if err != nil || privacyBefore == nil {
+				t.Fatal("explicit privacy read failed")
+			}
+			second, response, err := privacies.UpdateById(ctx, "Global", privacy.UpdateRequest{Settings: privacy.Settings{EnablePrivacyMode: policy.Null[bool](), PublishLocationDataDefault: policy.Set(false)}})
+			if err != nil || response == nil || response.StatusCode() != 204 || second != nil {
 				t.Fatal("same Global identity reused the wrong family state or dropped null/false selection")
 			}
-			failed, response, err := validations.UpdateByIdentity(ctx, "Global", validation.UpdateRequest{Settings: validation.Settings{AudioFileValidationEnabled: policy.Set(false), AudioFileValidationURI: policy.Null[string]()}})
-			if !errors.Is(err, auth.ErrForbidden) || response == nil || response.StatusCode() != 403 || failed == nil || !failed.PatchInvoked || failed.HTTPAccepted || failed.After != nil || failed.Before == nil || failed.Before.AudioFileValidationEnabled == nil || !*failed.Before.AudioFileValidationEnabled || failed.Before.AudioFileValidationURI == nil || failed.ReadResponse == nil || failed.ReadResponse.StatusCode() != 200 {
+			failed, response, err := validations.UpdateById(ctx, "Global", validation.UpdateRequest{Settings: validation.Settings{AudioFileValidationEnabled: policy.Set(false), AudioFileValidationURI: policy.Null[string]()}})
+			if !errors.Is(err, auth.ErrForbidden) || response == nil || response.StatusCode() != 403 || failed != nil {
 				t.Fatal("later denial lost the prepared validation state or earlier receipts")
 			}
-			independent, response, err := validations.GetByIdentity(ctx, "Global")
+			independent, response, err := validations.GetById(ctx, "Global")
 			if err != nil || response == nil || independent == nil || independent.AudioFileValidationEnabled == nil || !*independent.AudioFileValidationEnabled {
 				t.Fatal("explicit independent read was unusable after another operation failed")
 			}
-			if _, response, err = privacies.PatchByIdentity(ctx, "Global", privacy.PatchRequest{Settings: privacy.Settings{EnablePrivacyMode: policy.Set(*second.Before.EnablePrivacyMode), PublishLocationDataDefault: policy.Set(*second.Before.PublishLocationDataDefault)}}); err != nil || response == nil || response.StatusCode() != 204 {
+			if _, response, err = privacies.UpdateById(ctx, "Global", privacy.UpdateRequest{Settings: privacy.Settings{EnablePrivacyMode: policy.Set(*privacyBefore.EnablePrivacyMode), PublishLocationDataDefault: policy.Set(*privacyBefore.PublishLocationDataDefault)}}); err != nil || response == nil || response.StatusCode() != 204 {
 				t.Fatal("caller-selected privacy restoration failed")
 			}
-			restoredPrivacy, response, err := privacies.GetByIdentity(ctx, "Global")
+			restoredPrivacy, response, err := privacies.GetById(ctx, "Global")
 			if err != nil || response == nil || restoredPrivacy == nil || restoredPrivacy.EnablePrivacyMode == nil || *restoredPrivacy.EnablePrivacyMode || restoredPrivacy.PublishLocationDataDefault == nil || !*restoredPrivacy.PublishLocationDataDefault || string(restoredPrivacy.RawFields["AutoInitiateContacts"]) != "null" {
 				t.Fatal("authored privacy restoration read lost its separate model state")
 			}
@@ -104,7 +107,7 @@ func TestUnitConfigurationGlobalIdentitiesKeepPartialFailureAndExplicitRecoveryS
 				t.Fatal("caller-selected client restoration failed")
 			}
 			restoredClient, response, err := clients.GetById(ctx, "Global")
-			if err == nil && (restoredClient == nil || restoredClient.AllowEmailIntoChannel == nil || *restoredClient.AllowEmailIntoChannel || clientBefore.AllowEmailIntoChannel == nil || *clientBefore.AllowEmailIntoChannel || second.Before.EnablePrivacyMode == nil || *second.Before.EnablePrivacyMode || string(second.Before.RawFields["Future"]) != "false" || !second.HTTPAccepted || failed.HTTPAccepted) {
+			if err == nil && (restoredClient == nil || restoredClient.AllowEmailIntoChannel == nil || *restoredClient.AllowEmailIntoChannel || clientBefore.AllowEmailIntoChannel == nil || *clientBefore.AllowEmailIntoChannel || privacyBefore.EnablePrivacyMode == nil || *privacyBefore.EnablePrivacyMode || string(privacyBefore.RawFields["Future"]) != "false") {
 				t.Fatal("explicit restoration mutated prior snapshots or erased independent acceptance/error states")
 			}
 			return testutil.Observation{Response: response, Err: err}

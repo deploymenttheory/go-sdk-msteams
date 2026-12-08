@@ -32,8 +32,8 @@ func (s *Service) ready(ctx context.Context) error {
 	return s.resource.Ready(ctx)
 }
 
-// GetByIdentity reads one explicit identity; it does not silently select Global.
-func (s *Service) GetByIdentity(ctx context.Context, id string) (*Configuration, *resty.Response, error) {
+// GetById reads one explicit identity; it does not silently select Global.
+func (s *Service) GetById(ctx context.Context, id string) (*Configuration, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -61,9 +61,9 @@ func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]*Configur
 	return s.resource.ListFiltered(ctx, pattern, "Get-CsTeamsAcsFederationConfiguration")
 }
 
-// PatchByIdentity performs one native sparse PATCH, without a preceding read.
+// UpdateById performs one native sparse PATCH, without a preceding read.
 // At least one family setting must be bound; Force alone is not a setting.
-func (s *Service) PatchByIdentity(ctx context.Context, id string, input PatchRequest) (*Configuration, *resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, id string, input UpdateRequest) (*Configuration, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -74,51 +74,8 @@ func (s *Service) PatchByIdentity(ctx context.Context, id string, input PatchReq
 	if len(body) == 0 {
 		return nil, nil, ErrInput
 	}
-	if err := policyrp.Identity(body, id, input.BodyIdentity, input.Controls); err != nil {
+	if err := policyrp.Identity(body, id, policy.Field[string]{}, input.Controls); err != nil {
 		return nil, nil, err
 	}
 	return s.resource.Write(ctx, id, "Set-CsTeamsAcsFederationConfiguration", http.MethodPatch, body)
-}
-
-// UpdateByIdentity mirrors the pinned Set composition: read current, apply only
-// bound fields/list edits, then PATCH once. Concurrent changes may be overwritten.
-func (s *Service) UpdateByIdentity(ctx context.Context, id string, input UpdateRequest) (*UpdateResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
-		return nil, nil, err
-	}
-	fields, err := policyrp.Fields(input.Fields)
-	if err != nil {
-		return nil, nil, err
-	}
-	if len(fields) == 0 && input.AllowedAcsResources == nil {
-		return nil, nil, ErrInput
-	}
-	if input.AllowedAcsResources != nil {
-		if err := input.AllowedAcsResources.Validate(); err != nil {
-			return nil, nil, err
-		}
-	}
-	before, read, err := s.resource.Get(ctx, id, "Set-CsTeamsAcsFederationConfiguration")
-	result := &UpdateResult{Before: before, ReadResponse: read}
-	if err != nil {
-		return result, read, err
-	}
-	if before == nil {
-		return result, read, client.ErrDecode
-	}
-	patch := PatchRequest{Settings: Settings{Fields: input.Fields}, Controls: input.Controls, BodyIdentity: policy.Null[string]()}
-	if before.Identity != nil {
-		patch.BodyIdentity = policy.Set(*before.Identity)
-	}
-	if input.AllowedAcsResources != nil {
-		patch.AllowedAcsResources, err = input.AllowedAcsResources.Apply(before.AllowedAcsResources)
-		if err != nil {
-			return result, read, err
-		}
-	}
-	result.PatchInvoked = true
-	after, response, err := s.PatchByIdentity(ctx, id, patch)
-	result.After = after
-	result.HTTPAccepted = response != nil && response.StatusCode() >= 200 && response.StatusCode() < 300
-	return result, response, err
 }

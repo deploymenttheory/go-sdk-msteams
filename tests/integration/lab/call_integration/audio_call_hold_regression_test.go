@@ -56,7 +56,7 @@ func TestUnitAudioIdentitySurvivesCallHoldCreateAndSparseUpdate(t *testing.T) {
 		holdExchange("PATCH", holdPath+"/configuration/owned-policy", "Set-CsTeamsCallHoldPolicy", `{"Identity":"owned-policy","Description":"updated"}`, 200, ""),
 		holdExchange("GET", holdPath+"/configuration/owned-policy", "Get-CsTeamsCallHoldPolicy", "", 200, string(f["updated"])),
 	}, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		file, _, err := sdk.TeamsAdminAPI.AudioFiles.GetByID(ctx, audio.TenantGlobal, mediaID, nil)
+		file, _, err := sdk.TeamsAdminAPI.AudioFiles.GetById(ctx, audio.TenantGlobal, mediaID, nil)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}

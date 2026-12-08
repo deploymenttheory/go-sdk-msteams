@@ -3,7 +3,6 @@ package teamsclientconfiguration_test
 import (
 	"context"
 	"encoding/json"
-
 	"slices"
 	"strings"
 	"testing"

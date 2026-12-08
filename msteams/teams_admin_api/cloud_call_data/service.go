@@ -95,46 +95,8 @@ func (s *Service) List(ctx context.Context) ([]*Connection, *resty.Response, err
 	return s.call(ctx, req)
 }
 
-// Get preserves the existing singleton convenience. Exactly one non-null model
-// is required; use List or inspect CardinalityError for the complete read outcome.
-func (s *Service) Get(ctx context.Context) (*Connection, *resty.Response, error) {
-	values, response, err := s.List(ctx)
-	if err != nil {
-		return nil, response, err
-	}
-	if len(values) != 1 || values[0] == nil {
-		return nil, response, &CardinalityError{Returned: values, Response: response}
-	}
-	return values[0], response, nil
-}
-
-// CreateWithResult sends the Modern POST once and retains all returned
-// connections, which are not assumed newly created or owned. It never replays;
-// HTTPAccepted means only a 2xx receipt, not a supported status, parsed result or
-// persisted creation. Only source-declared 200 is decoded as a successful array.
-func (s *Service) CreateWithResult(ctx context.Context) (*CreateResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
-		return nil, nil, err
-	}
-	result := &CreateResult{CreateInvoked: true}
-	var err error
-	result.Returned, result.Response, err = s.call(ctx, request(http.MethodPost, newCommand))
-	// ConfigAPI retains discovery metadata when routing fails before the POST.
-	// A successful discovery GET is not an accepted creation receipt.
-	result.HTTPAccepted = result.Response != nil && result.Response.Request != nil && result.Response.Request.Method == http.MethodPost && result.Response.StatusCode() >= 200 && result.Response.StatusCode() < 300
-	return result, result.Response, err
-}
-
-// Create preserves the existing unique-result convenience. On accepted empty,
-// multiple or null-model outcomes, CardinalityError retains the full typed action
-// outcome/receipt. Never replay blindly or compensate returned pre-existing data.
-func (s *Service) Create(ctx context.Context) (*Connection, *resty.Response, error) {
-	result, response, err := s.CreateWithResult(ctx)
-	if err != nil {
-		return nil, response, err
-	}
-	if len(result.Returned) != 1 || result.Returned[0] == nil {
-		return nil, response, &CardinalityError{Returned: result.Returned, Response: response, CreateOutcome: result}
-	}
-	return result.Returned[0], response, nil
+// Create submits one POST and returns every connection in the server response.
+// Returned connections are not presumed newly created or owned.
+func (s *Service) Create(ctx context.Context) ([]*Connection, *resty.Response, error) {
+	return s.call(ctx, request(http.MethodPost, newCommand))
 }

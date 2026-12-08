@@ -40,7 +40,7 @@ func TestUnitAuthorizationFailureRetainsRealEnvelopeWithoutReplay(t *testing.T) 
 	codes, code := envelopeCodes(t, raw)
 	url := "https://support.example.com/broadcast"
 	c := testutil.Case{Name: "denied", Steps: []testutil.Exchange{compiledWire("PUT", selected, set, json.RawMessage(`{"Identity":"Global","SupportURL":"https://support.example.com/broadcast"}`), 403, string(raw))}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 403, Codes: codes, ServiceErrorCodes: []int{code}}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{SupportURL: &url})
+		r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{SupportURL: &url})
 		return testutil.Observation{Response: r, Err: e}
 	}}
 	run(t, c)
@@ -55,7 +55,7 @@ func TestUnitServiceValidationRejectsProviderWithoutNameWithoutReplay(t *testing
 	raw := readResponseFixture(t, name)
 	codes, code := envelopeCodes(t, raw)
 	c := testutil.Case{Name: "sdn-missing-provider", Steps: []testutil.Exchange{compiledWire("PUT", selected, set, json.RawMessage(`{"Identity":"Global","AllowSdnProviderForBroadcastMeeting":true}`), 400, string(raw))}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 400, Codes: codes, ServiceErrorCodes: []int{code}}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.UpdateGlobal(ctx, resource.UpdateRequest{AllowSdnProviderForBroadcastMeeting: new(true)})
+		r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{AllowSdnProviderForBroadcastMeeting: new(true)})
 		return testutil.Observation{Response: r, Err: e}
 	}}
 	run(t, c)

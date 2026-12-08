@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
@@ -56,7 +55,7 @@ func TestUnitAllPinnedSettingsBindExactValuesAndNull(t *testing.T) {
 			t.Fatal(e)
 		}
 		run(t, testutil.Case{Name: "all-bound", Steps: []testutil.Exchange{compiledWire("PATCH", "/Skype.Policy/configurations/TeamsTenantAbuseConfiguration/configuration/fixture-policy", "Set-CsTeamsTenantAbuseConfiguration", body, 503, "")}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 503}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, r, e := sdk.TeamsAdminAPI.TeamsTenantAbuseConfigurations.PatchByIdentity(ctx, "fixture-policy", resource.PatchRequest{Settings: resource.Settings{ScalarSettings: settings, BlockedTenants: policy.Strings("future-value")}, Controls: policy.Controls{Force: new(false)}})
+			_, r, e := sdk.TeamsAdminAPI.TeamsTenantAbuseConfigurations.UpdateById(ctx, "fixture-policy", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: settings, BlockedTenants: policy.Strings("future-value")}, Controls: policy.Controls{Force: new(false)}})
 			return testutil.Observation{Response: r, Err: e}
 		}})
 	}

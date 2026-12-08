@@ -2,14 +2,14 @@
 
 `sdk.TeamsAdminAPI.TargetingHierarchy` owns the tenant's singleton operational
 hierarchy. `NativeV1()` and `NativeV2()` expose independent resource primitives;
-`UploadCSV`, `GetStatus` and `Delete` compose the three pinned public commands.
+`UploadCSV`, `GetOperationById` and `Delete` expose the three pinned public command workflows.
 `Version("1")` and `Version("2")` select service protocols; zero selects v1.
 These names are independent of PowerShell release numbers.
 
 | Native resource | Available operations | Contract boundary |
 |---|---|---|
-| Targeting v1 | ImportCSV, GetOperation, Delete | Singleton update/import, status read and delete; no standalone hierarchy Create/Get/List established |
-| Hierarchy v2 | GetHierarchy, CreateHierarchy, ImportCSV, GetOperation, Delete | Get/Create return status-bearing opaque responses; full hierarchy response schema and List remain unsettled |
+| Targeting v1 | ImportCSV, GetOperationById, Delete | Singleton update/import, status read and delete; no standalone hierarchy Create/Get/List established |
+| Hierarchy v2 | GetHierarchy, CreateHierarchy, ImportCSV, GetOperationById, Delete | Get/Create return status-bearing opaque responses; full hierarchy response schema and List remain unsettled |
 
 V2 tenant paths and create body use the canonical GUID from the immutable client
 session, with the evidenced `Operational Hierarchy` name. Callers cannot substitute
@@ -31,11 +31,9 @@ Native ImportCSV sends just that import. Composed UploadCSV selects v1 directly,
 or for v2 reads the bound tenant hierarchy, creates only after a received 404,
 then imports. All other failed reads stop. Local input/profile failures close the
 source before a possible write. A CSV source read error while streaming can occur
-after preparation or partial transmission; UploadResult retains what is known.
-`LookupHTTPAccepted`, `CreationHTTPAccepted`, `CreateAttempted`, preparation responses, `ImportAttempted`,
-`ImportHTTPAccepted` and native import data remain available on later failure.
-These flags describe HTTP acknowledgement, not completed creation/ingestion or
-a verified read-back. V1 may omit requestId; v2 needs a
+after preparation or partial transmission. `UploadCSV` returns the native
+`ImportResult`, the latest HTTP response, and an error. Callers decide how to
+reconcile partially completed writes. V1 may omit requestId; v2 needs a
 nonblank string id for a usable handle. Missing/invalid v2 id returns ErrDecode
 with response/partial data, rather than fabricating an HTTP 400. Unknown response
 map fields remain available, including shapes the pinned string dictionary rejects.
@@ -43,16 +41,14 @@ map fields remain available, including shapes the pinned string dictionary rejec
 Create/import/delete are sent once. A timeout/failed response can leave remote
 state and requires explicit reconciliation. The SDK never repeats a write,
 deletes the singleton as compensation, restores prior contents, or polls silently.
-GetStatus performs one read; Graph's 31-second poll interval does not apply here.
+GetOperationById performs one read; Graph's 31-second poll interval does not apply here.
 
 Native status models retain raw timestamps/status, nullable fields, nested JSON
 error text and future data. DecodeErrors explicitly interprets v1 error JSON.
-GetStatus also produces the pinned presentation: v2 status normalization, grouped
-error descriptions, JSON argument order and platform line endings. Numeric and
-comma-separated enum strings follow the observed CLR constructor quirk; RawStatus
-remains separate and the SDK never infers native success from that display text.
-Malformed projection details return a readable native status plus an error. Normal
-formatting of status/upload results is redacted; explicit fields remain available.
+`GetOperationById` returns `Operation.Retail` or `Operation.Hierarchy` with the
+actual version-specific resource. Status strings remain unchanged, including future
+values. Native errors and timestamps stay available without a normalized display
+state, grouped diagnostic text, or workflow ledger. The HTTP response is separate.
 
 Targeting v1 uses the commercial retail audience, including GCC's distinct retail
 request origin. Hierarchy v2 uses the hierarchy origin and chatsvcagg audience.

@@ -1,5 +1,8 @@
 # Meeting branding tenant tests
 
+> Historical pre-refactor acceptance evidence. The current SDK uses explicit resource reads and direct native writes; earlier workflow/preparation descriptions below document the prior API. No live acceptance was performed for this refactor. Current methods and runnable examples are documented in the service's `api_docs.md`.
+
+
 The SDK supports reads, owned policy CRUD, sparse prepared updates, typed theme
 builders and explicit assignments. `TestAccMeetingBrandingPolicyCRUD` already has
 successful certificate and client-secret runs, with captured JSON regressions.

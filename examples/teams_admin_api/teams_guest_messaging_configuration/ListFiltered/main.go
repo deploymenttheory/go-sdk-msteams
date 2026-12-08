@@ -18,7 +18,6 @@ func main() {
 		os.Exit(1)
 	}
 }
-
 func run() error {
 	authConfig, err := msteams.LoadAuthConfigFromFile("examples/config.local.json")
 	if err != nil {
@@ -32,9 +31,7 @@ func run() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 
-	pattern := "Global"
-
-	result, _, callErr := sdk.TeamsAdminAPI.TeamsGuestMessagingConfigurations.ListFiltered(ctx, pattern)
+	result, _, callErr := sdk.TeamsAdminAPI.TeamsGuestMessagingConfigurations.ListFiltered(ctx, "*")
 	out, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return err

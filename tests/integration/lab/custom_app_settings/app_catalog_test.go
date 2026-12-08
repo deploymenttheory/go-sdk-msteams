@@ -84,13 +84,13 @@ func TestAccAppCatalogReads(t *testing.T) {
 	}
 	t.Logf("custom app settings read: %d per-app entries", len(settings.AppSettingsList))
 
-	apps, err := sdk.GraphAPI.AppCatalog.List(ctx, appcatalog.ListOptions{DistributionMethod: "organization"})
+	apps, err := sdk.GraphAPI.AppCatalog.ListAll(ctx, appcatalog.ListOptions{DistributionMethod: "organization"})
 	labkit.LogAccessResponse(t, apps.Response, err)
 	if len(apps.Items) != 0 || apps.Response == nil || apps.Response.StatusCode() != 403 || !errors.Is(err, auth.ErrForbidden) {
 		t.Fatal("expected app catalog authorization denial changed; successful lists need separate qualification")
 	}
 
-	result, err := sdk.GraphAPI.TeamsArtifacts.List(ctx, teamsartifact.Options{SharePoint: true})
+	result, err := sdk.GraphAPI.TeamsArtifacts.Enumerate(ctx, teamsartifact.Options{SharePoint: true})
 	if err != nil || len(result.Artifacts) != 0 || len(result.Failures) != 1 || result.Failures[0].Stage != "sites" || !errors.Is(result.Failures[0].Err, auth.ErrForbidden) {
 		t.Fatal("expected SharePoint site search denial changed")
 	}
@@ -152,10 +152,10 @@ func TestAccAppCatalogWrites(t *testing.T) {
 	if _, response, err = catalog.Create(ctx, appcatalog.CreateRequest{DistributionMethod: "Organization", Package: emptyZip}); response == nil || response.StatusCode() != 403 || !errors.Is(err, auth.ErrForbidden) {
 		t.Fatal("app create was not denied")
 	}
-	if response, err = catalog.UpdateByID(ctx, probeApp, emptyZip); response == nil || response.StatusCode() != 403 || !errors.Is(err, auth.ErrForbidden) {
+	if response, err = catalog.UpdateById(ctx, probeApp, emptyZip); response == nil || response.StatusCode() != 403 || !errors.Is(err, auth.ErrForbidden) {
 		t.Fatal("app update was not denied")
 	}
-	if response, err = catalog.DeleteByID(ctx, probeApp); response == nil || response.StatusCode() != 403 || !errors.Is(err, auth.ErrForbidden) {
+	if response, err = catalog.DeleteById(ctx, probeApp); response == nil || response.StatusCode() != 403 || !errors.Is(err, auth.ErrForbidden) {
 		t.Fatal("app delete was not denied")
 	}
 	t.Log("confirmed: app catalog create/update/delete HTTP 403")

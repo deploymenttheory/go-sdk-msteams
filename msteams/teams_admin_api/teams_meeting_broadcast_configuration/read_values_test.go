@@ -63,7 +63,7 @@ func TestUnitDynamicReadUsesRootClientAndTypedViews(t *testing.T) {
 	t.Parallel()
 	body := `{"Identity":"Global","SupportURL":true,"AllowSdnProviderForBroadcastMeeting":"false","SdnAttendeeFallbackCount":"0","SdnName":"provider","SdnApiToken":{},"Future":[1,null]}`
 	run(t, testutil.Case{Name: "dynamic-root-read", Steps: []testutil.Exchange{compiledWire("GET", selected, get, nil, 200, body)}, Want: testutil.Expected{JSON: json.RawMessage(body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, err := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.GetByIdentity(ctx, "Global", resource.ReadOptions{})
+		v, r, err := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.GetById(ctx, "Global", resource.ReadOptions{})
 		if err == nil {
 			if v == nil || v.Identity == nil || *v.Identity != "Global" || v.SdnName == nil || *v.SdnName != "provider" {
 				t.Fatal("matching typed fields lost")

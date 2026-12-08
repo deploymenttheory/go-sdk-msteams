@@ -10,7 +10,7 @@ import (
 
 func ExampleService_ListForUser() {
 	list := func(ctx context.Context, sdk *msteams.Client, userID string) (client.ListResult[associated.Team], error) {
-		return sdk.GraphAPI.AssociatedTeams.ListForUser(ctx, userID, client.PagingOptions{MaxPages: 16})
+		return sdk.GraphAPI.AssociatedTeams.ListForUserAll(ctx, userID, client.PagingOptions{MaxPages: 16})
 	}
 	_ = list
 }

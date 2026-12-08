@@ -62,10 +62,10 @@ func TestUnitAllPinnedSettingsBindValuesAndNull(t *testing.T) {
 			run(t, testutil.Case{Name: operation + "-all-bound", Steps: []testutil.Exchange{compiledWire(method, path, command, body, 503, "")}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 503}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				controls := policy.Controls{Force: new(false)}
 				if operation == "create" {
-					_, r, e := sdk.TeamsAdminAPI.TeamsVoiceApplicationsPolicies.CreateByIdentity(ctx, "fixture-policy", resource.CreateRequest{Settings: settings, Controls: controls})
+					_, r, e := sdk.TeamsAdminAPI.TeamsVoiceApplicationsPolicies.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: settings, Controls: controls})
 					return testutil.Observation{Response: r, Err: e}
 				}
-				_, r, e := sdk.TeamsAdminAPI.TeamsVoiceApplicationsPolicies.PatchByIdentity(ctx, "fixture-policy", resource.PatchRequest{Settings: settings, Controls: controls})
+				_, r, e := sdk.TeamsAdminAPI.TeamsVoiceApplicationsPolicies.UpdateById(ctx, "fixture-policy", resource.UpdateRequest{Settings: settings, Controls: controls})
 				return testutil.Observation{Response: r, Err: e}
 			}})
 		}

@@ -190,7 +190,7 @@ func TestAccScheduleLifecycle(t *testing.T) {
 	weekly, weeklyID := created["weekly"], created["weekly-id"]
 	t.Log("schedule create: passed")
 
-	value, response, err := service.GetByID(ctx, weeklyID)
+	value, response, err := service.GetById(ctx, weeklyID)
 	if err != nil || !ownedSchedule(value, weekly) || value.Type == nil || *value.Type != sched.TypeWeeklyRecurrence ||
 		len(value.WeeklyRecurrentSchedule.MondayHours) != 1 || value.FixedSchedule != nil {
 		t.Fatal("owned weekly schedule read-back failed")
@@ -211,12 +211,12 @@ func TestAccScheduleLifecycle(t *testing.T) {
 	notComplemented := false
 	value.WeeklyRecurrentSchedule.IsComplemented = &notComplemented
 	value.WeeklyRecurrentSchedule.FridayHours = []sched.TimeRange{{Start: "08:00:00", End: "12:00:00"}}
-	updated, response, err := service.UpdateByID(ctx, weeklyID, value)
+	updated, response, err := service.UpdateById(ctx, weeklyID, value)
 	if err != nil || !ownedSchedule(updated, weekly) || len(updated.WeeklyRecurrentSchedule.FridayHours) != 1 || *updated.WeeklyRecurrentSchedule.IsComplemented {
 		t.Fatal("schedule update was not applied")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "update_weekly", response, map[string]string{weekly: "fixture-schedule-weekly"})
-	if value, _, err = service.GetByID(ctx, weeklyID); err != nil || len(value.WeeklyRecurrentSchedule.FridayHours) != 1 || *value.WeeklyRecurrentSchedule.IsComplemented {
+	if value, _, err = service.GetById(ctx, weeklyID); err != nil || len(value.WeeklyRecurrentSchedule.FridayHours) != 1 || *value.WeeklyRecurrentSchedule.IsComplemented {
 		t.Fatal("schedule update read-back failed")
 	}
 	compareSchedule(t, ctx, weekly, value)
@@ -237,7 +237,7 @@ func TestAccScheduleLifecycle(t *testing.T) {
 
 	for _, label := range []string{"weekly", "fixed"} {
 		id := created[label+"-id"]
-		response, err := service.DeleteByID(ctx, id)
+		response, err := service.DeleteById(ctx, id)
 		if err != nil || response.StatusCode() != 200 {
 			t.Fatal("live schedule delete failed")
 		}
@@ -248,7 +248,7 @@ func TestAccScheduleLifecycle(t *testing.T) {
 			t.Fatal("schedule deletion was not observed")
 		}
 	}
-	if response, err = service.DeleteByID(ctx, weeklyID); !labkit.IsHTTP(err, 404) {
+	if response, err = service.DeleteById(ctx, weeklyID); !labkit.IsHTTP(err, 404) {
 		t.Fatal("repeated schedule delete was not a 404")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "delete_missing", response, replacements)

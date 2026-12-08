@@ -297,8 +297,23 @@ type reviewBody struct {
 	StagedAppDefinitionEtag string `json:"StagedAppDefinitionEtag"`
 }
 
-type pendingDetails struct {
-	StagedAppEntitlement *struct {
-		Iteration *string `json:"iteration"`
-	} `json:"stagedAppEntitlement"`
+type PendingDetails struct {
+	StagedAppEntitlement *PendingApp                `json:"stagedAppEntitlement"`
+	RawFields            map[string]json.RawMessage `json:"-"`
+}
+
+func (v *PendingDetails) UnmarshalJSON(raw []byte) error {
+	type plain PendingDetails
+	var value plain
+	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+		return err
+	}
+	*v = PendingDetails(value)
+	return nil
+}
+
+// ReviewRequest supplies the review decision and the staged definition ETag explicitly.
+type ReviewRequest struct {
+	Status                  string
+	StagedAppDefinitionEtag string
 }

@@ -47,7 +47,7 @@ func TestAccTenantMigrationConfigurationUpdateRestore(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, response, err := s.GetByIdentity(ctx, "Global")
+	before, response, err := s.GetById(ctx, "Global")
 	if err != nil || !tenantMigrationComplete(before) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("original tenant migration setting unavailable; update refused")
@@ -77,7 +77,7 @@ func TestAccTenantMigrationConfigurationUpdateRestore(t *testing.T) {
 	}
 	disabled := false
 	want := tenantMigrationSnapshot{MeetingMigrationEnabled: &disabled}
-	response, err = s.UpdateGlobal(ctx, tenantmigration.UpdateRequest{MeetingMigrationEnabled: want.MeetingMigrationEnabled})
+	response, err = s.UpdateById(ctx, "Global", tenantmigration.UpdateRequest{MeetingMigrationEnabled: want.MeetingMigrationEnabled})
 	labkit.WriteResponseFixture(t, "tenant_migration_configuration", "update", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -88,7 +88,7 @@ func TestAccTenantMigrationConfigurationUpdateRestore(t *testing.T) {
 	}
 	var updated *tenantmigration.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global")
+		v, r, e := s.GetById(ctx, "Global")
 		matched := e == nil && want.matches(v)
 		if matched {
 			updated = v
@@ -106,7 +106,7 @@ func TestAccTenantMigrationConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("tenant migration original setting restoration failed")
 	}
-	restored, response, err := s.GetByIdentity(ctx, "Global")
+	restored, response, err := s.GetById(ctx, "Global")
 	if err != nil || !original.matches(restored) || !labkit.SameProjection(tenantMigrationProjection(before), tenantMigrationProjection(restored)) {
 		t.Fatal("tenant migration original state not independently restored")
 	}

@@ -76,16 +76,16 @@ func TestUnitCortanaTypedGeneratedRequests(t *testing.T) {
 					if strings.Contains(f.URL, "/configuration/Fixture") {
 						id = "Fixture"
 					}
-					v, r, e := s.GetByIdentity(ctx, id)
+					v, r, e := s.GetById(ctx, id)
 					o = testutil.Observation{Value: v, Response: r, Err: e}
 				case "ConfigurationCreateConfiguration":
-					r, e := s.CreateByIdentity(ctx, identity, fixtureSettings())
+					_, r, e := s.Create(ctx, resource.CreateRequest{Identity: identity, Settings: fixtureSettings()})
 					o = testutil.Observation{Response: r, Err: e}
 				case "ConfigurationUpdateConfiguration":
-					r, e := s.UpdateByIdentity(ctx, targetID, settings)
+					r, e := s.UpdateById(ctx, targetID, settings)
 					o = testutil.Observation{Response: r, Err: e}
 				case "ConfigurationDeleteConfiguration":
-					r, e := s.DeleteByIdentity(ctx, identity)
+					r, e := s.DeleteById(ctx, identity)
 					o = testutil.Observation{Response: r, Err: e}
 				case "UserGrantPolicy":
 					name := "Fixture"
@@ -106,7 +106,7 @@ func TestUnitCortanaTypedGeneratedRequests(t *testing.T) {
 						name, priority = "", nil
 					}
 					v, r, e := s.AssignToGroup(ctx, "fixture/group", name, priority)
-					if e == nil && (v == nil || v.Accepted != (f.Status == 202)) {
+					if e == nil && (r == nil || r.StatusCode() != f.Status || (v != nil) != (f.Status == 202)) {
 						e = errors.New("group acceptance status changed")
 					}
 					o = testutil.Observation{Response: r, Err: e}

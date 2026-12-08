@@ -17,7 +17,7 @@ func TestAccMeetingTemplatePermissionReadOnly(t *testing.T) {
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
 	service := sdk.TeamsAdminAPI.TeamsMeetingTemplatePermissionPolicies
-	value, response, err := service.GetByIdentity(ctx, "Global")
+	value, response, err := service.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_meeting_template_permission_policy", "get_global", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)

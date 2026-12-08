@@ -9,7 +9,6 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/meeting_branding"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 )
 
 // Primary-authored empty acceptance, not a captured nested-asset mutation.
@@ -30,7 +29,7 @@ func TestUnitBrandingNestedBuildersReachSuccessfulPatch(t *testing.T) {
 			result, err := testutil.Run(t.Context(), testutil.Case{Name: "accepted-" + vector.Name, Steps: []testutil.Exchange{wire(vector.Request.Method, strings.TrimPrefix(vector.Request.Url, origin), vector.Request.CmdletName, json.RawMessage(vector.Request.Body), status, "")}, Want: testutil.Expected{Status: status, Body: []byte{}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				input := settings(t, true)
 				s := sdk.TeamsAdminAPI.MeetingBrandingPolicies
-				value, response, err := s.PatchByIdentity(ctx, scoped, resource.PatchRequest{Settings: input, BodyIdentity: policy.Set("read-model-identity")})
+				value, response, err := s.UpdateById(ctx, scoped, resource.UpdateRequest{Settings: input})
 				if value != nil {
 					t.Fatal("empty nested patch receipt fabricated a readback")
 				}

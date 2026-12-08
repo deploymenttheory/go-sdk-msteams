@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/listchange"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 )
 
 var ErrResponse = errors.New("tenant federation configuration returned an unexpected successful HTTP status")
@@ -59,52 +59,15 @@ func (v Configuration) MarshalJSON() ([]byte, error) {
 func (Configuration) String() string     { return "tenant federation configuration (redacted)" }
 func (v Configuration) GoString() string { return v.String() }
 
-// ListChange describes the modern helper's replacement or Add/Remove request.
-// It is distinct from compiled policy providers' read/modify/write list edits.
-type ListChange struct{ change *listchange.Change }
-
-func ReplaceDomains(domains []string) *ListChange {
-	return &ListChange{change: listchange.ReplaceStrings(domains)}
-}
-func ChangeDomains(add, remove []string) *ListChange {
-	return &ListChange{change: listchange.DeltaStrings(add, remove)}
-}
-
-// ReplaceDomainValues accepts a mixed array of strings/legacy objects, removing
-// only known serialization metadata from objects. Local normalization does not
-// establish backend acceptance of an arbitrary object as a domain identifier.
-func ReplaceDomainValues(values []json.RawMessage) (*ListChange, error) {
-	v, err := listchange.ReplaceValues(values)
-	if err != nil {
-		return nil, ErrInput
-	}
-	return &ListChange{change: v}, nil
-}
-
-func ChangeDomainValues(add, remove []json.RawMessage) (*ListChange, error) {
-	v, err := listchange.DeltaValues(add, remove)
-	if err != nil {
-		return nil, ErrInput
-	}
-	return &ListChange{change: v}, nil
-}
-
-func (v ListChange) MarshalJSON() ([]byte, error) {
-	if v.change == nil {
-		return nil, ErrInput
-	}
-	return v.change.MarshalJSON()
-}
-
 // UpdateRequest contains only bound properties. AllowedDomains and
 // AllowedDomainsAsAList are mutually exclusive; the latter's wire key is also
 // AllowedDomains. Nil fields omit values, rather than inventing a null alias.
 type UpdateRequest struct {
 	Settings
 	AllowedDomains            *AllowedDomains
-	AllowedDomainsAsAList     *ListChange
-	BlockedDomains            *ListChange
-	AllowedTrialTenantDomains *ListChange
+	AllowedDomainsAsAList     *policy.StringList
+	BlockedDomains            *policy.StringList
+	AllowedTrialTenantDomains *policy.StringList
 }
 
 func writeBody(identity string, input UpdateRequest) (map[string]json.RawMessage, error) {
@@ -132,7 +95,7 @@ func writeBody(identity string, input UpdateRequest) (map[string]json.RawMessage
 	}
 	for _, entry := range []struct {
 		name  string
-		value *ListChange
+		value *policy.StringList
 	}{{"AllowedDomains", input.AllowedDomainsAsAList}, {"BlockedDomains", input.BlockedDomains}, {"AllowedTrialTenantDomains", input.AllowedTrialTenantDomains}} {
 		if entry.value == nil {
 			continue

@@ -21,8 +21,7 @@ func TestUnitEnhancedEncryptionCreateDenialNeverReadsBack(t *testing.T) {
 			run(t, testutil.Case{Name: "create-denial", Steps: []testutil.Exchange{discovery(t), wire("POST", collection, newCommand, json.RawMessage(`{"Identity":"Global","Description":"","CallingEndtoEndEncryptionEnabledType":"FutureCalling","MeetingEndToEndEncryption":"FutureMeeting"}`), status, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				v, r, e := sdk.TeamsAdminAPI.TeamsEnhancedEncryptionPolicies.Create(ctx, resource.CreateRequest{Identity: "Global", Settings: fixtureSettings()})
 				var apiError *client.APIError
-				var readBack *resource.ReadBackError
-				if !errors.As(e, &apiError) || apiError.StatusCode != status || v != nil || errors.As(e, &readBack) {
+				if !errors.As(e, &apiError) || apiError.StatusCode != status || v != nil {
 					t.Error("failed POST fabricated creation or attempted a success read-back")
 				}
 				return testutil.Observation{Response: r}
@@ -38,7 +37,7 @@ func TestUnitEnhancedEncryptionGroupGrantDenialsNeverReportAcceptance(t *testing
 			run(t, testutil.Case{Name: "group-denial", Steps: []testutil.Exchange{discovery(t), wire("POST", "/Skype.Policy/groupPolicyAssignments/fixture%2Fgroup/policyTypes/TeamsEnhancedEncryptionPolicy", grantCommand, json.RawMessage(`{"policyName":"Fixture"}`), status, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				v, r, e := sdk.TeamsAdminAPI.TeamsEnhancedEncryptionPolicies.AssignToGroup(ctx, "fixture/group", "Fixture", nil)
 				var apiError *client.APIError
-				if !errors.As(e, &apiError) || apiError.StatusCode != status || v != nil && v.Accepted {
+				if !errors.As(e, &apiError) || apiError.StatusCode != status || v != nil {
 					t.Error("denied group grant lost its HTTP failure or invented acceptance")
 				}
 				return testutil.Observation{Response: r}
@@ -78,7 +77,7 @@ func TestUnitEnhancedEncryptionGrantRankAndSparseGlobalCompositionRequestDenials
 			input.MeetingEndToEndEncryption = new("")
 		}
 		run(t, testutil.Case{Want: testutil.Expected{Error: auth.ErrForbidden}, Name: name, Steps: []testutil.Exchange{discovery(t), wire("PUT", item, setCommand, json.RawMessage(body), 403, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			r, e := sdk.TeamsAdminAPI.TeamsEnhancedEncryptionPolicies.UpdateGlobal(ctx, input)
+			r, e := sdk.TeamsAdminAPI.TeamsEnhancedEncryptionPolicies.UpdateById(ctx, "Global", input)
 			return testutil.Observation{Response: r, Err: e}
 		}})
 	}

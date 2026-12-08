@@ -1,11 +1,20 @@
 # Targeting policies
 
-`sdk.TeamsAdminAPI.TargetingPolicies` manages the native modern ConfigAPI tag
-settings, independently from hierarchy uploads. Operations are `GetByIdentity`,
-bare-array `List`, local `ListFiltered`, sparse `UpdateByIdentity` and
-`DeleteByIdentity`. `UpdateGlobal` names the pinned omitted-identity default
-explicitly. The native identity-addressed methods require an identity.
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
 
+| Method | Behavior |
+| --- | --- |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `UpdateById` | One sparse PUT using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/targeting_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Identity is escaped as one path segment. PUT includes it in the body and requires
 204; the SDK does not substitute generic PATCH. Nil settings are omitted, matching
 the pinned mapper's null filtering; explicit empty strings survive. No setting

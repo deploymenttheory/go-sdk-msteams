@@ -1,36 +1,26 @@
-# Conditional Teams app policy configuration
+# teams app policy configuration
 
-Use `sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations`. These Get/Set commands appear
-in the pinned OCE manifest; a default-session root import does not export them.
-Routing does not establish tenant availability or entitlement.
+Use `sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations`.
 
-| Method | Request |
+| Method | Result |
 | --- | --- |
-| `GetById` | GET one explicit configuration identity |
-| `List` | GET the bare collection, ordering Global first |
-| `ListFiltered` | GET and apply local Identity/Tag wildcard filtering |
-| `UpdateById` | One sparse PATCH using the caller's identity and settings |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]*Configuration, *resty.Response, error` |
+| `ListFiltered` | `[]*Configuration, *resty.Response, error` |
+| `UpdateById` | `*Configuration, *resty.Response, error` |
 
-`UpdateRequest` contains `Settings` and `policy.Controls`. Update returns the API's
-`*Configuration`, `*resty.Response` and error. There is no preparation GET, read-back,
-polling or mutation replay. Empty responses return nil configuration. HTTP and decoding
-errors retain the received response. Use a separate `GetById` to verify server state.
+The service retains its existing typed fields and native endpoint validation. GetById requires an explicit backend identity; use Global where the endpoint manages tenant settings.
 
-`AppCatalogURI` and `ResourceURI` use the wire keys `AppCatalogUri` and `ResourceUri`.
-`policy.Field` distinguishes omission, selected values and explicit null. Empty and
-non-HTTPS-prefix values fail before credentials. Validation follows the pinned
-case-insensitive HTTPS-prefix expression, including its acceptance of one terminal LF;
-these values are scalar data, never HTTP destinations. Force preserves an explicitly
-bound false value; Force alone is not a setting.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-Requests use the compiled PolicyRP protocol with `MPACmdlet` and `X-MS-CmdletName`.
-The resource path is `/Skype.Policy/configurations/TeamsAppPolicyConfiguration`.
-The service has no create, delete or grant API. ListFiltered rejects an empty pattern;
-whitespace is matched literally.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-`Configuration` preserves nullable typed properties and complete `RawFields`/`RawJSON`
-responses. Known invalid values reject decoding; unknown properties and their null or
-empty values remain available.
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
 
-See [manual examples](../../../examples/teams_admin_api/teams_app_policy_configuration/README.md)
-and [unit tests](service_test.go). No live mutation has been qualified for this resource.
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
+
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
+
+See [manual examples](../../../examples/teams_admin_api/teams_app_policy_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
+
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

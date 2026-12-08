@@ -126,9 +126,8 @@ func (s *Service) Update(ctx context.Context, value UpdateRequest) (*resty.Respo
 
 // SetSideloadedAppsInteraction is the existing enhanced read/modify/write
 // convenience. It uses strict full-document decoding, preserves nested unknown
-// config properties and omits branding. For the pinned source projection, use
-// PrepareSideloadedAppsInteraction and UpdateSideloadedAppsInteraction. The read
-// and write are not atomic, and PUT is never automatically replayed.
+// config properties and omits branding. The read and write are not atomic;
+// PUT is never automatically replayed. Update sends a caller-supplied document directly.
 func (s *Service) SetSideloadedAppsInteraction(ctx context.Context, enabled bool) (*resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err

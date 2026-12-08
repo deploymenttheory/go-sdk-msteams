@@ -56,6 +56,15 @@ func (v *Configuration) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
+// MarshalJSON keeps the configuration type's complete server-defined properties.
+func (v Configuration) MarshalJSON() ([]byte, error) {
+	if v.RawFields != nil {
+		return json.Marshal(v.RawFields)
+	}
+	type plain Configuration
+	return json.Marshal(plain(v))
+}
+
 // ConfigurationRequest is the XdsConfiguration body of New-CsConfiguration and
 // Set-CsConfiguration: the Identity plus the type's own properties. Settings
 // must not contain an "Identity" key; Identity is always sent from the field.

@@ -88,7 +88,7 @@ func TestAccChannelMembershipCRUD(t *testing.T) {
 	}
 	observeChannelMember(t, ctx, sdk, parent.ID, channelID, native.ID, users.SecondOwner, false)
 	comparePowerShellChannelUsers(t, ctx, sdk, parent.ID, fixture, channelID, name)
-	if _, err := sdk.GraphAPI.ChannelMembers.DeleteByID(ctx, parent.ID, channelID, native.ID); err != nil {
+	if _, err := sdk.GraphAPI.ChannelMembers.DeleteById(ctx, parent.ID, channelID, native.ID); err != nil {
 		t.Fatal("native channel membership deletion failed")
 	}
 	observeChannelMemberAbsent(t, ctx, sdk, parent.ID, channelID, native.ID)
@@ -99,7 +99,7 @@ func TestAccChannelMembershipCRUD(t *testing.T) {
 func observeChannelMember(t *testing.T, ctx context.Context, sdk *msteams.Client, teamID, channelID string, id member.MembershipID, userID string, owner bool) {
 	t.Helper()
 	err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		value, _, err := sdk.GraphAPI.ChannelMembers.GetByID(ctx, teamID, channelID, id)
+		value, _, err := sdk.GraphAPI.ChannelMembers.GetById(ctx, teamID, channelID, id)
 		if err != nil {
 			return false, err
 		}
@@ -140,7 +140,7 @@ func observeChannelMember(t *testing.T, ctx context.Context, sdk *msteams.Client
 func observeChannelMemberAbsent(t *testing.T, ctx context.Context, sdk *msteams.Client, teamID, channelID string, id member.MembershipID) {
 	t.Helper()
 	err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := sdk.GraphAPI.ChannelMembers.GetByID(ctx, teamID, channelID, id)
+		_, _, err := sdk.GraphAPI.ChannelMembers.GetById(ctx, teamID, channelID, id)
 		if err == nil {
 			return false, nil
 		}
@@ -181,7 +181,7 @@ func comparePowerShellChannelUsers(t *testing.T, ctx context.Context, sdk *mstea
 		ids = append(ids, string(*value.UserID))
 	}
 	// Principal-name enrichment is an explicit test-only read for oracle parity.
-	names, _, err := sdk.GraphAPI.UserResolver.LookupPrincipalNames(ctx, ids, directoryuser.PrincipalNamesOptions{MaxPages: 16})
+	names, _, err := sdk.GraphAPI.DirectoryUsers.LookupPrincipalNames(ctx, ids, directoryuser.PrincipalNamesOptions{MaxPages: 16})
 	if err != nil {
 		t.Fatal("directory principal names required for PowerShell comparison")
 	}

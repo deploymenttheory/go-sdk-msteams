@@ -52,7 +52,7 @@ func TestAccNetworkRoamingPolicyCRUD(t *testing.T) {
 	defer cancel()
 	replacements := map[string]string{name: "fixture-policy"}
 	initial := "SDK lab non-default initial description"
-	response, err := service.CreateByIdentity(ctx, name, roaming.Settings{Description: new(initial), AllowIPVideo: new(false), MediaBitRateKb: new(int64(50000))})
+	_, response, err := service.Create(ctx, roaming.CreateRequest{Identity: name, Settings: roaming.Settings{Description: new(initial), AllowIPVideo: new(false), MediaBitRateKb: new(int64(50000))}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("NetworkRoaming policy create failed; recovery journal retained")
@@ -60,7 +60,7 @@ func TestAccNetworkRoamingPolicyCRUD(t *testing.T) {
 	labkit.WriteResponseFixture(t, "teams_network_roaming_policy", "create", response, replacements)
 	var value *roaming.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -97,14 +97,14 @@ func TestAccNetworkRoamingPolicyCRUD(t *testing.T) {
 	t.Log("policy create/read-back: passed")
 	compare(value)
 	updated := "SDK lab non-default updated description"
-	response, err = service.UpdateByIdentity(ctx, identity, roaming.UpdateRequest{Description: new(updated)})
+	response, err = service.UpdateById(ctx, identity, roaming.UpdateRequest{Description: new(updated)})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("NetworkRoaming sparse update failed")
 	}
 	labkit.WriteResponseFixture(t, "teams_network_roaming_policy", "update", response, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, identity)
+		read, response, err := service.GetById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -134,7 +134,7 @@ func TestAccNetworkRoamingPolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "teams_network_roaming_policy", "owned_list", listResponse, replacements)
 	t.Log("policy list: passed")
-	if deletedResponse, err := service.DeleteByIdentity(ctx, identity); err != nil {
+	if deletedResponse, err := service.DeleteById(ctx, identity); err != nil {
 		labkit.LogAccessResponse(t, deletedResponse, err)
 		t.Fatal("owned policy delete failed")
 	} else {
@@ -143,7 +143,7 @@ func TestAccNetworkRoamingPolicyCRUD(t *testing.T) {
 	if err := (roamingPolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("NetworkRoaming deletion and independent absence were not verified")
 	}
-	_, response, err = service.GetByIdentity(ctx, identity)
+	_, response, err = service.GetById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("NetworkRoaming deleted policy did not return typed404")
 	}

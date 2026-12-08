@@ -121,7 +121,7 @@ func TestAccCallParkPolicyReadOnly(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, response, err := sdk.TeamsAdminAPI.TeamsCallParkPolicies.GetByIdentity(ctx, "Global")
+	value, response, err := sdk.TeamsAdminAPI.TeamsCallParkPolicies.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_call_park_policy", "get_global", response, nil)
 	if err != nil {
 		status := 0

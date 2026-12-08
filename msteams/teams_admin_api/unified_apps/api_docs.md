@@ -8,11 +8,11 @@ AdminAppCatalog service directly.
 | Method | Cmdlet | Wire | Success |
 |---|---|---|---|
 | `List` | Get-AllM365TeamsApps | `GET /AdminAppCatalog/ps/v2/admin/unifiedApp?$expand=DeployedTo,AvailableTo,metadata` | 200, JSON array |
-| `Get` | Get-M365TeamsApp | `GET /AdminAppCatalog/ps/v2/admin/unifiedApp/{id}?$expand=metadata` | 200, JSON object |
+| `GetById` | Get-M365TeamsApp | `GET /AdminAppCatalog/ps/v2/admin/unifiedApp/{id}?$expand=metadata` | 200, JSON object |
 | `ListCustomPending` | Get-M365UnifiedCustomPendingApps | `GET /AdminAppCatalog/ps/v2/admin/unifiedApp/stagedApps` | 200, JSON array |
 | `GetTenantSettings` | Get-M365UnifiedTenantSettings | `GET /AdminAppCatalog/ps/v2/admin/unifiedApp/settings[?SettingNames=a,b]` | 200, JSON array |
-| `Update` | Update-M365TeamsApp | `PATCH /AdminAppCatalog/ps/v2/admin/unifiedApp` | 200, 202, 204 |
-| `ReviewCustomPending` | Update-M365UnifiedCustomPendingApp | `GET …/stagedApps`, `GET /AdminAppCatalog/v2/admin/unifiedApps/stagedApps/{id}/details`, `PUT …/stagedApps/review` | 200, 202, 204 |
+| `UpdateById` | Update-M365TeamsApp | `PATCH /AdminAppCatalog/ps/v2/admin/unifiedApp` | 200, 202, 204 |
+| `ReviewCustomPending` | Update-M365UnifiedCustomPendingApp | `GET Ã¢â‚¬Â¦/stagedApps`, `GET /AdminAppCatalog/v2/admin/unifiedApps/stagedApps/{id}/details`, `PUT Ã¢â‚¬Â¦/stagedApps/review` | 200, 202, 204 |
 | `UpdateTenantSettings` | Update-M365UnifiedTenantSettings | `PATCH /AdminAppCatalog/ps/v2/admin/unifiedApp/settings` | 200, 202, 204 |
 
 Every request sends `Accept: application/json` and `X-MS-CmdletName`. Writes send
@@ -49,7 +49,7 @@ Supplied-token callers must provide the scope-keyed token,
 - **Assignment entries.** The pinned model types assignment and installation
   entries' `id`, `assignedBy` and `deployedBy` as string arrays. The SDK follows
   that typing.
-- **`Update` validation.** `Update` mirrors the module's checks before any I/O:
+- **`UpdateById` validation.** `UpdateById` mirrors the module's checks before any I/O:
   - At least one of `IsBlocked`, `AssignmentType` or `InstallType` is required.
   - `UsersAndGroups` needs an `add` or `remove` operation, compared
     case-insensitively and sent lowercased, plus at least one user or group.
@@ -75,5 +75,10 @@ and reads its typed manifest fields without credentials:
 go test -count=1 -run '^ExampleMetadata$' -v ./msteams/teams_admin_api/unified_apps
 ```
 
-`List` and `Get` populate the same `App.Metadata` field. This local example
+`List` and `GetById` populate the same `App.Metadata` field. This local example
 provides no live access evidence; reads use the delegated profile above.
+
+`GetCustomPendingById` reads the pending details resource directly, preserving
+unknown fields. `ReviewCustomPendingById` submits one review PUT with the caller�s
+`ReviewRequest.StagedAppDefinitionEtag`. `ReviewCustomPending` retains the explicit
+pending-list, details-read, review workflow when the caller wants that composition.

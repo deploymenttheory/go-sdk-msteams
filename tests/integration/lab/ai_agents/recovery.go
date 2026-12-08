@@ -68,7 +68,7 @@ func (h agentCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !ownedAgentFixture(entry.Fixture) || !configurationID.MatchString(entry.ResourceID) {
 		return lab.ErrUnresolved
 	}
-	value, _, err := h.service.GetByID(ctx, entry.ResourceID)
+	value, _, err := h.service.GetById(ctx, entry.ResourceID)
 	if labkit.IsHTTP(err, 404) {
 		return nil
 	}
@@ -78,7 +78,7 @@ func (h agentCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !ownedAgent(value, entry.Fixture) {
 		return lab.ErrUnresolved
 	}
-	if _, err := h.service.DeleteByID(ctx, entry.ResourceID); err != nil && !labkit.IsHTTP(err, 404) {
+	if _, err := h.service.DeleteById(ctx, entry.ResourceID); err != nil && !labkit.IsHTTP(err, 404) {
 		return err
 	}
 	return h.absent(ctx, entry)
@@ -86,7 +86,7 @@ func (h agentCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 
 func (h agentCleanup) absent(ctx context.Context, entry lab.Entry) error {
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := h.service.GetByID(ctx, entry.ResourceID)
+		_, _, err := h.service.GetById(ctx, entry.ResourceID)
 		if labkit.IsHTTP(err, 404) {
 			return true, nil
 		}

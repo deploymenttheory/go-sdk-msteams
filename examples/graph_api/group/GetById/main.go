@@ -34,7 +34,7 @@ func run() error {
 	defer cancel()
 
 	groupID := "REPLACE_GROUP_ID" // Use only a dedicated test group.
-	result, _, callErr := sdk.GraphAPI.Groups.GetByID(ctx, groupID, resource.ReadOptions{})
+	result, _, callErr := sdk.GraphAPI.Groups.GetById(ctx, groupID, resource.ReadOptions{})
 	out, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return err

@@ -32,7 +32,7 @@ func (h mediaConnectivityPolicyCleanup) Resolve(ctx context.Context, entry lab.E
 		}
 	}
 	if found == "" {
-		_, _, err := h.service.GetByIdentity(ctx, entry.Fixture)
+		_, _, err := h.service.GetById(ctx, entry.Fixture)
 		if labkit.IsHTTP(err, 404) {
 			return "", nil
 		}
@@ -48,12 +48,12 @@ func (h mediaConnectivityPolicyCleanup) Delete(ctx context.Context, entry lab.En
 	if !strings.HasPrefix(entry.Fixture, "msteams-sdk-") || !labkit.SamePolicyName(entry.ResourceID, entry.Fixture) {
 		return lab.ErrUnresolved
 	}
-	_, _, err := h.service.DeleteByIdentity(ctx, entry.ResourceID, policy.Controls{})
+	_, _, err := h.service.DeleteById(ctx, entry.ResourceID, policy.Controls{})
 	if err != nil && !labkit.IsHTTP(err, 404) {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := h.service.GetByIdentity(ctx, entry.ResourceID)
+		_, _, err := h.service.GetById(ctx, entry.ResourceID)
 		if err == nil {
 			return false, nil
 		}

@@ -26,7 +26,7 @@ func (h audioPolicyCleanup) Resolve(ctx context.Context, entry lab.Entry) (strin
 		}
 	}
 	if found == "" {
-		_, _, err := h.service.GetByIdentity(ctx, entry.Fixture)
+		_, _, err := h.service.GetById(ctx, entry.Fixture)
 		if labkit.IsHTTP(err, 404) {
 			return "", nil
 		}
@@ -42,11 +42,11 @@ func (h audioPolicyCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !strings.HasPrefix(entry.Fixture, "msteams-sdk-") || !labkit.SamePolicyName(entry.ResourceID, entry.Fixture) {
 		return lab.ErrUnresolved
 	}
-	if _, err := h.service.DeleteByIdentity(ctx, entry.ResourceID); err != nil && !labkit.IsHTTP(err, 404) {
+	if _, err := h.service.DeleteById(ctx, entry.ResourceID); err != nil && !labkit.IsHTTP(err, 404) {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := h.service.GetByIdentity(ctx, entry.ResourceID)
+		_, _, err := h.service.GetById(ctx, entry.ResourceID)
 		if err == nil {
 			return false, nil
 		}

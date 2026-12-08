@@ -9,13 +9,17 @@ import (
 	licensereport "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/change_notification_license_report"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel"
 	channelmember "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"
+	channelusermanagement "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_user_management"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group"
 	grouprelationship "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
 	sharedchannel "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/shared_channel"
+	sharedchannelmanagement "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/shared_channel_management"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
+	teammanagement "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_management"
 	teammember "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_member"
 	teamoperation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_operation"
+	teamusermanagement "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
 	teamsartifact "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/teams_artifact"
 )
 
@@ -24,6 +28,10 @@ import (
 type Services struct {
 	scope                            *client.Scope
 	Teams                            *team.Service
+	TeamManagement                   *teammanagement.Service
+	TeamUserManagement               *teamusermanagement.Service
+	ChannelUserManagement            *channelusermanagement.Service
+	SharedChannelManagement          *sharedchannelmanagement.Service
 	Channels                         *channel.Service
 	Groups                           *group.Service
 	TeamMembers                      *teammember.Service
@@ -33,7 +41,7 @@ type Services struct {
 	AssociatedTeams                  *associatedteam.Service
 	GroupMembers                     *grouprelationship.MemberService
 	GroupOwners                      *grouprelationship.OwnerService
-	UserResolver                     *directoryuser.Resolver
+	DirectoryUsers                   *directoryuser.Service
 	ChangeNotificationLicenseReports *licensereport.Service
 	AppCatalog                       *appcatalog.Service
 	AppInstallations                 *appinstallation.Service
@@ -48,11 +56,13 @@ func NewServices(session *client.Session) (*Services, error) {
 	}
 	return &Services{
 		scope: scope, Teams: team.NewService(scope), Groups: group.NewService(scope),
+		TeamManagement: teammanagement.NewService(scope), TeamUserManagement: teamusermanagement.NewService(scope),
+		ChannelUserManagement: channelusermanagement.NewService(scope), SharedChannelManagement: sharedchannelmanagement.NewService(scope),
 		Channels: channel.NewService(scope), ChannelMembers: channelmember.NewService(scope),
 		TeamOperations: teamoperation.NewService(scope),
 		ChannelShares:  sharedchannel.NewService(scope), AssociatedTeams: associatedteam.NewService(scope),
 		TeamMembers: teammember.NewService(scope), GroupMembers: grouprelationship.NewMemberService(scope),
-		GroupOwners: grouprelationship.NewOwnerService(scope), UserResolver: directoryuser.NewResolver(scope),
+		GroupOwners: grouprelationship.NewOwnerService(scope), DirectoryUsers: directoryuser.NewService(scope),
 		ChangeNotificationLicenseReports: licensereport.NewService(scope),
 		AppCatalog:                       appcatalog.NewService(scope),
 		AppInstallations:                 appinstallation.NewService(scope),

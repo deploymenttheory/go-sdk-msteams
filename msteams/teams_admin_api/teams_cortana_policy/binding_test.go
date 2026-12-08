@@ -191,10 +191,10 @@ func TestUnitCortanaNativeRequestsForTypedInputs(t *testing.T) {
 		results = append(results, run(t, testutil.Case{Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 400}}, Name: strings.ToLower(f.Command + "-" + f.Name), Steps: []testutil.Exchange{discovery(t), wire(method, path, f.Command, f.Wire, status, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsCortanaPolicies
 			if f.Command == newCommand {
-				r, e := s.CreateByIdentity(ctx, "Fixture", input)
+				_, r, e := s.Create(ctx, resource.CreateRequest{Identity: "Fixture", Settings: input})
 				return testutil.Observation{Response: r, Err: e}
 			}
-			r, e := s.UpdateByIdentity(ctx, "Fixture", input)
+			r, e := s.UpdateById(ctx, "Fixture", input)
 			return testutil.Observation{Response: r, Err: e}
 		}}))
 	}

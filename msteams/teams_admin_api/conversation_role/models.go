@@ -59,8 +59,7 @@ func (v Role) MarshalJSON() ([]byte, error) {
 func (Role) String() string     { return "conditional conversation role (redacted)" }
 func (v Role) GoString() string { return v.String() }
 
-// Permissions is the local permission DTO. The pinned management serializer
-// projects Chat and Calling away; use an inspectable write projection to see it.
+// Permissions retains the complete permission resource returned by the service.
 type Permissions struct {
 	Identity  *string                    `json:"Identity"`
 	Chat      *ChatPermissions           `json:"Chat"`

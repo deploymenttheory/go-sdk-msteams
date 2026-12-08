@@ -94,7 +94,7 @@ func TestAccAIPolicyCRUD(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	replacements := map[string]string{name: "fixture-policy"}
-	_, response, err := service.CreateByIdentity(ctx, name, resource.CreateRequest{Settings: resource.Settings{Description: policy.Set(createdDescription), EnrollFace: policy.Set(createdEnrollFace)}})
+	_, response, err := service.Create(ctx, name, resource.CreateRequest{Settings: resource.Settings{Description: policy.Set(createdDescription), EnrollFace: policy.Set(createdEnrollFace)}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("AI policy create failed; recovery journal retained")
@@ -102,7 +102,7 @@ func TestAccAIPolicyCRUD(t *testing.T) {
 	labkit.WriteResponseFixture(t, "teams_ai_policy", "create", response, replacements)
 	var value *resource.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -139,14 +139,14 @@ func TestAccAIPolicyCRUD(t *testing.T) {
 	t.Log("policy create/read-back: passed")
 	compare(value)
 	created := value.RawFields
-	updated, response, err := service.UpdateByIdentity(ctx, identity, resource.UpdateRequest{Settings: resource.Settings{Description: policy.Null[string](), EnrollFace: policy.Set(updatedEnrollFace)}})
-	if err != nil || updated == nil || !updated.HTTPAccepted || !createdValues(updated.Before) {
+	_, response, err = service.UpdateById(ctx, identity, resource.UpdateRequest{Settings: resource.Settings{Description: policy.Null[string](), EnrollFace: policy.Set(updatedEnrollFace)}})
+	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("AI sparse update failed")
 	}
 	labkit.WriteResponseFixture(t, "teams_ai_policy", "update", response, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, identity)
+		read, response, err := service.GetById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -176,7 +176,7 @@ func TestAccAIPolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "teams_ai_policy", "owned_list", listResponse, replacements)
 	t.Log("policy list: passed")
-	if _, deletedResponse, err := service.DeleteByIdentity(ctx, identity, policy.Controls{}); err != nil {
+	if _, deletedResponse, err := service.DeleteById(ctx, identity, policy.Controls{}); err != nil {
 		labkit.LogAccessResponse(t, deletedResponse, err)
 		t.Fatal("owned policy delete failed")
 	} else {
@@ -185,7 +185,7 @@ func TestAccAIPolicyCRUD(t *testing.T) {
 	if err := (aiPolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("AI deletion and independent absence were not verified")
 	}
-	_, response, err = service.GetByIdentity(ctx, identity)
+	_, response, err = service.GetById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("AI deleted policy did not return typed404")
 	}

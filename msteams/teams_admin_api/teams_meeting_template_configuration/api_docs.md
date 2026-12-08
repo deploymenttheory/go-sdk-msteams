@@ -1,50 +1,21 @@
-# Meeting-template configuration
+# teams meeting template configuration
 
-Use `sdk.TeamsAdminAPI.TeamsMeetingTemplateConfigurations` for the public
-MicrosoftTeams 8.1.0 `Get-CsTeamsMeetingTemplateConfiguration` surface.
+Use `sdk.TeamsAdminAPI.TeamsMeetingTemplateConfigurations`.
 
-| Method | Behavior |
-|---|---|
-| `GetByIdentity(ctx, identity)` | One direct PolicyRP GET with an explicit full identity |
-| `List(ctx)` | Bare collection with exact `Global` first |
-| `ListFiltered(ctx, pattern)` | Local Identity/Tag wildcard selection after a collection GET |
+| Method | Result |
+| --- | --- |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]*Configuration, *resty.Response, error` |
+| `ListFiltered` | `[]*Configuration, *resty.Response, error` |
 
-The baseline exports Get with Identity and Filter parameter sets. A missing
-PowerShell Identity maps to explicit `List`; the native SDK requires a caller
-context. Empty identities/filters and malformed filters fail before authentication.
-Whitespace stays literal. Scoped identities split at the first slash and escape
-the remaining name as one segment.
+The service retains its existing typed fields and native endpoint validation. GetById requires an explicit backend identity; use Global where the endpoint manages tenant settings.
 
-`Configuration`, `Template` and `Option` expose every pinned model property.
-Strings and Booleans retain nullability; the source getters materialize absent or
-null collections as empty lists. Explicit null nested Name setters are rejected
-like the pinned models. No enum, GUID or description/name length restrictions are
-inferred. `RawFields` and an owned `RawJSON` preserve unknown response fields.
-Marshaling a received model returns its original snapshot.
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
 
-```go
-configuration, response, err := sdk.TeamsAdminAPI.TeamsMeetingTemplateConfigurations.GetByIdentity(ctx, "Global")
-```
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
 
-The lab SPN uses Teams Administrator. Both certificate and client-secret runs
-read Global and a filtered collection and compare Description and the complete
-nested template/option getter projection with PowerShell 8.1.0. The current lab
-returns an empty template collection. Nonempty nested collection behavior has
-source-backed typed models; it has not been demonstrated with a live custom
-meeting template. No tenant configuration changes are performed by these tests.
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
 
-Unit tests use the actual sanitized `testdata/get_global.json` and `list.json`
-responses. They cover read/list/filter, snapshot ownership, invalid inputs,
-context/cancellation, backend isolation, injected authorization failures and
-malformed replies. The example compiles without connecting to a tenant.
+See [manual examples](../../../examples/teams_admin_api/teams_meeting_template_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
 
-See [qualification details](../../../docs/acceptance/meeting-template-policies-lab-acceptance.md).
-
-Received JSON uses the own pinned DTO scalar profile: numeric/Boolean string
-values and nullable Boolean conversions are accepted where the model does,
-while explicit null required names and invalid objects still fail. Numeric
-string projections preserve their original numeric token text. Getter-only
-list arrays accumulate duplicate/case aliases, null aliases retain previous
-items, and whole primitive assignments are ignored. These read rules do not
-relax typed write construction or the strict canonical PowerShell lab oracle.
-Raw snapshots retain the received tokens independently of typed projection.
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

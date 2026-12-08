@@ -61,9 +61,9 @@ func decodeList[T any](response *resty.Response) ([]*T, error) {
 	return values, nil
 }
 
-// GetByID reads one opaque migration ID. Empty is not a list alias; callers
+// GetById reads one opaque migration ID. Empty is not a list alias; callers
 // choose List explicitly. Returned state never triggers polling or completion.
-func (s *Service) GetByID(ctx context.Context, id string) (*Job, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, id string) (*Job, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}

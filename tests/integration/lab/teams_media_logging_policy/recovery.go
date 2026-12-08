@@ -129,7 +129,7 @@ func (groupGrantCleanup) Resolve(context.Context, lab.Entry) (string, error) {
 func (groupGrantCleanup) Delete(context.Context, lab.Entry) error { return lab.ErrUnresolved }
 
 func (h groupGrantCleanup) absent(ctx context.Context) (bool, error) {
-	_, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, h.groupID, policyType)
+	_, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, h.groupID, policyType)
 	if !labkit.IsHTTP(err, 404) {
 		return false, err
 	}
@@ -158,7 +158,7 @@ func (h groupGrantCleanup) Restore(ctx context.Context, entry lab.Entry) error {
 		return err
 	}
 	if !absent {
-		if _, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroup(ctx, h.groupID, policyType); err != nil && !labkit.IsHTTP(err, 404) {
+		if _, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroupById(ctx, h.groupID, policyType); err != nil && !labkit.IsHTTP(err, 404) {
 			return err
 		}
 	}

@@ -86,9 +86,9 @@ func (s *Service) ready(ctx context.Context) error {
 	return s.resource.Ready(ctx)
 }
 
-// GetByIdentity reads one instance, such as Global
+// GetById reads one instance, such as Global
 // (Get-CsTeamsRemoteLogCollectionConfiguration -Identity).
-func (s *Service) GetByIdentity(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}

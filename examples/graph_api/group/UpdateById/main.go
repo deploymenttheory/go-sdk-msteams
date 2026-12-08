@@ -35,7 +35,7 @@ func run() error {
 	groupID := "REPLACE_GROUP_ID" // Use only a dedicated test group.
 	description := "Updated by the SDK example"
 	request := resource.UpdateRequest{Description: &description}
-	_, err = sdk.GraphAPI.Groups.UpdateByID(ctx, groupID, request)
+	_, err = sdk.GraphAPI.Groups.UpdateById(ctx, groupID, request)
 	if err != nil {
 		return err
 	}

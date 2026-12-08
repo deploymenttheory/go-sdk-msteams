@@ -13,7 +13,7 @@ import (
 // TestAccACSFederationConfigurationReadOnly reads the Global ACS federation configuration and its filtered list.
 func TestAccACSFederationConfigurationReadOnly(t *testing.T) {
 	labkit.RunFederationGlobal(t, "acs", func(ctx context.Context, sdk *msteams.Client) (*string, map[string]json.RawMessage, []map[string]json.RawMessage, *resty.Response, error) {
-		v, r, e := sdk.TeamsAdminAPI.ACSFederationConfigurations.GetByIdentity(ctx, "Global")
+		v, r, e := sdk.TeamsAdminAPI.ACSFederationConfigurations.GetById(ctx, "Global")
 		labkit.WriteResponseFixture(t, "acs_federation_configuration", "get_global", r, nil)
 		if e != nil || v == nil {
 			return nil, nil, nil, r, e

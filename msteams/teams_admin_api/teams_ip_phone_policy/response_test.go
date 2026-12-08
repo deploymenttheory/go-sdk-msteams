@@ -50,7 +50,7 @@ func TestUnitGetGlobalResponseFixture(t *testing.T) {
 		Steps: responseFixtureSteps(t, "/Skype.Policy/configurations/TeamsIPPhonePolicy/configuration/Global", 200, raw),
 		Want:  testutil.Expected{Status: http.StatusOK, Body: raw, JSON: raw},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamsIPPhonePolicies.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.TeamsIPPhonePolicies.GetById(ctx, "Global")
 			if err == nil {
 				if value == nil || value.Identity != "Global" || !reflect.DeepEqual(value.SignInMode, expected.Field) {
 					t.Fatal("typed identity or SignInMode differs from the real response")

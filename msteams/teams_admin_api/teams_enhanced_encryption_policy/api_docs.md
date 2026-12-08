@@ -1,19 +1,28 @@
 # Teams enhanced encryption policy
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `AssignToUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignToGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `UpdateById` | One sparse PUT using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_enhanced_encryption_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 `Client.TeamsAdminAPI.TeamsEnhancedEncryptionPolicies` exposes native modern
 configuration CRUD/list and user/tenant/group assignments. PowerShell is used
 only by development captures and separately enabled lab comparisons.
-
-| Go method | MicrosoftTeams 8.1.0 command / parameter set |
-|---|---|
-| GetByIdentity, List | Get-CsTeamsEnhancedEncryptionPolicy / Identity |
-| ListFiltered | Get / Filter |
-| CreateByIdentity, Create | New / Identity; POST primitive or POST/Get composition |
-| UpdateByIdentity, UpdateGlobal | Set / Identity; sparse PUT or explicit omitted-identity default |
-| DeleteByIdentity | Remove / Identity |
-| AssignToUser, Assign.User | Grant / Identity |
-| AssignTenantDefault, Assign.Tenant | Grant / GrantToTenant |
-| AssignToGroup, Assign.Group | Grant / GrantToGroup |
 
 Settings contains optional Description, CallingEndToEndEncryptionEnabledType and
 MeetingEndToEndEncryption strings. Nil omits a field; a pointer to an empty string
@@ -22,21 +31,6 @@ Private calling-mode metadata lists Disabled and DisabledUserOverride, but the
 captured modern property-bag validator and declaration binder do not enforce that
 set. Future mode strings remain representable. Server and legacy constraints
 still require qualification.
-
-Explicit identity methods use one escaped route component, preserving literal
-whitespace. Empty identity rejects as the private command's attributes do. The
-mapped Get helper's whitespace/omitted selection is available through List;
-ListFiltered treats whitespace as the complete collection and otherwise applies
-local Identity/Tag wildcard matching. Global-first partitioning is stable and
-case-insensitive. UpdateGlobal applies only the omitted-identity default. A bound
-blank identity is not silently rewritten to Global.
-
-CreateByIdentity POSTs once and retains HTTP creation metadata. Create explicitly
-composes POST and a selected Get. ReadBackError retains CreationResponse if the
-separate read fails; the returned partial Policy retains the submitted identity.
-PUT sends only bound settings plus Identity and permits Identity-only updates.
-Delete is bodyless. Mutations never replay, implicitly roll back, wait or add
-read-back beyond the explicit Create composition.
 
 Assign selects exactly one User/Tenant/Group scope. Empty PolicyName sends the
 captured clear form; no effective-clear guarantee is implied. User/tenant grants
@@ -82,3 +76,6 @@ comparisons per test and verified cleanup.
 Assignments/clear, effective client behavior, delegated authentication, other
 clouds and remaining parameter scenarios still need acceptance; the feature
 ticket remains open.
+
+
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response; malformed 202 output retains that response and returns a decoding error.

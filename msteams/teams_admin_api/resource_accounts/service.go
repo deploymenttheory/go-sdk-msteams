@@ -191,11 +191,11 @@ func (s *Service) List(ctx context.Context, options *ListOptions) ([]*Applicatio
 	return values, response, nil
 }
 
-// GetByID reads one resource account by object ID or user principal name
+// GetById reads one resource account by object ID or user principal name
 // (Get-CsOnlineApplicationInstance -Identity). A missing account is an HTTP
 // 404 API error. The service may answer with the account or a one-item array;
 // both are accepted.
-func (s *Service) GetByID(ctx context.Context, identity string) (*ApplicationInstance, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, identity string) (*ApplicationInstance, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -257,7 +257,7 @@ func (s *Service) Search(ctx context.Context, request SearchRequest) ([]*SearchR
 }
 
 // Create creates a resource account (New-CsOnlineApplicationInstance). It is
-// never replayed automatically; reconcile a lost response with GetByID on the
+// never replayed automatically; reconcile a lost response with GetById on the
 // user principal name. The service rejects application (app-only) callers
 // without directory write rights with HTTP 401.
 func (s *Service) Create(ctx context.Context, request CreateRequest) (*ApplicationInstance, *resty.Response, error) {
@@ -295,10 +295,10 @@ func optionalResult(response *resty.Response) (*ApplicationInstance, error) {
 	return decodeInstance(response)
 }
 
-// UpdateByID changes a resource account (Set-CsOnlineApplicationInstance).
+// UpdateById changes a resource account (Set-CsOnlineApplicationInstance).
 // identity is the object ID or user principal name. The result is nil when the
 // service returns no body.
-func (s *Service) UpdateByID(ctx context.Context, identity string, request UpdateRequest) (*ApplicationInstance, *resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, identity string, request UpdateRequest) (*ApplicationInstance, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -332,11 +332,11 @@ func (s *Service) UpdateByID(ctx context.Context, identity string, request Updat
 	return value, response, nil
 }
 
-// UpdateTelephoneNumberByID is Set-CsOnlineVoiceApplicationInstance. A nil
+// UpdateTelephoneNumberById is Set-CsOnlineVoiceApplicationInstance. A nil
 // telephoneNumber omits the property. The service now rejects this operation
 // as deprecated in favour of phone number assignment; the method exists for
 // parity and surfaces that HTTP 400 as an API error.
-func (s *Service) UpdateTelephoneNumberByID(ctx context.Context, identity string, telephoneNumber *string) (*ApplicationInstance, *resty.Response, error) {
+func (s *Service) UpdateTelephoneNumberById(ctx context.Context, identity string, telephoneNumber *string) (*ApplicationInstance, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -359,10 +359,10 @@ func (s *Service) UpdateTelephoneNumberByID(ctx context.Context, identity string
 	return value, response, nil
 }
 
-// SyncByID asks the service to synchronize a resource account from the
+// SyncById asks the service to synchronize a resource account from the
 // directory into the voice platform (Sync-CsOnlineApplicationInstance).
 // objectID is the account's object ID GUID.
-func (s *Service) SyncByID(ctx context.Context, objectID string, request SyncRequest) (*resty.Response, error) {
+func (s *Service) SyncById(ctx context.Context, objectID string, request SyncRequest) (*resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
@@ -383,10 +383,10 @@ func (s *Service) SyncByID(ctx context.Context, objectID string, request SyncReq
 		Header: headers("Sync-CsOnlineApplicationInstance")}, http.StatusOK, http.StatusNoContent)
 }
 
-// GetAssociationByID reads the association of one resource account
+// GetAssociationById reads the association of one resource account
 // (Get-CsOnlineApplicationInstanceAssociation). A resource account without an
 // association is an HTTP 404 API error.
-func (s *Service) GetAssociationByID(ctx context.Context, identity string) (*Association, *resty.Response, error) {
+func (s *Service) GetAssociationById(ctx context.Context, identity string) (*Association, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -405,11 +405,11 @@ func (s *Service) GetAssociationByID(ctx context.Context, identity string) (*Ass
 	return value, response, nil
 }
 
-// GetAssociationStatusByID reads the provisioning status of a resource
+// GetAssociationStatusById reads the provisioning status of a resource
 // account's association (Get-CsOnlineApplicationInstanceAssociationStatus).
 // An unknown account is reported by the service as HTTP 200 with a failed
 // StatusRecord, not as an HTTP error.
-func (s *Service) GetAssociationStatusByID(ctx context.Context, identity string) (*StatusRecord, *resty.Response, error) {
+func (s *Service) GetAssociationStatusById(ctx context.Context, identity string) (*StatusRecord, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -461,11 +461,11 @@ func (s *Service) CreateAssociations(ctx context.Context, request AssociationReq
 	return values, response, nil
 }
 
-// DeleteAssociationByID removes one resource account's association. The
+// DeleteAssociationById removes one resource account's association. The
 // module's Remove-CsOnlineApplicationInstanceAssociation sends one such request
 // per identity. A missing association is reported in the StatusRecord with
 // HTTP 200.
-func (s *Service) DeleteAssociationByID(ctx context.Context, identity string) ([]*AssociationOperationResult, *resty.Response, error) {
+func (s *Service) DeleteAssociationById(ctx context.Context, identity string) ([]*AssociationOperationResult, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}

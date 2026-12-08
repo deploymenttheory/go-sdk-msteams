@@ -71,7 +71,7 @@ func TestUnitGetGlobalResponseFixture(t *testing.T) {
 		Steps: responseFixtureSteps(t, "/Skype.Policy/configurations/TeamsAudioConferencingPolicy/configuration/Global", 200, raw),
 		Want:  testutil.Expected{Status: http.StatusOK, Body: raw, JSON: raw},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamsAudioConferencingPolicies.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.TeamsAudioConferencingPolicies.GetById(ctx, "Global")
 			if err == nil {
 				if value == nil || value.Identity != "Global" || !reflect.DeepEqual(value.AllowTollFreeDialin, expected.Field) {
 					t.Fatal("typed identity or AllowTollFreeDialin differs from the real response")

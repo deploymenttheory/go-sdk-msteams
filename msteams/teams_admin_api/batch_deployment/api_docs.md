@@ -18,9 +18,7 @@ response/partial data if accepted output lacks a usable instance ID.
 
 Submission can create/manage teams and send notification email. It is sent once,
 without automatic read-back, retry, polling or compensation. HTTP acceptance is
-not completed deployment. The opaque instance ID addresses GetByID; InputObject
-convenience maps to typed Identity/GetByIdentity using the same escaped selector,
-never arbitrary URI forwarding. Status remains original text plus HTTP metadata.
+not completed deployment. The opaque instance ID is passed directly to GetById using an escaped selector. Status remains original text plus HTTP metadata.
 Named 400/404/500 responses remain errors in Go, with raw text in the response.
 No structured per-team model or inference that Completed means success is made.
 No List/Update/Delete/cancel contract is established for this orchestration.
@@ -41,3 +39,5 @@ license. This documents caller inputs; BuildArchive still preserves original byt
 and does not claim local validation of the service's CSV grammar or a typed
 per-team status schema. Accepted deployment and recovery need an explicit owned
 licensed-owner/recipient fixture; no orchestration is submitted for discovery.
+
+Every remote method has a [manual example](../../../examples/teams_admin_api/batch_deployment). Status reads are explicit and return the original service text.

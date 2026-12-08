@@ -53,7 +53,7 @@ func TestAccWorkLoadPolicyCRUD(t *testing.T) {
 	defer cancel()
 	replacements := map[string]string{name: "fixture-policy"}
 	initial := "SDK lab non-default initial description"
-	response, err := service.CreateByIdentity(ctx, name, workload.Settings{Description: new(initial), AllowCalling: new(false), AllowCallingPinned: new(false), AllowMeeting: new(false), AllowMeetingPinned: new(false), AllowMessaging: new(false), AllowMessagingPinned: new(false)})
+	_, response, err := service.Create(ctx, workload.CreateRequest{Identity: name, Settings: workload.Settings{Description: new(initial), AllowCalling: new(false), AllowCallingPinned: new(false), AllowMeeting: new(false), AllowMeetingPinned: new(false), AllowMessaging: new(false), AllowMessagingPinned: new(false)}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("WorkLoad policy create failed; recovery journal retained")
@@ -61,7 +61,7 @@ func TestAccWorkLoadPolicyCRUD(t *testing.T) {
 	labkit.WriteResponseFixture(t, "teams_work_load_policy", "create", response, replacements)
 	var value *workload.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -100,7 +100,7 @@ func TestAccWorkLoadPolicyCRUD(t *testing.T) {
 	updated := "SDK lab non-default updated description"
 	workLoadExpected := workLoadProjection(value)
 	workLoadExpected["Description"] = &updated
-	response, err = service.UpdateByIdentity(ctx, identity, workload.UpdateRequest{Description: new(updated)})
+	response, err = service.UpdateById(ctx, identity, workload.UpdateRequest{Description: new(updated)})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("WorkLoad sparse update failed")
@@ -115,7 +115,7 @@ func TestAccWorkLoadPolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "teams_work_load_policy", "update", response, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, identity)
+		read, response, err := service.GetById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -145,7 +145,7 @@ func TestAccWorkLoadPolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "teams_work_load_policy", "owned_list", listResponse, replacements)
 	t.Log("policy list: passed")
-	if deletedResponse, err := service.DeleteByIdentity(ctx, identity); err != nil {
+	if deletedResponse, err := service.DeleteById(ctx, identity); err != nil {
 		labkit.LogAccessResponse(t, deletedResponse, err)
 		t.Fatal("owned policy delete failed")
 	} else {
@@ -154,7 +154,7 @@ func TestAccWorkLoadPolicyCRUD(t *testing.T) {
 	if err := (workLoadPolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("WorkLoad deletion and independent absence were not verified")
 	}
-	_, response, err = service.GetByIdentity(ctx, identity)
+	_, response, err = service.GetById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("WorkLoad deleted policy did not return typed404")
 	}

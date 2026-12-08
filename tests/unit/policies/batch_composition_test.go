@@ -47,15 +47,15 @@ func TestUnitPolicyCompositionConflictUsersFeedBatchWithPartialOutcome(t *testin
 			}
 			s := sdk.TeamsAdminAPI.PolicyAssignments
 			accepted, response, err := s.CreateBatch(ctx, assignment.BatchCreateRequest{Identities: ids, PolicyType: policy.Set("TeamsMeetingPolicy"), PolicyName: policy.Set("fixture-policy"), OperationName: "fixture batch", AdditionalParameters: map[string]json.RawMessage{"Flag": json.RawMessage(`false`)}})
-			if err != nil || response == nil || response.StatusCode() != 202 || accepted == nil || !accepted.HTTPAccepted || accepted.OperationID == nil || *accepted.OperationID != handle || string(accepted.RawFields["Future"]) != "false" {
+			if err != nil || response == nil || response.StatusCode() != 202 || accepted == nil || accepted.OperationID == nil || *accepted.OperationID != handle || string(accepted.RawFields["Future"]) != "false" {
 				t.Fatal("batch receipt lost its distinct opaque operation identity")
 			}
 			// Caller explicitly reads the receipt's handle; the SDK does not poll.
-			value, response, err := s.GetBatch(ctx, *accepted.OperationID)
+			value, response, err := s.GetBatchById(ctx, *accepted.OperationID)
 			if err == nil && (value == nil || value.OperationID == nil || *value.OperationID != handle || value.CompletedCount == nil || *value.CompletedCount != 1 || value.ErrorCount == nil || *value.ErrorCount != 1 || value.InProgressCount == nil || *value.InProgressCount != 0 || value.CompletedTime != nil || string(value.RawFields["completedTime"]) != "null" || len(value.UserState) != 2 || value.UserState[0] == nil || value.UserState[0].ID == nil || *value.UserState[0].ID != ids[0] || value.UserState[0].Result == nil || *value.UserState[0].Result != "" || value.UserState[1] == nil || value.UserState[1].ID == nil || *value.UserState[1].ID != ids[1] || value.UserState[1].State == nil || *value.UserState[1].State != "Error" || value.UserState[1].Result == nil || *value.UserState[1].Result != "fixture rejection") {
 				t.Fatal("batch detail erased the individual failure or confused acceptance with convergence")
 			}
-			if !accepted.HTTPAccepted || string(accepted.RawFields["Future"]) != "false" || string(before.RawFields["Future"]) != "false" || *before.TotalCountUsersWithConflict != 2 || *before.UsersWithConflictDueDirectAssignmentsDetail[1].UserID != ids[1] {
+			if string(accepted.RawFields["Future"]) != "false" || string(before.RawFields["Future"]) != "false" || *before.TotalCountUsersWithConflict != 2 || *before.UsersWithConflictDueDirectAssignmentsDetail[1].UserID != ids[1] {
 				t.Fatal("later partial outcome mutated earlier conflict or acceptance evidence")
 			}
 			return testutil.Observation{Value: value, Response: response, Err: err}

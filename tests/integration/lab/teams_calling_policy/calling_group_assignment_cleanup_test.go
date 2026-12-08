@@ -43,7 +43,7 @@ func TestUnitCallingNativeGroupGrantAcceptsEmptyReceiptThenReadsAssignment(t *te
 				if model != nil || response == nil || response.StatusCode() != status {
 					t.Error("empty native receipt invented a Policy or lost HTTP status")
 				}
-				assignment, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, group, "TeamsCallingPolicy")
+				assignment, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, group, "TeamsCallingPolicy")
 				if err == nil && (assignment == nil || assignment.PolicyName == nil || *assignment.PolicyName != name || assignment.Priority == nil || *assignment.Priority != 1) {
 					t.Error("native grant independent assignment projection differs")
 				}

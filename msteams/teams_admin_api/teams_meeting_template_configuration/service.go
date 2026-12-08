@@ -33,8 +33,8 @@ func (s *Service) ready(ctx context.Context) error {
 	return s.resource.Ready(ctx)
 }
 
-// GetByIdentity reads one compiled policy with an explicit full identity.
-func (s *Service) GetByIdentity(ctx context.Context, id string) (*Configuration, *resty.Response, error) {
+// GetById reads one compiled policy with an explicit full identity.
+func (s *Service) GetById(ctx context.Context, id string) (*Configuration, *resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}

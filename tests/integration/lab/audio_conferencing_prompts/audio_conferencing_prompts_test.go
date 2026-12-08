@@ -173,7 +173,7 @@ func TestAccAudioConferencingPromptsReadOnly(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, response, e := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts.GetByIdentity(ctx, "Global")
+	value, response, e := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "audio_conferencing_prompts", "get_global", response, nil)
 	if e != nil {
 		status := 0

@@ -3,7 +3,6 @@ package teamsmeetingconfiguration_test
 import (
 	"bytes"
 	"encoding/json"
-
 	"reflect"
 	"strings"
 	"testing"

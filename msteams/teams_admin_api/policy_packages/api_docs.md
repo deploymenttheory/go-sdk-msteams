@@ -1,76 +1,68 @@
 # Policy packages
 
-Use `client.TeamsAdminAPI.PolicyPackages`. Construction performs no I/O. Methods
-use native Go, the session's fixed Teams origin/audience and shared transport.
-Generated forest discovery is cached per service/session; it supplies a routing
-header, never a new credential-bearing destination. No runtime PowerShell is needed.
+Use `sdk.TeamsAdminAPI.PolicyPackages`. Methods return the typed server resource
+or receipt, the actual Resty response and an error. Mutations send their request
+directly; they do not fetch existing package settings, read back, poll or replay.
+Construction performs no I/O. The configured Teams origin and audience remain
+fixed; generated forest discovery supplies a cached routing header.
 
-| Native method | Baseline command / set |
-|---|---|
-| List | Get-CsPolicyPackage / Get |
-| GetByName | Get-CsPolicyPackage / Get1 |
-| GetByIdentity | Get-CsPolicyPackage / GetViaIdentity |
-| GetForUser | Get-CsUserPolicyPackage / Get |
-| RecommendationsForUser | Get-CsUserPolicyPackageRecommendation / Get |
-| Create | New-CsCustomPolicyPackage / RequiredPolicyList |
-| Update | Update-CsCustomPolicyPackage / RequiredPolicyList |
-| DeleteByName | Remove-CsCustomPolicyPackage / Remove |
-| DeleteByIdentity | Remove-CsCustomPolicyPackage / RemoveViaIdentity |
-| AssignGroup | Grant-CsGroupPolicyPackageAssignment / RequiredPolicyList |
-| AssignUsers | Grant-CsUserPolicyPackage / GrantExpanded |
-| SubmitBatch | New-CsBatchPolicyPackageAssignmentOperation / NewExpanded |
+| Method | Native operation |
+| --- | --- |
+| `List(ctx)` | Read the package collection |
+| `GetById(ctx, name)` | Read the package identified by its name |
+| `GetForUser(ctx, identity)` | Read a user's assigned package |
+| `RecommendationsForUser(ctx, identity)` | Read a user's recommended packages |
+| `Create(ctx, request)` | POST a custom package and return its message receipt |
+| `UpdateById(ctx, id, request)` | PUT the complete custom package with PackageName set from id |
+| `DeleteById(ctx, name)` | DELETE the named custom package |
+| `AssignGroup(ctx, request)` | Assign a package to the explicit group |
+| `AssignUsers(ctx, request)` | Submit synchronous user assignment |
+| `SubmitBatch(ctx, request)` | Submit asynchronous user assignment |
 
-Microsoft's separately dated [application-authentication guidance](https://learn.microsoft.com/en-us/microsoftteams/teams-powershell-application-authentication)
-excludes PolicyPackage commands in the documented commercial/GCC/GCC High/DoD
-profiles. The service enforces this mode restriction before discovery/token acquisition
-and returns client.ErrAuthenticationMode for those application sessions. This applies
-to client credentials, managed/workload identities and supplied tokens declared as
-application mode. Unknown documentation profiles remain unqualified, without a
-support claim or an inferred restriction. Delegated eligibility still needs tenant
-qualification; acquiring a token does not grant service access.
+The current service implementation rejects application-mode sessions for the
+commercial, GCC, GCC High and DoD profiles before discovery or token acquisition.
+Use a supported delegated configuration. This includes restrictions on client
+credentials, managed/workload identities and supplied tokens declared as application
+mode. Delegated service eligibility still depends on tenant permissions.
 
-Custom create/update requests require a bound exactly nonempty Name and non-nil policy list.
-Body PackageName preserves literal whitespace; Get/Remove still enforce their
-independent path-name safety checks. No body value is claimed server-valid.
-An explicit empty typed list remains `[]` as a lower-level generated DTO capability.
-The exported PowerShell New/Update wrappers require a nonempty PolicyList; use
-ParsePolicyList to validate/build that public string-list boundary before Create or
-Update. Direct typed requests do not reproduce shell binding or numeric coercion.
-Update is PUT to the custom-package collection
-with PackageName in the body, not a sparse PATCH. Pointer fields follow generated
-DTO behavior: nil omits a key, while a pointer to an empty string remains present.
-PolicyPair is typed; ParsePolicyList is an optional local wrapper-compatible builder
-that splits only the first delimiter and preserves empty pieces/order/duplicates.
+`Create` requires a bound nonempty Name and nonnil Policies slice. `UpdateById`
+takes the package name from its id argument and uses the same collection PUT
+endpoint. Supply every policy that should remain in the package; the SDK does not
+merge the list. Explicit empty lists remain `[]`. Name whitespace is preserved in
+the request body; identifier path operations retain their separate safety checks.
+Nil pointer fields are omitted, while pointers to empty strings remain present.
 
-GroupId is a required body string: exact empty is invalid, while bound whitespace
-is preserved without asserting that the server accepts it. Group rankings are typed int32 values. Rank always serializes, including zero;
-absent Rankings defaults to the exported wrapper's empty list. The SDK does not
-silently emulate the shell's numeric string casts. Group PackageName nil and empty
-have different request bodies; no additional unassignment operation is inferred.
-User IDs preserve order/duplicates and an explicit empty collection. Nil UserIDs
-is an unbound required argument. User reads/recommendations use the service's `user`
-header rather than inserting an identifier into a guessed URL.
+`PolicyPair` provides typed policy entries. `ParsePolicyList` is an optional local
+helper for the PowerShell string-list input format; it splits the first delimiter
+and preserves order and duplicates. It performs no network call. The public shell
+wrappers require a nonempty string list, whereas the native typed request exposes
+the endpoint's explicit empty-list capability.
 
-AssignUsers and SubmitBatch are distinct synchronous/asynchronous operations.
-Business failures can accompany a successful HTTP response. AssignmentResult retains
-failed policy creation/assignment, failed users, known LegacyUser errors and unknown
-raw error fields. Failed HTTP responses also retain decoded typed operation data;
-discovery failures are never decoded as business results. Error classification keeps
-the actual HTTP status, including the source's 520/521 cases.
+GroupID must be supplied. Typed policy rankings always serialize Rank, including
+zero. A nil Rankings slice becomes an empty list. PackageName nil and empty values
+remain distinct; no extra unassignment operation is inferred. UserIDs preserves
+order, duplicates and an explicit empty slice; nil is an unbound required input.
+User reads and recommendations use the native `user` header.
 
-HTTPAccepted indicates a recognized success status. It survives malformed success
-bodies, with ErrDecode and response metadata returned separately. ResponseMessage
-is untrusted data, not a success predicate. Missing/null batch OperationId stays nil;
-no polling endpoint, terminal-state inference, automatic read-back, propagation wait,
-mutation replay or rollback is fabricated. Create/Update/Delete and assignments
-use single-send mutation requests.
+Create, update and delete return `*MessageResult`; assignments return
+`*AssignmentResult`. Empty HTTP 204 deletion responses return nil. ResponseMessage
+is service data and does not establish success. Assignment results retain failed
+policy creation/assignment, failed users, legacy-user errors and unknown raw fields.
+Business failures may accompany an HTTP success. Failed HTTP responses retain
+decoded typed operation data where available; discovery replies are not decoded
+as business results. Malformed success bodies return a decode error alongside the
+actual response. Missing/null operation IDs stay nil.
 
-Read models retain received null/absence, policy dictionaries and future fields.
-Marshaling a received snapshot preserves its original object; use request types to
-change data. String/GoString redact identifiers, messages and token-related data.
-All methods propagate context and return Resty response metadata.
+Read models preserve null/absence, policy dictionaries and future fields.
+Marshaling a received model preserves its original object. Diagnostic formatting
+redacts identifiers and service messages. Inspect typed results and HTTP metadata
+to determine the next application action; receipt of a batch ID does not establish
+effective-policy propagation.
 
-Delegated tenant credentials are not configured in the automated lab. Live package
-reads, mutations and effective assignments therefore remain unexecuted there. See the
-[unit tests](service_test.go)
-and [lab plan](../../../docs/acceptance/policy-packages-lab-acceptance.md).
+The automated lab has no delegated package fixture, so package reads, writes and
+effective assignments remain unqualified there. No live requests were made for this
+refactor. See [unit tests](service_test.go), the
+[lab plan](../../../docs/acceptance/policy-packages-lab-acceptance.md), and
+[manual examples](../../../examples/teams_admin_api/policy_packages/README.md).
+Each example loads authentication from the ignored `examples/config.local.json`
+and invokes one SDK method with typed inputs.

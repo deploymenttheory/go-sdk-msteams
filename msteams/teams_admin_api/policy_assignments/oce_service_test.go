@@ -33,11 +33,11 @@ func invokeOCE(name string, ctx context.Context, sdk *msteams.Client) testutil.O
 	region := resource.RegionNOAM
 	switch name {
 	case "batch-status":
-		o.Value, o.Response, o.Err = s.GetOCEBatchStatus(ctx, input, oceOperation, &region)
+		o.Value, o.Response, o.Err = s.GetOCEBatchStatusById(ctx, input, oceOperation, region)
 	case "batch-list":
-		o.Value, o.Response, o.Err = s.ListOCEBatchStatuses(ctx, input, &region)
+		o.Value, o.Response, o.Err = s.ListOCEBatchStatuses(ctx, input, region)
 	case "batch-definition":
-		o.Value, o.Response, o.Err = s.GetOCEBatchDefinition(ctx, input, oceOperation, &region)
+		o.Value, o.Response, o.Err = s.GetOCEBatchDefinitionById(ctx, input, oceOperation, region)
 	case "batch-reprocess":
 		o.Value, o.Response, o.Err = s.ReprocessOCEBatch(ctx, input, oceOperation, region)
 	case "group-list":
@@ -110,7 +110,7 @@ func TestUnitOCEOptionalQueryAndScopedEscaping(t *testing.T) {
 		}},
 		{"refresh-defaults", "POST", "/Skype.Policy/groupPolicyAssignments/" + oceGroup + "/refresh/users?tenantRegion=NOAM&userId=00000000-0000-0000-0000-000000000000&policyType=", "null", func(ctx context.Context, s *resource.Service) testutil.Observation {
 			v, r, e := s.RefreshOCEGroupUsers(ctx, resource.OCEContext{TenantID: oceTenant}, oceGroup, resource.RegionNOAM, resource.OCERefreshOptions{})
-			if e == nil && (v == nil || !v.HTTPAccepted || v.Value != nil) {
+			if e == nil && (v == nil || v.Value != nil) {
 				e = errors.New("nullable refresh acceptance changed")
 			}
 			return testutil.Observation{Response: r, Err: e}

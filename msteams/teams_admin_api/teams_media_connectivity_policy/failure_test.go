@@ -33,7 +33,7 @@ func TestUnitMediaConnectivityPolicyInputAndContextRejectBeforeHTTP(t *testing.T
 	run(t, testutil.Case{Name: "local-input-context-backend", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsMediaConnectivityPolicies
 		for _, id := range []string{"", " ", ".", "..", "scope/", "/empty", "scope/..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid policy identity accepted")}
 			}
 		}
@@ -42,12 +42,12 @@ func TestUnitMediaConnectivityPolicyInputAndContextRejectBeforeHTTP(t *testing.T
 				return testutil.Observation{Err: errors.New("invalid policy filter accepted")}
 			}
 		}
-		for _, input := range []resource.PatchRequest{{}, {Controls: policy.Controls{Force: new(true)}}} {
-			if _, _, err := s.PatchByIdentity(ctx, "Global", input); !errors.Is(err, resource.ErrInput) {
+		for _, input := range []resource.UpdateRequest{{}, {Controls: policy.Controls{Force: new(true)}}} {
+			if _, _, err := s.UpdateById(ctx, "Global", input); !errors.Is(err, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("empty patch acquired credentials")}
 			}
 		}
-		if _, _, err := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{}); !errors.Is(err, resource.ErrInput) {
+		if _, _, err := s.UpdateById(ctx, "Global", resource.UpdateRequest{}); !errors.Is(err, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty Set acquired credentials")}
 		}
 		if _, _, e := s.AssignUser(ctx, "", nil); !errors.Is(e, resource.ErrInput) {
@@ -100,13 +100,13 @@ func TestUnitMediaConnectivityPolicyMutationsKeepStatusAndNeverReplay(t *testing
 				var observation testutil.Observation
 				switch operation {
 				case "create":
-					_, r, e := s.CreateByIdentity(ctx, "Global", resource.CreateRequest{})
+					_, r, e := s.Create(ctx, "Global", resource.CreateRequest{})
 					observation = testutil.Observation{Response: r, Err: e}
 				case "patch":
-					_, r, e := s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{DirectConnection: policy.Null[string]()}})
+					_, r, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{DirectConnection: policy.Null[string]()}})
 					observation = testutil.Observation{Response: r, Err: e}
 				case "delete":
-					_, r, e := s.DeleteByIdentity(ctx, "Global", policy.Controls{})
+					_, r, e := s.DeleteById(ctx, "Global", policy.Controls{})
 					observation = testutil.Observation{Response: r, Err: e}
 				case "user":
 					_, r, e := s.AssignUser(ctx, "user/fixture", nil)

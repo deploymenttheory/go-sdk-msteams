@@ -253,7 +253,7 @@ func idList(raw json.RawMessage) (json.RawMessage, bool) {
 // skipping null values, blank strings and empty lists. Resource IDs and action
 // targets are reduced to their identifiers, and a property whose read value
 // does not fit the write type is skipped. Change the result and pass it to
-// UpdateByID.
+// UpdateById.
 func (v *CallQueue) Settings() Settings {
 	var settings Settings
 	if v == nil {

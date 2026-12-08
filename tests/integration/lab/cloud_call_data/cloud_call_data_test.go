@@ -81,10 +81,10 @@ func TestAccCloudCallDataConnectionCreateOutcome(t *testing.T) {
 	sdk, _, _ := labkit.SDKClient(t)
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	result, response, err := sdk.TeamsAdminAPI.CloudCallData.CreateWithResult(ctx)
+	result, response, err := sdk.TeamsAdminAPI.CloudCallData.Create(ctx)
 	labkit.LogAccessResponse(t, response, err)
 	switch {
-	case response != nil && response.StatusCode() == 403 && result != nil && result.Returned == nil && errors.Is(err, auth.ErrForbidden):
+	case response != nil && response.StatusCode() == 403 && result == nil && errors.Is(err, auth.ErrForbidden):
 		labkit.WriteResponseFixture(t, "cloud_call_data", "create", response, nil)
 		if labkit.OracleEnabled(t) {
 			if powerShellOutcome(t, ctx, "new") != "forbidden" {
@@ -95,7 +95,7 @@ func TestAccCloudCallDataConnectionCreateOutcome(t *testing.T) {
 		t.Log("confirmed create authorization denial: HTTP 403 Forbidden")
 	case err == nil && response != nil && response.StatusCode() == 200 && result != nil:
 		tokenBearing := 0
-		for _, value := range result.Returned {
+		for _, value := range result {
 			if value != nil && value.Token != nil && *value.Token != "" {
 				tokenBearing++
 			}
@@ -103,7 +103,7 @@ func TestAccCloudCallDataConnectionCreateOutcome(t *testing.T) {
 		if tokenBearing == 0 {
 			t.Fatal("accepted create returned no token-bearing model; investigate the retained receipt before replay")
 		}
-		t.Logf("modern create returned %d rows (%d token-bearing); ownership, persistence and idempotence remain unqualified", len(result.Returned), tokenBearing)
+		t.Logf("modern create returned %d rows (%d token-bearing); ownership, persistence and idempotence remain unqualified", len(result), tokenBearing)
 	default:
 		t.Fatal("cloud call data create outcome changed; neither the observed denial nor a token-bearing connection")
 	}

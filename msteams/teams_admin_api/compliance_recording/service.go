@@ -106,8 +106,8 @@ func applicationFields(settings ApplicationSettings) (map[string]json.RawMessage
 	return body, nil
 }
 
-// GetPolicyByIdentity reads one policy, for example "Global" or "Tag:name".
-func (s *Service) GetPolicyByIdentity(ctx context.Context, identity string) (*Policy, *resty.Response, error) {
+// GetPolicyById reads one policy, for example "Global" or "Tag:name".
+func (s *Service) GetPolicyById(ctx context.Context, identity string) (*Policy, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -133,8 +133,8 @@ func (s *Service) ListPoliciesFiltered(ctx context.Context, pattern string) ([]*
 	return s.policies.ListFiltered(ctx, pattern, "Get-CsTeamsComplianceRecordingPolicy")
 }
 
-// CreatePolicyByIdentity is New-CsTeamsComplianceRecordingPolicy.
-func (s *Service) CreatePolicyByIdentity(ctx context.Context, identity string, settings PolicySettings, controls policy.Controls) (*Policy, *resty.Response, error) {
+// CreatePolicy is New-CsTeamsComplianceRecordingPolicy.
+func (s *Service) CreatePolicy(ctx context.Context, identity string, settings PolicySettings, controls policy.Controls) (*Policy, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -148,9 +148,9 @@ func (s *Service) CreatePolicyByIdentity(ctx context.Context, identity string, s
 	return s.policies.Write(ctx, identity, "New-CsTeamsComplianceRecordingPolicy", http.MethodPost, body)
 }
 
-// PatchPolicyByIdentity sends one sparse PATCH with the bound settings. At
+// UpdatePolicyById sends one sparse PATCH with the bound settings. At
 // least one setting is required; Force alone is not a change.
-func (s *Service) PatchPolicyByIdentity(ctx context.Context, identity string, settings PolicySettings, controls policy.Controls) (*Policy, *resty.Response, error) {
+func (s *Service) UpdatePolicyById(ctx context.Context, identity string, settings PolicySettings, controls policy.Controls) (*Policy, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -167,39 +167,8 @@ func (s *Service) PatchPolicyByIdentity(ctx context.Context, identity string, se
 	return s.policies.Write(ctx, identity, "Set-CsTeamsComplianceRecordingPolicy", http.MethodPatch, body)
 }
 
-// UpdatePolicyByIdentity is Set-CsTeamsComplianceRecordingPolicy: it reads the
-// policy, applies any application list edit to the read value and sends one
-// sparse PATCH identified by the read Identity.
-func (s *Service) UpdatePolicyByIdentity(ctx context.Context, identity string, input PolicyUpdate) (*UpdateResult[Policy], *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
-		return nil, nil, err
-	}
-	settings := input.PolicySettings
-	if input.Applications != nil && settings.ComplianceRecordingApplications.IsSet() {
-		return nil, nil, ErrInput
-	}
-	if probe, err := policyFields(settings); err != nil || (len(probe) == 0 && input.Applications == nil) {
-		return nil, nil, ErrInput
-	}
-	before, read, err := s.policies.Get(ctx, identity, "Set-CsTeamsComplianceRecordingPolicy")
-	result := &UpdateResult[Policy]{Before: before, ReadResponse: read}
-	if err != nil {
-		return result, read, err
-	}
-	if before == nil || before.Identity == nil {
-		return result, read, client.ErrDecode
-	}
-	if input.Applications != nil {
-		settings.ComplianceRecordingApplications = policy.Set(applyEdit(before.ComplianceRecordingApplications, *input.Applications, func(v *Application) *string { return v.ID }))
-	}
-	result.PatchInvoked = true
-	result.After, read, err = s.PatchPolicyByIdentity(ctx, *before.Identity, settings, input.Controls)
-	result.HTTPAccepted = read != nil && read.StatusCode() >= 200 && read.StatusCode() < 300
-	return result, read, err
-}
-
-// DeletePolicyByIdentity is Remove-CsTeamsComplianceRecordingPolicy.
-func (s *Service) DeletePolicyByIdentity(ctx context.Context, identity string, controls policy.Controls) (*Policy, *resty.Response, error) {
+// DeletePolicyById is Remove-CsTeamsComplianceRecordingPolicy.
+func (s *Service) DeletePolicyById(ctx context.Context, identity string, controls policy.Controls) (*Policy, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -210,35 +179,6 @@ func (s *Service) DeletePolicyByIdentity(ctx context.Context, identity string, c
 	return s.policies.Write(ctx, identity, "Remove-CsTeamsComplianceRecordingPolicy", http.MethodDelete, body)
 }
 
-// applyEdit applies a PSListModifier-style edit to a copy of current.
-func applyEdit[T any](current []*T, edit ListEdit[T], id func(*T) *string) []*T {
-	out := append([]*T{}, current...)
-	if edit.Replace != nil {
-		out = append([]*T{}, edit.Replace...)
-	}
-	out = append(out, edit.Add...)
-	if len(edit.Remove) == 0 {
-		return out
-	}
-	kept := out[:0]
-	for _, item := range out {
-		drop := false
-		if item != nil {
-			if value := id(item); value != nil {
-				for _, remove := range edit.Remove {
-					if strings.EqualFold(*value, remove) {
-						drop = true
-					}
-				}
-			}
-		}
-		if !drop {
-			kept = append(kept, item)
-		}
-	}
-	return kept
-}
-
 // applicationIdentity builds the ParentAndRelativeKey identity "{parent}/{id}".
 func applicationIdentity(parent, id string) (string, error) {
 	if !validID(id) || strings.Contains(parent, "/") || !policyrp.ValidIdentity(parent) {
@@ -247,21 +187,12 @@ func applicationIdentity(parent, id string) (string, error) {
 	return parent + "/" + id, nil
 }
 
-// GetApplicationByIdentity reads one application by "{policy}/{id}".
-func (s *Service) GetApplicationByIdentity(ctx context.Context, identity string) (*Application, *resty.Response, error) {
+// GetApplicationById reads one application by "{policy}/{id}".
+func (s *Service) GetApplicationById(ctx context.Context, identity string) (*Application, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
 	return s.applications.Get(ctx, identity, "Get-CsTeamsComplianceRecordingApplication")
-}
-
-// GetApplicationByID reads the application id under the parent policy.
-func (s *Service) GetApplicationByID(ctx context.Context, parent, id string) (*Application, *resty.Response, error) {
-	identity, err := applicationIdentity(parent, id)
-	if err != nil {
-		return nil, nil, err
-	}
-	return s.GetApplicationByIdentity(ctx, identity)
 }
 
 // ListApplications reads every application across policies.
@@ -283,10 +214,10 @@ func (s *Service) ListApplicationsFiltered(ctx context.Context, pattern string) 
 	return s.applications.ListFiltered(ctx, pattern, "Get-CsTeamsComplianceRecordingApplication")
 }
 
-// CreateApplicationByIdentity is New-CsTeamsComplianceRecordingApplication
+// CreateApplication is New-CsTeamsComplianceRecordingApplication
 // -Identity "{policy}/{id}". The body carries Identity and the extracted Id.
 // The service requires id to be an existing resource account object ID.
-func (s *Service) CreateApplicationByIdentity(ctx context.Context, identity string, settings ApplicationSettings, controls policy.Controls) (*Application, *resty.Response, error) {
+func (s *Service) CreateApplication(ctx context.Context, identity string, settings ApplicationSettings, controls policy.Controls) (*Application, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -310,17 +241,8 @@ func (s *Service) CreateApplicationByIdentity(ctx context.Context, identity stri
 	return s.applications.Write(ctx, identity, "New-CsTeamsComplianceRecordingApplication", http.MethodPost, body)
 }
 
-// CreateApplicationByID is New-CsTeamsComplianceRecordingApplication -Parent -Id.
-func (s *Service) CreateApplicationByID(ctx context.Context, parent, id string, settings ApplicationSettings, controls policy.Controls) (*Application, *resty.Response, error) {
-	identity, err := applicationIdentity(parent, id)
-	if err != nil {
-		return nil, nil, err
-	}
-	return s.CreateApplicationByIdentity(ctx, identity, settings, controls)
-}
-
-// PatchApplicationByIdentity sends one sparse application PATCH.
-func (s *Service) PatchApplicationByIdentity(ctx context.Context, identity string, settings ApplicationSettings, controls policy.Controls) (*Application, *resty.Response, error) {
+// UpdateApplicationById sends one sparse application PATCH.
+func (s *Service) UpdateApplicationById(ctx context.Context, identity string, settings ApplicationSettings, controls policy.Controls) (*Application, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -337,47 +259,8 @@ func (s *Service) PatchApplicationByIdentity(ctx context.Context, identity strin
 	return s.applications.Write(ctx, identity, "Set-CsTeamsComplianceRecordingApplication", http.MethodPatch, body)
 }
 
-// UpdateApplicationByIdentity is Set-CsTeamsComplianceRecordingApplication: a
-// read, a paired-list edit applied to the read value, and one sparse PATCH.
-func (s *Service) UpdateApplicationByIdentity(ctx context.Context, identity string, input ApplicationUpdate) (*UpdateResult[Application], *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
-		return nil, nil, err
-	}
-	settings := input.ApplicationSettings
-	if input.PairedApplications != nil && settings.ComplianceRecordingPairedApplications.IsSet() {
-		return nil, nil, ErrInput
-	}
-	if probe, err := applicationFields(settings); err != nil || (len(probe) == 0 && input.PairedApplications == nil) {
-		return nil, nil, ErrInput
-	}
-	before, read, err := s.applications.Get(ctx, identity, "Set-CsTeamsComplianceRecordingApplication")
-	result := &UpdateResult[Application]{Before: before, ReadResponse: read}
-	if err != nil {
-		return result, read, err
-	}
-	if before == nil || before.Identity == nil {
-		return result, read, client.ErrDecode
-	}
-	if input.PairedApplications != nil {
-		settings.ComplianceRecordingPairedApplications = policy.Set(applyEdit(before.ComplianceRecordingPairedApplications, *input.PairedApplications, func(v *PairedApplication) *string { return v.ID }))
-	}
-	result.PatchInvoked = true
-	result.After, read, err = s.PatchApplicationByIdentity(ctx, *before.Identity, settings, input.Controls)
-	result.HTTPAccepted = read != nil && read.StatusCode() >= 200 && read.StatusCode() < 300
-	return result, read, err
-}
-
-// UpdateApplicationByID is UpdateApplicationByIdentity for "{parent}/{id}".
-func (s *Service) UpdateApplicationByID(ctx context.Context, parent, id string, input ApplicationUpdate) (*UpdateResult[Application], *resty.Response, error) {
-	identity, err := applicationIdentity(parent, id)
-	if err != nil {
-		return nil, nil, err
-	}
-	return s.UpdateApplicationByIdentity(ctx, identity, input)
-}
-
-// DeleteApplicationByIdentity is Remove-CsTeamsComplianceRecordingApplication.
-func (s *Service) DeleteApplicationByIdentity(ctx context.Context, identity string, controls policy.Controls) (*Application, *resty.Response, error) {
+// DeleteApplicationById is Remove-CsTeamsComplianceRecordingApplication.
+func (s *Service) DeleteApplicationById(ctx context.Context, identity string, controls policy.Controls) (*Application, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -386,13 +269,4 @@ func (s *Service) DeleteApplicationByIdentity(ctx context.Context, identity stri
 		return nil, nil, err
 	}
 	return s.applications.Write(ctx, identity, "Remove-CsTeamsComplianceRecordingApplication", http.MethodDelete, body)
-}
-
-// DeleteApplicationByID removes the application id under the parent policy.
-func (s *Service) DeleteApplicationByID(ctx context.Context, parent, id string, controls policy.Controls) (*Application, *resty.Response, error) {
-	identity, err := applicationIdentity(parent, id)
-	if err != nil {
-		return nil, nil, err
-	}
-	return s.DeleteApplicationByIdentity(ctx, identity, controls)
 }

@@ -18,7 +18,6 @@ func main() {
 		os.Exit(1)
 	}
 }
-
 func run() error {
 	authConfig, err := msteams.LoadAuthConfigFromFile("examples/config.local.json")
 	if err != nil {

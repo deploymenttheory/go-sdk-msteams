@@ -90,7 +90,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/OnlineVoicemailPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"EnableTranscription\": false,\n  \"ShareData\": \"FutureValue\",\n  \"EnableTranscriptionProfanityMasking\": false,\n  \"EnableEditingCallAnswerRulesSetting\": false,\n  \"MaximumRecordingLength\": \"00:01:30\",\n  \"EnableTranscriptionTranslation\": false,\n  \"PrimarySystemPromptLanguage\": \"FuturePrimary\",\n  \"SecondarySystemPromptLanguage\": \"FutureSecondary\",\n  \"PreambleAudioFile\": \"fixture-audio-reference\",\n  \"PostambleAudioFile\": \"\",\n  \"PreamblePostambleMandatory\": false,\n  \"EnableVoicemailTriage\": false\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"EnableTranscription\": false,\n  \"ShareData\": \"FutureValue\",\n  \"EnableTranscriptionProfanityMasking\": false,\n  \"EnableEditingCallAnswerRulesSetting\": false,\n  \"MaximumRecordingLength\": \"00:01:30\",\n  \"EnableTranscriptionTranslation\": false,\n  \"PrimarySystemPromptLanguage\": \"FuturePrimary\",\n  \"SecondarySystemPromptLanguage\": \"FutureSecondary\",\n  \"PreambleAudioFile\": \"fixture-audio-reference\",\n  \"PostambleAudioFile\": \"\",\n  \"PreamblePostambleMandatory\": false,\n  \"EnableVoicemailTriage\": false\n}",
 
 					CmdletName: "Set-CsOnlineVoicemailPolicy",
 				},
@@ -124,7 +124,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/OnlineVoicemailPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"EnableTranscription\": false,\n  \"ShareData\": \"FutureValue\",\n  \"EnableTranscriptionProfanityMasking\": false,\n  \"EnableEditingCallAnswerRulesSetting\": false,\n  \"MaximumRecordingLength\": null,\n  \"EnableTranscriptionTranslation\": false,\n  \"PrimarySystemPromptLanguage\": \"FuturePrimary\",\n  \"SecondarySystemPromptLanguage\": \"FutureSecondary\",\n  \"PreambleAudioFile\": \"fixture-audio-reference\",\n  \"PostambleAudioFile\": \"\",\n  \"PreamblePostambleMandatory\": false,\n  \"EnableVoicemailTriage\": false\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"EnableTranscription\": false,\n  \"ShareData\": \"FutureValue\",\n  \"EnableTranscriptionProfanityMasking\": false,\n  \"EnableEditingCallAnswerRulesSetting\": false,\n  \"MaximumRecordingLength\": null,\n  \"EnableTranscriptionTranslation\": false,\n  \"PrimarySystemPromptLanguage\": \"FuturePrimary\",\n  \"SecondarySystemPromptLanguage\": \"FutureSecondary\",\n  \"PreambleAudioFile\": \"fixture-audio-reference\",\n  \"PostambleAudioFile\": \"\",\n  \"PreamblePostambleMandatory\": false,\n  \"EnableVoicemailTriage\": false\n}",
 
 					CmdletName: "Set-CsOnlineVoicemailPolicy",
 				},

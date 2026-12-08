@@ -108,9 +108,9 @@ func (s *Service) pager(userID string, bounds client.PagingOptions) (*client.Pag
 	return client.NewPager(s.scope, req, decode, bounds)
 }
 
-// ListMine completely traverses the caller's associated-team view. Application
+// ListMineAll completely traverses the caller's associated-team view. Application
 // sessions fail locally before credential acquisition or any request.
-func (s *Service) ListMine(ctx context.Context, bounds client.PagingOptions) (client.ListResult[Team], error) {
+func (s *Service) ListMineAll(ctx context.Context, bounds client.PagingOptions) (client.ListResult[Team], error) {
 	if err := s.ready(ctx); err != nil {
 		return client.ListResult[Team]{}, err
 	}
@@ -121,9 +121,9 @@ func (s *Service) ListMine(ctx context.Context, bounds client.PagingOptions) (cl
 	return pager.Collect(ctx)
 }
 
-// ListForUser addresses an explicit directory user UUID in this Graph scope.
+// ListForUserAll addresses an explicit directory user UUID in this Graph scope.
 // UUID input establishes a selector, not verified existence or membership.
-func (s *Service) ListForUser(ctx context.Context, userID string, bounds client.PagingOptions) (client.ListResult[Team], error) {
+func (s *Service) ListForUserAll(ctx context.Context, userID string, bounds client.PagingOptions) (client.ListResult[Team], error) {
 	if err := s.ready(ctx); err != nil {
 		return client.ListResult[Team]{}, err
 	}

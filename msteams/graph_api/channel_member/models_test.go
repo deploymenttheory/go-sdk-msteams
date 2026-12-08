@@ -12,12 +12,12 @@ import (
 
 func TestUnitReadPreservesOpaqueAndDirectoryIdentities(t *testing.T) {
 	t.Parallel()
-	const raw = `{"@odata.type":"#microsoft.graph.aadUserConversationMember","id":"opaque+/=:#%雪","userId":"22222222-2222-4222-8222-222222222222","tenantId":"other-tenant","roles":["owner","futureQualifier"],"displayName":null,"email":"","visibleHistoryStartDateTime":"2026-01-02T03:04:05Z","future":{"enabled":false}}`
+	const raw = `{"@odata.type":"#microsoft.graph.aadUserConversationMember","id":"opaque+/=:#%Ã©â€ºÂª","userId":"22222222-2222-4222-8222-222222222222","tenantId":"other-tenant","roles":["owner","futureQualifier"],"displayName":null,"email":"","visibleHistoryStartDateTime":"2026-01-02T03:04:05Z","future":{"enabled":false}}`
 	var value channelmember.Member
 	if err := json.Unmarshal([]byte(raw), &value); err != nil {
 		t.Fatal(err)
 	}
-	if value.ID != "opaque+/=:#%雪" || value.UserID == nil || *value.UserID != "22222222-2222-4222-8222-222222222222" || value.TenantID == nil || *value.TenantID != "other-tenant" {
+	if value.ID != "opaque+/=:#%Ã©â€ºÂª" || value.UserID == nil || *value.UserID != "22222222-2222-4222-8222-222222222222" || value.TenantID == nil || *value.TenantID != "other-tenant" {
 		t.Fatal("membership, user or tenant identity changed")
 	}
 	if value.Type == nil || *value.Type != "#microsoft.graph.aadUserConversationMember" || len(value.Roles) != 2 || value.Roles[1] != "futureQualifier" || value.DisplayName != nil || value.Email == nil || *value.Email != "" || value.VisibleHistoryStartDateTime == nil {

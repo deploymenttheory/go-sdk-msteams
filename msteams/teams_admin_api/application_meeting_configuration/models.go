@@ -7,9 +7,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/listchange"
-
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 )
 
 var (
@@ -55,49 +54,5 @@ func (v Configuration) MarshalJSON() ([]byte, error) {
 func (Configuration) String() string     { return "application meeting configuration (redacted)" }
 func (v Configuration) GoString() string { return v.String() }
 
-// AppIDChange describes replacement or an Add/Remove delta. Constructors copy input.
-// The zero value is invalid; nil omits the setting entirely.
-type AppIDChange struct{ change *listchange.Change }
-
-// ReplaceAppIDs replaces the list; nil/empty emits an explicit [].
-func ReplaceAppIDs(ids []string) *AppIDChange {
-	return &AppIDChange{change: listchange.ReplaceStrings(ids)}
-}
-
-// ChangeAppIDs emits Add/Remove arrays, omitting empty operators. Both empty emits {}.
-func ChangeAppIDs(add, remove []string) *AppIDChange {
-	return &AppIDChange{change: listchange.DeltaStrings(add, remove)}
-}
-
-// LegacyAppIDs preserves object-item compatibility after removing legacy metadata.
-// It does not establish backend acceptance of an object as an application ID.
-func LegacyAppIDs(items []json.RawMessage) (*AppIDChange, error) {
-	change, err := listchange.ReplaceObjects(items)
-	if err != nil {
-		return nil, ErrInput
-	}
-	return &AppIDChange{change: change}, nil
-}
-
-// ChangeLegacyAppIDs emits object-item Add/Remove deltas without legacy metadata.
-func ChangeLegacyAppIDs(add, remove []json.RawMessage) (*AppIDChange, error) {
-	change, err := listchange.DeltaObjects(add, remove)
-	if err != nil {
-		return nil, ErrInput
-	}
-	return &AppIDChange{change: change}, nil
-}
-
-// MarshalJSON retains replacement/delta and empty/omitted distinctions.
-func (v AppIDChange) MarshalJSON() ([]byte, error) {
-	if v.change == nil {
-		return nil, ErrInput
-	}
-	return v.change.MarshalJSON()
-}
-
-// UpdateRequest contains only bound settings. Nil omits the property rather
-// than sending null; replacement and delta behavior are chosen explicitly.
-type UpdateRequest struct {
-	AppIDs *AppIDChange
-}
+// UpdateRequest supplies the complete replacement app list. Nil omits it.
+type UpdateRequest struct{ AppIDs *policy.StringList }

@@ -14,7 +14,7 @@ import (
 // during go test; the application supplies its own client and context.
 func ExampleService_List() {
 	organizationApps := func(ctx context.Context, sdk *msteams.Client) ([]*appcatalog.TeamsApp, error) {
-		result, err := sdk.GraphAPI.AppCatalog.List(ctx, appcatalog.ListOptions{DistributionMethod: appcatalog.OrganizationDistribution})
+		result, err := sdk.GraphAPI.AppCatalog.ListAll(ctx, appcatalog.ListOptions{DistributionMethod: appcatalog.OrganizationDistribution})
 		return result.Items, err
 	}
 	_ = organizationApps

@@ -294,7 +294,7 @@ func listOf[T any](values []T) *[]T {
 // Settings returns the update body Set-CsAutoAttendant sends for this
 // attendant when nothing is changed: every writable property present on the
 // read value, skipping nulls and empty lists. ApplicationInstances is copied
-// as read, as the module does. Change the result and pass it to UpdateByID.
+// as read, as the module does. Change the result and pass it to UpdateById.
 func (v *AutoAttendant) Settings() Settings {
 	if v == nil {
 		return Settings{}

@@ -33,7 +33,7 @@ func run() error {
 	defer cancel()
 
 	configurationID := "REPLACE_CONFIGURATION_ID" // From List or Create, not the provider's agent ID.
-	result, _, callErr := sdk.TeamsAdminAPI.AIAgents.GetByID(ctx, configurationID)
+	result, _, callErr := sdk.TeamsAdminAPI.AIAgents.GetById(ctx, configurationID)
 	out, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return err

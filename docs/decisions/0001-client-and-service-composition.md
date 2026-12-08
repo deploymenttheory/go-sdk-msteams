@@ -43,29 +43,25 @@ as a resource with its own supported create/read/update/delete/list operations.
 An action is not automatically a CRUD update merely because it uses POST or PATCH.
 Local builders remain pure constructors rather than remote create operations.
 
-SDK methods expose the underlying resource operations. Creation and mutation
-must not embed resource GETs, identifier searches, hydration or cleanup. Callers
-compose separate group creation, teamification and subsequent reads when needed.
-Those sequences are not atomic; callers retain returned identities and decide
-how to recover. Authentication and required cached route discovery remain shared
-transport responsibilities.
+Native resource methods expose the underlying API calls. Create, UpdateById and
+DeleteById do not embed resource GETs, identifier searches, hydration or cleanup.
+Authentication and required cached route discovery remain shared transport work.
+Full list fields are supplied by callers; local list-edit objects and preparation
+reads are removed. Empty responses return no invented resource.
 
-The 2026-12-08 pilot applies this decision to Graph `team`, removal of
-`team_management`, and Teams Admin `teams_messaging_policy`. The composition
-service is deleted without a replacement workflow package. The next batch applies
-the same pattern to Graph `channel` and `team_operation`, removes
-`team_user_management`, `channel_user_management` and `shared_channel_management`,
-and simplifies Teams Admin `teams_meeting_policy`, `teams_client_configuration`,
-`teams_guest_meeting_configuration`, `teams_meeting_configuration` and
-`teams_byod_and_desks_policy`. Method naming is aligned across both batches.
-The following ten-service batch applies direct updates and the same naming to
-`teams_app_permission_policy`, `teams_app_setup_policy`,
-`teams_app_policy_configuration`, `teams_calling_policy`, `teams_call_hold_policy`,
-`teams_channels_policy`, `teams_files_policy`, `teams_feedback_policy`,
-`teams_recording_roll_out_policy` and `teams_notification_and_feeds_policy`.
-App lists are caller-supplied replacements; SDK list-edit objects and preparation
-reads are removed. Other services retain their existing behavior until their
-subsequent rollout.
+Explicit orchestration services remain part of the SDK. `TeamManagement`,
+`TeamUserManagement`, `ChannelUserManagement` and `SharedChannelManagement`
+combine native calls for the corresponding management workflows. Other named
+workflows, such as hierarchy upload, directory resolution, catalog-based app
+management and reports, remain available. Their API docs identify their sequence.
+They return actual resources or small receipts with a separate HTTP response.
+They do not introduce snapshots, SDK lifecycle states, stage ledgers, polling,
+automatic rollback or mutation replay. Partial resources remain available where
+a preceding creation or read succeeded. Callers decide how to recover.
+
+This boundary applies across the SDK. Service names and supported backend routes
+remain intact. Manual examples cover every public service operation and pager in
+`examples/<api>/<service>/<Method>/main.go`, using one ignored configuration file.
 
 Document the supported CRUD/list/actions, typed models, identifiers and error
 handling in the resource API docs. Do not invent routes or unsupported stubs to
@@ -73,7 +69,7 @@ fill every CRUD cell. Local builders are pure constructors.
 
 Ordinary unit tests cover individual operations and their exact request sequences,
 including omission/null/false/empty values, paging, cancellation and retry safety.
-Caller-owned sequences are exercised in acceptance tests. Service JSON fixtures and real-tenant acceptance tests provide regression
+Explicit workflow sequences have offline request-order tests; caller-owned sequences are also exercised in acceptance tests. Service JSON fixtures and real-tenant acceptance tests provide regression
 coverage. No command/parameter-set ledger or separate contract framework is needed.
 PowerShell method names and pipeline shapes do not determine the Go service API.
 

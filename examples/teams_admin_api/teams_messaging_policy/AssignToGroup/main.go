@@ -36,12 +36,7 @@ func run() error {
 	policyName := "SDK-Manual-Example"
 	priority := int32(1)
 
-	assigned, _, callErr := sdk.TeamsAdminAPI.TeamsMessagingPolicies.AssignToGroup(ctx, groupID, policyName, &priority)
-	var result any
-	if assigned != nil {
-		// Accepted group assignments may still be propagating.
-		result = map[string]any{"operation_id": assigned.OperationID, "accepted": assigned.Accepted}
-	}
+	result, _, callErr := sdk.TeamsAdminAPI.TeamsMessagingPolicies.AssignToGroup(ctx, groupID, policyName, &priority)
 	out, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return err

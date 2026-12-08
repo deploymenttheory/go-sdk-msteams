@@ -87,7 +87,7 @@ func invoke(ctx context.Context, sdk *msteams.Client, operation string, allow bo
 		v, r, e := s.ClearDirectAssignments(ctx, request(allow))
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	default:
-		v, r, e := s.GetByID(ctx, "fixture-job")
+		v, r, e := s.GetById(ctx, "fixture-job")
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	}
 }
@@ -402,7 +402,7 @@ func TestUnitGPAEncodesSegmentsAndThresholdSeparately(t *testing.T) {
 		})
 	}
 	run(t, testutil.Case{Name: "opaque-job-id", Steps: []testutil.Exchange{wire("read", "GET", "directAssignmentsMigration/tag%3AFixture%20%2F%20Job%3F%23", nil, 400, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.TeamsAdminAPI.AssignmentMigrations.GetByID(ctx, "tag:Fixture / Job?#")
+		v, r, e := sdk.TeamsAdminAPI.AssignmentMigrations.GetById(ctx, "tag:Fixture / Job?#")
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	}, Want: testutil.Expected{APIError: &client.
 		APIError{Backend: client.TeamsAdmin,

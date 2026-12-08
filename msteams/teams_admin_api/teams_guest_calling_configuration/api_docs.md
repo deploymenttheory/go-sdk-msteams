@@ -1,42 +1,26 @@
-# Teams guest calling configuration
+# teams guest calling configuration
 
-Use `sdk.TeamsAdminAPI.TeamsGuestCallingConfigurations` for the public 8.1.0
-Get-CsTeamsGuestCallingConfiguration and Set-CsTeamsGuestCallingConfiguration
-functions. Both have `Remoting` mappings with modern candidates
-`Get-CsConfigurationModern`/`Set-CsConfigurationModern` and
-`ConfigType=TeamsGuestCallingConfiguration`. Public default dispatch remains
-session-flight dependent; this native service implements the modern candidate,
-without claiming an implemented legacy server contract.
+Use `sdk.TeamsAdminAPI.TeamsGuestCallingConfigurations`.
 
-| Native operation | PowerShell behavior |
-|---|---|
-| `GetByIdentity` | Get Identity; one escaped configuration-name segment |
-| `List` | Omitted/blank Get Identity; bare list, case-insensitive Global first |
-| `ListFiltered` | Get Filter; local Identity/Tag wildcard filter; blank selects all |
-| `UpdateByIdentity` | Set Identity; sparse PUT, explicit Identity, requires HTTP 204 |
-| `UpdateGlobal` | Explicitly applies Set's omitted-Identity Global default |
+| Method | Result |
+| --- | --- |
+| `ListFiltered` | `[]Configuration, *resty.Response, error` |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]Configuration, *resty.Response, error` |
+| `UpdateById` | `*resty.Response, error` |
 
-Routes are `/Skype.Policy/configurations/TeamsGuestCallingConfiguration` and
-`.../configuration/{Identity}`. The shared modern adapter performs tenant service
-discovery and supplies target routing. Requests use `Accept: application/json`
-and `X-MS-CmdletName` without `MPACmdlet`. This service does not use the compiled
-PATCH provider. Context/cancellation and invalid input checks precede credential
-acquisition.
+The service retains its existing typed fields and native endpoint validation. GetById requires an explicit backend identity; use Global where the endpoint manages tenant settings.
 
-`UpdateRequest.AllowPrivateCalling` is `*bool`: nil omits the property,
-false/true bind it. The public proxy declares a non-nullable Boolean, so no JSON
-null request is introduced. Identity-only Set is permitted by the pinned wrapper;
-there is no implicit preparation read or Force setting. PUT never replays.
-`Configuration` preserves the nullable read value, unknown `RawFields` and an
-owned `RawJSON` snapshot. There are no public create/delete commands for this
-singleton.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-Certificate and client-secret lab runs using Teams Administrator read/list Global,
-compare its getter with PowerShell 8.1.0, toggle AllowPrivateCalling, verify
-read-back, restore the original value and independently verify restoration.
-CI requires three pinned comparisons and a cleaned journal entry. Global
-read/update tests share the tenant lock. Permanent sanitized acceptance responses
-provide unit decoding and request fixtures. These checks do not establish
-effective guest private-calling behavior, delegated authentication or other clouds.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-See [qualification](../../../docs/acceptance/guest-calling-configuration-lab-acceptance.md).
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
+
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
+
+Requests retain the existing ConfigAPI routing and lazy authentication/discovery. Discovery selects the endpoint and does not load the resource being changed.
+
+See [manual examples](../../../examples/teams_admin_api/teams_guest_calling_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
+
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

@@ -113,7 +113,7 @@ func (s *Service) List(ctx context.Context) ([]*Package, *resty.Response, error)
 	}
 	return values, r, nil
 }
-func (s *Service) GetByName(ctx context.Context, name string) (*Package, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, name string) (*Package, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -127,10 +127,6 @@ func (s *Service) GetByName(ctx context.Context, name string) (*Package, *resty.
 	v, err := object[Package](r)
 	return v, r, err
 }
-func (s *Service) GetByIdentity(ctx context.Context, input Identity) (*Package, *resty.Response, error) {
-	return s.GetByName(ctx, input.PackageName)
-}
-
 func (s *Service) userRead(ctx context.Context, identity string, recommendations bool) (*Package, []*Package, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, nil, err
@@ -190,12 +186,13 @@ func (s *Service) Create(ctx context.Context, input CustomPackageRequest) (*Mess
 	return s.customWrite(ctx, http.MethodPost, "New-CsCustomPolicyPackage", input, http.StatusCreated)
 }
 
-// Update uses collection PUT with PackageName in the body, preserving complete
+// UpdateById uses collection PUT with PackageName in the body, preserving complete
 // list/empty/omission semantics instead of fabricating a sparse PATCH endpoint.
-func (s *Service) Update(ctx context.Context, input CustomPackageRequest) (*MessageResult, *resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, id string, input CustomPackageRequest) (*MessageResult, *resty.Response, error) {
+	input.Name = &id
 	return s.customWrite(ctx, http.MethodPut, "Update-CsCustomPolicyPackage", input, http.StatusOK)
 }
-func (s *Service) DeleteByName(ctx context.Context, name string) (*MessageResult, *resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, name string) (*MessageResult, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -212,17 +209,12 @@ func (s *Service) DeleteByName(ctx context.Context, name string) (*MessageResult
 	}
 	return result, r, decodeErr
 }
-func (s *Service) DeleteByIdentity(ctx context.Context, input Identity) (*MessageResult, *resty.Response, error) {
-	return s.DeleteByName(ctx, input.PackageName)
-}
-
 func message(r *resty.Response, accepted bool) (*MessageResult, error) {
-	result := &MessageResult{HTTPAccepted: accepted}
+	result := &MessageResult{}
 	if accepted && r.StatusCode() == http.StatusNoContent {
-		return result, nil
+		return nil, nil
 	}
 	err := json.Unmarshal(r.Body(), result)
-	result.HTTPAccepted = accepted
 	if err != nil {
 		return result, client.ErrDecode
 	}
@@ -240,7 +232,6 @@ func (s *Service) assignment(ctx context.Context, command string, path []string,
 	}
 	result := &AssignmentResult{}
 	decodeErr := json.Unmarshal(r.Body(), result)
-	result.HTTPAccepted = err == nil
 	if err != nil {
 		return result, r, err
 	}

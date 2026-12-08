@@ -2,7 +2,6 @@ package onlinevoicemailpolicy
 
 import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 // Settings preserves bound/unbound/null/false/empty values in sparse CRUD bodies.
@@ -22,37 +21,12 @@ type Settings struct {
 	EnableVoicemailTriage               policy.Field[bool]     `json:"EnableVoicemailTriage,omitzero"`
 	MaximumRecordingLength              policy.Field[TimeSpan] `json:"MaximumRecordingLength,omitzero"`
 }
-type PatchRequest struct {
+type UpdateRequest struct {
 	Settings
 	policy.Controls
-	BodyIdentity policy.Field[string]
 }
 type CreateRequest struct {
 	Identity string
 	Settings
 	policy.Controls
 }
-type UpdateRequest struct {
-	Settings
-	policy.Controls
-}
-type UpdateResult struct {
-	Before       *Policy
-	After        *Policy
-	ReadResponse *resty.Response
-	PatchInvoked bool
-	HTTPAccepted bool
-}
-type CreateResult struct {
-	Comparison         *Policy
-	ComparisonResponse *resty.Response
-	ComparisonError    error
-	Created            *Policy
-	CreateInvoked      bool
-	HTTPAccepted       bool
-}
-
-func (UpdateResult) String() string     { return "voicemail update result (redacted)" }
-func (v UpdateResult) GoString() string { return v.String() }
-func (CreateResult) String() string     { return "voicemail create result (redacted)" }
-func (v CreateResult) GoString() string { return v.String() }

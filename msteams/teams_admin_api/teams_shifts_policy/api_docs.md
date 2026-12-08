@@ -1,10 +1,30 @@
 # Teams Shifts policy
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_shifts_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 `TeamsAdminAPI.TeamsShiftsPolicies` implements the public compiled MicrosoftTeams
 8.1.0 Get/New/Set/Remove/Grant commands through PolicyRP, independently of the
 modern Shifts app policy resource. Construction performs no I/O.
 
-`GetByIdentity`, `List` and `ListFiltered` return nullable typed fields plus an
+`GetById`, `List` and `ListFiltered` return nullable typed fields plus an
 owned complete raw snapshot, including server extensions such as ShiftNoticeMessage.
 Lists retain stable Global-first ordering; filters are local Identity/Tag wildcards.
 There is no evidenced pagination contract.
@@ -16,13 +36,6 @@ omission, JSON null, empty strings, false and numeric zero. Pinned setters enfor
 no local enum or numeric range; tenant validation remains authoritative. Current
 Microsoft documentation describes supported values without changing that baseline
 binding contract.
-
-`CreateByIdentity` sends one POST; `PatchByIdentity` sends one sparse PATCH.
-`UpdateByIdentity` explicitly prepares Set with GET then PATCH, retaining the
-preparation and HTTP acceptance independently of response decoding. An empty Set
-or Force alone is rejected before authentication. Optional Force keeps the
-compiled string encoding. DELETE includes its compiled Identity/control body.
-Mutations never replay automatically; all methods preserve caller context.
 
 Grant methods support user, group with signed Int32 rank, and tenant default,
 including explicit clears. `Assign` requires exactly one scope; the otherwise

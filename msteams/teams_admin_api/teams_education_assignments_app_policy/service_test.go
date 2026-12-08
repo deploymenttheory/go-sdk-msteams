@@ -50,7 +50,7 @@ func TestUnitEducationAssignmentsTypedCompiledCRUD(t *testing.T) {
 				}
 				switch f.Operation {
 				case "read":
-					v, r, e := s.GetByIdentity(ctx, scoped)
+					v, r, e := s.GetById(ctx, scoped)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "list":
 					v, r, e := s.List(ctx)
@@ -62,7 +62,7 @@ func TestUnitEducationAssignmentsTypedCompiledCRUD(t *testing.T) {
 					return testutil.Observation{Err: e}
 				}
 
-				v, r, e := s.PatchByIdentity(ctx, scoped, resource.PatchRequest{Settings: settings, Controls: controls, BodyIdentity: policy.Set("read-model-identity")})
+				v, r, e := s.UpdateById(ctx, scoped, resource.UpdateRequest{Settings: settings, Controls: controls})
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}
 			run(t, c)

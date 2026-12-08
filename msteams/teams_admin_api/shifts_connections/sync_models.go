@@ -213,7 +213,7 @@ type TeamMapping struct {
 }
 
 // TeamMapOperation is the accepted batch team mapping. Poll its OperationID
-// with GetOperationByID.
+// with GetOperationById.
 type TeamMapOperation struct {
 	OperationID        *string                    `json:"operationId"`
 	CreatedDateTime    *string                    `json:"createdDateTime"`

@@ -18,7 +18,7 @@ func TestUnitGPARejectsInvalidInputBeforeCredentialAcquisition(t *testing.T) {
 	run(t, testutil.Case{Name: "invalid-input-and-context", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.AssignmentMigrations
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByID(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid job ID accepted")}
 			}
 			if _, _, e := s.RecommendationsByPolicyType(ctx, id, resource.RecommendationOptions{}); !errors.Is(e, resource.ErrInput) {

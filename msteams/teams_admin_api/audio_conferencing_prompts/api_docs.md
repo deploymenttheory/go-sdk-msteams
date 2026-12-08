@@ -1,70 +1,26 @@
-# Audio conferencing custom prompts configuration
+# audio conferencing prompts
 
-Access through `sdk.TeamsAdminAPI.AudioConferencingCustomPrompts`. Construction
-uses the injected Teams scope and performs no authentication or network I/O.
+Use `sdk.TeamsAdminAPI.AudioConferencingCustomPrompts`.
 
-| Native operation | Baseline behavior |
+| Method | Result |
 | --- | --- |
-| `GetByIdentity` | Get Identity with an explicit full configuration identity |
-| `List` | Get without Identity, bare collection, exact Global first |
-| `ListFiltered` | Get Filter, local Identity/Tag wildcard selection |
-| `PatchByIdentity` | One sparse PATCH with complete bound arrays |
-| `UpdateByIdentity` | Explicit Set read/edit/PATCH composition |
-| `NewPrompt`, `NewPromptPackage` | Local source-constructor equivalents |
-| `Replace/Change/ClearPrompts`, `Replace/Change/ClearPackages` | Owned local edits |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]*Configuration, *resty.Response, error` |
+| `ListFiltered` | `[]*Configuration, *resty.Response, error` |
+| `UpdateById` | `*Configuration, *resty.Response, error` |
 
-The pinned command family exposes Get and Set. Configuration creation/deletion
-and assignment routes need separate source contracts. Prompt/package creation
-here means constructing list elements locally and including them in a bound
-configuration update; it does not imply a separate server resource endpoint.
+Prompts and Packages are complete replacement arrays. A selected nil slice becomes []; explicit null arrays reject locally. Prompt and package identifiers retain GUID validation. Unknown read fields are preserved in response models; writes project the caller-supplied typed properties. Package reference arrays retain their order, duplicates and null entries.
 
-Get and Set use the direct compiled PolicyRp resource path, Teams administration
-audience, MPACmdlet and command/correlation headers. The service shares session,
-auth, error handling and operation replay controls with the client. It does not
-introduce a separate authentication or retry loop.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-`Configuration` has Prompts and Packages. `Prompt` includes Identity, Id, Name,
-AudioPrompt, TextPrompt, Type and Locale. `PromptPackage` includes Identity, Id,
-Name, DefaultLocale and the six Inbound/Outbound/Meeting Start/End recording
-reference arrays. IDs use source GUID validation; Type/Locale accept empty or
-future strings. Package reference strings retain null, empty and future values.
-The parameterized native constructors use strings to express non-null inputs.
-Source default models may contain missing/null getters, which remain readable.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-Received readonly arrays ignore null and append repeated properties, including
-casing variants. `RawJSON` retains original presence and duplicates; `RawFields`
-retains the last occurrence of each exact key and unknown properties. Marshaling
-a received model returns its raw snapshot. Native writes project the current
-typed known fields, preserving nullable text and normalizing nil slices to `[]`.
-Unknown raw properties do not enter a write implicitly.
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
 
-In `Settings`, an unset `policy.Field` omits the list, `policy.Set(nilSlice)` emits
-`[]`, and an explicit null array field fails locally. Empty Settings and Force
-alone fail before credentials or HTTP. BodyIdentity may explicitly override the
-route identity, including null. Bound Force false/true is sent as the source
-string `False`/`True`; nil omits it.
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
 
-In `UpdateRequest`, nil edits are unbound. Clear and empty operators explicitly
-clear; Replace preserves order, duplicates and null elements. Change removes
-before adding and does not deduplicate. Prompt removal deletes the first ordinal
-match across Id, Name, AudioPrompt, TextPrompt, Type and Locale; Identity does not
-participate. Comparing a null prompt fails. Package removal fails locally when
-any existing entry is examined, as in the source; removal from an empty list
-succeeds. Package add, replace and clear remain explicit supported operations.
-Edits copy pointers, nested reference arrays and raw data at construction and
-Apply, so caller mutations do not alter an edit's stored values.
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
 
-Update reads with Set command metadata, retains Before/ReadResponse, applies edits
-to owned copies, then sends only bound lists using the read Identity. A local
-edit failure retains the read snapshot and sends no PATCH. PatchInvoked and
-HTTPAccepted remain available on partial failures. After is a decoded PATCH
-response, not a persisted read-back. No polling, ETag check, atomicity guarantee,
-automatic restoration or implicit mutation replay is added.
+See [manual examples](../../../examples/teams_admin_api/audio_conferencing_prompts/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
 
-Application and delegated synthetic cases test identical wire semantics.
-Actual client-secret and certificate Global reads on 2026-11-21 returned 403.
-Successful Teams roles, consent, cloud/feature availability, writes, read-back,
-cleanup and effective playback remain unqualified. No privilege grants are
-implicit in using this service. See the
-[unit tests](service_test.go)
-and [lab acceptance](../../../docs/acceptance/audio-conferencing-custom-prompts-lab-acceptance.md).
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

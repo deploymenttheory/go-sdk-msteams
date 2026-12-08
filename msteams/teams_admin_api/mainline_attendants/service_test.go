@@ -170,18 +170,18 @@ func TestUnitMainlineAttendantMissingResourcesAreTypedErrors(t *testing.T) {
 		invoke        func(context.Context, *ma.Service) (*resty.Response, error)
 	}{
 		"flow": {flows + "/" + probeID, "Get-CsMainlineAttendantFlow", "GET", flowMissing, func(ctx context.Context, s *ma.Service) (*resty.Response, error) {
-			_, r, e := s.GetFlowByID(ctx, probeID)
+			_, r, e := s.GetFlowById(ctx, probeID)
 			return r, e
 		}},
 		"template": {flows + "/spam-detection-template/" + probeID, "Get-CsMainlineAttendantSpamDetectionTemplate", "GET", templateMissing, func(ctx context.Context, s *ma.Service) (*resty.Response, error) {
-			_, r, e := s.GetSpamDetectionTemplateByID(ctx, probeID)
+			_, r, e := s.GetSpamDetectionTemplateById(ctx, probeID)
 			return r, e
 		}},
 		"repeat-delete": {flows + "/spam-detection-template/" + spamID, "Remove-CsMainlineAttendantSpamDetectionTemplate", "DELETE", deleted, func(ctx context.Context, s *ma.Service) (*resty.Response, error) {
-			return s.DeleteSpamDetectionTemplateByID(ctx, spamID)
+			return s.DeleteSpamDetectionTemplateById(ctx, spamID)
 		}},
 		"booking-delete": {flows + "/appointment-booking/" + bookingID, "Remove-CsMainlineAttendantAppointmentBookingFlow", "DELETE", flowMissing, func(ctx context.Context, s *ma.Service) (*resty.Response, error) {
-			return s.DeleteAppointmentBookingFlowByID(ctx, bookingID)
+			return s.DeleteAppointmentBookingFlowById(ctx, bookingID)
 		}},
 	} {
 		run(t, testutil.Case{Name: name, Steps: []testutil.Exchange{discovery(t), wire(item.method, item.path, item.command, nil, 404, item.body)},
@@ -197,7 +197,7 @@ func TestUnitMainlineAttendantMissingResourcesAreTypedErrors(t *testing.T) {
 			json.RawMessage(`{"Type":"QuestionAnswer","Description":"x"}`), 400, rejected)},
 		Want: testutil.Expected{Status: 400, Body: rejected, APIError: apiError(400, rejected)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.MainlineAttendants.UpdateQuestionAnswerFlowByID(ctx, qaID, ma.UpdateQuestionAnswerFlowRequest{Description: new("x")})
+			value, response, err := sdk.TeamsAdminAPI.MainlineAttendants.UpdateQuestionAnswerFlowById(ctx, qaID, ma.UpdateQuestionAnswerFlowRequest{Description: new("x")})
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}})
 }
@@ -224,16 +224,16 @@ func TestUnitMainlineAttendantSpamDetectionTemplateLifecycleUsesAcceptanceRespon
 				text(value.Action) != ma.SpamActionDisconnectCall || value.CallTarget != nil || value.InclusionScope != nil || value.RelatedConfigurationIDs == nil {
 				t.Fatal("spam detection template create receipt changed")
 			}
-			value, _, err = s.UpdateSpamDetectionTemplateByID(ctx, spamID, ma.UpdateSpamDetectionTemplateRequest{Name: value.Name, Description: value.Description,
+			value, _, err = s.UpdateSpamDetectionTemplateById(ctx, spamID, ma.UpdateSpamDetectionTemplateRequest{Name: value.Name, Description: value.Description,
 				EnableSpamDetection: new(false), Action: value.Action, RelatedConfigurationIDs: []ma.RelatedConfiguration{}})
 			if err != nil || *value.EnableSpamDetection {
 				t.Fatal("spam detection template update was not decoded")
 			}
-			value, _, err = s.GetSpamDetectionTemplateByID(ctx, spamID)
+			value, _, err = s.GetSpamDetectionTemplateById(ctx, spamID)
 			if err != nil || *value.EnableSpamDetection || len(value.RawFields) != 9 {
 				t.Fatal("spam detection template read-back changed")
 			}
-			response, err = s.DeleteSpamDetectionTemplateByID(ctx, spamID)
+			response, err = s.DeleteSpamDetectionTemplateById(ctx, spamID)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -257,7 +257,7 @@ func TestUnitMainlineAttendantSpamDetectionTemplateSendsCallTargetAsTheModule(t 
 					EnableSharedVoicemailSystemPromptSuppression: new(false), CallPriority: new(int32(2))}}); err != nil {
 				t.Fatal("call target create was not sent as the module sends it")
 			}
-			value, response, err := s.UpdateSpamDetectionTemplateByID(ctx, spamID, ma.UpdateSpamDetectionTemplateRequest{Name: new("n"),
+			value, response, err := s.UpdateSpamDetectionTemplateById(ctx, spamID, ma.UpdateSpamDetectionTemplateRequest{Name: new("n"),
 				CallTarget: &ma.CallTarget{ID: new("x"), Type: new("User"), CallPriority: new(int32(1)), SharedVoicemailHistoryTemplateID: new("h")}})
 			return testutil.Observation{Value: value != nil, Response: response, Err: err}
 		}})
@@ -287,14 +287,14 @@ func TestUnitMainlineAttendantAppointmentBookingFlowLifecycleUsesAcceptanceRespo
 				text(value.APIDefinitions) != "{}" || value.KnowledgeBase != nil {
 				t.Fatal("appointment booking create receipt changed")
 			}
-			if _, _, err = s.UpdateAppointmentBookingFlowByID(ctx, bookingID, ma.UpdateAppointmentBookingFlowRequest{Name: new("n"), Description: new("u"),
+			if _, _, err = s.UpdateAppointmentBookingFlowById(ctx, bookingID, ma.UpdateAppointmentBookingFlowRequest{Name: new("n"), Description: new("u"),
 				RelatedConfigurationIDs: []ma.RelatedConfiguration{{ID: new("r"), Name: new("AA")}}, AppointmentBookingPlatform: &platform, BookingLink: new(link)}); err != nil {
 				t.Fatal("appointment booking update failed")
 			}
-			if value, _, err = s.GetAppointmentBookingFlowByID(ctx, bookingID); err != nil || text(value.AppointmentBookingPlatform) != platform || value.RawFields["KnowledgeBase"] == nil {
+			if value, _, err = s.GetAppointmentBookingFlowById(ctx, bookingID); err != nil || text(value.AppointmentBookingPlatform) != platform || value.RawFields["KnowledgeBase"] == nil {
 				t.Fatal("appointment booking read-back changed")
 			}
-			response, err := s.DeleteAppointmentBookingFlowByID(ctx, bookingID)
+			response, err := s.DeleteAppointmentBookingFlowById(ctx, bookingID)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -353,11 +353,11 @@ func TestUnitMainlineAttendantQuestionAnswerFlowLifecycleUsesAcceptanceResponses
 			if indexing, err := value.Indexing(); err != nil || !indexing {
 				t.Fatal("new knowledge base was not reported as indexing")
 			}
-			_, _, err = s.UpdateQuestionAnswerFlowByID(ctx, qaID, ma.UpdateQuestionAnswerFlowRequest{Name: new("n"), Description: new("u"), KnowledgeBase: value.KnowledgeBase})
+			_, _, err = s.UpdateQuestionAnswerFlowById(ctx, qaID, ma.UpdateQuestionAnswerFlowRequest{Name: new("n"), Description: new("u"), KnowledgeBase: value.KnowledgeBase})
 			if err != nil {
 				t.Fatal("question answer update failed")
 			}
-			value, _, err = s.GetFlowByID(ctx, qaID)
+			value, _, err = s.GetFlowById(ctx, qaID)
 			documents, derr := value.KnowledgeBaseDocuments()
 			if err != nil || derr != nil || len(documents) != 1 || text(documents[0].Status) != ma.KnowledgeBaseStatusFailed || documents[0].Error == nil || documents[0].Error.Code == nil {
 				t.Fatal("question answer knowledge base status changed")
@@ -365,10 +365,10 @@ func TestUnitMainlineAttendantQuestionAnswerFlowLifecycleUsesAcceptanceResponses
 			if indexing, err := value.Indexing(); err != nil || indexing {
 				t.Fatal("failed indexing was reported as in progress")
 			}
-			if _, err = s.DeleteQuestionAnswerFlowByID(ctx, qaID); err != nil {
+			if _, err = s.DeleteQuestionAnswerFlowById(ctx, qaID); err != nil {
 				t.Fatal("question answer delete failed")
 			}
-			value, response, err := s.GetFlowByID(ctx, qaID)
+			value, response, err := s.GetFlowById(ctx, qaID)
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}})
 }
@@ -413,7 +413,7 @@ func TestUnitMainlineAttendantMalformedResponsesFailDecode(t *testing.T) {
 		wire("GET", flows+"/spam-detection-template/"+spamID, "Get-CsMainlineAttendantSpamDetectionTemplate", nil, 200, []byte(`{"MainlineAttendantFlowResponse":{}}`))},
 		Want: testutil.Expected{Status: 200, Error: client.ErrDecode},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.MainlineAttendants.GetSpamDetectionTemplateByID(ctx, spamID)
+			value, response, err := sdk.TeamsAdminAPI.MainlineAttendants.GetSpamDetectionTemplateById(ctx, spamID)
 			if value != nil {
 				t.Fatal("malformed template returned a value")
 			}
@@ -423,7 +423,7 @@ func TestUnitMainlineAttendantMalformedResponsesFailDecode(t *testing.T) {
 		wire("DELETE", flows+"/question-answer/"+qaID, "Remove-CsMainlineAttendantQuestionAnswerFlow", nil, 202, nil)},
 		Want: testutil.Expected{Status: 202, Error: ma.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.MainlineAttendants.DeleteQuestionAnswerFlowByID(ctx, qaID)
+			response, err := sdk.TeamsAdminAPI.MainlineAttendants.DeleteQuestionAnswerFlowById(ctx, qaID)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 	flow := ma.Flow{KnowledgeBase: new("not json")}
@@ -436,21 +436,21 @@ func TestUnitMainlineAttendantInvalidInputFailsBeforeIO(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("é", 501)
 	for name, call := range map[string]func(context.Context, *ma.Service) error{
-		"get-empty": func(ctx context.Context, s *ma.Service) error { _, _, e := s.GetFlowByID(ctx, ""); return e },
+		"get-empty": func(ctx context.Context, s *ma.Service) error { _, _, e := s.GetFlowById(ctx, ""); return e },
 		"get-slash": func(ctx context.Context, s *ma.Service) error {
-			_, _, e := s.GetQuestionAnswerFlowByID(ctx, "a/b")
+			_, _, e := s.GetQuestionAnswerFlowById(ctx, "a/b")
 			return e
 		},
 		"get-dot": func(ctx context.Context, s *ma.Service) error {
-			_, _, e := s.GetAppointmentBookingFlowByID(ctx, "..")
+			_, _, e := s.GetAppointmentBookingFlowById(ctx, "..")
 			return e
 		},
 		"get-control": func(ctx context.Context, s *ma.Service) error {
-			_, _, e := s.GetSpamDetectionTemplateByID(ctx, "a\nb")
+			_, _, e := s.GetSpamDetectionTemplateById(ctx, "a\nb")
 			return e
 		},
 		"delete-blank": func(ctx context.Context, s *ma.Service) error {
-			_, e := s.DeleteQuestionAnswerFlowByID(ctx, " ")
+			_, e := s.DeleteQuestionAnswerFlowById(ctx, " ")
 			return e
 		},
 		"list-negative": func(ctx context.Context, s *ma.Service) error {
@@ -470,7 +470,7 @@ func TestUnitMainlineAttendantInvalidInputFailsBeforeIO(t *testing.T) {
 			return e
 		},
 		"booking-update-bad-definitions": func(ctx context.Context, s *ma.Service) error {
-			_, _, e := s.UpdateAppointmentBookingFlowByID(ctx, bookingID, ma.UpdateAppointmentBookingFlowRequest{APIDefinitions: new("x")})
+			_, _, e := s.UpdateAppointmentBookingFlowById(ctx, bookingID, ma.UpdateAppointmentBookingFlowRequest{APIDefinitions: new("x")})
 			return e
 		},
 		"qa-empty-knowledge-base": func(ctx context.Context, s *ma.Service) error {
@@ -501,7 +501,7 @@ func TestUnitMainlineAttendantInvalidInputFailsBeforeIO(t *testing.T) {
 			return e
 		},
 		"spam-update-long-description": func(ctx context.Context, s *ma.Service) error {
-			_, _, e := s.UpdateSpamDetectionTemplateByID(ctx, spamID, ma.UpdateSpamDetectionTemplateRequest{Description: &long})
+			_, _, e := s.UpdateSpamDetectionTemplateById(ctx, spamID, ma.UpdateSpamDetectionTemplateRequest{Description: &long})
 			return e
 		},
 		"spam-blank-scope": func(ctx context.Context, s *ma.Service) error {
@@ -542,7 +542,7 @@ func TestUnitMainlineAttendantNilContextAndServiceAreRejected(t *testing.T) {
 	if _, _, err := s.GetTenantInformation(nil); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
-	if _, err := s.DeleteSpamDetectionTemplateByID(t.Context(), spamID); !errors.Is(err, client.ErrClosed) {
+	if _, err := s.DeleteSpamDetectionTemplateById(t.Context(), spamID); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil service accepted")
 	}
 	var flow *ma.Flow

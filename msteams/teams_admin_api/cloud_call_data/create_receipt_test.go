@@ -36,8 +36,8 @@ func TestUnitCloudCallDataCreateDoesNotTreatDiscoveryAsAcceptance(t *testing.T) 
 				Request: testutil.WireRequest{Method: http.MethodGet, URL: configOrigin + "/Teams.Tenant/serviceDiscovery", Audience: auth.TeamsAdminAudience},
 				Reply:   testutil.Reply{Status: tc.status, Headers: http.Header{"Content-Type": {"application/json"}}, Body: tc.body},
 			}}, Want: testutil.Expected{Status: tc.status, Body: tc.body, Error: tc.want}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				result, response, err := sdk.TeamsAdminAPI.CloudCallData.CreateWithResult(ctx)
-				if result == nil || !result.CreateInvoked || result.HTTPAccepted || result.Returned != nil || response == nil || result.Response != response || response.Request == nil || response.Request.Method != http.MethodGet {
+				result, response, err := sdk.TeamsAdminAPI.CloudCallData.Create(ctx)
+				if result != nil || response == nil || response.Request == nil || response.Request.Method != http.MethodGet {
 					t.Fatal("pre-create discovery outcome was mislabeled as an accepted mutation or its receipt was lost")
 				}
 				return testutil.Observation{Response: response, Err: err}

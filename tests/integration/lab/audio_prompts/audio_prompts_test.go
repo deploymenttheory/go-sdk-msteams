@@ -124,16 +124,16 @@ func TestAccAudioFileLifecycle(t *testing.T) {
 	}
 	t.Log("audio import: passed")
 
-	value, response, err := service.GetByID(ctx, "tenantglobal", id, nil)
+	value, response, err := service.GetById(ctx, "tenantglobal", id, nil)
 	if err != nil || !ownedAudioFile(value, fixture) || value.ID == nil || *value.ID != id || value.MarkedForDeletion() {
 		t.Fatal("owned audio read-back failed")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "get", response, replacements)
 	minutes := int32(5)
-	if _, _, err := service.GetByID(ctx, audio.TenantGlobal, id, &audio.GetOptions{DurationInMinutes: &minutes}); err != nil {
+	if _, _, err := service.GetById(ctx, audio.TenantGlobal, id, &audio.GetOptions{DurationInMinutes: &minutes}); err != nil {
 		t.Fatal("audio read with download duration failed")
 	}
-	if _, _, err := service.GetByID(ctx, audio.OrgAutoAttendant, id, nil); !labkit.IsHTTP(err, 404) {
+	if _, _, err := service.GetById(ctx, audio.OrgAutoAttendant, id, nil); !labkit.IsHTTP(err, 404) {
 		t.Fatal("TenantGlobal file was visible under another application")
 	}
 	t.Log("audio get: passed")
@@ -153,7 +153,7 @@ func TestAccAudioFileLifecycle(t *testing.T) {
 	}
 	t.Log("audio list: passed")
 
-	exported, response, err := service.GetContentByID(ctx, audio.TenantGlobal, id)
+	exported, response, err := service.GetContentById(ctx, audio.TenantGlobal, id)
 	if err != nil || len(exported) < 44 || !bytes.Equal(exported[:4], []byte("RIFF")) || !bytes.Equal(exported[8:12], []byte("WAVE")) {
 		t.Fatal("exported audio is not the stored WAV file")
 	}
@@ -161,7 +161,7 @@ func TestAccAudioFileLifecycle(t *testing.T) {
 	comparePowerShellAudio(t, ctx, fileName, id, exported, false)
 	t.Log("audio export round trip: passed")
 
-	response, err = service.DeleteByID(ctx, id)
+	response, err = service.DeleteById(ctx, id)
 	labkit.WriteResponseFixture(t, fixtureService, "delete", response, replacements)
 	if err != nil || response.StatusCode() != 204 {
 		t.Fatal("live audio delete failed")
@@ -169,13 +169,13 @@ func TestAccAudioFileLifecycle(t *testing.T) {
 	if err := cleanup.absent(ctx, lab.Entry{Fixture: fixture, ResourceID: id}); err != nil {
 		t.Fatal("audio deletion mark was not observed")
 	}
-	value, response, err = service.GetByID(ctx, audio.TenantGlobal, id, nil)
+	value, response, err = service.GetById(ctx, audio.TenantGlobal, id, nil)
 	if err != nil || !value.MarkedForDeletion() {
 		t.Fatal("deleted audio read-back lost its deletion mark")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "get_deleted", response, replacements)
 	// The service answers a repeated delete with a text/plain 400.
-	if _, err = service.DeleteByID(ctx, id); !labkit.IsHTTP(err, 400) {
+	if _, err = service.DeleteById(ctx, id); !labkit.IsHTTP(err, 400) {
 		t.Fatal("repeated audio delete was not rejected")
 	}
 	t.Log("audio delete/soft-delete observation: passed")

@@ -37,6 +37,22 @@ func TestUnitBannerTypedProviderAndSelectors(t *testing.T) {
 				var body json.RawMessage
 				if x.Body != "" {
 					body = json.RawMessage(x.Body)
+					// Retain captured setting bytes; the native SDK uses one full identity selector.
+					var fields map[string]json.RawMessage
+					if err := json.Unmarshal(body, &fields); err != nil {
+						t.Fatal(err)
+					}
+					identity := f.Identity
+					if f.Selector == "relative" {
+						identity = "Global/" + f.ID
+					}
+					fields["Identity"], _ = json.Marshal(identity)
+					delete(fields, "Id")
+					if f.Operation == "create" {
+						fields["Id"], _ = json.Marshal(strings.Split(identity, "/")[1])
+					}
+					body, _ = json.Marshal(fields)
+
 				}
 				c.Steps = []testutil.Exchange{wire(x.Method, strings.TrimPrefix(x.Url, origin), command, body, f.Status, f.Response)}
 			}
@@ -62,10 +78,10 @@ func TestUnitBannerTypedProviderAndSelectors(t *testing.T) {
 				switch f.Operation {
 				case "read":
 					if f.Selector == "relative" {
-						v, r, e := s.GetByID(ctx, f.ID)
+						v, r, e := s.GetById(ctx, "Global/"+f.ID)
 						return testutil.Observation{Value: v, Response: r, Err: e}
 					}
-					v, r, e := s.GetByIdentity(ctx, f.Identity)
+					v, r, e := s.GetById(ctx, f.Identity)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "list":
 					v, r, e := s.List(ctx)
@@ -74,30 +90,25 @@ func TestUnitBannerTypedProviderAndSelectors(t *testing.T) {
 					text, _ := settings.Text.Value()
 					input := resource.CreateRequest{Text: text, Description: settings.Description, Controls: controls}
 					if f.Selector == "relative" {
-						v, r, e := s.CreateByID(ctx, f.ID, input)
+						v, r, e := s.Create(ctx, "Global/"+f.ID, input)
 						return testutil.Observation{Value: v, Response: r, Err: e}
 					}
-					v, r, e := s.CreateByIdentity(ctx, f.Identity, input)
+					v, r, e := s.Create(ctx, f.Identity, input)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "patch":
-					input := resource.PatchRequest{Settings: settings, Controls: controls}
+					input := resource.UpdateRequest{Settings: settings, Controls: controls}
 					if f.Selector == "relative" {
-						input.BodyID = policy.Null[string]()
-						if f.ReadID != "" {
-							input.BodyID = policy.Set(f.ReadID)
-						}
-						v, r, e := s.PatchByID(ctx, f.ID, input)
+						v, r, e := s.UpdateById(ctx, "Global/"+f.ID, input)
 						return testutil.Observation{Value: v, Response: r, Err: e}
 					}
-					input.BodyIdentity = policy.Set("read-model-identity")
-					v, r, e := s.PatchByIdentity(ctx, f.Identity, input)
+					v, r, e := s.UpdateById(ctx, f.Identity, input)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "delete":
 					if f.Selector == "relative" {
-						v, r, e := s.DeleteByID(ctx, f.ID, controls)
+						v, r, e := s.DeleteById(ctx, "Global/"+f.ID, controls)
 						return testutil.Observation{Value: v, Response: r, Err: e}
 					}
-					v, r, e := s.DeleteByIdentity(ctx, f.Identity, controls)
+					v, r, e := s.DeleteById(ctx, f.Identity, controls)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
 				return testutil.Observation{Err: resource.ErrInput}

@@ -178,7 +178,7 @@ func TestAccTenantIdentityReads(t *testing.T) {
 		t.Fatal("tenant licensing configuration list was not forbidden")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "tenant_licensing_forbidden", response, replacements)
-	if _, response, err = service.GetTenantLicensingConfigurationByIdentity(ctx, "Global"); !forbidden(err) {
+	if _, response, err = service.GetTenantLicensingConfigurationById(ctx, "Global"); !forbidden(err) {
 		t.Fatal("tenant licensing configuration read was not forbidden")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "tenant_licensing_global_forbidden", response, replacements)

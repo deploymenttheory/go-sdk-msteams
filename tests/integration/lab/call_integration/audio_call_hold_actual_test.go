@@ -72,7 +72,7 @@ func TestUnitAudioCallHoldReplaysVerifiedTenantResponses(t *testing.T) {
 		if upload == nil || upload.ID == nil || *upload.ID != reservedID || response == nil || response.StatusCode() != 201 || upload.MarkedForDeletion() {
 			t.Fatal("actual upload receipt lost")
 		}
-		reread, _, err := files.GetByID(ctx, audio.TenantGlobal, *upload.ID, nil)
+		reread, _, err := files.GetById(ctx, audio.TenantGlobal, *upload.ID, nil)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
@@ -111,7 +111,7 @@ func TestUnitAudioCallHoldReplaysVerifiedTenantResponses(t *testing.T) {
 		if !labkit.IsHTTP(err, 404) || response == nil || response.StatusCode() != 404 {
 			t.Fatal("actual policy absence receipt lost")
 		}
-		removed, _, err := files.GetByID(ctx, audio.TenantGlobal, *upload.ID, nil)
+		removed, _, err := files.GetById(ctx, audio.TenantGlobal, *upload.ID, nil)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}

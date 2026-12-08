@@ -43,16 +43,13 @@ func (s *Service) AssignToGroup(ctx context.Context, group, policyName string, p
 	var raw json.RawMessage
 	r, e := s.grantDo(ctx, client.Request{Method: http.MethodPost, Path: []string{"Skype.Policy", "groupPolicyAssignments", group, "policyTypes", policyResource}, Body: body, Replay: client.ReplayNever}, &raw, http.StatusAccepted, http.StatusNoContent)
 	if e != nil {
-		// A malformed accepted body must not hide the successful HTTP submission.
-		// ConfigAPI can return GET discovery metadata on error. Acceptance
-		// requires metadata from the actual POST, even when body decoding fails.
-		if r != nil && r.StatusCode() == http.StatusAccepted && r.Request != nil && r.Request.Method == http.MethodPost {
-			return &GroupAssignment{Accepted: true}, r, e
-		}
 		return nil, r, e
 	}
-	out := &GroupAssignment{Accepted: r.StatusCode() == http.StatusAccepted}
-	if out.Accepted {
+	if r.StatusCode() == http.StatusNoContent {
+		return nil, r, nil
+	}
+	out := &GroupAssignment{}
+	if r.StatusCode() == http.StatusAccepted {
 		if len(raw) == 0 {
 			return out, r, client.ErrDecode
 		}

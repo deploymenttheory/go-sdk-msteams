@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-
 	"strconv"
 	"testing"
 
@@ -20,7 +19,7 @@ import (
 const (
 	teamID                           = "11111111-1111-4111-8111-111111111111"
 	userID                           = "22222222-2222-4222-8222-222222222222"
-	memberID teammember.MembershipID = "opaque+/=:#%雪"
+	memberID teammember.MembershipID = "opaque+/=:#%Ã©â€ºÂª"
 )
 
 func nativeCase(t *testing.T, c testutil.Case) testutil.Result {
@@ -96,15 +95,15 @@ func TestUnitNativeCRUDAndOwnerActions(t *testing.T) {
 			}},
 		{"get-opaque", "GET", byID, "", `["owner"]`, 200,
 			func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				return snapshot(sdk.GraphAPI.TeamMembers.GetByID(ctx, teamID, memberID))
+				return snapshot(sdk.GraphAPI.TeamMembers.GetById(ctx, teamID, memberID))
 			}},
 		{"update-omitted-retains", "PATCH", byID, `{}`, `["owner"]`, 200,
 			func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				return snapshot(sdk.GraphAPI.TeamMembers.UpdateByID(ctx, teamID, memberID, teammember.UpdateRequest{}))
+				return snapshot(sdk.GraphAPI.TeamMembers.UpdateById(ctx, teamID, memberID, teammember.UpdateRequest{}))
 			}},
 		{"update-owner", "PATCH", byID, `{"roles":["owner"]}`, `["owner"]`, 200,
 			func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				return snapshot(sdk.GraphAPI.TeamMembers.UpdateByID(ctx, teamID, memberID, teammember.UpdateRequest{Roles: &owner}))
+				return snapshot(sdk.GraphAPI.TeamMembers.UpdateById(ctx, teamID, memberID, teammember.UpdateRequest{Roles: &owner}))
 			}},
 		{"promote-owner", "PATCH", byID, `{"roles":["owner"]}`, `["owner"]`, 200,
 			func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
@@ -124,7 +123,7 @@ func TestUnitNativeCRUDAndOwnerActions(t *testing.T) {
 	t.Run("delete-membership-only", func(t *testing.T) {
 		nativeCase(t, testutil.Case{Name: "delete", Steps: []testutil.Exchange{wire("DELETE", origin, byID, "", 204, "")},
 			Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				response, err := sdk.GraphAPI.TeamMembers.DeleteByID(ctx, teamID, memberID)
+				response, err := sdk.GraphAPI.TeamMembers.DeleteById(ctx, teamID, memberID)
 
 				return testutil.Observation{Response: response, Err: err}
 			}, Want: testutil.Expected{Status: 204}})
@@ -162,7 +161,7 @@ func TestUnitNativeValidationDoesNotAcquireCredentials(t *testing.T) {
 					if action == "create" {
 						return snapshot(sdk.GraphAPI.TeamMembers.Create(ctx, teamID, teammember.CreateRequest{UserID: userID, Roles: &roles}))
 					}
-					return snapshot(sdk.GraphAPI.TeamMembers.UpdateByID(ctx, teamID, memberID, teammember.UpdateRequest{Roles: &roles}))
+					return snapshot(sdk.GraphAPI.TeamMembers.UpdateById(ctx, teamID, memberID, teammember.UpdateRequest{Roles: &roles}))
 				}, Want: testutil.Expected{Error: client.ErrRequest}})
 			}
 		})
@@ -172,11 +171,11 @@ func TestUnitNativeValidationDoesNotAcquireCredentials(t *testing.T) {
 			nativeCase(t, testutil.Case{Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				switch action {
 				case "get":
-					return snapshot(sdk.GraphAPI.TeamMembers.GetByID(ctx, teamID, id))
+					return snapshot(sdk.GraphAPI.TeamMembers.GetById(ctx, teamID, id))
 				case "update":
-					return snapshot(sdk.GraphAPI.TeamMembers.UpdateByID(ctx, teamID, id, teammember.UpdateRequest{}))
+					return snapshot(sdk.GraphAPI.TeamMembers.UpdateById(ctx, teamID, id, teammember.UpdateRequest{}))
 				default:
-					response, err := sdk.GraphAPI.TeamMembers.DeleteByID(ctx, teamID, id)
+					response, err := sdk.GraphAPI.TeamMembers.DeleteById(ctx, teamID, id)
 					return testutil.Observation{Response: response, Err: err}
 				}
 			}, Want: testutil.Expected{Error: client.ErrRequest}})
@@ -210,7 +209,7 @@ func TestUnitNativeHTTPAndEnvelopeFailures(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			nativeCase(t, testutil.Case{Steps: []testutil.Exchange{wire("PATCH", auth.GraphAudience, path, `{}`, tc.status, tc.body)},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					return snapshot(sdk.GraphAPI.TeamMembers.UpdateByID(ctx, teamID, memberID, teammember.UpdateRequest{}))
+					return snapshot(sdk.GraphAPI.TeamMembers.UpdateById(ctx, teamID, memberID, teammember.UpdateRequest{}))
 				},
 				Want: testutil.Expected{Status: tc.status, Error: tc.err}})
 		})
@@ -239,9 +238,9 @@ func TestUnitMutationFailureIsNotReplayedOrInferredAbsent(t *testing.T) {
 						case "POST":
 							return snapshot(sdk.GraphAPI.TeamMembers.Create(ctx, teamID, teammember.CreateRequest{UserID: userID}))
 						case "PATCH":
-							return snapshot(sdk.GraphAPI.TeamMembers.UpdateByID(ctx, teamID, memberID, teammember.UpdateRequest{}))
+							return snapshot(sdk.GraphAPI.TeamMembers.UpdateById(ctx, teamID, memberID, teammember.UpdateRequest{}))
 						default:
-							response, err := sdk.GraphAPI.TeamMembers.DeleteByID(ctx, teamID, memberID)
+							response, err := sdk.GraphAPI.TeamMembers.DeleteById(ctx, teamID, memberID)
 							return testutil.Observation{Response: response, Err: err}
 						}
 					}, Want: testutil.Expected{Status: status, APIError: &client.APIError{Backend: client.Graph, StatusCode: status, Codes: []string{"FixtureError"}}}})

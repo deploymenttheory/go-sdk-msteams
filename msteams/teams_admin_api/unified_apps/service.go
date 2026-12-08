@@ -117,7 +117,7 @@ func (s *Service) List(ctx context.Context) ([]App, *resty.Response, error) {
 
 // Get returns one catalog app with its user and group assignments
 // (Get-M365TeamsApp).
-func (s *Service) Get(ctx context.Context, id string) (*App, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, id string) (*App, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -211,7 +211,7 @@ func membershipFor(kind, operation string, users, groups []string, version strin
 
 // Update changes an app's blocked state, availability or installation
 // (Update-M365TeamsApp). Validation mirrors the module and runs before I/O.
-func (s *Service) Update(ctx context.Context, id string, update AppUpdate) (*resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, id string, update AppUpdate) (*resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
@@ -240,15 +240,16 @@ func (s *Service) Update(ctx context.Context, id string, update AppUpdate) (*res
 	return s.write(ctx, http.MethodPatch, "Update-M365TeamsApp", admin, body)
 }
 
-// ReviewCustomPending publishes or rejects a custom pending app
-// (Update-M365UnifiedCustomPendingApp). Like the module it first confirms the
-// app is pending, then reads its staged definition etag, then sends the review.
+// ReviewCustomPendingById publishes or rejects a custom pending app
+// (Update-M365UnifiedCustomPendingApp) using the caller-supplied staged ETag.
+// It sends one PUT without implicit list or details reads.
 // The status is case-insensitive and sent as Published or Rejected.
-func (s *Service) ReviewCustomPending(ctx context.Context, id, status string) (*resty.Response, error) {
+func (s *Service) ReviewCustomPendingById(ctx context.Context, id string, review ReviewRequest) (*resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
 	const command = "Update-M365UnifiedCustomPendingApp"
+	status := review.Status
 	switch {
 	case strings.EqualFold(status, ReviewPublished):
 		status = ReviewPublished
@@ -260,22 +261,10 @@ func (s *Service) ReviewCustomPending(ctx context.Context, id, status string) (*
 	if !validID(id) {
 		return nil, ErrInput
 	}
-	apps, response, err := s.pending(ctx, command)
-	if err != nil {
-		return response, err
+	if strings.TrimSpace(review.StagedAppDefinitionEtag) == "" || strings.ContainsFunc(review.StagedAppDefinitionEtag, unicode.IsControl) {
+		return nil, ErrInput
 	}
-	if !slices.ContainsFunc(apps, func(app PendingApp) bool { return app.ID != nil && *app.ID == id }) {
-		return response, ErrPendingAppNotFound
-	}
-	var details pendingDetails
-	response, err = s.read(ctx, command, []string{"AdminAppCatalog", "v2", "admin", "unifiedApps", "stagedApps", id, "details"}, nil, &details)
-	if err != nil {
-		return response, err
-	}
-	if details.StagedAppEntitlement == nil || details.StagedAppEntitlement.Iteration == nil || *details.StagedAppEntitlement.Iteration == "" {
-		return response, ErrMissingIteration
-	}
-	return s.write(ctx, http.MethodPut, command, route("stagedApps", "review"), reviewBody{ID: id, ReviewStatus: status, StagedAppDefinitionEtag: *details.StagedAppEntitlement.Iteration})
+	return s.write(ctx, http.MethodPut, command, route("stagedApps", "review"), reviewBody{ID: id, ReviewStatus: status, StagedAppDefinitionEtag: review.StagedAppDefinitionEtag})
 }
 
 // UpdateTenantSettings changes one unified app tenant setting
@@ -295,4 +284,49 @@ func (s *Service) UpdateTenantSettings(ctx context.Context, update TenantSetting
 		return nil, ErrInput
 	}
 	return s.write(ctx, http.MethodPatch, "Update-M365UnifiedTenantSettings", route("settings"), settingsBody(update))
+}
+
+// GetCustomPendingById reads the staged app details, including the ETag required by a review.
+func (s *Service) GetCustomPendingById(ctx context.Context, id string) (*PendingDetails, *resty.Response, error) {
+	if err := s.check(ctx); err != nil {
+		return nil, nil, err
+	}
+	if !validID(id) {
+		return nil, nil, ErrInput
+	}
+	var value *PendingDetails
+	response, err := s.read(ctx, "Update-M365UnifiedCustomPendingApp", []string{"AdminAppCatalog", "v2", "admin", "unifiedApps", "stagedApps", id, "details"}, nil, &value)
+	if err != nil {
+		return nil, response, err
+	}
+	if value == nil {
+		return nil, response, client.ErrDecode
+	}
+	return value, response, nil
+}
+
+// ReviewCustomPending is the explicit PowerShell-style pending-list/details/review workflow.
+// ReviewCustomPendingById sends the native PUT when the caller already has the ETag.
+func (s *Service) ReviewCustomPending(ctx context.Context, id, status string) (*resty.Response, error) {
+	if err := s.check(ctx); err != nil {
+		return nil, err
+	}
+	if !validID(id) || !strings.EqualFold(status, ReviewPublished) && !strings.EqualFold(status, ReviewRejected) {
+		return nil, ErrInput
+	}
+	apps, response, err := s.pending(ctx, "Update-M365UnifiedCustomPendingApp")
+	if err != nil {
+		return response, err
+	}
+	if !slices.ContainsFunc(apps, func(app PendingApp) bool { return app.ID != nil && *app.ID == id }) {
+		return response, ErrPendingAppNotFound
+	}
+	details, response, err := s.GetCustomPendingById(ctx, id)
+	if err != nil {
+		return response, err
+	}
+	if details.StagedAppEntitlement == nil || details.StagedAppEntitlement.Iteration == nil || *details.StagedAppEntitlement.Iteration == "" {
+		return response, ErrMissingIteration
+	}
+	return s.ReviewCustomPendingById(ctx, id, ReviewRequest{Status: status, StagedAppDefinitionEtag: *details.StagedAppEntitlement.Iteration})
 }

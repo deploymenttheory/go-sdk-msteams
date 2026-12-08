@@ -1,8 +1,8 @@
 # Channel members
 
 `sdk.GraphAPI.ChannelMembers` owns native conversationMember resources under
-`/beta/teams/{team}/channels/{channel}/members`, with `Create`, `GetByID`,
-`UpdateByID`, `DeleteByID`, one-page `List`, lazy `NewPager`, complete bounded
+`/beta/teams/{team}/channels/{channel}/members`, with `Create`, `GetById`,
+`UpdateById`, `DeleteById`, one-page `List`, lazy `NewPager`, complete bounded
 `ListAll`, `PromoteOwner`, `DemoteOwner` and explicit `ResolveByUser`.
 
 Construction acquires no credentials. Every request uses the selected Graph

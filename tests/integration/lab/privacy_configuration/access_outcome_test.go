@@ -20,7 +20,7 @@ func TestAccPrivacyConfigurationAuthorizationDenied(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.GetByIdentity(ctx, "Global")
+	value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.GetById(ctx, "Global")
 	labkit.LogAccessResponse(t, response, err)
 	var api *client.APIError
 	if value != nil || response == nil || response.StatusCode() != 403 || !errors.Is(err, auth.ErrForbidden) || errors.Is(err, auth.ErrTenantCapabilityUnavailable) || !errors.As(err, &api) || !slices.Equal(api.ServiceErrorCodes, []int{40301}) {

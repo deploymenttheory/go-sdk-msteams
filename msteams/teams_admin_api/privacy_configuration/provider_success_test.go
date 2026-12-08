@@ -30,12 +30,11 @@ func TestUnitPrivacyPatchTypedSuccessAndMalformedResponse(t *testing.T) {
 			run(t, testutil.Case{
 				Name: tc.name,
 
-				Steps: []testutil.Exchange{wire("PATCH", "/Skype.Policy/configurations/PrivacyConfiguration/configuration/Global", "Set-CsPrivacyConfiguration", json.RawMessage(`{"Identity":"prepared-identity","EnablePrivacyMode":false,"AutoInitiateContacts":null}`), 200, tc.response)},
+				Steps: []testutil.Exchange{wire("PATCH", "/Skype.Policy/configurations/PrivacyConfiguration/configuration/Global", "Set-CsPrivacyConfiguration", json.RawMessage(`{"Identity":"Global","EnablePrivacyMode":false,"AutoInitiateContacts":null}`), 200, tc.response)},
 				Want:  testutil.Expected{Status: 200, Body: []byte(tc.response), Error: tc.wantError},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.PatchByIdentity(ctx, "Global", resource.PatchRequest{
-						Settings:     resource.Settings{EnablePrivacyMode: policy.Set(false), AutoInitiateContacts: policy.Null[bool]()},
-						BodyIdentity: policy.Set("prepared-identity"),
+					value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{
+						Settings: resource.Settings{EnablePrivacyMode: policy.Set(false), AutoInitiateContacts: policy.Null[bool]()},
 					})
 					if response == nil || response.StatusCode() != 200 || string(response.Body()) != tc.response {
 						t.Fatal("patch lost the received HTTP response")

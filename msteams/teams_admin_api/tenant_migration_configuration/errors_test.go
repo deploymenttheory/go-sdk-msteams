@@ -33,7 +33,7 @@ func TestUnitAuthorizationFailureRetainsRealEnvelopeWithoutReplay(t *testing.T) 
 		codes = []string{envelope.Code}
 	}
 	c := testutil.Case{Name: "denied", Steps: []testutil.Exchange{compiledWire("PUT", selected, set, json.RawMessage(`{"Identity":"Global","MeetingMigrationEnabled":false}`), 403, string(raw))}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 403, Codes: codes, ServiceErrorCodes: []int{envelope.ErrorCode}}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		r, e := sdk.TeamsAdminAPI.TenantMigrationConfigurations.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{MeetingMigrationEnabled: new(false)})
+		r, e := sdk.TeamsAdminAPI.TenantMigrationConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{MeetingMigrationEnabled: new(false)})
 		return testutil.Observation{Response: r, Err: e}
 	}}
 	run(t, c)

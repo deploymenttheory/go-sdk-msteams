@@ -21,9 +21,9 @@ func ExampleService_Create() {
 	_ = create
 }
 
-func ExampleService_UpdateByIdentity() {
+func ExampleService_UpdateById() {
 	update := func(ctx context.Context, sdk *msteams.Client, identity string) error {
-		_, _, err := sdk.TeamsAdminAPI.OnlineVoicemailPolicies.UpdateByIdentity(ctx, identity, resource.UpdateRequest{Settings: resource.Settings{MaximumRecordingLength: policy.Null[resource.TimeSpan]()}})
+		_, _, err := sdk.TeamsAdminAPI.OnlineVoicemailPolicies.UpdateById(ctx, identity, resource.UpdateRequest{Settings: resource.Settings{MaximumRecordingLength: policy.Null[resource.TimeSpan]()}})
 		return err
 	}
 	_ = update
