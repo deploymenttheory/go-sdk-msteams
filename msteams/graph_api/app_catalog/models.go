@@ -12,8 +12,8 @@ import (
 var (
 	// ErrInput identifies a request the SDK rejects before sending it.
 	ErrInput = errors.New("invalid app catalog request")
-	// ErrResponse is retained for earlier callers. Current operations accept any
-	// 2xx receipt and report invalid response content as client.ErrDecode.
+	// ErrResponse identifies an undeclared success status for SubmitVersion.
+	// Legacy source operations retain their any-2xx acceptance rules.
 	ErrResponse = errors.New("unexpected app catalog response")
 )
 
