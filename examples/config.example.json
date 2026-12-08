@@ -1,0 +1,8 @@
+{
+  "auth_method": "client-secret",
+  "tenant_id": "",
+  "client_id": "",
+  "client_secret": "",
+  "cloud": "commercial",
+  "shifts_connector_settings": {}
+}

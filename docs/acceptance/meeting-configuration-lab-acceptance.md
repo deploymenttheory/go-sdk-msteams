@@ -1,5 +1,10 @@
 # Meeting configuration qualification
 
+The 2026-12-08 refactor uses `GetById`, `Create`, `UpdateById` and `DeleteById`
+where supported. Updates now issue one sparse PATCH; original reads and
+verification belong to the caller. The historical tenant evidence below predates
+this change. The refactor was checked offline and has not been rerun live.
+
 Owner: #129 (POL-56). Baseline: MicrosoftTeams 8.1.0.
 
 The pinned public runtime metadata (`runtime.json` commands 135 and 607) has
@@ -70,7 +75,7 @@ authority, an empty context list, an empty `CustomFooterText` and a null
 
 The update test journals both original strings (null included) in a bound
 private recovery journal before writing, then sets `CustomFooterText` and
-`HelpURL` to inert acceptance values in one `UpdateByIdentity`. It waits for a
+`HelpURL` to inert acceptance values in one `UpdateById`. It waits for a
 persisted read-back in which the other 19 getters are unchanged, and compares
 that read-back with the pinned getter. The journal handler then restores the
 originals, sending `""` for the footer and an explicit JSON null for the help

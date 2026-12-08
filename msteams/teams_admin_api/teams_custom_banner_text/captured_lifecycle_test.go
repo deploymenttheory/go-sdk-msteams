@@ -47,15 +47,8 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 			deleteBody := map[string]string{"Identity": identity}
 			createBody["Text"] = "SDK lab non-default initial description"
 			patchBody["Text"] = "SDK lab non-default updated description"
-			if byID {
-				createBody["Id"] = nil
-				patchBody["Id"] = id
-
-				deleteBody = map[string]string{"Id": id}
-			} else {
-				createBody["Id"] = id
-				patchBody["Identity"] = identity
-			}
+			createBody["Id"] = id
+			patchBody["Identity"] = identity
 			encode := func(v any) json.RawMessage {
 				t.Helper()
 				b, err := json.Marshal(v)
@@ -67,7 +60,6 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 			steps := []testutil.Exchange{
 				wire("POST", collection, "New-CsTeamsCustomBannerText", encode(createBody), 201, string(read("create_201.body"))),
 				wire("GET", path, "Get-CsTeamsCustomBannerText", nil, 200, string(before)),
-				wire("GET", path, "Set-CsTeamsCustomBannerText", nil, 200, string(before)),
 				wire("PATCH", path, "Set-CsTeamsCustomBannerText", encode(patchBody), 204, ""),
 				wire("GET", path, "Get-CsTeamsCustomBannerText", nil, 200, string(after)),
 				wire("GET", collection, "Get-CsTeamsCustomBannerText", nil, 200, string(list)),
@@ -80,15 +72,15 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 			result, err := testutil.Run(t.Context(), testutil.Case{Name: "captured-" + name, Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				service := sdk.TeamsAdminAPI.TeamsCustomBannerTexts
 				input := resource.CreateRequest{Text: "SDK lab non-default initial description", Description: policy.Set("Fixture description")}
-				create, chosen := service.CreateByIdentity, identity
+				create, chosen := service.Create, identity
 				if byID {
-					create, chosen = service.CreateByID, id
+					create, chosen = service.Create, identity
 				}
 				value, response, err := create(ctx, chosen, input)
 				if err != nil || value != nil || response == nil || response.StatusCode() != 201 || len(response.Body()) != 0 {
 					t.Fatal("empty captured create acceptance became a snapshot")
 				}
-				beforeValue, response, err := service.GetByIdentity(ctx, identity)
+				beforeValue, response, err := service.GetById(ctx, identity)
 				if err != nil || beforeValue == nil || len(beforeValue.RawFields["ConfigMetadata"]) == 0 || beforeValue.Description == nil || *beforeValue.Description != "Fixture description" || !bytes.Equal(response.Body(), before) {
 					t.Fatal("captured initial snapshot lost response or description")
 				}
@@ -96,34 +88,34 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 					t.Fatal("captured initial banner changed")
 				}
 				updateInput := resource.UpdateRequest{Settings: resource.Settings{Text: policy.Set("SDK lab non-default updated description")}}
-				update := service.UpdateByIdentity
+				update := service.UpdateById
 				if byID {
-					update = service.UpdateByID
+					update = service.UpdateById
 				}
 				changed, response, err := update(ctx, chosen, updateInput)
-				if err != nil || changed == nil || !changed.HTTPAccepted || !changed.PatchInvoked || changed.Before == nil || changed.After != nil || response == nil || response.StatusCode() != 204 || changed.ReadResponse == nil || !bytes.Equal(changed.ReadResponse.Body(), before) {
-					t.Fatal("prepared update lost its captured before-state or invented a read-back")
+				if err != nil || changed != nil || response == nil || response.StatusCode() != 204 {
+					t.Fatal("direct update returned an unexpected resource")
 				}
-				afterValue, response, err := service.GetByID(ctx, id)
+				afterValue, response, err := service.GetById(ctx, "Global/"+id)
 				if err != nil || afterValue == nil || len(afterValue.RawFields["ConfigMetadata"]) == 0 || afterValue.Description == nil || *afterValue.Description != "Fixture description" || !bytes.Equal(response.Body(), after) {
 					t.Fatal("captured update lost omitted description or response")
 				}
-				if afterValue.Text == nil || *afterValue.Text != "SDK lab non-default updated description" || changed.Before.Text == nil || *changed.Before.Text != "SDK lab non-default initial description" {
+				if afterValue.Text == nil || *afterValue.Text != "SDK lab non-default updated description" || beforeValue.Text == nil || *beforeValue.Text != "SDK lab non-default initial description" {
 					t.Fatal("persisted banner or retained before snapshot changed")
 				}
 				values, _, err := service.List(ctx)
 				if err != nil || len(values) != 1 || values[0] == nil || values[0].Identity == nil || *values[0].Identity != identity {
 					t.Fatal("captured owned record missing from list")
 				}
-				remove := service.DeleteByIdentity
+				remove := service.DeleteById
 				if byID {
-					remove = service.DeleteByID
+					remove = service.DeleteById
 				}
 				deleted, response, err := remove(ctx, chosen, policy.Controls{})
 				if err != nil || deleted != nil || response == nil || response.StatusCode() != 204 {
 					t.Fatal("empty captured delete acceptance lost")
 				}
-				_, response, err = service.GetByIdentity(ctx, identity)
+				_, response, err = service.GetById(ctx, identity)
 				var api *client.APIError
 				if !errors.As(err, &api) || api.StatusCode != 404 || !slices.Equal(api.ServiceErrorCodes, []int{40407}) || response == nil || !bytes.Equal(response.Body(), missing) {
 					t.Fatal("captured absence lost typed status, service code or receipt")

@@ -87,7 +87,7 @@ type ListOptions struct {
 }
 
 // AgentRequest is the body of New-CsAgent and Set-CsAgent. Create requires
-// nonempty Name, AgentID and AgentType; UpdateByID sends all four strings,
+// nonempty Name, AgentID and AgentType; UpdateById sends all four strings,
 // using an empty target for nil. A non-nil AgentTargetTagTemplateID must name an
 // existing tag template; the service rejects unknown IDs with HTTP 400.
 type AgentRequest struct {

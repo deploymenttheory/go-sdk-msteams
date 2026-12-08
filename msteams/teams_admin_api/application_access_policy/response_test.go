@@ -21,7 +21,7 @@ func TestUnitGroupGrantUsesAcceptanceResponse(t *testing.T) {
 		Body: json.RawMessage(`{"policyName":"fixture-policy-a","priority":1}`), Status: 204, Response: applicationResponseFixture(t, "assign_group_204.body")}})
 	rank := 1
 	value, response, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.AssignToGroup(t.Context(), group, "fixture-policy-a", &rank)
-	if err != nil || response == nil || response.StatusCode() != 204 || value == nil || value.Accepted || value.OperationID != "" || *calls != 2 {
+	if err != nil || response == nil || response.StatusCode() != 204 || value != nil || *calls != 2 {
 		t.Fatal("actual HTTP204 group grant fabricated asynchronous operation data or changed its request")
 	}
 }
@@ -57,7 +57,7 @@ func responsePolicyIdentity(value string) bool {
 	return strings.EqualFold(strings.TrimPrefix(value, "Tag:"), responsePolicyID)
 }
 
-func TestUnitCreateUsesAcceptanceReadBackResponse(t *testing.T) {
+func TestUnitCreateAndExplicitReadUseAcceptanceResponses(t *testing.T) {
 	t.Parallel()
 	initial := "SDK lab non-default initial description"
 	read := applicationResponseFixture(t, "create_readback.json")
@@ -70,6 +70,10 @@ func TestUnitCreateUsesAcceptanceReadBackResponse(t *testing.T) {
 	value, response, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.Create(t.Context(), policy.CreateRequest{
 		Identity: responsePolicyID, AppIDs: policy.ReplaceAppIDs([]string{responseApplicationID}), Description: &initial,
 	})
+	if err != nil || response == nil || response.StatusCode() != 201 || value != nil || *calls != 2 {
+		t.Fatal("create must retain the empty POST response without reading the policy")
+	}
+	value, response, err = sdk.TeamsAdminAPI.ApplicationAccessPolicies.GetById(t.Context(), responsePolicyID)
 	if err != nil || response == nil || response.StatusCode() != 200 || value == nil {
 		t.Fatal("create/read-back failed")
 	}
@@ -92,10 +96,10 @@ func TestUnitUpdateUsesAcceptanceResponseAndPreservesOmittedAppIDs(t *testing.T)
 		{Method: "GET", URL: policyOrigin + "/Skype.Policy/configurations/ApplicationAccessPolicy/configuration/" + responsePolicyID,
 			Status: 200, Response: applicationResponseFixture(t, "update_readback.json")},
 	})
-	if _, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.UpdateByIdentity(t.Context(), responsePolicyID, policy.UpdateRequest{Description: &updated}); err != nil {
+	if _, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.UpdateById(t.Context(), responsePolicyID, policy.UpdateRequest{Description: &updated}); err != nil {
 		t.Fatal(err)
 	}
-	value, _, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.GetByIdentity(t.Context(), responsePolicyID)
+	value, _, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.GetById(t.Context(), responsePolicyID)
 	if err != nil || value == nil || value.Description == nil || *value.Description != updated ||
 		len(value.AppIDs) != 1 || value.AppIDs[0] != responseApplicationID || *calls != 3 {
 		t.Fatal("updated response or omitted AppIds differ")
@@ -135,10 +139,10 @@ func TestUnitDeleteUsesAcceptanceNotFoundResponse(t *testing.T) {
 		{Method: "GET", URL: policyOrigin + "/Skype.Policy/configurations/ApplicationAccessPolicy/configuration/" + responsePolicyID,
 			Status: 404, Response: applicationResponseFixture(t, "get_deleted_404.json")},
 	})
-	if _, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.DeleteByIdentity(t.Context(), responsePolicyID); err != nil {
+	if _, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.DeleteById(t.Context(), responsePolicyID); err != nil {
 		t.Fatal(err)
 	}
-	_, response, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.GetByIdentity(t.Context(), responsePolicyID)
+	_, response, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.GetById(t.Context(), responsePolicyID)
 	var apiError *client.APIError
 	if !errors.As(err, &apiError) || apiError.StatusCode != 404 || response == nil || response.StatusCode() != 404 || *calls != 3 {
 		t.Fatal("real deleted-policy response was not retained and classified")

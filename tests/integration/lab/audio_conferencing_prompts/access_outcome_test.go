@@ -20,7 +20,7 @@ func TestAccAudioConferencingPromptsCapabilityUnavailable(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	value, response, err := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts.GetByIdentity(ctx, "Global")
+	value, response, err := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts.GetById(ctx, "Global")
 	labkit.LogAccessResponse(t, response, err)
 	var api *client.APIError
 	if value != nil || response == nil || response.StatusCode() != 400 || !errors.Is(err, auth.ErrTenantCapabilityUnavailable) || !errors.As(err, &api) || !slices.Equal(api.ServiceErrorCodes, []int{40003}) {

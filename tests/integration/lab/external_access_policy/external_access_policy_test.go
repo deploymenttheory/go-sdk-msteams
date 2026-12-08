@@ -60,7 +60,7 @@ func TestAccExternalAccessPolicyCRUD(t *testing.T) {
 	}
 	var value *external.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -94,14 +94,14 @@ func TestAccExternalAccessPolicyCRUD(t *testing.T) {
 	t.Log("policy create/read-back: passed")
 	compare(value)
 	updated := "SDK lab non-default updated description"
-	if _, response, err := service.UpdateByIdentity(ctx, identity, external.UpdateRequest{Fields: external.Fields{Description: policy.Set(updated)}}); err != nil {
+	if _, response, err := service.UpdateById(ctx, identity, external.UpdateRequest{Settings: external.Settings{Fields: external.Fields{Description: policy.Set(updated)}}}); err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("external policy update failed; cleanup journal retained")
 	} else {
 		labkit.WriteResponseFixture(t, "external_access_policy", "update", response, map[string]string{name: "fixture-policy"})
 	}
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, identity)
+		read, response, err := service.GetById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -131,7 +131,7 @@ func TestAccExternalAccessPolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "external_access_policy", "owned_list", listResponse, map[string]string{name: "fixture-policy"})
 	t.Log("policy list: passed")
-	if deletedResponse, err := service.DeleteByIdentity(ctx, identity, policy.Controls{}); err != nil {
+	if deletedResponse, err := service.DeleteById(ctx, identity, policy.Controls{}); err != nil {
 		labkit.LogAccessResponse(t, deletedResponse, err)
 		t.Fatal("owned policy delete failed")
 	} else {
@@ -140,7 +140,7 @@ func TestAccExternalAccessPolicyCRUD(t *testing.T) {
 	if err := (externalPolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("external policy deletion and independent absence were not verified")
 	}
-	_, response, err := service.GetByIdentity(ctx, identity)
+	_, response, err := service.GetById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("deleted external policy absence unverified")
 	}

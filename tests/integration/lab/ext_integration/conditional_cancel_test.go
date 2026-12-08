@@ -20,7 +20,7 @@ type cancelTransport func(*http.Request) (*http.Response, error)
 
 func (f cancelTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func TestUnitConditionalSettingsCancellationRetainsPreparation(t *testing.T) {
+func TestUnitConditionalSettingsCancellationDoesNotReplay(t *testing.T) {
 	t.Parallel()
 	for _, family := range []string{"tenant", "app"} {
 		t.Run(family, func(t *testing.T) {
@@ -32,9 +32,6 @@ func TestUnitConditionalSettingsCancellationRetainsPreparation(t *testing.T) {
 				case http.MethodGet:
 					reads++
 					body := `{"Identity":"Global","MaxAllowedDomains":1,"MaxBlockedDomains":null}`
-					if family == "app" {
-						body = `{"Identity":"Global","AppCatalogUri":"https://catalog.example.invalid/","ResourceUri":null}`
-					}
 					return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
 				case http.MethodPatch:
 					writes++
@@ -54,28 +51,22 @@ func TestUnitConditionalSettingsCancellationRetainsPreparation(t *testing.T) {
 					t.Error(err)
 				}
 			})
-			before, prepared, invoked, accepted := false, false, false, false
+			var result any
 			if family == "tenant" {
-				result, _, operationErr := sdk.TeamsAdminAPI.TenantConfigurations.UpdateByIdentity(ctx, "Global", tenantconfig.UpdateRequest{Settings: tenantconfig.Settings{MaxAllowedDomains: policy.Null[uint32]()}})
-				err = operationErr
-				if result != nil {
-					before = result.Before != nil
-					prepared = result.ReadResponse != nil
-					invoked = result.PatchInvoked
-					accepted = result.HTTPAccepted
+				value, _, callErr := sdk.TeamsAdminAPI.TenantConfigurations.UpdateById(ctx, "Global", tenantconfig.UpdateRequest{Settings: tenantconfig.Settings{MaxAllowedDomains: policy.Null[uint32]()}})
+				err = callErr
+				if value != nil {
+					result = value
 				}
 			} else {
-				result, _, operationErr := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateByIdentity(ctx, "Global", appconfig.UpdateRequest{Settings: appconfig.Settings{AppCatalogURI: policy.Null[string]()}})
-				err = operationErr
-				if result != nil {
-					before = result.Before != nil
-					prepared = result.ReadResponse != nil
-					invoked = result.PatchInvoked
-					accepted = result.HTTPAccepted
+				value, _, callErr := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateById(ctx, "Global", appconfig.UpdateRequest{Settings: appconfig.Settings{AppCatalogURI: policy.Null[string]()}})
+				err = callErr
+				if value != nil {
+					result = value
 				}
 			}
-			if !errors.Is(err, context.Canceled) || !before || !prepared || !invoked || accepted || reads != 1 || writes != 1 {
-				t.Fatal("cancelled conditional set lost preparation, action state or no-replay guarantee")
+			if result != nil || !errors.Is(err, context.Canceled) || reads != 0 || writes != 1 {
+				t.Fatal("cancelled configuration update read state, replayed or invented a resource")
 			}
 		})
 	}

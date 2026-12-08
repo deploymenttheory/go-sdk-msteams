@@ -130,9 +130,9 @@ func (s *Service) List(ctx context.Context, options *ListOptions) ([]*CallQueue,
 	return body.CallQueues, response, nil
 }
 
-// GetByID reads one call queue (Get-CsCallQueue -Identity). The service
+// GetById reads one call queue (Get-CsCallQueue -Identity). The service
 // answers an unknown or deleted identity with HTTP 400, not 404.
-func (s *Service) GetByID(ctx context.Context, identity string) (*CallQueue, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, identity string) (*CallQueue, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -228,12 +228,12 @@ func (s *Service) Create(ctx context.Context, settings Settings, options *WriteO
 	return value, response, nil
 }
 
-// UpdateByID replaces a call queue's settings (Set-CsCallQueue). The service
+// UpdateById replaces a call queue's settings (Set-CsCallQueue). The service
 // treats the body as the complete queue: start from CallQueue.Settings of a
 // fresh read, change fields, and pass the result. Name is required. The
 // returned queue is nil when the service sends no body; read it back with
-// GetByID as the module does.
-func (s *Service) UpdateByID(ctx context.Context, identity string, settings Settings, options *WriteOptions) (*CallQueue, *resty.Response, error) {
+// GetById as the module does.
+func (s *Service) UpdateById(ctx context.Context, identity string, settings Settings, options *WriteOptions) (*CallQueue, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -259,9 +259,9 @@ func (s *Service) UpdateByID(ctx context.Context, identity string, settings Sett
 	return body.CallQueue, response, nil
 }
 
-// DeleteByID removes a call queue (Remove-CsCallQueue). The module reads the
+// DeleteById removes a call queue (Remove-CsCallQueue). The module reads the
 // queue first only to echo it; a missing queue is an HTTP 400 API error.
-func (s *Service) DeleteByID(ctx context.Context, identity string) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, identity string) (*resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}

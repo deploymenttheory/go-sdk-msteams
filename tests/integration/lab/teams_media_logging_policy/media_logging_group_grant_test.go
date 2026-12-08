@@ -74,7 +74,7 @@ func TestAccMediaLoggingPolicyGroupGrant(t *testing.T) {
 	}
 	var selected *assignments.GroupAssignment
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		value, _, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, fixture.GroupID, policyType)
+		value, _, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, fixture.GroupID, policyType)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -95,8 +95,8 @@ func TestAccMediaLoggingPolicyGroupGrant(t *testing.T) {
 	}
 	t.Log("group policy grant/read-back: passed")
 	compareGroupOracle(t, ctx, fixture, values)
-	result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroup(ctx, fixture.GroupID, policyType)
-	if err != nil || result == nil || !result.HTTPAccepted {
+	result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroupById(ctx, fixture.GroupID, policyType)
+	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group assignment removal failed")
 	}

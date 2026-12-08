@@ -1,42 +1,28 @@
-# Teams remote log collection devices
+# teams remote log collection device
 
-`Client.TeamsAdminAPI.TeamsRemoteLogCollectionDevices` manages the compiled
-`TeamsRemoteLogCollectionDevice` resource. Each record asks one user's Teams
-client to upload diagnostic logs until `ExpireAfter`.
+Use `sdk.TeamsAdminAPI.TeamsRemoteLogCollectionDevices`.
 
-| Go method | Cmdlet / parameter set | Wire |
-|---|---|---|
-| GetByIdentity, List | Get-CsTeamsRemoteLogCollectionDevice / Identity | GET …/configuration/{scope}/{id}, GET collection |
-| GetByID | Get / ParentAndRelativeKey | GET …/configuration/Global/{id} |
-| ListFiltered | Get / Filter | GET collection, local wildcard match |
-| CreateByIdentity | New / Identity | POST collection |
-| CreateByID, Create | New / ParentAndRelativeKey; bound or generated Id | POST collection |
-| UpdateByIdentity, PatchByIdentity | Set / Identity | GET with Set metadata, then PATCH; or PATCH only |
-| UpdateByID, PatchByID | Set / ParentAndRelativeKey | as above, Global/{id} |
-| DeleteByIdentity | Remove / Identity | DELETE with Identity body |
-| DeleteByID | Remove / ParentAndRelativeKey | DELETE with Id body |
+| Method | Result |
+| --- | --- |
+| `GetById` | `*Device, *resty.Response, error` |
+| `List` | `[]*Device, *resty.Response, error` |
+| `ListFiltered` | `[]*Device, *resty.Response, error` |
+| `UpdateById` | `*Device, *resty.Response, error` |
+| `Create` | `*Device, *resty.Response, error` |
+| `DeleteById` | `*Device, *resty.Response, error` |
 
-The collection is `/Skype.Policy/configurations/TeamsRemoteLogCollectionDevice`.
-Requests use the compiled policy headers (`MPACmdlet`, `X-MS-CmdletName` and a
-fresh correlation ID) without forest discovery.
+CRUD methods take the full backend identity, such as Global/{id}. CreateRequest.Settings requires DeviceID, UserID and ExpireAfter. The caller chooses the identity; the SDK does not generate an ID or issue a preparation GET. The server validates DeviceId/UserId GUID formats and expiry values. Create and UpdateById return the actual Device body when present; empty acknowledgements return nil.
 
-New requires `DeviceID`, `UserID` and `ExpireAfter`; an empty value fails with
-`ErrInput` before I/O. The service, not the SDK, checks that the IDs are GUIDs
-and returns 400 (`ErrorTeamsRemoteLogCollectionConfigurationInvalidDeviceId`).
-The module's help asks for `ExpireAfter` in ISO 8601 UTC, now plus three days.
-CreateByIdentity adds the identity's second component as `Id`; CreateByID sends
-`Id: null`; Create generates a UUID, omits `Id` and keeps the generated ID in
-its result even if submission fails. `Force` is sent as the string `True` or
-`False` when set.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-Set's fields use `policy.Field`, so omitted, null and empty stay distinct.
-UpdateByID/Identity read the record with Set's cmdlet name, then PATCH once
-with the read model's `Id` or `Identity`; `UpdateResult` reports the read and
-whether the PATCH was sent and accepted. A missing record stops at the read
-with 404. PatchByID needs an explicit `BodyID`. Mixed body selectors fail locally.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-No write is replayed, read back or rolled back. A 204 returns no device.
-Models keep every received field in `RawFields` and redact `String`/`GoString`.
-The lab proves the read routes, the 400 for an invalid device ID and the 404s
-for Set and Remove of a missing record; a successful create, update or delete
-is unqualified. See the [unit tests](service_test.go).
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
+
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
+
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
+
+See [manual examples](../../../examples/teams_admin_api/teams_remote_log_collection_device/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
+
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

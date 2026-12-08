@@ -34,7 +34,7 @@ func TestUnitTemplateReplacementDoesNotReplayAmbiguous503(t *testing.T) {
 	run(t, testutil.Case{Name: "replacement-ambiguous503", Steps: []testutil.Exchange{
 		discovery(t), wire("PUT", "shared-call-history-template/"+id, "Set-CsSharedCallHistoryTemplate", body, 503, failure),
 	}, Want: testutil.Expected{Status: 503, Body: failure, APIError: apiError(503, failure)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		value, response, err := sdk.TeamsAdminAPI.CallTemplates.SharedCallHistory.UpdateByID(ctx, id, &envelope.Template)
+		value, response, err := sdk.TeamsAdminAPI.CallTemplates.SharedCallHistory.UpdateById(ctx, id, &envelope.Template)
 		if value != nil {
 			t.Error("failed replacement invented a successful template")
 		}
@@ -56,7 +56,7 @@ func TestUnitTemplateReplacementDoesNotReplayAmbiguous429(t *testing.T) {
 	step := wire("PUT", "shared-call-history-template/"+id, "Set-CsSharedCallHistoryTemplate", body, 429, failure)
 	step.Reply.Headers.Set("Retry-After", "0")
 	run(t, testutil.Case{Name: "replacement-ambiguous429", Steps: []testutil.Exchange{discovery(t), step}, Want: testutil.Expected{Status: 429, Body: failure, Headers: step.Reply.Headers, APIError: apiError(429, failure)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		value, response, err := sdk.TeamsAdminAPI.CallTemplates.SharedCallHistory.UpdateByID(ctx, id, &envelope.Template)
+		value, response, err := sdk.TeamsAdminAPI.CallTemplates.SharedCallHistory.UpdateById(ctx, id, &envelope.Template)
 		if value != nil {
 			t.Error("throttled replacement invented a successful template")
 		}
@@ -115,7 +115,7 @@ func TestUnitTemplateReplacementDoesNotReplayLostTransportReply(t *testing.T) {
 		t.Fatal("synthetic SDK unavailable")
 	}
 	t.Cleanup(func() { _ = sdk.Close() })
-	value, response, err := sdk.TeamsAdminAPI.CallTemplates.SharedCallHistory.UpdateByID(t.Context(), id, &envelope.Template)
+	value, response, err := sdk.TeamsAdminAPI.CallTemplates.SharedCallHistory.UpdateById(t.Context(), id, &envelope.Template)
 	if mutations.Load() != 1 {
 		t.Errorf("ambiguous replacement was submitted %d times", mutations.Load())
 	}
@@ -140,7 +140,7 @@ func TestUnitTemplateReadStillRetriesTransientFailure(t *testing.T) {
 		discovery(t), wire("GET", "shared-call-history-template/"+id, "Get-CsSharedCallHistoryTemplate", nil, 503, failure),
 		wire("GET", "shared-call-history-template/"+id, "Get-CsSharedCallHistoryTemplate", nil, 200, success),
 	}, Want: testutil.Expected{Status: 200, JSON: envelope["SharedCallHistoryTemplate"]}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		value, response, err := sdk.TeamsAdminAPI.CallTemplates.SharedCallHistory.GetByID(ctx, id)
+		value, response, err := sdk.TeamsAdminAPI.CallTemplates.SharedCallHistory.GetById(ctx, id)
 		return testutil.Observation{Value: value, Response: response, Err: err}
 	}})
 }

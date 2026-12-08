@@ -65,9 +65,9 @@ func request(method, hostTeamID, channelID, sharedTeamID string) (client.Request
 	return r, nil
 }
 
-// GetByID reads one shared-with-team relationship. Host identity is explicit;
+// GetById reads one shared-with-team relationship. Host identity is explicit;
 // the requested recipient/shared-with ID is never substituted as the host.
-func (s *Service) GetByID(ctx context.Context, hostTeamID, channelID, sharedTeamID string) (*SharedWithTeam, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, hostTeamID, channelID, sharedTeamID string) (*SharedWithTeam, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -92,9 +92,9 @@ func (s *Service) GetByID(ctx context.Context, hostTeamID, channelID, sharedTeam
 	return &value, response, nil
 }
 
-// DeleteByID unshares the channel with the addressed team once. This deletes
+// DeleteById unshares the channel with the addressed team once. This deletes
 // the sharing relationship, not a directory user, target team or host channel.
-func (s *Service) DeleteByID(ctx context.Context, hostTeamID, channelID, sharedTeamID string) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, hostTeamID, channelID, sharedTeamID string) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
@@ -204,10 +204,10 @@ func (s *Service) NewAllowedMembersPager(hostTeamID, channelID, sharedTeamID str
 	return client.NewPager(s.scope, req, decodeMembers, bounds)
 }
 
-// ListAllowedMembers collects native access records for the addressed sharing
+// ListAllowedMembersAll collects native access records for the addressed sharing
 // relationship. It preserves returned membership/user/tenant
 // identities without inferring that the members belong to the host tenant.
-func (s *Service) ListAllowedMembers(ctx context.Context, hostTeamID, channelID, sharedTeamID string, bounds client.PagingOptions) (client.ListResult[member.Member], error) {
+func (s *Service) ListAllowedMembersAll(ctx context.Context, hostTeamID, channelID, sharedTeamID string, bounds client.PagingOptions) (client.ListResult[member.Member], error) {
 	if err := s.ready(ctx); err != nil {
 		return client.ListResult[member.Member]{}, err
 	}

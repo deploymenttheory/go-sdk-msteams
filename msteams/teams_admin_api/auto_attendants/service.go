@@ -147,10 +147,10 @@ func (s *Service) List(ctx context.Context, options *ListOptions) ([]*AutoAttend
 	return *values, response, nil
 }
 
-// GetByID reads one auto attendant (Get-CsAutoAttendant -Identity). An
+// GetById reads one auto attendant (Get-CsAutoAttendant -Identity). An
 // unknown identity is HTTP 404 with code 100004. The module also reads the
-// status; use GetStatusByID for that.
-func (s *Service) GetByID(ctx context.Context, identity string) (*AutoAttendant, *resty.Response, error) {
+// status; use GetStatusById for that.
+func (s *Service) GetById(ctx context.Context, identity string) (*AutoAttendant, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -161,11 +161,11 @@ func (s *Service) GetByID(ctx context.Context, identity string) (*AutoAttendant,
 		Header: headers("Get-CsAutoAttendant"), Replay: client.ReplaySafe}, "AutoAttendant", http.StatusOK)
 }
 
-// GetStatusByID reads an auto attendant's provisioning status records
+// GetStatusById reads an auto attendant's provisioning status records
 // (Get-CsAutoAttendantStatus). A healthy attendant has none: the result is a
 // non-nil empty slice. The pinned module's wrapper parses but never emits the
 // records; the SDK returns them.
-func (s *Service) GetStatusByID(ctx context.Context, identity string, options *StatusOptions) ([]*StatusRecord, *resty.Response, error) {
+func (s *Service) GetStatusById(ctx context.Context, identity string, options *StatusOptions) ([]*StatusRecord, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -224,11 +224,11 @@ func (s *Service) Create(ctx context.Context, settings Settings) (*AutoAttendant
 		Header: headers("New-CsAutoAttendant"), Body: settings}, "AutoAttendant", http.StatusCreated, http.StatusOK)
 }
 
-// UpdateByID replaces an auto attendant (Set-CsAutoAttendant -Instance). The
+// UpdateById replaces an auto attendant (Set-CsAutoAttendant -Instance). The
 // service treats the body as the complete attendant: start from
 // AutoAttendant.Settings of a fresh read, change fields, and pass the result.
 // The service answers with the updated attendant.
-func (s *Service) UpdateByID(ctx context.Context, identity string, settings Settings) (*AutoAttendant, *resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, identity string, settings Settings) (*AutoAttendant, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -250,10 +250,10 @@ func (s *Service) UpdateByID(ctx context.Context, identity string, settings Sett
 	return value, response, nil
 }
 
-// RefreshByID asks the service to re-resolve an auto attendant's
+// RefreshById asks the service to re-resolve an auto attendant's
 // dependencies, such as dial-by-name and audio resources
 // (Update-CsAutoAttendant). It answers with the attendant.
-func (s *Service) RefreshByID(ctx context.Context, identity string) (*AutoAttendant, *resty.Response, error) {
+func (s *Service) RefreshById(ctx context.Context, identity string) (*AutoAttendant, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -264,9 +264,9 @@ func (s *Service) RefreshByID(ctx context.Context, identity string) (*AutoAttend
 		Header: headers("Update-CsAutoAttendant")}, "AutoAttendant", http.StatusOK)
 }
 
-// DeleteByID removes an auto attendant (Remove-CsAutoAttendant). A missing
+// DeleteById removes an auto attendant (Remove-CsAutoAttendant). A missing
 // attendant is an HTTP 404 API error.
-func (s *Service) DeleteByID(ctx context.Context, identity string) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, identity string) (*resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
@@ -319,10 +319,10 @@ func (s *Service) ListSupportedTimeZones(ctx context.Context) ([]*TimeZone, *res
 	return value.SupportedTimeZones, response, nil
 }
 
-// GetSupportedLanguageByID reads one supported language
+// GetSupportedLanguageById reads one supported language
 // (Get-CsAutoAttendantSupportedLanguage -Identity). An unsupported language
 // is HTTP 404 with code 100004.
-func (s *Service) GetSupportedLanguageByID(ctx context.Context, identity string) (*Language, *resty.Response, error) {
+func (s *Service) GetSupportedLanguageById(ctx context.Context, identity string) (*Language, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -333,10 +333,10 @@ func (s *Service) GetSupportedLanguageByID(ctx context.Context, identity string)
 		Header: headers("Get-CsAutoAttendantSupportedLanguage"), Replay: client.ReplaySafe}, "Language", http.StatusOK)
 }
 
-// GetSupportedTimeZoneByID reads one supported time zone
+// GetSupportedTimeZoneById reads one supported time zone
 // (Get-CsAutoAttendantSupportedTimeZone -Identity). An unknown time zone is
 // HTTP 404 with code 100004.
-func (s *Service) GetSupportedTimeZoneByID(ctx context.Context, identity string) (*TimeZone, *resty.Response, error) {
+func (s *Service) GetSupportedTimeZoneById(ctx context.Context, identity string) (*TimeZone, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}

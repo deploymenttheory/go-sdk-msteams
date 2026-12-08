@@ -34,24 +34,24 @@ func TestUnitAssociatedViewsKeepCurrentAndExplicitUsersSeparate(t *testing.T) {
 			path := "/beta/users/" + userID + "/teamwork/associatedTeams"
 
 			run(t, testutil.Case{Name: "explicit-user", Mode: mode, Steps: []testutil.Exchange{wire(path, `{"value":[],"@odata.nextLink":"`+auth.GraphAudience+path+`?$skiptoken=opaque%2Bvalue"}`), wire(path+"?$skiptoken=opaque%2Bvalue", `{"value":[{"id":"team","tenantId":"foreign"}]}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				v, e := sdk.GraphAPI.AssociatedTeams.ListForUser(ctx, userID, client.PagingOptions{})
+				v, e := sdk.GraphAPI.AssociatedTeams.ListForUserAll(ctx, userID, client.PagingOptions{})
 
 				return testutil.Observation{Value: v.Items, Response: v.Response, Err: e}
 			}, Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`[{"id":"team","tenantId":"foreign"}]`)}})
 		})
 	}
 	run(t, testutil.Case{Name: "delegated-me", Mode: auth.Delegated, Steps: []testutil.Exchange{wire("/beta/me/teamwork/associatedTeams", `{"value":[]}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, e := sdk.GraphAPI.AssociatedTeams.ListMine(ctx, client.PagingOptions{})
+		v, e := sdk.GraphAPI.AssociatedTeams.ListMineAll(ctx, client.PagingOptions{})
 
 		return testutil.Observation{Response: v.Response, Err: e}
 	}, Want: testutil.Expected{Status: 200}})
 	run(t, testutil.Case{Name: "application-me-rejected", Mode: auth.Application, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, e := sdk.GraphAPI.AssociatedTeams.ListMine(ctx, client.PagingOptions{})
+		v, e := sdk.GraphAPI.AssociatedTeams.ListMineAll(ctx, client.PagingOptions{})
 
 		return testutil.Observation{Response: v.Response, Err: e}
 	}, Want: testutil.Expected{Error: associated.ErrCurrentUser}})
 	run(t, testutil.Case{Name: "empty-user-not-me", Mode: auth.Delegated, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, e := sdk.GraphAPI.AssociatedTeams.ListForUser(ctx, "", client.PagingOptions{})
+		v, e := sdk.GraphAPI.AssociatedTeams.ListForUserAll(ctx, "", client.PagingOptions{})
 
 		return testutil.Observation{Response: v.Response, Err: e}
 	}, Want: testutil.Expected{Error: client.ErrRequest}})

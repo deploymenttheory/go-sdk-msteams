@@ -100,10 +100,10 @@ func (s *Service) do(ctx context.Context, request client.Request, statuses ...in
 	return response, ErrResponse
 }
 
-// ListConfigurations returns every instance of a configuration type
+// List returns every instance of a configuration type
 // (Get-CsConfiguration -ConfigType). The order is the service's; the module's
 // wrapper moves Global first, which callers can do on Identity.
-func (s *Service) ListConfigurations(ctx context.Context, configType string, options *ReadOptions) ([]*Configuration, *resty.Response, error) {
+func (s *Service) List(ctx context.Context, configType string, options *ReadOptions) ([]*Configuration, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -126,10 +126,10 @@ func (s *Service) ListConfigurations(ctx context.Context, configType string, opt
 	return values, response, nil
 }
 
-// GetConfiguration reads one instance by name, such as "Global" or
+// GetById reads one instance by name, such as "Global" or
 // "Tag:Name" (Get-CsConfiguration -ConfigType -ConfigName). A missing instance
 // is an *client.APIError with status 404.
-func (s *Service) GetConfiguration(ctx context.Context, configType, name string, options *ReadOptions) (*Configuration, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, configType, name string, options *ReadOptions) (*Configuration, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -169,25 +169,25 @@ func (s *Service) write(ctx context.Context, method, command, configType, name s
 		Header: headers(command), Body: input}, status)
 }
 
-// CreateConfiguration creates a new instance of a configuration type
+// Create creates a new instance of a configuration type
 // (New-CsConfiguration). The service answers 201 with no body; read the
-// instance back with GetConfiguration. It is never replayed automatically.
-func (s *Service) CreateConfiguration(ctx context.Context, configType string, input ConfigurationRequest, options *WriteOptions) (*resty.Response, error) {
+// instance back with GetById. It is never replayed automatically.
+func (s *Service) Create(ctx context.Context, configType string, input ConfigurationRequest, options *WriteOptions) (*resty.Response, error) {
 	return s.write(ctx, http.MethodPost, "New-CsConfiguration", configType, "", input, options, http.StatusCreated)
 }
 
-// SetConfiguration replaces the named instance with the request body
+// UpdateById replaces the named instance with the request body
 // (Set-CsConfiguration, an HTTP PUT). Properties the body omits are reset to
 // the type's defaults, so send the complete instance. The module's wrapper
 // names the instance by input.Identity; name is the path instance and is
 // normally the same value.
-func (s *Service) SetConfiguration(ctx context.Context, configType, name string, input ConfigurationRequest, options *WriteOptions) (*resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, configType, name string, input ConfigurationRequest, options *WriteOptions) (*resty.Response, error) {
 	return s.write(ctx, http.MethodPut, "Set-CsConfiguration", configType, name, input, options, http.StatusNoContent)
 }
 
-// RemoveConfiguration deletes the named instance (Remove-CsConfiguration).
+// DeleteById deletes the named instance (Remove-CsConfiguration).
 // It is never replayed automatically.
-func (s *Service) RemoveConfiguration(ctx context.Context, configType, name string) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, configType, name string) (*resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}

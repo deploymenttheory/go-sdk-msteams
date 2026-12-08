@@ -1,17 +1,30 @@
 # Update-management policy
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `AssignToUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignToGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_update_management_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 `TeamsAdminAPI.TeamsUpdateManagementPolicies` implements the eight public pinned
 8.1.0 parameter sets. CRUD uses compiled PolicyRP; Grant is the public modern
 Grant-CsTeamsPolicy Function and uses discovery, Accept and X-MS-Target-Uri.
 One injected identity-bound Teams scope supplies both providers. No auth or I/O
 occurs at construction; writes never replay and caller context is preserved.
-
-GetByIdentity/List/ListFiltered own complete raw snapshots and project all ten
-settings. CreateByIdentity applies list edits to a fresh empty list. PatchByIdentity
-sends a sparse native PATCH. UpdateByIdentity composes Set's GET/local edit/PATCH
-and retains preparation and HTTP acceptance independently. DeleteByIdentity sends
-the compiled Identity/optional Force body. Empty updates and Force alone fail
-locally. Scalar fields distinguish omission/null/false/zero/empty values.
 
 The source UpdateDayOfWeek setter enforces 0 through 6; this is validated before
 HTTP and during decoding. Other strings remain opaque. DisabledInProductMessages
@@ -47,3 +60,6 @@ Source/fault vectors remain separate from successful server responses. Other bin
 grants, effective client behavior, delegated modes and other clouds need separate
 qualification. [Microsoft reference](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/new-csteamsupdatemanagementpolicy?view=teams-ps)
 can include fields absent from the pinned baseline; none are added speculatively.
+
+
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response; malformed 202 output retains that response and returns a decoding error.

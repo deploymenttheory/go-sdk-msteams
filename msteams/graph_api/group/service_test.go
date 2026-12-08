@@ -96,7 +96,7 @@ func TestUnitGroupNativeCRUDSparsePatchAndNoImplicitReads(t *testing.T) {
 	path := "/v1.0/groups/" + groupID
 	runCase(t, testutil.Case{Name: "native-get", Steps: []testutil.Exchange{wire("GET", auth.GraphAudience, path+"?$select=id%2CdisplayName%2CsecurityEnabled", "", 200, `{"id":"`+groupID+`","displayName":null,"securityEnabled":false}`)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			return observed(sdk.GraphAPI.Groups.GetByID(ctx, groupID, group.ReadOptions{Select: []string{"id", "displayName", "securityEnabled"}}))
+			return observed(sdk.GraphAPI.Groups.GetById(ctx, groupID, group.ReadOptions{Select: []string{"id", "displayName", "securityEnabled"}}))
 		},
 		Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"id":"` + groupID + `","display_name":null,"security_enabled":false,"raw":{"id":"` + groupID + `","displayName":null,"securityEnabled":false}}`)}})
 	for _, name := range []string{"group-patch-omitted", "group-patch-explicit-empty"} {
@@ -109,7 +109,7 @@ func TestUnitGroupNativeCRUDSparsePatchAndNoImplicitReads(t *testing.T) {
 			}
 			runCase(t, testutil.Case{Name: name, Steps: []testutil.Exchange{wire("PATCH", auth.GraphAudience, path, string(requestJSON(t, name)), 204, "")},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					response, err := sdk.GraphAPI.Groups.UpdateByID(ctx, groupID, value)
+					response, err := sdk.GraphAPI.Groups.UpdateById(ctx, groupID, value)
 
 					return testutil.Observation{Response: response, Err: err}
 				}, Want: testutil.Expected{Status: 204}})
@@ -117,7 +117,7 @@ func TestUnitGroupNativeCRUDSparsePatchAndNoImplicitReads(t *testing.T) {
 	}
 	runCase(t, testutil.Case{Name: "native-delete", Steps: []testutil.Exchange{wire("DELETE", auth.GraphAudience, path, "", 204, "")},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.GraphAPI.Groups.DeleteByID(ctx, groupID)
+			response, err := sdk.GraphAPI.Groups.DeleteById(ctx, groupID)
 
 			return testutil.Observation{Response: response, Err: err}
 		}, Want: testutil.Expected{Status: 204}})
@@ -188,23 +188,23 @@ func TestUnitGroupValidationIsLocal(t *testing.T) {
 				var err error
 				switch action {
 				case "bad-group":
-					_, _, err = sdk.GraphAPI.Groups.GetByID(ctx, "../private", group.ReadOptions{})
+					_, _, err = sdk.GraphAPI.Groups.GetById(ctx, "../private", group.ReadOptions{})
 				case "bad-select":
-					_, _, err = sdk.GraphAPI.Groups.GetByID(ctx, groupID, group.ReadOptions{Select: []string{""}})
+					_, _, err = sdk.GraphAPI.Groups.GetById(ctx, groupID, group.ReadOptions{Select: []string{""}})
 				case "wrong-backend":
-					_, _, err = group.NewService(sdk.TeamsAdminAPI.Scope()).GetByID(ctx, groupID, group.ReadOptions{})
+					_, _, err = group.NewService(sdk.TeamsAdminAPI.Scope()).GetById(ctx, groupID, group.ReadOptions{})
 				case "closed":
 					if e := sdk.Close(); e != nil {
 						return testutil.Observation{Err: e}
 					}
-					_, _, err = sdk.GraphAPI.Groups.GetByID(ctx, groupID, group.ReadOptions{})
+					_, _, err = sdk.GraphAPI.Groups.GetById(ctx, groupID, group.ReadOptions{})
 				case "cancelled":
 					cancelled, cancel := context.WithCancel(ctx)
 					cancel()
 					_, _, err = sdk.GraphAPI.Groups.Create(cancelled, value)
 				case "nil-service":
 					var service *group.Service
-					_, _, err = service.GetByID(ctx, groupID, group.ReadOptions{})
+					_, _, err = service.GetById(ctx, groupID, group.ReadOptions{})
 				default:
 					switch action {
 					case "missing-name":
@@ -253,9 +253,9 @@ func TestUnitGroupFailuresPreserveMetadataAndDoNotReplayMutations(t *testing.T) 
 							value, _ := group.NewMicrosoft365Group("fixture", "fixture")
 							_, response, err = sdk.GraphAPI.Groups.Create(ctx, value)
 						case "PATCH":
-							response, err = sdk.GraphAPI.Groups.UpdateByID(ctx, groupID, group.UpdateRequest{})
+							response, err = sdk.GraphAPI.Groups.UpdateById(ctx, groupID, group.UpdateRequest{})
 						case "DELETE":
-							response, err = sdk.GraphAPI.Groups.DeleteByID(ctx, groupID)
+							response, err = sdk.GraphAPI.Groups.DeleteById(ctx, groupID)
 						}
 						return testutil.Observation{Response: response, Err: err}
 					}, Want: testutil.Expected{Status: status, APIError: &client.APIError{Backend: client.Graph, StatusCode: status, Codes: []string{"FixtureError"}}}})
@@ -270,7 +270,7 @@ func TestUnitGroupFailuresPreserveMetadataAndDoNotReplayMutations(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			runCase(t, testutil.Case{Steps: []testutil.Exchange{wire("GET", auth.GraphAudience, "/v1.0/groups/"+groupID, "", tc.status, tc.body)},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					return observed(sdk.GraphAPI.Groups.GetByID(ctx, groupID, group.ReadOptions{}))
+					return observed(sdk.GraphAPI.Groups.GetById(ctx, groupID, group.ReadOptions{}))
 				}, Want: testutil.Expected{Status: tc.status, Error: tc.want}})
 		})
 	}

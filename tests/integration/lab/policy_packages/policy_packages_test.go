@@ -116,7 +116,7 @@ func TestAccPolicyPackagesReadOnly(t *testing.T) {
 		if v == nil || v.Name == nil || *v.Name == "" {
 			t.Fatal("package list returned no stable name")
 		}
-		item, _, e := sdk.TeamsAdminAPI.PolicyPackages.GetByName(ctx, *v.Name)
+		item, _, e := sdk.TeamsAdminAPI.PolicyPackages.GetById(ctx, *v.Name)
 		if e != nil || item == nil || item.Name == nil || *item.Name != *v.Name {
 			t.Fatal("selected package read did not preserve its identity")
 		}

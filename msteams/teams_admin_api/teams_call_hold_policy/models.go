@@ -9,7 +9,6 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 var ErrInput = policy.ErrInput
@@ -92,27 +91,13 @@ type CreateRequest struct {
 	Settings
 	policy.Controls
 }
-type PatchRequest struct {
-	Settings
-	policy.Controls
-	BodyIdentity policy.Field[string]
-}
 type UpdateRequest struct {
 	Settings
 	policy.Controls
 }
-type UpdateResult struct {
-	Before, After              *Policy
-	ReadResponse               *resty.Response
-	PatchInvoked, HTTPAccepted bool
-}
-
-func (UpdateResult) String() string     { return "call hold update result (redacted)" }
-func (v UpdateResult) GoString() string { return v.String() }
 
 type GroupAssignment struct {
 	OperationID string          `json:"OperationId"`
-	Accepted    bool            `json:"-"`
 	RawJSON     json.RawMessage `json:"-"`
 }
 

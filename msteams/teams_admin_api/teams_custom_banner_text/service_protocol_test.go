@@ -3,7 +3,6 @@ package teamscustombannertext_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 
@@ -36,13 +35,9 @@ func TestUnitBannerAuthoredSelectorResponses(t *testing.T) {
 		status                                           int
 	}{
 		{"get-identity", "get", "identity", "GET", "Get-CsTeamsCustomBannerText", item, nil, 200},
-		{"get-id", "get", "id", "GET", "Get-CsTeamsCustomBannerText", item, nil, 200},
 		{"create-identity", "create", "identity", "POST", newCommand, collection, json.RawMessage(`{"Identity":"` + authoredBannerIdentity + `","Id":"` + relative + `","Text":"fixture text","Description":"fixture description"}`), 201},
-		{"create-id", "create", "id", "POST", newCommand, collection, json.RawMessage(`{"Identity":"` + authoredBannerIdentity + `","Id":null,"Text":"fixture text","Description":"fixture description"}`), 201},
 		{"patch-identity", "patch", "identity", "PATCH", setCommand, item, json.RawMessage(`{"Identity":"` + authoredBannerIdentity + `","Text":"","Description":null}`), 204},
-		{"patch-id", "patch", "id", "PATCH", setCommand, item, json.RawMessage(`{"Id":"` + relative + `","Text":"","Description":null}`), 204},
 		{"remove-identity", "remove", "identity", "DELETE", deleteCommand, item, json.RawMessage(`{"Identity":"` + authoredBannerIdentity + `"}`), 204},
-		{"remove-id", "remove", "id", "DELETE", deleteCommand, item, json.RawMessage(`{"Id":"` + relative + `"}`), 204},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reply := ""
@@ -59,31 +54,29 @@ func TestUnitBannerAuthoredSelectorResponses(t *testing.T) {
 				switch tc.operation {
 				case "get":
 					if tc.selector == "id" {
-						value, observed.Response, observed.Err = s.GetByID(ctx, relative)
+						value, observed.Response, observed.Err = s.GetById(ctx, "Global/"+relative)
 					} else {
-						value, observed.Response, observed.Err = s.GetByIdentity(ctx, authoredBannerIdentity)
+						value, observed.Response, observed.Err = s.GetById(ctx, authoredBannerIdentity)
 					}
 				case "create":
 					input := resource.CreateRequest{Text: "fixture text", Description: policy.Set("fixture description")}
 					if tc.selector == "id" {
-						value, observed.Response, observed.Err = s.CreateByID(ctx, relative, input)
+						value, observed.Response, observed.Err = s.Create(ctx, "Global/"+relative, input)
 					} else {
-						value, observed.Response, observed.Err = s.CreateByIdentity(ctx, authoredBannerIdentity, input)
+						value, observed.Response, observed.Err = s.Create(ctx, authoredBannerIdentity, input)
 					}
 				case "patch":
-					input := resource.PatchRequest{Settings: resource.Settings{Text: policy.Set(""), Description: policy.Null[string]()}}
+					input := resource.UpdateRequest{Settings: resource.Settings{Text: policy.Set(""), Description: policy.Null[string]()}}
 					if tc.selector == "id" {
-						input.BodyID = policy.Set(relative)
-						value, observed.Response, observed.Err = s.PatchByID(ctx, relative, input)
+						value, observed.Response, observed.Err = s.UpdateById(ctx, "Global/"+relative, input)
 					} else {
-						input.BodyIdentity = policy.Set(authoredBannerIdentity)
-						value, observed.Response, observed.Err = s.PatchByIdentity(ctx, authoredBannerIdentity, input)
+						value, observed.Response, observed.Err = s.UpdateById(ctx, authoredBannerIdentity, input)
 					}
 				default:
 					if tc.selector == "id" {
-						value, observed.Response, observed.Err = s.DeleteByID(ctx, relative, policy.Controls{})
+						value, observed.Response, observed.Err = s.DeleteById(ctx, "Global/"+relative, policy.Controls{})
 					} else {
-						value, observed.Response, observed.Err = s.DeleteByIdentity(ctx, authoredBannerIdentity, policy.Controls{})
+						value, observed.Response, observed.Err = s.DeleteById(ctx, authoredBannerIdentity, policy.Controls{})
 					}
 				}
 				if observed.Err == nil {
@@ -125,7 +118,7 @@ func TestUnitBannerAuthoredMalformed200RetainsResponse(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{wire("GET", item, "Get-CsTeamsCustomBannerText", nil, 200, tc.reply)}, Want: testutil.Expected{Body: []byte(tc.reply), Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				value, response, err := sdk.TeamsAdminAPI.TeamsCustomBannerTexts.GetByID(ctx, relative)
+				value, response, err := sdk.TeamsAdminAPI.TeamsCustomBannerTexts.GetById(ctx, "Global/"+relative)
 				if value != nil {
 					t.Fatal("malformed banner reply exposed a fabricated result")
 				}
@@ -135,45 +128,25 @@ func TestUnitBannerAuthoredMalformed200RetainsResponse(t *testing.T) {
 	}
 }
 
-func TestUnitBannerAuthoredComposedUpdatePreservesBeforeAndExplicitReadback(t *testing.T) {
+func TestUnitBannerAuthoredUpdateAndExplicitReadback(t *testing.T) {
 	t.Parallel()
 	const updated = `{"Identity":"` + authoredBannerIdentity + `","Id":"` + relative + `","Text":"updated text","Description":null,"Future":false}`
 	steps := []testutil.Exchange{
-		wire("GET", item, setCommand, nil, 200, authoredBanner),
 		wire("PATCH", item, setCommand, json.RawMessage(`{"Identity":"`+authoredBannerIdentity+`","Text":"updated text","Description":null}`), 204, ""),
 		wire("GET", item, "Get-CsTeamsCustomBannerText", nil, 200, updated),
 	}
-	// Authored receipt/readback checks SDK composition and owned snapshots;
+	// Authored write and explicit read responses verify the direct request sequence;
 	// these replies do not establish actual server persistence or bot display.
-	run(t, testutil.Case{Name: "composed-banner-update", Steps: steps, Want: testutil.Expected{JSON: json.RawMessage(updated), Body: []byte(updated)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+	run(t, testutil.Case{Name: "banner-update", Steps: steps, Want: testutil.Expected{JSON: json.RawMessage(updated), Body: []byte(updated)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsCustomBannerTexts
-		result, response, err := s.UpdateByIdentity(ctx, authoredBannerIdentity, resource.UpdateRequest{Settings: resource.Settings{Text: policy.Set("updated text"), Description: policy.Null[string]()}})
-		if err != nil || response == nil || response.StatusCode() != 204 || result == nil || !result.PatchInvoked || !result.HTTPAccepted || result.After != nil || result.ReadResponse == nil || result.ReadResponse.StatusCode() != 200 {
-			t.Fatal("composed banner edit lost preparation or invented an immediate readback")
+		result, response, err := s.UpdateById(ctx, authoredBannerIdentity, resource.UpdateRequest{Settings: resource.Settings{Text: policy.Set("updated text"), Description: policy.Null[string]()}})
+		if err != nil || response == nil || response.StatusCode() != 204 || result != nil {
+			t.Fatal("direct banner update returned an unexpected resource")
 		}
-		verifyAuthoredBanner(t, result.Before)
-		value, response, err := s.GetByID(ctx, relative)
+		value, response, err := s.GetById(ctx, "Global/"+relative)
 		if err == nil && (value == nil || value.ID == nil || *value.ID != relative || value.Text == nil || *value.Text != "updated text" || value.Description != nil || string(value.RawFields["Description"]) != "null") {
 			t.Fatal("authored banner readback lost identity, updated text or explicit null")
 		}
-		verifyAuthoredBanner(t, result.Before)
 		return testutil.Observation{Value: value, Response: response, Err: err}
-	}})
-}
-
-func TestUnitBannerBodyCloseCancellationStopsPreparationBeforePatch(t *testing.T) {
-	t.Parallel()
-	var stop context.CancelFunc
-	step := wire("GET", item, setCommand, nil, 200, authoredBanner)
-	step.Reply.OnBodyClose = func() { stop() }
-	run(t, testutil.Case{Name: "banner-body-close-cancel", Steps: []testutil.Exchange{step}, Want: testutil.Expected{Body: []byte(authoredBanner), Error: context.Canceled}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		operation, cancel := context.WithCancel(ctx)
-		defer cancel()
-		stop = cancel
-		value, response, err := sdk.TeamsAdminAPI.TeamsCustomBannerTexts.UpdateByIdentity(operation, authoredBannerIdentity, resource.UpdateRequest{Settings: resource.Settings{Text: policy.Set("changed")}})
-		if !errors.Is(err, context.Canceled) || !errors.Is(operation.Err(), context.Canceled) || value == nil || value.Before != nil || value.After != nil || value.PatchInvoked || value.HTTPAccepted || value.ReadResponse == nil || value.ReadResponse.StatusCode() != 200 || response != value.ReadResponse {
-			t.Fatal("body-close cancellation fabricated banner preparation or lost its read receipt")
-		}
-		return testutil.Observation{Response: response, Err: err}
 	}})
 }

@@ -45,10 +45,10 @@ func TestUnitValidationRejectedProviderRequests(t *testing.T) {
 						no := false
 						controls.Force = &no
 					}
-					v, r, e := s.PatchByIdentity(ctx, scoped, resource.PatchRequest{Settings: resource.Settings{AudioFileValidationEnabled: policy.Set(false), AudioFileValidationURI: uri}, Controls: controls, BodyIdentity: policy.Set("read-model-identity")})
+					v, r, e := s.UpdateById(ctx, scoped, resource.UpdateRequest{Settings: resource.Settings{AudioFileValidationEnabled: policy.Set(false), AudioFileValidationURI: uri}, Controls: controls})
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
-				v, r, e := s.GetByIdentity(ctx, scoped)
+				v, r, e := s.GetById(ctx, scoped)
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}
 			run(t, c)

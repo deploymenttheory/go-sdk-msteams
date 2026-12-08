@@ -24,10 +24,10 @@ func TestUnitExplicitNullUsesItsAcceptanceResponse(t *testing.T) {
 		compiledWire("GET", selected, "Get-CsTeamsNotificationAndFeedsPolicy", nil, 200, string(read)),
 	}, Want: testutil.Expected{JSON: read}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsNotificationAndFeedsPolicies
-		if _, _, e := s.PatchByIdentity(ctx, "Tag:fixture-policy", resource.PatchRequest{Settings: resource.Settings{Description: policy.Null[string]()}}); e != nil {
+		if _, _, e := s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Null[string]()}}); e != nil {
 			t.Fatal("explicit null was not sent")
 		}
-		v, r, e := s.GetByIdentity(ctx, "Tag:fixture-policy")
+		v, r, e := s.GetById(ctx, "Tag:fixture-policy")
 		if e == nil && (v == nil || v.Description != nil || v.SuggestedFeedsEnabledType == nil || *v.SuggestedFeedsEnabledType != "EnabledUserOverride") {
 			t.Fatal("actual cleared response lost null or the omitted setting")
 		}
@@ -68,13 +68,13 @@ func TestUnitMutationsKeepErrorsAndNeverReplay(t *testing.T) {
 				s := sdk.TeamsAdminAPI.TeamsNotificationAndFeedsPolicies
 				switch operation {
 				case "create":
-					_, r, e := s.CreateByIdentity(ctx, "Global", resource.CreateRequest{})
+					_, r, e := s.Create(ctx, "Global", resource.CreateRequest{})
 					return testutil.Observation{Response: r, Err: e}
 				case "patch":
-					_, r, e := s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{Description: policy.Null[string]()}})
+					_, r, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Null[string]()}})
 					return testutil.Observation{Response: r, Err: e}
 				default:
-					_, r, e := s.DeleteByIdentity(ctx, "Global", policy.Controls{})
+					_, r, e := s.DeleteById(ctx, "Global", policy.Controls{})
 					return testutil.Observation{Response: r, Err: e}
 				}
 			}})

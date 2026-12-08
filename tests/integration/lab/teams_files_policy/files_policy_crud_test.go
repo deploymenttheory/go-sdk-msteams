@@ -52,7 +52,7 @@ func TestAccFilesPolicyCRUD(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	replacements := map[string]string{name: "fixture-policy"}
-	_, response, err := service.CreateByIdentity(ctx, name, files.CreateRequest{Settings: files.Settings{NativeFileEntryPoints: policy.Set("Disabled"), SPChannelFilesTab: policy.Set("Enabled")}})
+	_, response, err := service.Create(ctx, name, files.CreateRequest{Settings: files.Settings{NativeFileEntryPoints: policy.Set("Disabled"), SPChannelFilesTab: policy.Set("Enabled")}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("files policy create failed; recovery journal retained")
@@ -60,7 +60,7 @@ func TestAccFilesPolicyCRUD(t *testing.T) {
 	labkit.WriteResponseFixture(t, "teams_files_policy", "create", response, replacements)
 	var value *files.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -96,14 +96,14 @@ func TestAccFilesPolicyCRUD(t *testing.T) {
 	}
 	t.Log("policy create/read-back: passed")
 	compare(value)
-	_, response, err = service.UpdateByIdentity(ctx, identity, files.UpdateRequest{Settings: files.Settings{SPChannelFilesTab: policy.Set("Disabled")}})
+	_, response, err = service.UpdateById(ctx, identity, files.UpdateRequest{Settings: files.Settings{SPChannelFilesTab: policy.Set("Disabled")}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("files sparse update failed")
 	}
 	labkit.WriteResponseFixture(t, "teams_files_policy", "update", response, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, identity)
+		read, response, err := service.GetById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -133,7 +133,7 @@ func TestAccFilesPolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "teams_files_policy", "owned_list", listResponse, replacements)
 	t.Log("policy list: passed")
-	if _, deletedResponse, err := service.DeleteByIdentity(ctx, identity, policy.Controls{}); err != nil {
+	if _, deletedResponse, err := service.DeleteById(ctx, identity, policy.Controls{}); err != nil {
 		labkit.LogAccessResponse(t, deletedResponse, err)
 		t.Fatal("owned policy delete failed")
 	} else {
@@ -142,7 +142,7 @@ func TestAccFilesPolicyCRUD(t *testing.T) {
 	if err := (filesPolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("files deletion and independent absence were not verified")
 	}
-	_, response, err = service.GetByIdentity(ctx, identity)
+	_, response, err = service.GetById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("files deleted policy did not return typed404")
 	}

@@ -1,16 +1,27 @@
 # Teams personal attendant policies
 
-Use `sdk.TeamsAdminAPI.TeamsPersonalAttendantPolicies` for the pinned compiled
-Get/New/Set/Remove/Grant surface.
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
 
 | Method | Behavior |
-|---|---|
-| `GetByIdentity`, `List`, `ListFiltered` | Direct GET, bare array, exact Global first, local Identity/Tag wildcards |
-| `CreateByIdentity` | Native POST with only selected settings and optional Force |
-| `PatchByIdentity` | One sparse PATCH; at least one bound setting required |
-| `UpdateByIdentity` | Set preparation GET and sparse PATCH with separate receipts |
-| `DeleteByIdentity` | DELETE with Identity/optional Force body |
-| `Assign`, `AssignUser`, `AssignGroup`, `AssignTenantDefault` | Explicit compiled grant scope |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_personal_attendant_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
+Use `sdk.TeamsAdminAPI.TeamsPersonalAttendantPolicies` for the pinned compiled
+Get/New/Set/Remove/Grant surface.
 
 All eight source settings are nullable strings: PersonalAttendant, CallScreening,
 CalendarBookings, InboundInternalCalls, InboundFederatedCalls, InboundPSTNCalls,
@@ -23,12 +34,6 @@ Use the identity returned by reads; the SDK does not insert a Tag prefix. Unit
 fixtures check that shape and its filter behavior explicitly. Scoped route names
 still follow the shared compiled first-slash escaping contract. Filter whitespace
 is literal. MPACmdlet/command headers are direct, without modern discovery.
-
-Bound Force uses the compiled string form; mutations never replay. RawFields and
-owned RawJSON retain complete responses and unknown properties. UpdateResult
-separates preparation/HTTP acceptance from persisted and effective settings.
-Grant requires exactly one scope, preserves nil/empty PolicyName and signed Int32
-group rank, and treats backend acceptance separately from assignment propagation.
 
 Certificate and client-secret lab CRUD use an unassigned SDK-owned policy:
 AutomaticRecording=Disabled and AutomaticTranscription=EnabledUserOverride on

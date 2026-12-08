@@ -77,7 +77,7 @@ func ExampleService_CreateQuestionAnswerFlow() {
 				return nil, ctx.Err()
 			case <-time.After(5 * time.Second):
 			}
-			if flow, _, err = s.GetQuestionAnswerFlowByID(ctx, id); err != nil {
+			if flow, _, err = s.GetQuestionAnswerFlowById(ctx, id); err != nil {
 				return nil, err
 			}
 			if flow == nil {

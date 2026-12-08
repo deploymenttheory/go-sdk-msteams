@@ -12,10 +12,14 @@ The older compiled classes are not substituted for the public proxy contract.
 
 Notification/feeds' public entries are compiled Get/Set/Remove cmdlets. The pinned
 manifest/runtime does not export New, although its compiled implementation exists.
-The SDK's additional native CreateByIdentity follows that actual POST provider
+The SDK's additional native Create follows that actual POST provider
 and has live tenant proof; it is not recorded as an additional baseline export.
 All three source settings are nullable opaque strings. The shared compiled
 provider supplies Set preparation, sparse PATCH and DELETE body/Force behavior.
+The SDK now sends the notification policy PATCH directly through UpdateById;
+it does not reproduce the module's Set preparation read. The recorded live
+results below precede that refactor. Offline tests cover the direct request
+sequence; live acceptance has not been rerun for this change.
 
 Primary local sources: public proxy definitions, CmdletConfig, merged modern
 helpers and generated ConfigAPI create/read/list/update/delete API methods;

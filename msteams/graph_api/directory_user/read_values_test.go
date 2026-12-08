@@ -13,7 +13,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
-	teamuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
+	relationship "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
 )
 
 func TestUnitDirectoryReadReplaysOwnAadUserStringProperties(t *testing.T) {
@@ -107,7 +107,7 @@ func TestUnitDirectorySourceReadsResolveOpaqueAndScalarIDs(t *testing.T) {
 				steps = []testutil.Exchange{wire(auth.GraphAudience, path, 404, `{"error":{"code":"NotFound"}}`), wire(auth.GraphAudience, mailPath(selector), 200, item.body)}
 			}
 			sourceReadCase(t, testutil.Case{Name: item.name, Mode: mode, Steps: steps, Want: testutil.Expected{Status: 200, Body: []byte(item.body), JSON: json.RawMessage(fmt.Sprintf("%q", item.id))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				value, response, err := sdk.GraphAPI.UserResolver.Resolve(ctx, selector, directoryuser.ResolveOptions{AllowCurrent: item.current})
+				value, response, err := sdk.GraphAPI.DirectoryUsers.Resolve(ctx, selector, directoryuser.ResolveOptions{AllowCurrent: item.current})
 				if err == nil && (value.User == nil || value.User.ID != item.id || value.User.RawFields["id"] == nil) {
 					t.Fatal("resolved snapshot missing")
 				}
@@ -120,7 +120,7 @@ func TestUnitDirectorySourceReadsResolveOpaqueAndScalarIDs(t *testing.T) {
 func TestUnitDirectoryUnusableSnapshotsNeverResolveOrFallback(t *testing.T) {
 	for _, body := range []string{`{}`, `{"id":null}`, `{"id":""}`} {
 		sourceReadCase(t, testutil.Case{Name: "unusable-id", Steps: []testutil.Exchange{wire(auth.GraphAudience, directPath("fixture@example.invalid"), 200, body)}, Want: testutil.Expected{Status: 200, Body: []byte(body), Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, r, e := sdk.GraphAPI.UserResolver.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
+			v, r, e := sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
 			if v.ID != "" || v.User == nil || v.Source != directoryuser.Direct {
 				t.Fatal("failed resolution lost snapshot or invented usable ID")
 			}
@@ -129,25 +129,30 @@ func TestUnitDirectoryUnusableSnapshotsNeverResolveOrFallback(t *testing.T) {
 	}
 }
 
-func TestUnitDirectoryOpaqueResolutionRetainsReceiptWhenReferenceGuardRejects(t *testing.T) {
+func TestUnitDirectoryOpaqueResolutionAndExplicitReferenceGuard(t *testing.T) {
 	body := `{"id":"opaque-user"}`
-	members := `{"value":[]}`
 	sourceReadCase(t, testutil.Case{Name: "opaque-reference-guard", Steps: []testutil.Exchange{
 		wire(auth.GraphAudience, directPath("fixture@example.invalid"), 200, body),
-		wire(auth.GraphAudience, "/v1.0/groups/"+userID+"/members?$select=id", 200, members),
-	}, Want: testutil.Expected{Status: 200, Body: []byte(members), Error: client.ErrRequest}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, e := sdk.GraphAPI.TeamUserManagement.Add(ctx, userID, "fixture@example.invalid", teamuser.ChangeOptions{})
-		if string(v.UserID) != "opaque-user" || len(v.Stages) != 3 || v.Stages[0].Response == nil || string(v.Stages[0].Response.Body()) != body || v.Stages[2].Response != nil {
-			t.Fatal("resolution or local rejection receipts changed")
+	}, Want: testutil.Expected{Status: 200, Body: []byte(body), Error: client.ErrRequest}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+		value, response, err := sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
+		if err != nil {
+			return testutil.Observation{Response: response, Err: err}
 		}
-		return testutil.Observation{Response: v.Response, Err: e}
+		if value.ID != "opaque-user" || value.User == nil {
+			t.Fatal("resolution lost its server identity")
+		}
+		write, err := sdk.GraphAPI.GroupMembers.AddReference(ctx, userID, relationship.Reference{ID: relationship.DirectoryObjectID(value.ID)})
+		if write != nil {
+			t.Fatal("invalid reference identity sent a request")
+		}
+		return testutil.Observation{Response: response, Err: err}
 	}})
 }
 
 func TestUnitDirectoryPrincipalNameMatchingRejectsUnrequestedOpaqueID(t *testing.T) {
 	body := `{"value":[{"id":"` + userID + `","userPrincipalName":37},{"id":"opaque-user"}]}`
 	sourceReadCase(t, testutil.Case{Name: "opaque-principal-mismatch", Steps: []testutil.Exchange{wire(auth.GraphAudience, namePath([]string{userID}), 200, body)}, Want: testutil.Expected{Status: 200, Body: []byte(body), Error: client.ErrDecode, JSON: json.RawMessage(`{}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.GraphAPI.UserResolver.LookupPrincipalNames(ctx, []string{userID}, directoryuser.PrincipalNamesOptions{})
+		v, r, e := sdk.GraphAPI.DirectoryUsers.LookupPrincipalNames(ctx, []string{userID}, directoryuser.PrincipalNamesOptions{})
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	}})
 }
@@ -155,7 +160,7 @@ func TestUnitDirectoryPrincipalNameMatchingRejectsUnrequestedOpaqueID(t *testing
 func TestUnitDirectoryOpaqueMailIDsCannotEstablishFalseUniqueness(t *testing.T) {
 	body := `{"value":[{"id":"opaque-A"},{"id":"opaque-a"}]}`
 	sourceReadCase(t, testutil.Case{Name: "opaque-mail-ambiguity", Steps: []testutil.Exchange{wire(auth.GraphAudience, directPath("fixture@example.invalid"), 404, `{"error":{"code":"NotFound"}}`), wire(auth.GraphAudience, mailPath("fixture@example.invalid"), 200, body)}, Want: testutil.Expected{Status: 200, Body: []byte(body), Error: directoryuser.ErrAmbiguous, JSON: json.RawMessage(`""`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.GraphAPI.UserResolver.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
+		v, r, e := sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
 		return testutil.Observation{Value: v.ID, Response: r, Err: e}
 	}})
 }
@@ -163,7 +168,7 @@ func TestUnitDirectoryOpaqueMailIDsCannotEstablishFalseUniqueness(t *testing.T) 
 func TestUnitDirectoryPrincipalNameProjectionUsesOwnStringReader(t *testing.T) {
 	body := `{"value":[{"id":"` + userID + `","userPrincipalName":9007199254740993}]}`
 	sourceReadCase(t, testutil.Case{Name: "scalar-principal-name", Steps: []testutil.Exchange{wire(auth.GraphAudience, namePath([]string{userID}), 200, body)}, Want: testutil.Expected{Status: 200, Body: []byte(body), JSON: json.RawMessage(`{"` + userID + `":"9007199254740993"}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.GraphAPI.UserResolver.LookupPrincipalNames(ctx, []string{userID}, directoryuser.PrincipalNamesOptions{})
+		v, r, e := sdk.GraphAPI.DirectoryUsers.LookupPrincipalNames(ctx, []string{userID}, directoryuser.PrincipalNamesOptions{})
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	}})
 }
@@ -172,7 +177,7 @@ func TestUnitDirectoryGUIDMailSpellingsRetainCaseInsensitiveDeduplication(t *tes
 	const id = "abcdefab-0123-4567-89ab-0123456789ab"
 	body := `{"value":[{"id":"` + id + `"},{"id":"ABCDEFAB-0123-4567-89AB-0123456789AB"}]}`
 	sourceReadCase(t, testutil.Case{Name: "guid-mail-same-identity", Steps: []testutil.Exchange{wire(auth.GraphAudience, directPath("fixture@example.invalid"), 404, `{"error":{"code":"NotFound"}}`), wire(auth.GraphAudience, mailPath("fixture@example.invalid"), 200, body)}, Want: testutil.Expected{Status: 200, Body: []byte(body), JSON: json.RawMessage(`"` + id + `"`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.GraphAPI.UserResolver.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
+		v, r, e := sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
 		return testutil.Observation{Value: v.ID, Response: r, Err: e}
 	}})
 }

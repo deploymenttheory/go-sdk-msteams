@@ -80,7 +80,7 @@ func (groupAssignmentCleanup) Resolve(context.Context, lab.Entry) (string, error
 func (groupAssignmentCleanup) Delete(context.Context, lab.Entry) error { return lab.ErrUnresolved }
 
 func (h groupAssignmentCleanup) absent(ctx context.Context) (bool, error) {
-	_, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, h.groupID, "ApplicationAccessPolicy")
+	_, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, h.groupID, "ApplicationAccessPolicy")
 	if !labkit.IsHTTP(err, 404) {
 		return false, err
 	}
@@ -107,7 +107,7 @@ func (h groupAssignmentCleanup) Restore(ctx context.Context, entry lab.Entry) er
 	if err != nil {
 		return err
 	}
-	current, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, h.groupID, "ApplicationAccessPolicy")
+	current, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, h.groupID, "ApplicationAccessPolicy")
 	if labkit.IsHTTP(err, 404) {
 		return labkit.ObserveUntil(ctx, h.absent)
 	}
@@ -117,7 +117,7 @@ func (h groupAssignmentCleanup) Restore(ctx context.Context, entry lab.Entry) er
 	if len(names) == 0 || current == nil || current.GroupID == nil || !strings.EqualFold(*current.GroupID, h.groupID) || current.PolicyType == nil || *current.PolicyType != "ApplicationAccessPolicy" || current.PolicyName == nil || (!labkit.SamePolicyName(*current.PolicyName, names[0]) && !labkit.SamePolicyName(*current.PolicyName, names[1])) {
 		return lab.ErrUnresolved
 	}
-	if _, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroup(ctx, h.groupID, "ApplicationAccessPolicy"); err != nil && !labkit.IsHTTP(err, 404) {
+	if _, _, err := h.sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroupById(ctx, h.groupID, "ApplicationAccessPolicy"); err != nil && !labkit.IsHTTP(err, 404) {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, h.absent)

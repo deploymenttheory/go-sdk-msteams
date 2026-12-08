@@ -101,18 +101,18 @@ func (s *Service) ListErrorReports(ctx context.Context, options *ErrorReportList
 	return readList[ErrorReport](ctx, s, "Get-CsTeamsShiftsConnectionErrorReport", "errorReports", path("reports", "errors"), query)
 }
 
-// GetErrorReportByID reads one synchronization error
+// GetErrorReportById reads one synchronization error
 // (Get-CsTeamsShiftsConnectionErrorReport -ErrorReportId).
-func (s *Service) GetErrorReportByID(ctx context.Context, id string) (*ErrorReport, *resty.Response, error) {
+func (s *Service) GetErrorReportById(ctx context.Context, id string) (*ErrorReport, *resty.Response, error) {
 	if err := s.checkParts(ctx, id); err != nil {
 		return nil, nil, err
 	}
 	return readOne[ErrorReport](ctx, s, "Get-CsTeamsShiftsConnectionErrorReport", path("reports", "errors", id))
 }
 
-// GetOperationByID reads an asynchronous connector operation, such as a
+// GetOperationById reads an asynchronous connector operation, such as a
 // batch team mapping (Get-CsTeamsShiftsConnectionOperation).
-func (s *Service) GetOperationByID(ctx context.Context, id string) (*Operation, *resty.Response, error) {
+func (s *Service) GetOperationById(ctx context.Context, id string) (*Operation, *resty.Response, error) {
 	if err := s.checkParts(ctx, id); err != nil {
 		return nil, nil, err
 	}
@@ -167,7 +167,7 @@ func (s *Service) ListWfmUsers(ctx context.Context, instanceID, wfmTeamID string
 // MapTeams maps Teams teams to WFM teams for a connector instance
 // (New-CsTeamsShiftsConnectionBatchTeamMap, PUT). The service accepts the
 // batch with HTTP 202 and runs it asynchronously; poll the returned operation
-// with GetOperationByID. It is never replayed automatically.
+// with GetOperationById. It is never replayed automatically.
 func (s *Service) MapTeams(ctx context.Context, instanceID string, mappings []TeamMapping) (*TeamMapOperation, *resty.Response, error) {
 	if err := s.checkParts(ctx, instanceID); err != nil {
 		return nil, nil, err

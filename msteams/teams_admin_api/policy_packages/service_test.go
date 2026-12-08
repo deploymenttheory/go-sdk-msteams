@@ -124,9 +124,9 @@ func invoke(name string, ctx context.Context, sdk *msteams.Client) testutil.Obse
 	case strings.HasPrefix(name, "create"):
 		o.Value, o.Response, o.Err = s.Create(ctx, customInput())
 	case name == "update":
-		o.Value, o.Response, o.Err = s.Update(ctx, customInput())
+		o.Value, o.Response, o.Err = s.UpdateById(ctx, "Fixture/Package:@", customInput())
 	case name == "delete":
-		o.Value, o.Response, o.Err = s.DeleteByName(ctx, "Fixture/Package:@")
+		o.Value, o.Response, o.Err = s.DeleteById(ctx, "Fixture/Package:@")
 	case strings.HasPrefix(name, "group"):
 		o.Value, o.Response, o.Err = s.AssignGroup(ctx, groupInput(name))
 	case strings.HasPrefix(name, "batch"):
@@ -134,7 +134,7 @@ func invoke(name string, ctx context.Context, sdk *msteams.Client) testutil.Obse
 	case strings.HasPrefix(name, "user"):
 		o.Value, o.Response, o.Err = s.AssignUsers(ctx, userInput())
 	default:
-		o.Value, o.Response, o.Err = s.GetByName(ctx, "Fixture/Package:@")
+		o.Value, o.Response, o.Err = s.GetById(ctx, "Fixture/Package:@")
 	}
 	return o
 }
@@ -168,12 +168,12 @@ func TestUnitPackageInputObjectVariantsUsePackageName(t *testing.T) {
 			command = "Remove-CsCustomPolicyPackage"
 		}
 		c := testutil.Case{Want: testutil.Expected{Error: auth.ErrForbidden}, Name: f.Name, Steps: []testutil.Exchange{discovery(t), wire(f, command)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			input := resource.Identity{PackageName: "Fixture/Package:@"}
+			input := "Fixture/Package:@"
 			var o testutil.Observation
 			if remove {
-				o.Value, o.Response, o.Err = sdk.TeamsAdminAPI.PolicyPackages.DeleteByIdentity(ctx, input)
+				o.Value, o.Response, o.Err = sdk.TeamsAdminAPI.PolicyPackages.DeleteById(ctx, input)
 			} else {
-				o.Value, o.Response, o.Err = sdk.TeamsAdminAPI.PolicyPackages.GetByIdentity(ctx, input)
+				o.Value, o.Response, o.Err = sdk.TeamsAdminAPI.PolicyPackages.GetById(ctx, input)
 			}
 			return o
 		}}
@@ -203,4 +203,11 @@ func commandHeader(name string) string {
 		command = "Grant-CsUserPolicyPackage"
 	}
 	return command
+}
+
+func packageName(input resource.CustomPackageRequest) string {
+	if input.Name == nil {
+		return ""
+	}
+	return *input.Name
 }

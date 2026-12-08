@@ -11,7 +11,7 @@ import (
 
 func shiftsRead(sdk *msteams.Client) labkit.CompiledScalarRead {
 	return func(ctx context.Context) (*labkit.CompiledScalarView, *resty.Response, error) {
-		v, r, e := sdk.TeamsAdminAPI.TeamsShiftsPolicies.GetByIdentity(ctx, "Global")
+		v, r, e := sdk.TeamsAdminAPI.TeamsShiftsPolicies.GetById(ctx, "Global")
 		if e != nil || v == nil {
 			return nil, r, e
 		}

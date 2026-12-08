@@ -68,7 +68,13 @@ func TestUnitVoicemailGroupSuccessNullableRanksAndOptionalOperation(t *testing.T
 				var result *resource.AssignmentResult
 				var responseObservation testutil.Observation
 				if tc.Binding {
-					v, r, e := service.AssignWithPowerShellBinding(ctx, input)
+					if input.PolicyName.IsNull() {
+						input.PolicyName = policy.Set("")
+					}
+					if input.Group.Priority != nil && *input.Group.Priority == 0 {
+						input.Group.Priority = nil
+					}
+					v, r, e := service.Assign(ctx, input)
 					result = v
 					responseObservation = testutil.Observation{Response: r, Err: e}
 				} else {
@@ -76,19 +82,22 @@ func TestUnitVoicemailGroupSuccessNullableRanksAndOptionalOperation(t *testing.T
 					result = v
 					responseObservation = testutil.Observation{Response: r, Err: e}
 				}
-				if responseObservation.Response == nil || responseObservation.Response.StatusCode() != tc.Status || result == nil || result.Accepted != (tc.Status == 202) {
+				if responseObservation.Response == nil || responseObservation.Response.StatusCode() != tc.Status || (result != nil) != (tc.Status == 202 && !tc.DecodeError) {
 					t.Fatal("HTTP receipt or acceptance lost")
 				}
 				if tc.Rank != nil && *tc.Rank != rank {
 					t.Fatal("caller rank changed during binding")
 				}
 				if tc.DecodeError {
-					if !errors.Is(responseObservation.Err, client.ErrDecode) || result.RawFields["OperationId"] == nil {
+					if !errors.Is(responseObservation.Err, client.ErrDecode) || result != nil {
 						t.Fatal("malformed accepted receipt lost partial result or original error")
 					}
 					return responseObservation
 				}
 				if responseObservation.Err != nil {
+					return responseObservation
+				}
+				if tc.Status == 204 {
 					return responseObservation
 				}
 				var expected map[string]json.RawMessage

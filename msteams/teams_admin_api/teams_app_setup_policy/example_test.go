@@ -20,13 +20,13 @@ func ExampleService_AssignGroup() {
 }
 
 func ExampleNewApp() { app := resource.NewApp("future-app-id"); _ = app }
-func ExampleService_UpdateByIdentity() {
+func ExampleService_UpdateById() {
 	var sdk *msteams.Client
 	if sdk == nil {
 		return
 	}
-	// Explicit read/edit/PATCH retains the read snapshot on submission failure.
-	_, _, _ = sdk.TeamsAdminAPI.TeamsAppSetupPolicies.UpdateByIdentity(context.Background(), "Tag:Fixture", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{Description: policy.Set("")}, PinnedAppBarApps: resource.ChangePins([]*resource.PinnedApp{resource.NewPinnedApp("future-app-id", 9007199254740993)}, nil)})
+	// Supply a complete replacement for the selected list.
+	_, _, _ = sdk.TeamsAdminAPI.TeamsAppSetupPolicies.UpdateById(context.Background(), "Tag:Fixture", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Set(""), PinnedAppBarApps: policy.Set([]*resource.PinnedApp{resource.NewPinnedApp("future-app-id", 9007199254740993)})}})
 }
 func ExampleService_AssignUser() {
 	var sdk *msteams.Client

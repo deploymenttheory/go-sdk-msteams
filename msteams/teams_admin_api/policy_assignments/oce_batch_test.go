@@ -29,15 +29,15 @@ func TestUnitOCERegionalLookupRetainsFailedAttemptsAndOrder(t *testing.T) {
 
 		c := testutil.Case{Name: "regional-failures-" + kind, Steps: []testutil.Exchange{batchWire(kind, resource.RegionNOAM, 404, ""), batchWire(kind, resource.RegionEMEA, 404, ""), batchWire(kind, resource.RegionAPAC, 404, "")}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 404}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			if kind == "status" {
-				v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.GetOCEBatchStatus(ctx, resource.OCEContext{TenantID: oceTenant}, oceOperation, nil)
-				if v == nil || v.Value != nil || len(v.Attempts) != 3 || v.Attempts[0].Region != resource.RegionNOAM || v.Attempts[1].Region != resource.RegionEMEA || v.Attempts[2].Region != resource.RegionAPAC {
-					e = errors.New("regional failure history lost")
+				v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.FindOCEBatchStatus(ctx, resource.OCEContext{TenantID: oceTenant}, oceOperation)
+				if v != nil {
+					e = errors.New("regional search returned a resource after failures")
 				}
 				return testutil.Observation{Response: r, Err: e}
 			}
-			v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.GetOCEBatchDefinition(ctx, resource.OCEContext{TenantID: oceTenant}, oceOperation, nil)
-			if v == nil || v.Value != nil || len(v.Attempts) != 3 || v.Attempts[0].Region != resource.RegionNOAM || v.Attempts[1].Region != resource.RegionEMEA || v.Attempts[2].Region != resource.RegionAPAC {
-				e = errors.New("regional definition history lost")
+			v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.FindOCEBatchDefinition(ctx, resource.OCEContext{TenantID: oceTenant}, oceOperation)
+			if v != nil {
+				e = errors.New("regional definition search returned a resource after failures")
 			}
 			return testutil.Observation{Response: r, Err: e}
 		}}
@@ -48,8 +48,8 @@ func TestUnitOCERegionalLookupRetainsFailedAttemptsAndOrder(t *testing.T) {
 func TestUnitOCERegionalListRetainsEveryFailedAttempt(t *testing.T) {
 	t.Parallel()
 	run(t, testutil.Case{Name: "regional-list-failures", Steps: []testutil.Exchange{batchWire("status-list", resource.RegionNOAM, 403, ""), batchWire("status-list", resource.RegionEMEA, 403, ""), batchWire("status-list", resource.RegionAPAC, 403, "")}, Want: testutil.Expected{Error: auth.ErrForbidden}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.ListOCEBatchStatuses(ctx, resource.OCEContext{TenantID: oceTenant}, nil)
-		if v == nil || len(v.Values) != 0 || len(v.Attempts) != 3 || v.Attempts[0].Err == nil || v.Attempts[1].Err == nil || v.Attempts[2].Err == nil || e == nil {
+		v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.ListOCEBatchStatusesAllRegions(ctx, resource.OCEContext{TenantID: oceTenant})
+		if v == nil || len(v) != 0 || e == nil {
 			e = errors.New("failed regional list invented success")
 		}
 		return testutil.Observation{Response: r, Err: e}
@@ -60,8 +60,8 @@ func TestUnitOCERegionalFailuresAndMalformedSuccessRemainVisible(t *testing.T) {
 	t.Parallel()
 
 	c := testutil.Case{Name: "oce-regional-all-failed", Steps: []testutil.Exchange{batchWire("status", resource.RegionNOAM, 404, `{}`), batchWire("status", resource.RegionEMEA, 404, `{}`), batchWire("status", resource.RegionAPAC, 404, `{}`)}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 404}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.GetOCEBatchStatus(ctx, resource.OCEContext{TenantID: oceTenant}, oceOperation, nil)
-		if v == nil || v.Value != nil || len(v.Attempts) != 3 || e == nil {
+		v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.FindOCEBatchStatus(ctx, resource.OCEContext{TenantID: oceTenant}, oceOperation)
+		if v != nil || e == nil {
 			e = errors.New("all-region failure collapsed into success")
 		}
 		return testutil.Observation{Response: r, Err: e}
@@ -69,8 +69,8 @@ func TestUnitOCERegionalFailuresAndMalformedSuccessRemainVisible(t *testing.T) {
 	run(t, c)
 	for _, reply := range []struct{ name, body string }{{"invalid", "not-json"}, {"null", "null"}} {
 		c = testutil.Case{Name: "oce-regional-malformed-" + reply.name, Steps: []testutil.Exchange{batchWire("status", resource.RegionNOAM, 200, reply.body)}, Want: testutil.Expected{Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.GetOCEBatchStatus(ctx, resource.OCEContext{TenantID: oceTenant}, oceOperation, nil)
-			if v == nil || v.Value != nil || len(v.Attempts) != 1 || v.Attempts[0].Err == nil {
+			v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.FindOCEBatchStatus(ctx, resource.OCEContext{TenantID: oceTenant}, oceOperation)
+			if v != nil {
 				e = errors.New("decode error triggered regional fallback")
 			}
 			return testutil.Observation{Response: r, Err: e}
@@ -79,8 +79,8 @@ func TestUnitOCERegionalFailuresAndMalformedSuccessRemainVisible(t *testing.T) {
 	}
 	for _, reply := range []struct{ name, body string }{{"null", "null"}, {"null-element", "[null]"}, {"empty-body", ""}} {
 		c = testutil.Case{Name: "oce-regional-list-malformed-" + reply.name, Steps: []testutil.Exchange{batchWire("status-list", resource.RegionNOAM, 200, reply.body)}, Want: testutil.Expected{Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.ListOCEBatchStatuses(ctx, resource.OCEContext{TenantID: oceTenant}, new(resource.RegionNOAM))
-			if v == nil || len(v.Attempts) != 1 || v.Attempts[0].Err == nil {
+			v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.ListOCEBatchStatuses(ctx, resource.OCEContext{TenantID: oceTenant}, resource.RegionNOAM)
+			if v == nil {
 				e = errors.New("invalid regional list accepted")
 			}
 			return testutil.Observation{Response: r, Err: e}

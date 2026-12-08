@@ -17,7 +17,6 @@ import (
 	relationship "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_member"
-	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
@@ -67,7 +66,7 @@ func (h membershipCleanup) Resolve(ctx context.Context, entry lab.Entry) (string
 	if !membershipFixtureName.MatchString(entry.Fixture) {
 		return "", lab.ErrUnresolved
 	}
-	list, err := h.sdk.GraphAPI.Teams.List(ctx, team.ListOptions{Filter: "displayName eq '" + entry.Fixture + "'", Select: []string{"id", "displayName"}, MaxPages: 16})
+	list, err := h.sdk.GraphAPI.Teams.ListAll(ctx, team.ListOptions{Filter: "displayName eq '" + entry.Fixture + "'", Select: []string{"id", "displayName"}, MaxPages: 16})
 	if err != nil {
 		return "", err
 	}
@@ -91,7 +90,7 @@ func (h membershipCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !membershipFixtureName.MatchString(entry.Fixture) || !labkit.DirectoryID.MatchString(entry.ResourceID) {
 		return lab.ErrUnresolved
 	}
-	teamData, _, err := h.sdk.GraphAPI.Teams.GetByID(ctx, entry.ResourceID)
+	teamData, _, err := h.sdk.GraphAPI.Teams.GetById(ctx, entry.ResourceID)
 	if labkit.IsHTTP(err, http.StatusNotFound) {
 		return lifecycleObserveAbsent(ctx, h.sdk, entry.ResourceID)
 	}
@@ -101,7 +100,7 @@ func (h membershipCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !strings.EqualFold(teamData.ID, entry.ResourceID) || teamData.DisplayName == nil || *teamData.DisplayName != entry.Fixture {
 		return lab.ErrUnresolved
 	}
-	groupData, _, err := h.sdk.GraphAPI.Groups.GetByID(ctx, entry.ResourceID, group.ReadOptions{Select: []string{"id", "displayName", "groupTypes"}})
+	groupData, _, err := h.sdk.GraphAPI.Groups.GetById(ctx, entry.ResourceID, group.ReadOptions{Select: []string{"id", "displayName", "groupTypes"}})
 	if labkit.IsHTTP(err, http.StatusNotFound) {
 		return lifecycleObserveAbsent(ctx, h.sdk, entry.ResourceID)
 	}
@@ -117,7 +116,7 @@ func (h membershipCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !strings.EqualFold(groupData.ID, entry.ResourceID) || groupData.DisplayName == nil || *groupData.DisplayName != entry.Fixture || !unified {
 		return lab.ErrUnresolved
 	}
-	_, err = h.sdk.GraphAPI.Teams.DeleteByID(ctx, entry.ResourceID)
+	_, err = h.sdk.GraphAPI.Teams.DeleteById(ctx, entry.ResourceID)
 	if err != nil && !labkit.IsHTTP(err, http.StatusNotFound) {
 		return err
 	}
@@ -176,18 +175,18 @@ func TestAccTeamMembershipCRUD(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	accepted, err := sdk.GraphAPI.Teams.Create(ctx, team.CreateRequest{DisplayName: fixture, Members: []team.InitialMember{{UserID: users.Owner, Owner: true}, {UserID: users.SecondOwner, Owner: true}}})
+	accepted, _, err := sdk.GraphAPI.Teams.Create(ctx, team.CreateRequest{DisplayName: fixture, Members: []team.InitialMember{{UserID: users.Owner, Owner: true}, {UserID: users.SecondOwner, Owner: true}}})
 	// Persist every known accepted identity before waiting. When extraction yields
 	// no identity, retain the original unique-name intent for positive discovery.
-	if accepted.TeamID != "" {
+	if accepted != nil && accepted.TeamID != "" {
 		if persistErr := journal.Applied(intent, accepted.TeamID); persistErr != nil {
 			t.Fatal("accepted team identity could not be journalled")
 		}
 	}
-	if err != nil || accepted.Operation == nil {
+	if err != nil || accepted == nil {
 		t.Fatal("disposable team was not accepted; recovery journal retained")
 	}
-	if _, err := accepted.Operation.Wait(ctx, client.WaitOptions{Timeout: cfg.Timeout}); err != nil {
+	if err := observeTeamOperation(ctx, sdk, accepted); err != nil {
 		t.Fatal("disposable team creation did not complete; recovery journal retained")
 	}
 	teamID := accepted.TeamID
@@ -210,7 +209,7 @@ func TestAccTeamMembershipCRUD(t *testing.T) {
 	if err := observeNativeMember(ctx, sdk, teamID, created.ID, users.Member, false); err != nil {
 		t.Fatal("native membership read/list did not confirm demotion")
 	}
-	if _, err := sdk.GraphAPI.TeamMembers.DeleteByID(ctx, teamID, created.ID); err != nil {
+	if _, err := sdk.GraphAPI.TeamMembers.DeleteById(ctx, teamID, created.ID); err != nil {
 		t.Fatal("native membership delete failed")
 	}
 	if err := observeNativeAbsence(ctx, sdk, teamID, created.ID); err != nil {
@@ -219,46 +218,36 @@ func TestAccTeamMembershipCRUD(t *testing.T) {
 	if err := observeReferences(ctx, sdk, teamID, users.Member, false, false); err != nil {
 		t.Fatal("backing references did not converge after native membership deletion")
 	}
-	if _, err := sdk.GraphAPI.TeamUserManagement.Add(ctx, teamID, users.Member, management.ChangeOptions{Role: management.Owner}); err != nil {
-		t.Fatal("team-user owner add failed; partial stages remain journal-owned")
+	if _, err := sdk.GraphAPI.GroupMembers.AddReference(ctx, teamID, relationship.Reference{ID: relationship.DirectoryObjectID(users.Member)}); err != nil {
+		t.Fatal("backing group member add failed")
+	}
+	if _, err := sdk.GraphAPI.GroupOwners.AddReference(ctx, teamID, relationship.Reference{ID: relationship.DirectoryObjectID(users.Member)}); err != nil {
+		t.Fatal("backing group owner add failed; created member reference remains journal-owned")
 	}
 	if err := observeReferences(ctx, sdk, teamID, users.Member, true, true); err != nil {
-		t.Fatal("group owner/member references did not confirm composed add")
-	}
-	listed, err := sdk.GraphAPI.TeamUserManagement.List(ctx, teamID, management.ListOptions{})
-	if err != nil || !listed.Complete {
-		t.Fatal("team-user list did not complete")
-	}
-	found := false
-	for _, user := range listed.Items {
-		if strings.EqualFold(string(user.UserID), users.Member) && user.Role == management.Owner {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal("team-user list did not project added owner")
+		t.Fatal("group owner/member references did not confirm explicit writes")
 	}
 	comparePowerShellTeamUsers(t, ctx, sdk, teamID, fixture)
-	if _, err := sdk.GraphAPI.TeamUserManagement.Remove(ctx, teamID, users.Member, management.ChangeOptions{Role: management.Owner}); err != nil {
-		t.Fatal("team-user owner demotion failed")
+	if _, err := sdk.GraphAPI.GroupOwners.RemoveReference(ctx, teamID, relationship.DirectoryObjectID(users.Member)); err != nil {
+		t.Fatal("group owner reference removal failed")
 	}
 	if err := observeReferences(ctx, sdk, teamID, users.Member, true, false); err != nil {
 		t.Fatal("owner-only removal did not preserve membership")
 	}
 	comparePowerShellTeamUsers(t, ctx, sdk, teamID, fixture)
-	if _, err := sdk.GraphAPI.TeamUserManagement.Remove(ctx, teamID, users.Member, management.ChangeOptions{}); err != nil {
-		t.Fatal("team-user member removal failed")
+	if _, err := sdk.GraphAPI.GroupMembers.RemoveReference(ctx, teamID, relationship.DirectoryObjectID(users.Member)); err != nil {
+		t.Fatal("group member reference removal failed")
 	}
 	if err := observeReferences(ctx, sdk, teamID, users.Member, false, false); err != nil {
-		t.Fatal("team-user removal did not converge in backing references")
+		t.Fatal("group reference removal did not converge in backing references")
 	}
 	comparePowerShellTeamUsers(t, ctx, sdk, teamID, fixture)
-	t.Log("native membership CRUD/role changes and backing-group team-user compositions passed; guest and Teams-client convergence qualification remain outstanding")
+	t.Log("native membership CRUD/role changes and explicit backing-group reference changes passed; guest and Teams-client convergence qualification remain outstanding")
 }
 
 func observeNativeMember(ctx context.Context, sdk *msteams.Client, teamID string, id member.MembershipID, userID string, owner bool) error {
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		value, _, err := sdk.GraphAPI.TeamMembers.GetByID(ctx, teamID, id)
+		value, _, err := sdk.GraphAPI.TeamMembers.GetById(ctx, teamID, id)
 		if err != nil {
 			return false, err
 		}
@@ -298,7 +287,7 @@ func observeNativeMember(ctx context.Context, sdk *msteams.Client, teamID string
 
 func observeNativeAbsence(ctx context.Context, sdk *msteams.Client, teamID string, id member.MembershipID) error {
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := sdk.GraphAPI.TeamMembers.GetByID(ctx, teamID, id)
+		_, _, err := sdk.GraphAPI.TeamMembers.GetById(ctx, teamID, id)
 		var apiError *client.APIError
 		if err == nil {
 			return false, nil

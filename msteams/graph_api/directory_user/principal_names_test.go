@@ -35,15 +35,15 @@ func namePath(ids []string) string {
 func TestUnitPrincipalNamesEmptyAndInvalidInputsAreLocal(t *testing.T) {
 	t.Parallel()
 	namesCase(t, testutil.Case{Name: "empty", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.GraphAPI.UserResolver.LookupPrincipalNames(ctx, nil, directoryuser.PrincipalNamesOptions{})
+		v, r, e := sdk.GraphAPI.DirectoryUsers.LookupPrincipalNames(ctx, nil, directoryuser.PrincipalNamesOptions{})
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	}, Want: testutil.Expected{JSON: json.RawMessage(`{}`)}})
 	namesCase(t, testutil.Case{Name: "invalid-uuid", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.GraphAPI.UserResolver.LookupPrincipalNames(ctx, []string{userID, "id' or true"}, directoryuser.PrincipalNamesOptions{})
+		v, r, e := sdk.GraphAPI.DirectoryUsers.LookupPrincipalNames(ctx, []string{userID, "id' or true"}, directoryuser.PrincipalNamesOptions{})
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	}, Want: testutil.Expected{Error: client.ErrRequest}})
 	namesCase(t, testutil.Case{Name: "invalid-limit", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.GraphAPI.UserResolver.LookupPrincipalNames(ctx, nil, directoryuser.PrincipalNamesOptions{MaxPages: -1})
+		v, r, e := sdk.GraphAPI.DirectoryUsers.LookupPrincipalNames(ctx, nil, directoryuser.PrincipalNamesOptions{MaxPages: -1})
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	}, Want: testutil.Expected{Error: client.ErrPagination}})
 }
@@ -56,11 +56,11 @@ func TestUnitPrincipalNamesRetainOnlyCompletedGroupsOnLaterFailure(t *testing.T)
 	}
 	first := `{"value":[{"id":"` + ids[0] + `","userPrincipalName":"first@fixture.invalid"},{"id":"` + ids[1] + `","userPrincipalName":null}]}`
 	namesCase(t, testutil.Case{Name: "partial-groups", Steps: []testutil.Exchange{wire(auth.GraphAudience, namePath(ids[:10]), 200, first), wire(auth.GraphAudience, namePath(ids[10:]), 403, `{"error":{"code":"Denied"}}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.GraphAPI.UserResolver.LookupPrincipalNames(ctx, ids, directoryuser.PrincipalNamesOptions{})
+		v, r, e := sdk.GraphAPI.DirectoryUsers.LookupPrincipalNames(ctx, ids, directoryuser.PrincipalNamesOptions{})
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	}, Want: testutil.Expected{Status: 403, Error: auth.ErrForbidden, JSON: json.RawMessage(`{"` + ids[0] + `":"first@fixture.invalid","` + ids[1] + `":null}`)}})
 	namesCase(t, testutil.Case{Name: "ambiguous-group-atomic", Steps: []testutil.Exchange{wire(auth.GraphAudience, namePath(ids[:1]), 200, `{"value":[{"id":"`+ids[0]+`","userPrincipalName":"unconfirmed@fixture.invalid"},{"id":"`+ids[0]+`"}]}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.GraphAPI.UserResolver.LookupPrincipalNames(ctx, ids[:1], directoryuser.PrincipalNamesOptions{})
+		v, r, e := sdk.GraphAPI.DirectoryUsers.LookupPrincipalNames(ctx, ids[:1], directoryuser.PrincipalNamesOptions{})
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	}, Want: testutil.Expected{Status: 200, Error: directoryuser.ErrAmbiguous, JSON: json.RawMessage(`{}`)}})
 }

@@ -5,19 +5,20 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	configuration "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/application_meeting_configuration"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 )
 
-func ExampleService_UpdateGlobal() {
+func ExampleService_UpdateById_global() {
 	update := func(ctx context.Context, sdk *msteams.Client, appIDs []string) error {
-		_, err := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations.UpdateGlobal(ctx, configuration.UpdateRequest{AppIDs: configuration.ReplaceAppIDs(appIDs)})
+		_, err := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations.UpdateById(ctx, "Global", configuration.UpdateRequest{AppIDs: policy.Strings(appIDs...)})
 		return err
 	}
 	_ = update
 }
 
-func ExampleService_GetByIdentity() {
+func ExampleService_GetById() {
 	read := func(ctx context.Context, sdk *msteams.Client) (*configuration.Configuration, error) {
-		value, _, err := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations.GetByIdentity(ctx, "Global")
+		value, _, err := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations.GetById(ctx, "Global")
 		return value, err
 	}
 	_ = read

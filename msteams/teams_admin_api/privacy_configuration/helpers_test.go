@@ -74,7 +74,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/PrivacyConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"EnablePrivacyMode\": false,\n  \"AutoInitiateContacts\": true,\n  \"PublishLocationDataDefault\": null,\n  \"DisplayPublishedPhotoDefault\": false\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"EnablePrivacyMode\": false,\n  \"AutoInitiateContacts\": true,\n  \"PublishLocationDataDefault\": null,\n  \"DisplayPublishedPhotoDefault\": false\n}",
 
 					CmdletName: "Set-CsPrivacyConfiguration",
 				},
@@ -91,7 +91,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/PrivacyConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"EnablePrivacyMode\": false,\n  \"AutoInitiateContacts\": true,\n  \"PublishLocationDataDefault\": false,\n  \"DisplayPublishedPhotoDefault\": false\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"EnablePrivacyMode\": false,\n  \"AutoInitiateContacts\": true,\n  \"PublishLocationDataDefault\": false,\n  \"DisplayPublishedPhotoDefault\": false\n}",
 
 					CmdletName: "Set-CsPrivacyConfiguration",
 				},
@@ -108,7 +108,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/PrivacyConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"EnablePrivacyMode\": false,\n  \"AutoInitiateContacts\": true,\n  \"PublishLocationDataDefault\": null,\n  \"DisplayPublishedPhotoDefault\": false,\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"EnablePrivacyMode\": false,\n  \"AutoInitiateContacts\": true,\n  \"PublishLocationDataDefault\": null,\n  \"DisplayPublishedPhotoDefault\": false,\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsPrivacyConfiguration",
 				},

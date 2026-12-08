@@ -9,13 +9,13 @@ root client or this service performs no network I/O.
 | Resource method | PowerShell command | Wire operation | Declared successful statuses |
 | --- | --- | --- | --- |
 | `List(ctx, applicationID)` | `Get-CsOnlineAudioFile` | GET `/Teams.MediaStorage/audiofile/{applicationId}` | 200 |
-| `GetByID(ctx, applicationID, id, options)` | `Get-CsOnlineAudioFile -Identity` | GET `/Teams.MediaStorage/audiofile/{applicationId}/{id}[?durationInMins=]` | 200 |
+| `GetById(ctx, applicationID, id, options)` | `Get-CsOnlineAudioFile -Identity` | GET `/Teams.MediaStorage/audiofile/{applicationId}/{id}[?durationInMins=]` | 200 |
 | `Create(ctx, request)` | `Import-CsOnlineAudioFile` | POST `/Teams.MediaStorage/audiofile` | 200, 201 |
-| `GetContentByID(ctx, applicationID, id)` | `Export-CsOnlineAudioFile` | GET `/Teams.MediaStorage/audiofile/{applicationId}/{id}/content` | 200 |
-| `DeleteByID(ctx, id)` | `Remove-CsOnlineAudioFile` | DELETE `/Teams.MediaStorage/audiofile/TenantGlobal/{id}` | 200, 204 |
+| `GetContentById(ctx, applicationID, id)` | `Export-CsOnlineAudioFile` | GET `/Teams.MediaStorage/audiofile/{applicationId}/{id}/content` | 200 |
+| `DeleteById(ctx, id)` | `Remove-CsOnlineAudioFile` | DELETE `/Teams.MediaStorage/audiofile/TenantGlobal/{id}` | 200, 204 |
 
 Every method takes a context and returns the actual Resty response alongside
-its value/error. Reads are replay-safe; `Create` and `DeleteByID` are never
+its value/error. Reads are replay-safe; `Create` and `DeleteById` are never
 replayed automatically.
 
 ## Application IDs
@@ -25,7 +25,7 @@ As in the module, an empty application ID means `TenantGlobal` and the three
 known names are matched case-insensitively and sent in canonical spelling.
 Other values are passed through for the service to judge. A file is only
 visible under the application it was uploaded to; reading it under another
-application returns HTTP 404. `DeleteByID` always addresses `TenantGlobal`,
+application returns HTTP 404. `DeleteById` always addresses `TenantGlobal`,
 because `Remove-CsOnlineAudioFile` has no application parameter.
 
 ## Content
@@ -34,7 +34,7 @@ because `Remove-CsOnlineAudioFile` has no application parameter.
 the file name sent as `OriginalFilename`. The service validates the file and
 rejects unsupported content with a text/plain HTTP 400. Stored audio is
 transcoded (for example an 8 kHz WAV is returned as 16 kHz), so
-`GetContentByID` returns the stored file, not necessarily the uploaded bytes.
+`GetContentById` returns the stored file, not necessarily the uploaded bytes.
 
 `AudioFile.Content` is nil when the service sends null or omits it, and a
 non-nil empty slice when it sends `""`; list and detail reads return it empty.
@@ -65,3 +65,5 @@ statuses return `ErrResponse`.
 the audio conferencing custom prompts configuration. They are
 `audioconferencingprompts.NewPrompt` and `NewPromptPackage` in the
 `audio_conferencing_prompts` package, next to the configuration they edit.
+
+[Manual examples](../../../examples/teams_admin_api/audio_prompts/README.md) provide one program per public remote method. Run from the repository root; authentication is loaded from the ignored `examples/config.local.json`. The examples supply typed inputs and call the selected method once.

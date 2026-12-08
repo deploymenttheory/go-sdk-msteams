@@ -1,53 +1,26 @@
-# ACS federation configuration
+# acs federation configuration
 
-`Client.TeamsAdminAPI.ACSFederationConfigurations` uses the compiled provider's direct ConfigAPI
-protocol for MicrosoftTeams 8.1.0. It shares the selected Teams audience and
-client lifecycle. It adds MPACmdlet and per-request correlation/command metadata;
-it performs no generated forest discovery or Graph identity lookup.
+Use `sdk.TeamsAdminAPI.ACSFederationConfigurations`.
 
-| Operation | Behavior |
-|---|---|
-| GetByIdentity | GET one identity; preserve the first scope/name slash and escape each side |
-| List | One GET of a bare array; stable exact-Global-first ordering |
-| ListFiltered | List plus local Identity/Tag:Identity wildcard matching |
-| PatchByIdentity | One sparse PATCH with materialized full arrays |
-| UpdateByIdentity | GET current, apply bound scalar/list changes, then one sparse PATCH |
+| Method | Result |
+| --- | --- |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]*Configuration, *resty.Response, error` |
+| `ListFiltered` | `[]*Configuration, *resty.Response, error` |
+| `UpdateById` | `*Configuration, *resty.Response, error` |
 
-Create/Delete have no established contract for this configuration resource.
+AllowedAcsResources is a full replacement string list. Scalar fields preserve explicit false, null and empty text. Labels and ACS identifiers are sent as supplied.
 
-`policy.Set(value)` binds false, empty strings and numeric values. `policy.Null[T]()`
-binds JSON null; a zero `policy.Field[T]` omits the property. Native list fields
-use `policy.Strings(...)`: nil field omits, an empty value sends `[]`. Scalars and
-full arrays are independent; no service defaults are inserted.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-Composed updates use `policy.ReplaceStrings` or `policy.ChangeStrings` for
-AllowedAcsResources. They copy current data, remove the first ordinal match per Remove item,
-then append Add values without deduplication. A nonnil empty edit clears the list,
-matching the compiled cmdlet's IsEmpty branch. These are local read/modify/write
-edits; no server Add/Remove operator object, atomicity or ETag guarantee is inferred.
-The PATCH body uses the read model's Identity while the route keeps the caller's
-identity. PatchByIdentity exposes BodyIdentity explicitly for native callers.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-At least one family property must be bound for Update/Patch; Force alone is not
-an update. Bound CRUD Force becomes string `"True"`/`"False"`; unbound Force is
-absent. Caller code owns confirmation/planning; no implicit PowerShell WhatIf or
-interactive prompt is implemented.
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
 
-Any 2xx follows the pinned provider's optional-object dispatch. Empty/null bodies
-remain nil, with raw status/body/headers available. A 202 is not propagation or
-workflow completion. `Configuration.RawFields` retains omitted/null/future data; native
-reads preserve wire presence rather than materializing CLR constructor defaults.
-String/enum values are not closed from mutable documentation. Error metadata,
-warnings and malformed bodies remain available; standard model/error formatting
-redacts tenant data. Mutations never replay, and updates retain preparation and
-HTTP acceptance if a later step fails. No rollback is automatic.
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
 
-AllowedAcsResources is a flat public array, even though the pinned model has a
-private backing wrapper. Raw null/omission is retained without inventing an
-allowed-resource default. Licensing, resource-ID acceptance and effective
-federation prerequisites remain separate from request construction.
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
 
-Exact RBAC/consent, cloud feature deployment and successful app/delegated service
-behavior remain unqualified. [unit tests](service_test.go).
+See [manual examples](../../../examples/teams_admin_api/acs_federation_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
 
-An explicitly empty `ListFiltered` pattern is rejected before credentials or HTTP, matching the effective pinned Filter binder. Use `List` for an omitted filter; a whitespace pattern remains a bound wildcard expression.
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

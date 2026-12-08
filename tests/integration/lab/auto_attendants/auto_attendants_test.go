@@ -112,21 +112,21 @@ func TestAccAutoAttendantReads(t *testing.T) {
 	if err != nil || len(zones) != len(info.SupportedTimeZones) {
 		t.Fatal("supported time zone list failed")
 	}
-	language, response, err := service.GetSupportedLanguageByID(ctx, "en-US")
+	language, response, err := service.GetSupportedLanguageById(ctx, "en-US")
 	if err != nil || language.ID == nil || *language.ID != "en-US" || len(language.Voices) == 0 {
 		t.Fatal("supported language read failed")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "language", response, replacements)
-	if _, response, err = service.GetSupportedLanguageByID(ctx, "xx-XX"); !missing(err) {
+	if _, response, err = service.GetSupportedLanguageById(ctx, "xx-XX"); !missing(err) {
 		t.Fatal("unsupported language was not a 404")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "language_missing", response, replacements)
-	zone, response, err := service.GetSupportedTimeZoneByID(ctx, "UTC")
+	zone, response, err := service.GetSupportedTimeZoneById(ctx, "UTC")
 	if err != nil || zone.DisplayName == nil {
 		t.Fatal("supported time zone read failed")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "time_zone", response, replacements)
-	if _, _, err = service.GetSupportedTimeZoneByID(ctx, "Nowhere"); !missing(err) {
+	if _, _, err = service.GetSupportedTimeZoneById(ctx, "Nowhere"); !missing(err) {
 		t.Fatal("unknown time zone was not a 404")
 	}
 	t.Log("auto attendant languages, time zones and tenant information: passed")
@@ -134,17 +134,17 @@ func TestAccAutoAttendantReads(t *testing.T) {
 	if _, _, err := service.List(ctx, &aa.ListOptions{First: new(int32(5)), ExcludeContent: new(true), IncludeStatus: new(true)}); err != nil {
 		t.Fatal("auto attendant list failed")
 	}
-	if _, response, err = service.GetByID(ctx, probe); !missing(err) {
+	if _, response, err = service.GetById(ctx, probe); !missing(err) {
 		t.Fatal("missing auto attendant was not a 404")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "get_missing", response, replacements)
-	if _, _, err = service.GetStatusByID(ctx, probe, &aa.StatusOptions{IncludeResources: []string{"AudioFile"}}); !missing(err) {
+	if _, _, err = service.GetStatusById(ctx, probe, &aa.StatusOptions{IncludeResources: []string{"AudioFile"}}); !missing(err) {
 		t.Fatal("missing auto attendant status was not a 404")
 	}
-	if _, _, err = service.RefreshByID(ctx, probe); !missing(err) {
+	if _, _, err = service.RefreshById(ctx, probe); !missing(err) {
 		t.Fatal("missing auto attendant refresh was not a 404")
 	}
-	if _, err = service.DeleteByID(ctx, probe); !missing(err) {
+	if _, err = service.DeleteById(ctx, probe); !missing(err) {
 		t.Fatal("missing auto attendant delete was not a 404")
 	}
 	t.Log("auto attendant missing identity: passed")
@@ -281,13 +281,13 @@ func TestAccAutoAttendantLifecycle(t *testing.T) {
 	}
 	t.Log("auto attendant create: passed")
 
-	value, response, err := service.GetByID(ctx, id)
+	value, response, err := service.GetById(ctx, id)
 	if err != nil || !ownedAttendant(value, fixture) || *value.LanguageID != "en-US" || *value.TimeZoneID != "UTC" ||
 		*value.DefaultCallFlow.Greetings[0].TextToSpeechPrompt != "Welcome to the SDK probe" {
 		t.Fatal("owned auto attendant read-back failed")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "get", response, replacements)
-	statuses, response, err := service.GetStatusByID(ctx, id, nil)
+	statuses, response, err := service.GetStatusById(ctx, id, nil)
 	if err != nil || statuses == nil {
 		t.Fatal("owned auto attendant status read failed")
 	}
@@ -320,12 +320,12 @@ func TestAccAutoAttendantLifecycle(t *testing.T) {
 	update := value.Settings()
 	update.TimeZoneID = new("GMT Standard Time")
 	update.DefaultCallFlow.Greetings = []aa.Prompt{greeting("Updated SDK probe greeting")}
-	updated, response, err := service.UpdateByID(ctx, id, update)
+	updated, response, err := service.UpdateById(ctx, id, update)
 	labkit.WriteResponseFixture(t, fixtureService, "update", response, replacements)
 	if err != nil || !ownedAttendant(updated, fixture) {
 		t.Fatal("live auto attendant update failed")
 	}
-	value, response, err = service.GetByID(ctx, id)
+	value, response, err = service.GetById(ctx, id)
 	if err != nil || !ownedAttendant(value, fixture) || *value.TimeZoneID != "GMT Standard Time" || *value.LanguageID != "en-US" ||
 		*value.DefaultCallFlow.Greetings[0].TextToSpeechPrompt != "Updated SDK probe greeting" || len(value.CallFlows) != 1 ||
 		*value.CallFlows[0].ID != afterHours || len(value.DefaultCallFlow.Menu.MenuOptions) != 1 ||
@@ -345,14 +345,14 @@ func TestAccAutoAttendantLifecycle(t *testing.T) {
 	}
 	t.Log("auto attendant update/read-back: passed")
 
-	refreshed, response, err := service.RefreshByID(ctx, id)
+	refreshed, response, err := service.RefreshById(ctx, id)
 	if err != nil || !ownedAttendant(refreshed, fixture) {
 		t.Fatal("auto attendant refresh failed")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "refresh", response, replacements)
 	t.Log("auto attendant refresh: passed")
 
-	response, err = service.DeleteByID(ctx, id)
+	response, err = service.DeleteById(ctx, id)
 	labkit.WriteResponseFixture(t, fixtureService, "delete", response, replacements)
 	if err != nil {
 		t.Fatal("live auto attendant delete failed")
@@ -360,7 +360,7 @@ func TestAccAutoAttendantLifecycle(t *testing.T) {
 	if err := cleanup.absent(ctx, lab.Entry{Fixture: fixture, ResourceID: id}); err != nil {
 		t.Fatal("auto attendant deletion was not observed")
 	}
-	if response, err = service.DeleteByID(ctx, id); !missing(err) {
+	if response, err = service.DeleteById(ctx, id); !missing(err) {
 		t.Fatal("repeated auto attendant delete was not rejected")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "delete_missing", response, replacements)

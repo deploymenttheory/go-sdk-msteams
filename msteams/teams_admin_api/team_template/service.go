@@ -103,9 +103,9 @@ func (s *Service) do(ctx context.Context, request client.Request, statuses ...in
 	return response, ErrResponse
 }
 
-// GetByID treats the returned @odata.id as opaque data and escapes it once as a
+// GetById treats the returned @odata.id as opaque data and escapes it once as a
 // complete path segment. It never follows a URL from the template object.
-func (s *Service) GetByID(ctx context.Context, odataID string) (*Template, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, odataID string) (*Template, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -169,7 +169,7 @@ func (s *Service) List(ctx context.Context, options *ListOptions) (*ListResult, 
 
 // Create adds the evidenced General channel on a copy, then returns the
 // immediate create receipt. It does not invent a polling/read-back operation.
-// Use a returned @odata.id (or reconcile the owned fixture via List) for GetByID.
+// Use a returned @odata.id (or reconcile the owned fixture via List) for GetById.
 func (s *Service) Create(ctx context.Context, locale string, definition Definition) (*TemplateSummary, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
@@ -186,9 +186,9 @@ func (s *Service) Create(ctx context.Context, locale string, definition Definiti
 	return decodeSummary(response)
 }
 
-// UpdateByID sends the supplied flat definition as PUT. It performs no General
+// UpdateById sends the supplied flat definition as PUT. It performs no General
 // channel insertion and never implicitly retries the mutation or polls a task.
-func (s *Service) UpdateByID(ctx context.Context, odataID string, definition Definition) (*TemplateSummary, *resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, odataID string, definition Definition) (*TemplateSummary, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -203,10 +203,10 @@ func (s *Service) UpdateByID(ctx context.Context, odataID string, definition Def
 	return decodeSummary(response)
 }
 
-// DeleteByID accepts 200/204. A nonempty 200 Any payload remains in response.Body;
+// DeleteById accepts 200/204. A nonempty 200 Any payload remains in response.Body;
 // a genuinely empty 204 succeeds. Malformed nonempty JSON preserves metadata and
 // returns ErrDecode. This method never replays a deletion automatically.
-func (s *Service) DeleteByID(ctx context.Context, odataID string) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, odataID string) (*resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}

@@ -22,7 +22,7 @@ func TestAccTargetingPolicyReadOnly(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, response, err := sdk.TeamsAdminAPI.TargetingPolicies.GetByIdentity(ctx, "Global")
+	value, response, err := sdk.TeamsAdminAPI.TargetingPolicies.GetById(ctx, "Global")
 	if err != nil || value == nil || !strings.EqualFold(value.Identity, "Global") {
 		status := 0
 		if response != nil {

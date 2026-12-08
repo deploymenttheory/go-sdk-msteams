@@ -17,18 +17,16 @@ func TestUnitEmergencyEditsSendReplacementArraysWithoutInventedOperators(t *test
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
-		edit *policy.ListEdit
+		edit *policy.StringList
 		body string
-	}{{"replacement", policy.ReplaceStrings("+12025550101"), `{"Identity":"Global","EmergencyNumbers":["+12025550101"]}`}, {"add", policy.ChangeStrings([]string{"+12025550101"}, nil), `{"Identity":"Global","EmergencyNumbers":["+12025550101"]}`}, {"remove-absent", policy.ChangeStrings(nil, []string{"+12025550101"}), `{"Identity":"Global","EmergencyNumbers":[]}`}, {"clear", policy.ReplaceStrings(), `{"Identity":"Global","EmergencyNumbers":[]}`}} {
+	}{{"replacement", policy.Strings("+12025550101"), `{"Identity":"Global","EmergencyNumbers":["+12025550101"]}`}, {"add", policy.Strings([]string{"+12025550101"}...), `{"Identity":"Global","EmergencyNumbers":["+12025550101"]}`}, {"remove-absent", policy.Strings(), `{"Identity":"Global","EmergencyNumbers":[]}`}, {"clear", policy.Strings(), `{"Identity":"Global","EmergencyNumbers":[]}`}} {
 		t.Run(tc.name, func(t *testing.T) {
-			// The preparation response is real. Hypothetical phone bindings end
-			// with a controlled failure and do not claim tenant number acceptance.
+			// Phone bindings end with a controlled failure; no tenant acceptance is inferred.
 			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{
-				compiledWire("GET", item, "Set-CsTeamsSharedCallingRoutingPolicy", nil, 200, string(readResponseFixture(t, "get_global.json"))),
 				compiledWire("PATCH", item, "Set-CsTeamsSharedCallingRoutingPolicy", json.RawMessage(tc.body), 503, ""),
 			}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 503}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				result, r, e := sdk.TeamsAdminAPI.TeamsSharedCallingRoutingPolicies.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{EmergencyNumbers: tc.edit})
-				if result == nil || result.Before == nil || !result.PatchInvoked || result.HTTPAccepted {
+				result, r, e := sdk.TeamsAdminAPI.TeamsSharedCallingRoutingPolicies.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{EmergencyNumbers: tc.edit}})
+				if result != nil {
 					t.Fatal("preparation, mutation invocation or failure state lost")
 				}
 				return testutil.Observation{Response: r, Err: e}
@@ -42,7 +40,7 @@ func TestUnitScalarNullEmptyAndForceDoNotBindTheList(t *testing.T) {
 	run(t, testutil.Case{Name: "scalar-bindings", Steps: []testutil.Exchange{
 		compiledWire("PATCH", item, "Set-CsTeamsSharedCallingRoutingPolicy", json.RawMessage(`{"Identity":"Global","Description":"","ResourceAccount":null,"Force":"False"}`), 503, ""),
 	}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 503}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, r, e := sdk.TeamsAdminAPI.TeamsSharedCallingRoutingPolicies.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Set(""), ResourceAccount: policy.Null[string]()}}, Controls: policy.Controls{Force: new(false)}})
+		_, r, e := sdk.TeamsAdminAPI.TeamsSharedCallingRoutingPolicies.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Set(""), ResourceAccount: policy.Null[string]()}}, Controls: policy.Controls{Force: new(false)}})
 		return testutil.Observation{Response: r, Err: e}
 	}})
 }

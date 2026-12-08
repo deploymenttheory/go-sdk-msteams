@@ -53,37 +53,36 @@ func TestUnitAudioIdentitySurvivesCallHoldCreateAndSparseUpdate(t *testing.T) {
 		exchange("GET", "/Teams.MediaStorage/audiofile/TenantGlobal/"+mediaID, "Get-CsOnlineAudioFile", "", 200, string(f["audio"])),
 		holdExchange("POST", holdPath, "New-CsTeamsCallHoldPolicy", `{"Identity":"owned-policy","Description":"initial","AudioFileId":"`+mediaID+`"}`, 201, ""),
 		holdExchange("GET", holdPath+"/configuration/owned-policy", "Get-CsTeamsCallHoldPolicy", "", 200, string(f["created"])),
-		holdExchange("GET", holdPath+"/configuration/owned-policy", "Set-CsTeamsCallHoldPolicy", "", 200, string(f["created"])),
-		holdExchange("PATCH", holdPath+"/configuration/owned-policy", "Set-CsTeamsCallHoldPolicy", `{"Identity":"Tag:owned-policy","Description":"updated"}`, 200, ""),
+		holdExchange("PATCH", holdPath+"/configuration/owned-policy", "Set-CsTeamsCallHoldPolicy", `{"Identity":"owned-policy","Description":"updated"}`, 200, ""),
 		holdExchange("GET", holdPath+"/configuration/owned-policy", "Get-CsTeamsCallHoldPolicy", "", 200, string(f["updated"])),
 	}, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		file, _, err := sdk.TeamsAdminAPI.AudioFiles.GetByID(ctx, audio.TenantGlobal, mediaID, nil)
+		file, _, err := sdk.TeamsAdminAPI.AudioFiles.GetById(ctx, audio.TenantGlobal, mediaID, nil)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
 		service := sdk.TeamsAdminAPI.TeamsCallHoldPolicies
-		receipt, response, err := service.CreateByIdentity(ctx, "owned-policy", hold.CreateRequest{Settings: hold.Settings{Description: policy.Set("initial"), AudioFileID: policy.Set(*file.ID)}})
+		receipt, response, err := service.Create(ctx, "owned-policy", hold.CreateRequest{Settings: hold.Settings{Description: policy.Set("initial"), AudioFileID: policy.Set(*file.ID)}})
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
 		if receipt != nil || response == nil || response.StatusCode() != 201 {
 			t.Fatal("empty successful create receipt was invented or lost")
 		}
-		before, _, err := service.GetByIdentity(ctx, "owned-policy")
+		before, _, err := service.GetById(ctx, "owned-policy")
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
 		if before.AudioFileID == nil || *before.AudioFileID != *file.ID {
 			t.Fatal("returned audio ID lost through policy create/read")
 		}
-		result, _, err := service.UpdateByIdentity(ctx, "owned-policy", hold.UpdateRequest{Settings: hold.Settings{Description: policy.Set("updated")}})
+		result, response, err := service.UpdateById(ctx, "owned-policy", hold.UpdateRequest{Settings: hold.Settings{Description: policy.Set("updated")}})
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
-		if result == nil || !result.PatchInvoked || !result.HTTPAccepted {
+		if result != nil || response == nil || response.StatusCode() != 200 {
 			t.Fatal("sparse update receipt lost")
 		}
-		after, _, err := service.GetByIdentity(ctx, "owned-policy")
+		after, _, err := service.GetById(ctx, "owned-policy")
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}

@@ -20,27 +20,24 @@ func TestUnitBrandingInvalidInputRejectsBeforeCredentials(t *testing.T) {
 	run(t, testutil.Case{Name: "invalid-input-and-scope", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.MeetingBrandingPolicies
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity", "scope/..", "/empty-scope", "scope/"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid branding identity accepted")}
 			}
 		}
-		if _, _, e := s.PatchByIdentity(ctx, "Global", resource.PatchRequest{}); !errors.Is(e, resource.ErrInput) {
+		if _, _, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty patch accepted")}
 		}
-		if _, _, e := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
+		if _, _, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty update accepted")}
 		}
-		if _, _, e := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{MeetingBackgroundImages: &resource.AssetEdit[resource.BackgroundImage]{}}); !errors.Is(e, resource.ErrInput) {
-			return testutil.Observation{Err: errors.New("invalid edit accepted")}
-		}
 		bad := resource.Settings{MeetingBrandingThemes: &resource.AssetList[resource.BrandingTheme]{}}
-		if _, _, e := s.CreateWithGlobalComparison(ctx, resource.CreateRequest{Identity: "Fixture", Settings: bad}); !errors.Is(e, resource.ErrInput) {
+		if _, _, e := s.Create(ctx, resource.CreateRequest{Identity: "Fixture", Settings: bad}); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("invalid list acquired credentials for comparison")}
 		}
 		if _, _, e := s.Create(ctx, resource.CreateRequest{}); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty create identity accepted")}
 		}
-		if _, e := s.DeleteByIdentity(ctx, "", policy.Controls{}); !errors.Is(e, resource.ErrInput) {
+		if _, e := s.DeleteById(ctx, "", policy.Controls{}); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty delete identity accepted")}
 		}
 		for _, input := range []policy.Assignment{{}, {User: &policy.UserAssignment{}, Tenant: &policy.TenantAssignment{}}, {User: &policy.UserAssignment{}}, {Group: &policy.GroupAssignment{}}} {
@@ -86,7 +83,7 @@ func TestUnitBrandingMutationsNeverReplayAndErrorsKeepStatus(t *testing.T) {
 				if method == "POST" {
 					_, observation.Response, observation.Err = sdk.TeamsAdminAPI.MeetingBrandingPolicies.Create(ctx, resource.CreateRequest{Identity: "Global"})
 				} else {
-					observation.Response, observation.Err = sdk.TeamsAdminAPI.MeetingBrandingPolicies.DeleteByIdentity(ctx, "Global", policy.Controls{})
+					observation.Response, observation.Err = sdk.TeamsAdminAPI.MeetingBrandingPolicies.DeleteById(ctx, "Global", policy.Controls{})
 				}
 				var api *client.APIError
 				if !errors.As(observation.Err, &api) || api.StatusCode != status || strings.Contains(fmt.Sprint(observation.Err), "fixture-private") {

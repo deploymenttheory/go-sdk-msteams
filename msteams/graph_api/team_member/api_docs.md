@@ -9,9 +9,9 @@ CORE-26 work.
 | Method | Graph v1.0 route | Success |
 | --- | --- | --- |
 | `Create` | `POST /teams/{teamID}/members` | 201 and the created member |
-| `GetByID` | `GET /teams/{teamID}/members/{membershipID}` | 200 and one member |
-| `UpdateByID` | `PATCH /teams/{teamID}/members/{membershipID}` | 200 and the updated member |
-| `DeleteByID` | `DELETE /teams/{teamID}/members/{membershipID}` | 204, no resource |
+| `GetById` | `GET /teams/{teamID}/members/{membershipID}` | 200 and one member |
+| `UpdateById` | `PATCH /teams/{teamID}/members/{membershipID}` | 200 and the updated member |
+| `DeleteById` | `DELETE /teams/{teamID}/members/{membershipID}` | 204, no resource |
 | `List` | `GET /teams/{teamID}/members` | 200 and one page |
 | `PromoteOwner`, `DemoteOwner` | The same membership PATCH route | 200 and the updated member |
 | `NewPager`, `ListAll` | The members collection and its opaque next links | Bounded traversal; partial results on error |
@@ -37,7 +37,7 @@ owner qualifiers and future write values are rejected rather than being silently
 converted into a different role.
 
 Role updates preserve omission (`{}`) separately from explicit demotion
-(`{"roles":[]}`). `PromoteOwner` and `DemoteOwner` call `UpdateByID`; neither
+(`{"roles":[]}`). `PromoteOwner` and `DemoteOwner` call `UpdateById`; neither
 deletes membership nor performs a hidden read. Guest is assigned by Graph and
 cannot be changed with this patch. Graph rejects promotion of a guest; the SDK
 does not infer guest status from an opaque identity or add a directory pre-read.
@@ -52,7 +52,7 @@ become an automatically followed destination.
 
 `List` returns exactly one page and retains its next link without following it.
 It accepts the documented filter/select/top parameters. Zero Top leaves Graph's
-default of 100; values outside 0–999 fail locally. `ListAll` explicitly follows
+default of 100; values outside 0â€“999 fail locally. `ListAll` explicitly follows
 continuations with shared same-origin checks, loop detection and traversal bounds.
 `PagingOptions.Style` may be zero or `LinkPaging`, `Parameter` must be empty,
 and `ExpectedStatus` may be zero or 200; this resource always requires 200.

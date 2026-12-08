@@ -183,7 +183,7 @@ func TestUnitAIAgentLifecycleUsesAcceptanceResponses(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkAgent(t, value, name)
-			if value, _, err = s.GetByID(ctx, configuration); err != nil {
+			if value, _, err = s.GetById(ctx, configuration); err != nil {
 				t.Fatal(err)
 			}
 			checkAgent(t, value, name)
@@ -192,11 +192,11 @@ func TestUnitAIAgentLifecycleUsesAcceptanceResponses(t *testing.T) {
 				t.Fatal("acceptance list was changed")
 			}
 			checkAgent(t, listed.Agents[0], name)
-			if value, _, err = s.UpdateByID(ctx, configuration, request); err != nil {
+			if value, _, err = s.UpdateById(ctx, configuration, request); err != nil {
 				t.Fatal(err)
 			}
 			checkAgent(t, value, name)
-			response, err := s.DeleteByID(ctx, configuration)
+			response, err := s.DeleteById(ctx, configuration)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -228,7 +228,7 @@ func TestUnitAIAgentReadsUseAcceptanceResponses(t *testing.T) {
 		Steps: []testutil.Exchange{discovery(t), wire("GET", agents+"/"+missing, "Get-CsAgent", nil, 404, missingBody)},
 		Want:  testutil.Expected{Status: 404, Body: missingBody, APIError: apiError(404, missingBody)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.AIAgents.GetByID(ctx, missing)
+			value, response, err := sdk.TeamsAdminAPI.AIAgents.GetById(ctx, missing)
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}})
 }
@@ -282,15 +282,15 @@ func TestUnitAIAgentRejectedWritesUseAcceptanceResponses(t *testing.T) {
 			return r, err
 		}},
 		{"update-unknown-type", "PUT", agents + "/" + missing, "Set-CsAgent", "update_unknown_type_400.json", body, 400, func(ctx context.Context, s *aiagents.Service) (*resty.Response, error) {
-			_, r, err := s.UpdateByID(ctx, missing, request)
+			_, r, err := s.UpdateById(ctx, missing, request)
 			return r, err
 		}},
 		{"update-unknown-tag-template", "PUT", agents + "/" + configuration, "Set-CsAgent", "update_unknown_tag_template_400.json", agentBody("Fixture name", ptr(tagTemplate)), 400, func(ctx context.Context, s *aiagents.Service) (*resty.Response, error) {
-			_, r, err := s.UpdateByID(ctx, configuration, aiagents.AgentRequest{Name: "Fixture name", AgentID: agentID, AgentType: aiagents.AgentTypeMicrosoftCopilotStudio, AgentTargetTagTemplateID: ptr(tagTemplate)})
+			_, r, err := s.UpdateById(ctx, configuration, aiagents.AgentRequest{Name: "Fixture name", AgentID: agentID, AgentType: aiagents.AgentTypeMicrosoftCopilotStudio, AgentTargetTagTemplateID: ptr(tagTemplate)})
 			return r, err
 		}},
 		{"delete-missing", "DELETE", agents + "/" + missing, "Remove-CsAgent", "delete_missing_404.json", nil, 404, func(ctx context.Context, s *aiagents.Service) (*resty.Response, error) {
-			return s.DeleteByID(ctx, missing)
+			return s.DeleteById(ctx, missing)
 		}},
 	} {
 		reply := readFile(t, "testdata/"+tc.fixture)
@@ -374,7 +374,7 @@ func TestUnitAIAgentMalformedResponsesFailDecode(t *testing.T) {
 	t.Parallel()
 	for _, body := range []string{`null`, `1`, `{"AIAgent":{"Name":"a","Name":"b"}}`} {
 		run(t, testutil.Case{Name: "malformed-agent", Steps: []testutil.Exchange{discovery(t), wire("GET", agents+"/"+configuration, "Get-CsAgent", nil, 200, []byte(body))}, Want: testutil.Expected{Status: 200, Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.AIAgents.GetByID(ctx, configuration)
+			value, response, err := sdk.TeamsAdminAPI.AIAgents.GetById(ctx, configuration)
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}})
 	}
@@ -392,7 +392,7 @@ func TestUnitAIAgentMalformedResponsesFailDecode(t *testing.T) {
 	}
 	for _, status := range []int{202, 204} {
 		run(t, testutil.Case{Name: "undeclared-status", Steps: []testutil.Exchange{discovery(t), wire("DELETE", agents+"/"+configuration, "Remove-CsAgent", nil, status, nil)}, Want: testutil.Expected{Status: status, Error: aiagents.ErrResponse}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.AIAgents.DeleteByID(ctx, configuration)
+			response, err := sdk.TeamsAdminAPI.AIAgents.DeleteById(ctx, configuration)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 	}
@@ -402,11 +402,11 @@ func TestUnitAIAgentInvalidInputFailsBeforeIO(t *testing.T) {
 	t.Parallel()
 	valid := aiagents.AgentRequest{Name: "n", AgentID: "a", AgentType: aiagents.AgentTypeMicrosoftCopilotStudio}
 	for name, call := range map[string]func(context.Context, *aiagents.Service) error{
-		"get-blank":  func(ctx context.Context, s *aiagents.Service) error { _, _, e := s.GetByID(ctx, " "); return e },
-		"get-slash":  func(ctx context.Context, s *aiagents.Service) error { _, _, e := s.GetByID(ctx, "a/b"); return e },
-		"delete-dot": func(ctx context.Context, s *aiagents.Service) error { _, e := s.DeleteByID(ctx, ".."); return e },
+		"get-blank":  func(ctx context.Context, s *aiagents.Service) error { _, _, e := s.GetById(ctx, " "); return e },
+		"get-slash":  func(ctx context.Context, s *aiagents.Service) error { _, _, e := s.GetById(ctx, "a/b"); return e },
+		"delete-dot": func(ctx context.Context, s *aiagents.Service) error { _, e := s.DeleteById(ctx, ".."); return e },
 		"update-blank": func(ctx context.Context, s *aiagents.Service) error {
-			_, _, e := s.UpdateByID(ctx, "", valid)
+			_, _, e := s.UpdateById(ctx, "", valid)
 			return e
 		},
 		"create-empty": func(ctx context.Context, s *aiagents.Service) error {
@@ -447,7 +447,7 @@ func TestUnitAIAgentNilContextAndServiceAreRejected(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := aiagents.NewService(nil, nil).DeleteByID(ctx, configuration); !errors.Is(err, context.Canceled) {
+	if _, err := aiagents.NewService(nil, nil).DeleteById(ctx, configuration); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled context accepted")
 	}
 }
@@ -466,7 +466,7 @@ func TestUnitAIAgentSourcePresenceAndQueryConstruction(t *testing.T) {
 			return r, e
 		}},
 		{"replacement-binds-empty-strings", "PUT", agents + "/" + configuration, "Set-CsAgent", json.RawMessage(`{"Name":"","AgentId":"","AgentType":"","AgentTargetTagTemplateId":""}`), 200, func(ctx context.Context, s *aiagents.Service) (*resty.Response, error) {
-			_, r, e := s.UpdateByID(ctx, configuration, aiagents.AgentRequest{})
+			_, r, e := s.UpdateById(ctx, configuration, aiagents.AgentRequest{})
 			return r, e
 		}},
 		{"list-negative-and-escaped-query", "GET", agents + "?Descending=False&First=-1&NameFilter=+%01x", "Get-CsAgent", nil, 200, func(ctx context.Context, s *aiagents.Service) (*resty.Response, error) {
@@ -512,7 +512,7 @@ func TestUnitAIAgentSourceSuccessStatusesAreExact(t *testing.T) {
 				if item.method == "POST" {
 					_, r, e = sdk.TeamsAdminAPI.AIAgents.Create(ctx, aiagents.AgentRequest{Name: "name", AgentID: agentID, AgentType: aiagents.AgentTypeMicrosoftCopilotStudio})
 				} else {
-					r, e = sdk.TeamsAdminAPI.AIAgents.DeleteByID(ctx, configuration)
+					r, e = sdk.TeamsAdminAPI.AIAgents.DeleteById(ctx, configuration)
 				}
 				return testutil.Observation{Response: r, Err: e}
 			}})
@@ -533,7 +533,7 @@ func TestUnitAIAgentRemoveNullResultsRetainReceiptAndNeverReplay(t *testing.T) {
 				Steps: []testutil.Exchange{discovery(t), wire("DELETE", agents+"/"+configuration, "Remove-CsAgent", nil, 200, reply)},
 				Want:  testutil.Expected{Status: 200, Body: reply},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					response, err := sdk.TeamsAdminAPI.AIAgents.DeleteByID(ctx, configuration)
+					response, err := sdk.TeamsAdminAPI.AIAgents.DeleteById(ctx, configuration)
 					if response == nil || response.StatusCode() != 200 || string(response.Body()) != item.body {
 						t.Fatal("accepted Remove receipt was lost")
 					}

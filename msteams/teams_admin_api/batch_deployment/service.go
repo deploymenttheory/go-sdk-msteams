@@ -41,10 +41,6 @@ type Status struct{ Text string }
 func (Status) String() string     { return "batch deployment status (redacted)" }
 func (s Status) GoString() string { return s.String() }
 
-// Identity represents the exported InputObject convenience. It is an operation
-// selector, never a URI or permission to forward a credential elsewhere.
-type Identity struct{ OrchestrationID string }
-
 type Service struct{ client client.Client }
 
 // NewService injects the selected ConfigAPI backend/discovery adapter locally.
@@ -101,10 +97,10 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*Submission,
 	return &value, response, nil
 }
 
-// GetByID performs one raw status read. Named 400/404/500 responses remain Go
+// GetById performs one raw status read. Named 400/404/500 responses remain Go
 // errors, with original text/status available in response.Body/metadata. No JSON
 // status grammar, list, mutation or waiter is invented from display strings.
-func (s *Service) GetByID(ctx context.Context, orchestrationID string) (*Status, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, orchestrationID string) (*Status, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -119,8 +115,4 @@ func (s *Service) GetByID(ctx context.Context, orchestrationID string) (*Status,
 		return nil, response, ErrResponse
 	}
 	return &Status{Text: string(response.Body())}, response, nil
-}
-
-func (s *Service) GetByIdentity(ctx context.Context, identity Identity) (*Status, *resty.Response, error) {
-	return s.GetByID(ctx, identity.OrchestrationID)
 }

@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 // ErrInput identifies local validation failures raised before any I/O.
@@ -47,44 +47,27 @@ type Settings struct {
 	ExpireAfter policy.Field[string] `json:"ExpireAfter,omitzero"`
 }
 
-// CreateRequest carries New's three mandatory values. The service, not the
-// SDK, validates the GUID and date formats and rejects them with 400.
+// CreateRequest carries all three required settings for a caller-selected identity.
 type CreateRequest struct {
-	DeviceID, UserID, ExpireAfter string
-	policy.Controls
-}
-
-// PatchRequest is one sparse Set PATCH. PatchByID needs the read model's Id
-// (value or null) in BodyID; PatchByIdentity defaults BodyIdentity to the route.
-type PatchRequest struct {
 	Settings
 	policy.Controls
-	BodyIdentity policy.Field[string]
-	BodyID       policy.Field[string]
 }
-
-// UpdateRequest is Set's read-then-PATCH composition.
 type UpdateRequest struct {
 	Settings
 	policy.Controls
 }
 
-// UpdateResult keeps the preparation read and whether the PATCH was sent and
-// accepted, also on failure.
-type UpdateResult struct {
-	Before, After              *Device
-	ReadResponse               *resty.Response
-	PatchInvoked, HTTPAccepted bool
+func (v CreateRequest) complete() bool {
+	device, d := v.DeviceID.Value()
+	user, u := v.UserID.Value()
+	expiry, e := v.ExpireAfter.Value()
+	return d && u && e && device != "" && user != "" && expiry != ""
 }
-
-// CreateResult keeps the generated Id and Identity even when submission fails.
-type CreateResult struct {
-	ID, Identity string
-	Value        *Device
-	HTTPAccepted bool
+func fields(v Settings) (map[string]json.RawMessage, error) { return policyrp.Fields(v) }
+func (v Device) MarshalJSON() ([]byte, error) {
+	if v.RawFields != nil {
+		return json.Marshal(v.RawFields)
+	}
+	type plain Device
+	return json.Marshal(plain(v))
 }
-
-func (UpdateResult) String() string     { return "remote log collection device update (redacted)" }
-func (r UpdateResult) GoString() string { return r.String() }
-func (CreateResult) String() string     { return "remote log collection device create (redacted)" }
-func (r CreateResult) GoString() string { return r.String() }

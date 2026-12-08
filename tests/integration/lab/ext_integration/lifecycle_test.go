@@ -111,7 +111,7 @@ func TestAccGenericTypedConfigurationComposition(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	generic, typed := sdk.TeamsAdminAPI.ConfigurationDiagnostics, sdk.TeamsAdminAPI.TeamsFeedbackPolicies
-	response, err := generic.CreateConfiguration(ctx, configType, cd.ConfigurationRequest{Identity: name, Settings: map[string]any{"UserInitiatedMode": "Disabled", "ReceiveSurveysMode": "Disabled", "AllowLogCollection": true, "EnableFeatureSuggestions": false}}, nil)
+	response, err := generic.Create(ctx, configType, cd.ConfigurationRequest{Identity: name, Settings: map[string]any{"UserInitiatedMode": "Disabled", "ReceiveSurveysMode": "Disabled", "AllowLogCollection": true, "EnableFeatureSuggestions": false}}, nil)
 	if err != nil || response == nil || response.StatusCode() != 201 {
 		t.Fatal("owned generic configuration create failed; journal retained")
 	}
@@ -120,27 +120,27 @@ func TestAccGenericTypedConfigurationComposition(t *testing.T) {
 	}
 	replacements := map[string]string{name: "msteams-sdk-fixture-configuration"}
 	labkit.WriteResponseFixture(t, "configuration_diagnostics", "integration_create", response, replacements)
-	value, response, err := typed.GetByIdentity(ctx, "Tag:"+name)
+	value, response, err := typed.GetById(ctx, "Tag:"+name)
 	if err != nil || value == nil || value.Identity == nil || !labkit.SamePolicyName(*value.Identity, name) || value.UserInitiatedMode == nil || *value.UserInitiatedMode != "Disabled" || value.AllowLogCollection == nil || !*value.AllowLogCollection || value.EnableFeatureSuggestions == nil || *value.EnableFeatureSuggestions {
 		t.Fatal("typed service did not observe the generic create")
 	}
 	labkit.WriteResponseFixture(t, "teams_feedback_policy", "integration_typed_get", response, replacements)
 	compareConfiguration(t, ctx, name, "Disabled", true)
 	t.Log("integrated EXT generic-to-typed read: passed")
-	if _, _, err := typed.PatchByIdentity(ctx, *value.Identity, feedback.PatchRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}}); err != nil {
+	if _, _, err := typed.UpdateById(ctx, *value.Identity, feedback.UpdateRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}}); err != nil {
 		t.Fatal("owned typed sparse update failed")
 	}
-	raw, response, err := generic.GetConfiguration(ctx, configType, *value.Identity, nil)
+	raw, response, err := generic.GetById(ctx, configType, *value.Identity, nil)
 	if err != nil || raw == nil || string(raw.RawFields["AllowLogCollection"]) != "false" || string(raw.RawFields["UserInitiatedMode"]) != `"Disabled"` || string(raw.RawFields["EnableFeatureSuggestions"]) != "false" {
 		t.Fatal("generic service did not observe the typed false update with omitted settings preserved")
 	}
 	labkit.WriteResponseFixture(t, "configuration_diagnostics", "integration_generic_get", response, replacements)
 	compareConfiguration(t, ctx, name, "Disabled", false)
 	t.Log("integrated EXT typed-to-generic update: passed")
-	if _, err := generic.SetConfiguration(ctx, configType, *value.Identity, cd.ConfigurationRequest{Identity: *value.Identity, Settings: map[string]any{"UserInitiatedMode": "Enabled", "ReceiveSurveysMode": "Disabled", "AllowLogCollection": false, "EnableFeatureSuggestions": false}}, nil); err != nil {
+	if _, err := generic.UpdateById(ctx, configType, *value.Identity, cd.ConfigurationRequest{Identity: *value.Identity, Settings: map[string]any{"UserInitiatedMode": "Enabled", "ReceiveSurveysMode": "Disabled", "AllowLogCollection": false, "EnableFeatureSuggestions": false}}, nil); err != nil {
 		t.Fatal("owned generic replacement failed")
 	}
-	changed, response, err := typed.GetByIdentity(ctx, *value.Identity)
+	changed, response, err := typed.GetById(ctx, *value.Identity)
 	if err != nil || changed == nil || changed.UserInitiatedMode == nil || *changed.UserInitiatedMode != "Enabled" || changed.AllowLogCollection == nil || *changed.AllowLogCollection {
 		t.Fatal("typed service did not observe the generic replacement")
 	}

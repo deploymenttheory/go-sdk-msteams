@@ -87,14 +87,14 @@ func TestAccCallingPolicyOwnedUserBaseline(t *testing.T) {
 			t.Fatal("owned calling policy creation intent unavailable")
 		}
 		description := "SDK lab non-default initial description"
-		_, response, err := sdk.TeamsAdminAPI.TeamsCallingPolicies.CreateByIdentity(ctx, name, calling.CreateRequest{Settings: calling.Settings{Description: policy.Set(description), AllowPrivateCalling: policy.Set(false)}})
+		_, response, err := sdk.TeamsAdminAPI.TeamsCallingPolicies.Create(ctx, name, calling.CreateRequest{Settings: calling.Settings{Description: policy.Set(description), AllowPrivateCalling: policy.Set(false)}})
 		if err != nil {
 			labkit.LogAccessResponse(t, response, err)
 			t.Fatal("owned calling policy creation failed")
 		}
 		identity := ""
 		if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-			value, _, err := sdk.TeamsAdminAPI.TeamsCallingPolicies.GetByIdentity(ctx, name)
+			value, _, err := sdk.TeamsAdminAPI.TeamsCallingPolicies.GetById(ctx, name)
 			if labkit.IsHTTP(err, 404) {
 				return false, nil
 			}

@@ -2,7 +2,6 @@ package externalaccesspolicy_test
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -52,7 +51,7 @@ func TestUnitExternalAccessTypedProviderDispatch(t *testing.T) {
 						no := false
 						controls.Force = &no
 					}
-					r, e := s.DeleteByIdentity(ctx, scoped, controls)
+					r, e := s.DeleteById(ctx, scoped, controls)
 					return testutil.Observation{Response: r, Err: e}
 				}
 				if f.Name == "create" {
@@ -60,7 +59,7 @@ func TestUnitExternalAccessTypedProviderDispatch(t *testing.T) {
 					return testutil.Observation{Value: value, Response: r, Err: e}
 				}
 				if f.Name == "update" {
-					_, r, e := s.PatchByIdentity(ctx, scoped, external.PatchRequest{Settings: external.Settings{Fields: external.Fields{Description: policy.Set(""), EnableFederationAccess: policy.Set(false)}}, BodyIdentity: policy.Set("read-model-identity")})
+					_, r, e := s.UpdateById(ctx, scoped, external.UpdateRequest{Settings: external.Settings{Fields: external.Fields{Description: policy.Set(""), EnableFederationAccess: policy.Set(false)}}})
 
 					return testutil.Observation{Response: r, Err: e}
 				}
@@ -82,7 +81,7 @@ func TestUnitExternalAccessTypedProviderDispatch(t *testing.T) {
 				if f.Name == "read-tagged" {
 					id = "tag:Fixture / Policy"
 				}
-				_, r, rErr := s.GetByIdentity(ctx, id)
+				_, r, rErr := s.GetById(ctx, id)
 
 				return testutil.Observation{Response: r, Err: rErr}
 			}
@@ -92,22 +91,4 @@ func TestUnitExternalAccessTypedProviderDispatch(t *testing.T) {
 	if seen != 16 {
 		t.Fatal("external provider fixture count differs")
 	}
-}
-
-func TestUnitExternalAccessComposedUpdate(t *testing.T) {
-	t.Parallel()
-	before := readResponseFixture(t, "get_global.json")
-	path := "/Skype.Policy/configurations/ExternalAccessPolicy/configuration/Global"
-	run(t, testutil.Case{Name: "prepared-update-rejected", Steps: []testutil.Exchange{
-		wire("GET", path, "Set-CsExternalAccessPolicy", nil, 200, string(before)),
-		wire("PATCH", path, "Set-CsExternalAccessPolicy", json.RawMessage(`{"Identity":"Global","EnableFederationAccess":null,"AllowedExternalDomains":["b","a"]}`), 400, "")},
-		Want: testutil.Expected{JSON: before, APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 400}},
-		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.ExternalAccessPolicies.UpdateByIdentity(ctx, "Global", external.UpdateRequest{Fields: external.Fields{EnableFederationAccess: policy.Null[bool]()}, AllowedExternalDomains: policy.ChangeStrings([]string{"b", "a"}, []string{"a", "b"})})
-			if value == nil || !value.PatchInvoked || value.HTTPAccepted || value.Before == nil || value.After != nil || value.ReadResponse == nil || value.ReadResponse.StatusCode() != 200 {
-				t.Fatal("prepared rejected update lost stage outcomes")
-			}
-			return testutil.Observation{Value: value.Before.RawFields, Response: response, Err: err}
-		},
-	})
 }

@@ -33,10 +33,9 @@ type Assignment struct {
 	Group      *GroupAssignment
 }
 
-// AssignmentResult separates HTTP acceptance from an optional opaque operation
-// identifier. It never polls or infers completion/effective assignment state.
+// AssignmentResult contains the native group-assignment operation receipt.
+// HTTP status is available on the separately returned response.
 type AssignmentResult struct {
-	Accepted    bool
 	OperationID *string
 	RawFields   map[string]json.RawMessage
 }
@@ -121,33 +120,17 @@ func (s *Service) Assign(ctx context.Context, input Assignment) (*AssignmentResu
 	if err != nil {
 		return nil, r, err
 	}
-	result := &AssignmentResult{Accepted: r.StatusCode() == http.StatusAccepted}
-	if result.Accepted {
-		if json.Unmarshal(r.Body(), &result.RawFields) != nil {
-			return result, r, client.ErrDecode
-		}
-		if value, present := result.RawFields["OperationId"]; present && json.Unmarshal(value, &result.OperationID) != nil {
-			return result, r, client.ErrDecode
-		}
+	if r.StatusCode() != http.StatusAccepted {
+		return nil, r, nil
+	}
+	result := &AssignmentResult{}
+	if json.Unmarshal(r.Body(), &result.RawFields) != nil || result.RawFields == nil {
+		return nil, r, client.ErrDecode
+	}
+	if value, present := result.RawFields["OperationId"]; present && json.Unmarshal(value, &result.OperationID) != nil {
+		return nil, r, client.ErrDecode
 	}
 	return result, r, nil
-}
-
-// AssignWithPowerShellBinding explicitly applies the mapped helper's string/rank
-// coercions: bound null PolicyName becomes empty, and zero group Rank is omitted.
-// Returned Go data/metadata replaces the optional PowerShell display switch.
-func (s *Service) AssignWithPowerShellBinding(ctx context.Context, input Assignment) (*AssignmentResult, *resty.Response, error) {
-	if input.PolicyName.IsNull() {
-		input.PolicyName = policy.Set("")
-	}
-	if input.Group != nil {
-		group := *input.Group
-		if group.Priority != nil && *group.Priority == 0 {
-			group.Priority = nil
-		}
-		input.Group = &group
-	}
-	return s.Assign(ctx, input)
 }
 
 func (s *Service) AssignUser(ctx context.Context, id string, name policy.Field[string]) (*AssignmentResult, *resty.Response, error) {

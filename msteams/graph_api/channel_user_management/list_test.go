@@ -15,6 +15,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_user_management"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
+	"github.com/go-resty/resty/v2"
 )
 
 func usersPath(ids ...string) string {
@@ -25,12 +26,12 @@ func usersPath(ids ...string) string {
 	return "/beta/users?" + url.Values{"$select": {"id,userPrincipalName"}, "$filter": {strings.Join(clauses, " or ")}}.Encode()
 }
 
-func listed(value management.ListResult, err error) testutil.Observation {
+func listed(value management.ListResult, response *resty.Response, err error) testutil.Observation {
 	rows := []map[string]any{}
 	for _, v := range value.Items {
 		rows = append(rows, map[string]any{"id": v.MembershipID, "user_id": v.UserID, "user": v.User, "name": v.Name, "role": v.Role, "tenant": v.TenantID})
 	}
-	return testutil.Observation{Value: map[string]any{"complete": value.Complete, "members": len(value.Members), "items": rows}, Response: value.Response, Err: err}
+	return testutil.Observation{Value: map[string]any{"complete": (err == nil), "members": len(value.Members), "items": rows}, Response: response, Err: err}
 }
 
 func TestUnitListRoleOrderPresenceAndPagedEnrichment(t *testing.T) {
@@ -79,14 +80,14 @@ func TestUnitEnrichmentChunksDistinctIDsAndStillRefreshesExistingUPNs(t *testing
 	}
 	rows[11] = fmt.Sprintf(`{"id":"duplicate-user-membership","userId":%q,"userPrincipalName":"existing@fixture.invalid","roles":[]}`, ids[0])
 	run(t, testutil.Case{Name: "enrich-eleven-distinct-twelve-members", Steps: []testutil.Exchange{channelRead("shared"), wire("GET", membersPath(), "", 200, `{"value":[`+strings.Join(rows, ",")+`]}`), wire("GET", usersPath(ids[:10]...), "", 200, `{"value":[]}`), wire("GET", usersPath(ids[10]), "", 200, `{"value":[]}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		value, err := sdk.GraphAPI.ChannelUserManagement.List(ctx, teamID, "fixture", management.ListOptions{})
+		value, response, err := sdk.GraphAPI.ChannelUserManagement.List(ctx, teamID, "fixture", management.ListOptions{})
 
 		for _, row := range value.Items {
 			if row.User == nil || *row.User != "existing@fixture.invalid" {
 				t.Error("missing host directory user did not retain initial UPN")
 			}
 		}
-		return testutil.Observation{Value: map[string]any{"complete": value.Complete, "items": len(value.Items)}, Response: value.Response, Err: err}
+		return testutil.Observation{Value: map[string]any{"complete": (err == nil), "items": len(value.Items)}, Response: response, Err: err}
 	}, Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"complete":true,"items":12}`)}})
 }
 
@@ -109,12 +110,12 @@ func TestUnitEnrichmentFailureNeverProducesACompleteList(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: "enrich-" + tc.name, Steps: []testutil.Exchange{channelRead("private"), roster(), wire("GET", usersPath(userID), "", tc.status, tc.body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				value, err := sdk.GraphAPI.ChannelUserManagement.List(ctx, teamID, "fixture", management.ListOptions{UserLookupMaxPages: tc.maxPages})
+				value, response, err := sdk.GraphAPI.ChannelUserManagement.List(ctx, teamID, "fixture", management.ListOptions{UserLookupMaxPages: tc.maxPages})
 
-				if value.Complete || len(value.Members) != 1 || len(value.Stages) != 3 || value.Stages[2].State != management.Unconfirmed {
+				if (err == nil) || len(value.Members) != 1 {
 					t.Error("failed enrichment lost native state or appeared complete")
 				}
-				return testutil.Observation{Value: map[string]any{"complete": value.Complete, "members": len(value.Members)}, Response: value.Response, Err: err}
+				return testutil.Observation{Value: map[string]any{"complete": (err == nil), "members": len(value.Members)}, Response: response, Err: err}
 			}, Want: testutil.Expected{Status: tc.status, Error: tc.err, JSON: json.RawMessage(`{"complete":false,"members":1}`)}})
 		})
 	}

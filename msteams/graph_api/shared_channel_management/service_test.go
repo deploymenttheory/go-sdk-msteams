@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-
 	"strconv"
 	"strings"
 	"testing"
@@ -18,6 +17,7 @@ import (
 	associated "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/associated_team"
 	directory "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/shared_channel_management"
+	"github.com/go-resty/resty/v2"
 )
 
 const (
@@ -51,12 +51,12 @@ func usersPath(ids ...string) string {
 	}
 	return "/beta/users?" + url.Values{"$select": {"id,userPrincipalName"}, "$filter": {strings.Join(clauses, " or ")}}.Encode()
 }
-func observed(v management.AllowedUsersResult, err error) testutil.Observation {
+func observed(v management.AllowedUsersResult, response *resty.Response, err error) testutil.Observation {
 	rows := []map[string]any{}
 	for _, row := range v.Items {
 		rows = append(rows, map[string]any{"id": row.MembershipID, "uid": row.UserID, "user": row.User, "role": row.Role, "tenant": row.TenantID})
 	}
-	return testutil.Observation{Value: map[string]any{"complete": v.Complete, "members": len(v.Members), "items": rows}, Response: v.Response, Err: err}
+	return testutil.Observation{Value: map[string]any{"complete": (err == nil), "members": len(v.Members), "items": rows}, Response: response, Err: err}
 }
 
 func TestUnitSharedTeamOptionalSelectorAndUnshare(t *testing.T) {
@@ -105,14 +105,14 @@ func TestUnitAssociatedTeamsSelectionAndResolution(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			steps := append(tc.reads, wire("GET", tc.path, 200, `{"value":[{"id":"`+hostID+`","tenantId":"`+targetID+`","displayName":"Associated fixture","future":false}]}`))
 			run(t, testutil.Case{Name: tc.name, Mode: tc.mode, Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				v, err := sdk.GraphAPI.SharedChannelManagement.ListAssociatedTeams(ctx, tc.user, management.AssociatedOptions{})
+				v, response, err := sdk.GraphAPI.SharedChannelManagement.ListAssociatedTeams(ctx, tc.user, management.AssociatedOptions{})
 
-				return testutil.Observation{Value: map[string]any{"items": len(v.Items), "complete": v.Complete, "source": v.ResolutionSource, "id": v.Items[0].ID, "tenant": v.Items[0].TenantID, "future": v.Items[0].RawFields["future"]}, Response: v.Response, Err: err}
+				return testutil.Observation{Value: map[string]any{"items": len(v.Items), "complete": (err == nil), "source": v.ResolutionSource, "id": v.Items[0].ID, "tenant": v.Items[0].TenantID, "future": v.Items[0].RawFields["future"]}, Response: response, Err: err}
 			}, Want: testutil.Expected{Status: 200, JSON: json.RawMessage(fmt.Sprintf(`{"items":1,"complete":true,"source":%q,"id":"`+hostID+`","tenant":"`+targetID+`","future":false}`, tc.source))}})
 		})
 	}
 	run(t, testutil.Case{Name: "application-me-local", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, err := sdk.GraphAPI.SharedChannelManagement.ListAssociatedTeams(ctx, "", management.AssociatedOptions{})
+		_, _, err := sdk.GraphAPI.SharedChannelManagement.ListAssociatedTeams(ctx, "", management.AssociatedOptions{})
 
 		return testutil.Observation{Err: err}
 	}, Want: testutil.Expected{Error: associated.ErrCurrentUser}})
@@ -126,9 +126,9 @@ func TestUnitAllowedUsersProjectionFilterAndNullableEnrichment(t *testing.T) {
 		return observed(sdk.GraphAPI.SharedChannelManagement.ListAllowedUsers(ctx, hostID, channelID, targetID, management.AllowedUsersOptions{}))
 	}, Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"complete":true,"members":3,"items":[{"id":"owner","uid":"` + hostID + `","user":"owner@invalid","role":"owner","tenant":null},{"id":"member","uid":"` + userID + `","user":null,"role":"member","tenant":null},{"id":"future","uid":null,"user":"future@invalid","role":"member","tenant":"external"}]}`)}})
 	run(t, testutil.Case{Name: "filter-before-enrichment", Steps: []testutil.Exchange{wire("GET", allowed(), 200, members), wire("GET", usersPath(hostID), 200, `{"value":[{"id":"`+hostID+`","userPrincipalName":"owner@invalid"}]}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, err := sdk.GraphAPI.SharedChannelManagement.ListAllowedUsers(ctx, hostID, channelID, targetID, management.AllowedUsersOptions{Role: "OwNeR"})
+		v, response, err := sdk.GraphAPI.SharedChannelManagement.ListAllowedUsers(ctx, hostID, channelID, targetID, management.AllowedUsersOptions{Role: "OwNeR"})
 
-		return testutil.Observation{Value: map[string]any{"complete": v.Complete, "items": len(v.Items), "members": len(v.Members)}, Response: v.Response, Err: err}
+		return testutil.Observation{Value: map[string]any{"complete": (err == nil), "items": len(v.Items), "members": len(v.Members)}, Response: response, Err: err}
 	}, Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"complete":true,"items":1,"members":3}`)}})
 }
 
@@ -162,7 +162,7 @@ func TestUnitCompositionsRejectOptionsAndCancellationBeforeCredentials(t *testin
 				want = client.ErrPagination
 			}
 			run(t, testutil.Case{Name: "bad-allowed-options-" + strconv.Itoa(i), Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				_, err := sdk.GraphAPI.SharedChannelManagement.ListAllowedUsers(ctx, hostID, channelID, targetID, options)
+				_, _, err := sdk.GraphAPI.SharedChannelManagement.ListAllowedUsers(ctx, hostID, channelID, targetID, options)
 
 				return testutil.Observation{Err: err}
 			}, Want: testutil.Expected{Error: want}})
@@ -170,7 +170,7 @@ func TestUnitCompositionsRejectOptionsAndCancellationBeforeCredentials(t *testin
 	}
 	for i, options := range []management.AssociatedOptions{{ResolveMaxPages: -1}, {Traversal: client.PagingOptions{MaxPages: -1}}, {Traversal: client.PagingOptions{MaxItems: -1}}, {Traversal: client.PagingOptions{Style: client.OffsetPaging}}} {
 		run(t, testutil.Case{Name: "bad-associated-options-" + strconv.Itoa(i), Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, err := sdk.GraphAPI.SharedChannelManagement.ListAssociatedTeams(ctx, "fixture@invalid", options)
+			_, _, err := sdk.GraphAPI.SharedChannelManagement.ListAssociatedTeams(ctx, "fixture@invalid", options)
 
 			return testutil.Observation{Err: err}
 		}, Want: testutil.Expected{Error: client.ErrPagination}})

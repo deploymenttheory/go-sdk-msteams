@@ -7,9 +7,9 @@ import (
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_virtual_appointments_policy"
 )
 
-func ExampleService_GetByIdentity() {
+func ExampleService_GetById() {
 	read := func(ctx context.Context, sdk *msteams.Client) (*resource.Policy, error) {
-		value, _, err := sdk.TeamsAdminAPI.TeamsVirtualAppointmentsPolicies.GetByIdentity(ctx, "Global")
+		value, _, err := sdk.TeamsAdminAPI.TeamsVirtualAppointmentsPolicies.GetById(ctx, "Global")
 		return value, err
 	}
 	_ = read

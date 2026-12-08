@@ -20,19 +20,19 @@ func TestUnitInputAndCancellationMakeNoRequests(t *testing.T) {
 	run(t, testutil.Case{Name: "local", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsTemplatePermissionPolicies
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid policy identity reached transport")
 			}
 		}
-		if _, _, e := s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Controls: policy.Controls{Force: new(true)}}); !errors.Is(e, resource.ErrInput) {
+		if _, _, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{}, Controls: policy.Controls{Force: new(true)}}); !errors.Is(e, resource.ErrInput) {
 			t.Fatal("Force alone reached transport")
 		}
-		if _, _, e := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
+		if _, _, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
 			t.Fatal("empty update reached transport")
 		}
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
-		if _, _, e := s.CreateByIdentity(canceled, "fixture", resource.CreateRequest{}); !errors.Is(e, context.Canceled) {
+		if _, _, e := s.Create(canceled, "fixture", resource.CreateRequest{}); !errors.Is(e, context.Canceled) {
 			t.Fatal("mutation cancellation lost")
 		}
 		for _, missing := range []*resource.Service{nil, {}, resource.NewService(nil)} {
@@ -67,14 +67,14 @@ func TestUnitMutationsRetainStatusAndNeverReplay(t *testing.T) {
 				run(t, testutil.Case{Name: fmt.Sprintf("%s-%s-%d", mode, operation, status), Mode: mode, Steps: []testutil.Exchange{compiledWire(method, path, command, json.RawMessage(body), status, "")}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: status}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 					s := sdk.TeamsAdminAPI.TeamsTemplatePermissionPolicies
 					if operation == "create" {
-						_, r, e := s.CreateByIdentity(ctx, "Global", resource.CreateRequest{})
+						_, r, e := s.Create(ctx, "Global", resource.CreateRequest{})
 						return testutil.Observation{Response: r, Err: e}
 					}
 					if operation == "patch" {
-						_, r, e := s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Null[string]()}}})
+						_, r, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Null[string]()}}})
 						return testutil.Observation{Response: r, Err: e}
 					}
-					_, r, e := s.DeleteByIdentity(ctx, "Global", policy.Controls{})
+					_, r, e := s.DeleteById(ctx, "Global", policy.Controls{})
 					return testutil.Observation{Response: r, Err: e}
 				}})
 			}

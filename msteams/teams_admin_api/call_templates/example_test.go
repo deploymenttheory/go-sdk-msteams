@@ -32,19 +32,19 @@ func ExampleTemplates_Create() {
 	_ = create
 }
 
-// UpdateByID stores the body as sent, so read the template, change it and
+// UpdateById stores the body as sent, so read the template, change it and
 // send it back whole. An ambiguous update failure is not automatically replayed;
-// inspect the persisted template with GetByID before deciding on another write.
-func ExampleTemplates_UpdateByID() {
+// inspect the persisted template with GetById before deciding on another write.
+func ExampleTemplates_UpdateById() {
 	restrict := func(ctx context.Context, sdk *msteams.Client, id string) error {
 		history := sdk.TeamsAdminAPI.CallTemplates.SharedCallHistory
-		template, _, err := history.GetByID(ctx, id)
+		template, _, err := history.GetById(ctx, id)
 		if err != nil {
 			return err
 		}
 		missed := ct.HistoryAuthorizedUsersOnly
 		template.IncomingMissedCalls = &missed
-		_, _, err = history.UpdateByID(ctx, id, template)
+		_, _, err = history.UpdateById(ctx, id, template)
 		return err
 	}
 	_ = restrict

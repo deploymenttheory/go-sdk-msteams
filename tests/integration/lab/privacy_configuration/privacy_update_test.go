@@ -34,7 +34,7 @@ func TestAccPrivacyConfigurationUpdateRestore(t *testing.T) {
 	s := sdk.TeamsAdminAPI.PrivacyConfigurations
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, response, err := s.GetByIdentity(ctx, "Global")
+	before, response, err := s.GetById(ctx, "Global")
 	if err != nil || before == nil || before.Identity == nil || *before.Identity != "Global" || before.DisplayPublishedPhotoDefault == nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("readable non-null original privacy setting required; mutation refused")
@@ -74,7 +74,7 @@ func TestAccPrivacyConfigurationUpdateRestore(t *testing.T) {
 		t.Fatal("privacy restore intent not journaled")
 	}
 	want := !*before.DisplayPublishedPhotoDefault
-	_, response, err = s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{DisplayPublishedPhotoDefault: policy.Set(want)}})
+	_, response, err = s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{DisplayPublishedPhotoDefault: policy.Set(want)}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("privacy update failed; restoration intent retained")
@@ -86,7 +86,7 @@ func TestAccPrivacyConfigurationUpdateRestore(t *testing.T) {
 	expected["DisplayPublishedPhotoDefault"] = &want
 	var updated *resource.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, _, err := s.GetByIdentity(ctx, "Global")
+		v, _, err := s.GetById(ctx, "Global")
 		matched := err == nil && v != nil && v.Identity != nil && *v.Identity == "Global" && labkit.SameProjection(expected, privacyProjection(v))
 		if matched {
 			updated = v
@@ -100,7 +100,7 @@ func TestAccPrivacyConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("privacy original restoration failed")
 	}
-	restored, _, err := s.GetByIdentity(ctx, "Global")
+	restored, _, err := s.GetById(ctx, "Global")
 	if err != nil || restored == nil || restored.Identity == nil || *restored.Identity != "Global" || !labkit.SameProjection(privacyProjection(before), privacyProjection(restored)) {
 		t.Fatal("privacy original state not independently restored")
 	}

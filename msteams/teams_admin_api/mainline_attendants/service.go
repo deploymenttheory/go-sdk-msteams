@@ -200,8 +200,8 @@ func (s *Service) ListFlows(ctx context.Context, options *FlowListOptions) ([]*F
 	return values, response, nil
 }
 
-// GetFlowByID reads one flow of any type (Get-CsMainlineAttendantFlow -Identity).
-func (s *Service) GetFlowByID(ctx context.Context, id string) (*Flow, *resty.Response, error) {
+// GetFlowById reads one flow of any type (Get-CsMainlineAttendantFlow -Identity).
+func (s *Service) GetFlowById(ctx context.Context, id string) (*Flow, *resty.Response, error) {
 	return s.getFlow(ctx, []string{root, flows, id}, id, "Get-CsMainlineAttendantFlow")
 }
 
@@ -302,8 +302,8 @@ func (s *Service) ListAppointmentBookingFlows(ctx context.Context, options *List
 	return s.listFlows(ctx, appointmentBooking, options, "Get-CsMainlineAttendantAppointmentBookingFlow")
 }
 
-// GetAppointmentBookingFlowByID reads one appointment booking flow.
-func (s *Service) GetAppointmentBookingFlowByID(ctx context.Context, id string) (*Flow, *resty.Response, error) {
+// GetAppointmentBookingFlowById reads one appointment booking flow.
+func (s *Service) GetAppointmentBookingFlowById(ctx context.Context, id string) (*Flow, *resty.Response, error) {
 	return s.getFlow(ctx, []string{root, flows, appointmentBooking, id}, id, "Get-CsMainlineAttendantAppointmentBookingFlow")
 }
 
@@ -327,9 +327,9 @@ func (s *Service) CreateAppointmentBookingFlow(ctx context.Context, request Crea
 		"New-CsMainlineAttendantAppointmentBookingFlow", "MainlineAttendantAppointmentBookingFlow", http.StatusCreated, http.StatusOK)
 }
 
-// UpdateAppointmentBookingFlowByID replaces an appointment booking flow
+// UpdateAppointmentBookingFlowById replaces an appointment booking flow
 // (Set-CsMainlineAttendantAppointmentBookingFlow).
-func (s *Service) UpdateAppointmentBookingFlowByID(ctx context.Context, id string, request UpdateAppointmentBookingFlowRequest) (*Flow, *resty.Response, error) {
+func (s *Service) UpdateAppointmentBookingFlowById(ctx context.Context, id string, request UpdateAppointmentBookingFlowRequest) (*Flow, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -351,9 +351,9 @@ func (s *Service) UpdateAppointmentBookingFlowByID(ctx context.Context, id strin
 		"Set-CsMainlineAttendantAppointmentBookingFlow", "MainlineAttendantAppointmentBookingFlow", http.StatusOK)
 }
 
-// DeleteAppointmentBookingFlowByID removes an appointment booking flow
+// DeleteAppointmentBookingFlowById removes an appointment booking flow
 // (Remove-CsMainlineAttendantAppointmentBookingFlow).
-func (s *Service) DeleteAppointmentBookingFlowByID(ctx context.Context, id string) (*resty.Response, error) {
+func (s *Service) DeleteAppointmentBookingFlowById(ctx context.Context, id string) (*resty.Response, error) {
 	return s.remove(ctx, appointmentBooking, id, "Remove-CsMainlineAttendantAppointmentBookingFlow")
 }
 
@@ -404,8 +404,8 @@ func (s *Service) ListQuestionAnswerFlows(ctx context.Context, options *ListOpti
 	return s.listFlows(ctx, questionAnswer, options, "Get-CsMainlineAttendantQuestionAnswerFlow")
 }
 
-// GetQuestionAnswerFlowByID reads one question and answer flow.
-func (s *Service) GetQuestionAnswerFlowByID(ctx context.Context, id string) (*Flow, *resty.Response, error) {
+// GetQuestionAnswerFlowById reads one question and answer flow.
+func (s *Service) GetQuestionAnswerFlowById(ctx context.Context, id string) (*Flow, *resty.Response, error) {
 	return s.getFlow(ctx, []string{root, flows, questionAnswer, id}, id, "Get-CsMainlineAttendantQuestionAnswerFlow")
 }
 
@@ -429,9 +429,9 @@ func (s *Service) CreateQuestionAnswerFlow(ctx context.Context, request CreateQu
 		"New-CsMainlineAttendantQuestionAnswerFlow", "MainlineAttendantQuestionAnswerFlow", http.StatusCreated, http.StatusOK)
 }
 
-// UpdateQuestionAnswerFlowByID replaces a question and answer flow
+// UpdateQuestionAnswerFlowById replaces a question and answer flow
 // (Set-CsMainlineAttendantQuestionAnswerFlow).
-func (s *Service) UpdateQuestionAnswerFlowByID(ctx context.Context, id string, request UpdateQuestionAnswerFlowRequest) (*Flow, *resty.Response, error) {
+func (s *Service) UpdateQuestionAnswerFlowById(ctx context.Context, id string, request UpdateQuestionAnswerFlowRequest) (*Flow, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -450,9 +450,9 @@ func (s *Service) UpdateQuestionAnswerFlowByID(ctx context.Context, id string, r
 		"Set-CsMainlineAttendantQuestionAnswerFlow", "MainlineAttendantQuestionAnswerFlow", http.StatusOK)
 }
 
-// DeleteQuestionAnswerFlowByID removes a question and answer flow
+// DeleteQuestionAnswerFlowById removes a question and answer flow
 // (Remove-CsMainlineAttendantQuestionAnswerFlow).
-func (s *Service) DeleteQuestionAnswerFlowByID(ctx context.Context, id string) (*resty.Response, error) {
+func (s *Service) DeleteQuestionAnswerFlowById(ctx context.Context, id string) (*resty.Response, error) {
 	return s.remove(ctx, questionAnswer, id, "Remove-CsMainlineAttendantQuestionAnswerFlow")
 }
 
@@ -476,8 +476,8 @@ func (s *Service) ListSpamDetectionTemplates(ctx context.Context, options *ListO
 	return values, response, nil
 }
 
-// GetSpamDetectionTemplateByID reads one spam detection template.
-func (s *Service) GetSpamDetectionTemplateByID(ctx context.Context, id string) (*SpamDetectionTemplate, *resty.Response, error) {
+// GetSpamDetectionTemplateById reads one spam detection template.
+func (s *Service) GetSpamDetectionTemplateById(ctx context.Context, id string) (*SpamDetectionTemplate, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -558,9 +558,9 @@ func (s *Service) CreateSpamDetectionTemplate(ctx context.Context, request Creat
 		"New-CsMainlineAttendantSpamDetectionTemplate", http.StatusCreated, http.StatusOK)
 }
 
-// UpdateSpamDetectionTemplateByID replaces a spam detection template
+// UpdateSpamDetectionTemplateById replaces a spam detection template
 // (Set-CsMainlineAttendantSpamDetectionTemplate).
-func (s *Service) UpdateSpamDetectionTemplateByID(ctx context.Context, id string, request UpdateSpamDetectionTemplateRequest) (*SpamDetectionTemplate, *resty.Response, error) {
+func (s *Service) UpdateSpamDetectionTemplateById(ctx context.Context, id string, request UpdateSpamDetectionTemplateRequest) (*SpamDetectionTemplate, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -582,8 +582,8 @@ func (s *Service) UpdateSpamDetectionTemplateByID(ctx context.Context, id string
 		"Set-CsMainlineAttendantSpamDetectionTemplate", http.StatusOK)
 }
 
-// DeleteSpamDetectionTemplateByID removes a spam detection template
+// DeleteSpamDetectionTemplateById removes a spam detection template
 // (Remove-CsMainlineAttendantSpamDetectionTemplate).
-func (s *Service) DeleteSpamDetectionTemplateByID(ctx context.Context, id string) (*resty.Response, error) {
+func (s *Service) DeleteSpamDetectionTemplateById(ctx context.Context, id string) (*resty.Response, error) {
 	return s.remove(ctx, spamTemplate, id, "Remove-CsMainlineAttendantSpamDetectionTemplate")
 }

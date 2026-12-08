@@ -1,5 +1,24 @@
 # Application access policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PUT using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+| `AssignToUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignToGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/application_access_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 `sdk.TeamsAdminAPI.ApplicationAccessPolicies` manages the policy resource through
 the selected ConfigAPI backend. Constructing the SDK/service performs no network
 I/O. The first operation discovers the tenant forest at
@@ -9,18 +28,6 @@ selected ConfigAPI origin/audience, including when discovery returns another hos
 Each management request labels its native operation with the corresponding public
 command in `X-MS-CmdletName`; this mirrors the existing template SDK convention,
 without reconstructing a PowerShell invocation. Discovery has its own headers.
-
-| Go operation | HTTP contract | PowerShell behavior |
-| --- | --- | --- |
-| `Create` | POST collection, then GET item | `New-CsApplicationAccessPolicy`; read-back failure preserves the successful creation receipt |
-| `GetByIdentity` | GET item | `Get-CsApplicationAccessPolicy -Identity` |
-| `List` | GET collection; bare array | `Get-CsApplicationAccessPolicy` collection read |
-| `ListFiltered` | List then local Identity/Tag matching | Get's Filter set; no invented server query parameter |
-| `UpdateByIdentity` | Sparse PUT item | `Set-CsApplicationAccessPolicy`; pass `"Global"` explicitly to reproduce omitted Identity's default |
-| `DeleteByIdentity` | DELETE item, no body | `Remove-CsApplicationAccessPolicy` |
-| `AssignToUser` | PATCH user policy | Grant Identity scope; empty policy name emits the user-clear request |
-| `AssignTenantDefault` | PATCH tenant policy | Grant Global scope; force is always a JSON Boolean |
-| `AssignToGroup` | POST group assignment | Grant Group scope; returns 202 acceptance/operation ID separately from 204, without implicit polling |
 
 Identity/user/group inputs remain separate path segments. Colons can have a
 different valid percent-encoding spelling from the pinned .NET client; encoded
@@ -110,3 +117,6 @@ Rank 1 and the policy-name update are verified. Member propagation, effective
 user precedence, cross-group rank changes, tenant-default grants and batch/OCE
 operations remain separately qualified. A successful write or HTTP204 does not
 imply effective-user convergence or an asynchronous operation identifier.
+
+
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response; malformed 202 output retains that response and returns a decoding error.

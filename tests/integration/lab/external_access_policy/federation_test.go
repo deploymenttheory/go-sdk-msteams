@@ -13,7 +13,7 @@ import (
 // TestAccExternalAccessPolicyReadOnly reads the Global external access policy and its filtered list.
 func TestAccExternalAccessPolicyReadOnly(t *testing.T) {
 	labkit.RunFederationGlobal(t, "external-policy", func(ctx context.Context, sdk *msteams.Client) (*string, map[string]json.RawMessage, []map[string]json.RawMessage, *resty.Response, error) {
-		v, r, e := sdk.TeamsAdminAPI.ExternalAccessPolicies.GetByIdentity(ctx, "Global")
+		v, r, e := sdk.TeamsAdminAPI.ExternalAccessPolicies.GetById(ctx, "Global")
 		labkit.WriteResponseFixture(t, "external_access_policy", "get_global", r, nil)
 		if e != nil || v == nil {
 			return nil, nil, nil, r, e

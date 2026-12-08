@@ -50,7 +50,7 @@ func TestUnitPromptsAuthoredTypedReadListAndFilters(t *testing.T) {
 		run(t, testutil.Case{Name: map[string]string{"read": "read", "list": "list", "Glo?al": "wildcard-filter", " ": "whitespace-filter"}[op], Steps: []testutil.Exchange{wire("GET", path, getCommand, nil, 200, body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts
 			if op == "read" {
-				v, r, e := s.GetByIdentity(ctx, "Global")
+				v, r, e := s.GetById(ctx, "Global")
 				if e == nil {
 					assertAuthoredPrompts(t, v, raw)
 				}
@@ -81,68 +81,6 @@ func TestUnitPromptsAuthoredTypedReadListAndFilters(t *testing.T) {
 	}
 }
 
-func TestUnitPromptsAcceptedUpdateRetainsLaterDenialAndCallerRestoration(t *testing.T) {
-	t.Parallel()
-	raw := readResponseFixture(t, "primary_authored_get.json")
-	run(t, testutil.Case{Name: "accepted-later-denial-recovery", Steps: []testutil.Exchange{
-		wire("GET", item, setCommand, nil, 200, string(raw)), wire("PATCH", item, setCommand, json.RawMessage(`{"Identity":"Global","Prompts":[]}`), 204, ""),
-		wire("GET", item, setCommand, nil, 200, string(raw)), wire("PATCH", item, setCommand, json.RawMessage(`{"Identity":"Global","Packages":[]}`), 403, `{"Message":"controlled denial"}`),
-		wire("PATCH", item, setCommand, json.RawMessage(raw), 204, ""), wire("GET", item, getCommand, nil, 200, string(raw)),
-	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		s := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts
-		first, r, e := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{Prompts: resource.ClearPrompts()})
-		if e != nil || first == nil || first.ReadResponse == nil || string(first.ReadResponse.Body()) != string(raw) || !first.PatchInvoked || !first.HTTPAccepted || first.After != nil || r == nil || r.StatusCode() != 204 {
-			t.Fatal("accepted update lost preparation or invented persistence")
-		}
-		assertAuthoredPrompts(t, first.Before, raw)
-		later, r, e := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{Packages: resource.ClearPackages()})
-		var api *client.APIError
-		if !errors.As(e, &api) || api.StatusCode != 403 || later == nil || later.Before == nil || later.ReadResponse == nil || !later.PatchInvoked || later.HTTPAccepted || later.After != nil || r == nil || r.StatusCode() != 403 || !first.HTTPAccepted {
-			t.Fatal("later patch failure lost partial or earlier accepted receipt")
-		}
-		assertAuthoredPrompts(t, later.Before, raw)
-		assertAuthoredPrompts(t, first.Before, raw)
-		if v, r, e := s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{Prompts: policy.Set(first.Before.Prompts), Packages: policy.Set(first.Before.Packages)}}); e != nil || v != nil || r == nil || r.StatusCode() != 204 {
-			t.Fatal("explicit caller restoration failed")
-		}
-		v, r, e := s.GetByIdentity(ctx, "Global")
-		if e == nil {
-			assertAuthoredPrompts(t, v, raw)
-		}
-		return testutil.Observation{Response: r, Err: e}
-	}})
-}
-
-func TestUnitPromptsNullRemovalFromEmptyListRetainsReadWithoutPatch(t *testing.T) {
-	t.Parallel()
-	const empty = `{"Identity":"Global","Prompts":[],"Packages":[]}`
-	for _, packages := range []bool{false, true} {
-		run(t, testutil.Case{Name: "null-remove-empty", Steps: []testutil.Exchange{wire("GET", item, setCommand, nil, 200, empty)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			input := resource.UpdateRequest{Prompts: resource.ChangePrompts(nil, []*resource.Prompt{nil})}
-			if packages {
-				input = resource.UpdateRequest{Packages: resource.ChangePackages(nil, []*resource.PromptPackage{nil})}
-			}
-			v, r, e := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts.UpdateByIdentity(ctx, "Global", input)
-			if !errors.Is(e, resource.ErrInput) || r == nil || r.StatusCode() != 200 || v == nil || v.Before == nil || v.ReadResponse != r || v.PatchInvoked || v.HTTPAccepted || v.After != nil {
-				t.Fatal("null Remove lost source error/preparation or sent PATCH")
-			}
-			return testutil.Observation{Response: r}
-		}})
-	}
-	p, e := resource.ChangePrompts([]*resource.Prompt{nil}, nil).Apply(nil)
-	if e != nil || len(p) != 1 || p[0] != nil {
-		t.Fatal("nullable prompt Add rejected")
-	}
-	q, e := resource.ChangePackages([]*resource.PromptPackage{nil}, nil).Apply(nil)
-	if e != nil || len(q) != 1 || q[0] != nil {
-		t.Fatal("nullable package Add rejected")
-	}
-	q, e = resource.ChangePackages(nil, []*resource.PromptPackage{{}}).Apply(nil)
-	if e != nil || len(q) != 0 {
-		t.Fatal("nonnull package Remove from empty rejected")
-	}
-}
-
 func TestUnitPromptsPatchTypedAndMalformedAcceptedReplies(t *testing.T) {
 	t.Parallel()
 	raw := readResponseFixture(t, "primary_authored_get.json")
@@ -152,7 +90,7 @@ func TestUnitPromptsPatchTypedAndMalformedAcceptedReplies(t *testing.T) {
 			body = `{"Prompts":[{"Id":"invalid-guid"}]}`
 		}
 		run(t, testutil.Case{Name: "authored-accepted-patch", Steps: []testutil.Exchange{wire("PATCH", item, setCommand, json.RawMessage(`{"Identity":"Global","Prompts":[]}`), 200, body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, r, e := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{Prompts: policy.Set[[]*resource.Prompt](nil)}})
+			v, r, e := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{Prompts: policy.Set[[]*resource.Prompt](nil)}})
 			if r == nil || r.StatusCode() != 200 || string(r.Body()) != body {
 				t.Fatal("accepted PATCH lost raw receipt")
 			}

@@ -84,7 +84,7 @@ func TestAccResourceAccountReads(t *testing.T) {
 		t.Fatal("resource account list failed")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "list", response, replacements)
-	if _, response, err = service.GetByID(ctx, probeEndpoint); !labkit.IsHTTP(err, 404) {
+	if _, response, err = service.GetById(ctx, probeEndpoint); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing resource account was not a 404")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "get_missing", response, replacements)
@@ -98,11 +98,11 @@ func TestAccResourceAccountReads(t *testing.T) {
 	labkit.WriteResponseFixture(t, fixtureService, "search", response, replacements)
 	t.Log("resource account search: passed")
 
-	if _, response, err = service.GetAssociationByID(ctx, probeEndpoint); !labkit.IsHTTP(err, 404) {
+	if _, response, err = service.GetAssociationById(ctx, probeEndpoint); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing association was not a 404")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "association_missing", response, replacements)
-	status, response, err := service.GetAssociationStatusByID(ctx, probeEndpoint)
+	status, response, err := service.GetAssociationStatusById(ctx, probeEndpoint)
 	if err != nil || !status.Failed() || *status.ErrorCode != probeStatusCode {
 		t.Fatal("association status for a missing endpoint changed")
 	}
@@ -138,26 +138,26 @@ func TestAccResourceAccountRejectedWrites(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "create_unverified_domain", response, replacements)
 
-	if _, response, err = service.UpdateByID(ctx, probeEndpoint, ra.UpdateRequest{DisplayName: &name}); !labkit.IsHTTP(err, 400) {
+	if _, response, err = service.UpdateById(ctx, probeEndpoint, ra.UpdateRequest{DisplayName: &name}); !labkit.IsHTTP(err, 400) {
 		t.Fatal("update without application ID was not rejected")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "update_without_application", response, replacements)
-	if _, response, err = service.UpdateByID(ctx, probeEndpoint, ra.UpdateRequest{ApplicationID: &app}); !labkit.IsHTTP(err, 400) {
+	if _, response, err = service.UpdateById(ctx, probeEndpoint, ra.UpdateRequest{ApplicationID: &app}); !labkit.IsHTTP(err, 400) {
 		t.Fatal("app-only application ID update was not rejected")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "update_app_only", response, replacements)
 	number := "+15555550100"
-	if _, response, err = service.UpdateTelephoneNumberByID(ctx, probeEndpoint, &number); !labkit.IsHTTP(err, 400) {
+	if _, response, err = service.UpdateTelephoneNumberById(ctx, probeEndpoint, &number); !labkit.IsHTTP(err, 400) {
 		t.Fatal("deprecated telephone number update was not rejected")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "telephone_number_deprecated", response, replacements)
 	t.Log("resource account create/update rejection: passed")
 
-	if response, err = service.SyncByID(ctx, probeEndpoint, ra.SyncRequest{}); !labkit.IsHTTP(err, 400) {
+	if response, err = service.SyncById(ctx, probeEndpoint, ra.SyncRequest{}); !labkit.IsHTTP(err, 400) {
 		t.Fatal("sync without IDs was not rejected")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "sync_without_ids", response, replacements)
-	if response, err = service.SyncByID(ctx, probeEndpoint, ra.SyncRequest{ApplicationID: &app}); err != nil || response.StatusCode() != 204 {
+	if response, err = service.SyncById(ctx, probeEndpoint, ra.SyncRequest{ApplicationID: &app}); err != nil || response.StatusCode() != 204 {
 		t.Fatal("sync request was not accepted")
 	}
 	t.Log("resource account sync: passed")
@@ -170,7 +170,7 @@ func TestAccResourceAccountRejectedWrites(t *testing.T) {
 		t.Fatal("association create for a missing endpoint changed")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "associate_missing", response, replacements)
-	results, response, err = service.DeleteAssociationByID(ctx, probeEndpoint)
+	results, response, err = service.DeleteAssociationById(ctx, probeEndpoint)
 	if err != nil || len(results) != 1 || !results[0].Status.Failed() || *results[0].Status.ErrorCode != "RemoveApplicationInstanceAssociation_AssociationNotFound" {
 		t.Fatal("association remove for a missing endpoint changed")
 	}

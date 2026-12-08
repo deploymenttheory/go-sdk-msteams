@@ -33,18 +33,18 @@ func (h guestCallingConfigurationCleanup) Restore(ctx context.Context, entry lab
 		return lab.ErrUnresolved
 	}
 	// A previous restoration may have succeeded before its receipt was saved.
-	before, _, err := h.service.GetByIdentity(ctx, "Global")
+	before, _, err := h.service.GetById(ctx, "Global")
 	if err != nil {
 		return err
 	}
 	if before != nil && before.AllowPrivateCalling != nil && *before.AllowPrivateCalling == *snapshot.Value {
 		return nil
 	}
-	if _, err := h.service.UpdateGlobal(ctx, guestcalling.UpdateRequest{AllowPrivateCalling: snapshot.Value}); err != nil {
+	if _, err := h.service.UpdateById(ctx, "Global", guestcalling.UpdateRequest{AllowPrivateCalling: snapshot.Value}); err != nil {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, _, e := h.service.GetByIdentity(ctx, "Global")
+		v, _, e := h.service.GetById(ctx, "Global")
 		return e == nil && v != nil && v.AllowPrivateCalling != nil && *v.AllowPrivateCalling == *snapshot.Value, e
 	})
 }

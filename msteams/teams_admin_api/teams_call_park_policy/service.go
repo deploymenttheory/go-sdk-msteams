@@ -66,8 +66,8 @@ func (s *Service) do(ctx context.Context, command string, request client.Request
 	return r, ErrResponse
 }
 
-// GetByIdentity reads one explicit identity, escaped as one whole route segment.
-func (s *Service) GetByIdentity(ctx context.Context, id string) (*Policy, *resty.Response, error) {
+// GetById reads one explicit identity, escaped as one whole route segment.
+func (s *Service) GetById(ctx context.Context, id string) (*Policy, *resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}
@@ -149,51 +149,9 @@ func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]Policy, *
 	return out, r, nil
 }
 
-// CreateByIdentity submits one POST and returns its creation metadata.
-// It does not decode a success body, read back or replay the mutation.
-func (s *Service) CreateByIdentity(ctx context.Context, id string, input Settings) (*resty.Response, error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, e
-	}
-	if !validIdentity(id) {
-		return nil, ErrInput
-	}
-	body := writeBody(id, input)
-	return s.do(ctx, newCommand, client.Request{Method: http.MethodPost, Path: path(""), Body: body, Replay: client.ReplayNever}, nil, http.StatusCreated)
-}
-
-// ReadBackError retains a successful POST when the separate Get fails.
-type ReadBackError struct {
-	CreationResponse *resty.Response
-	Err              error
-}
-
-func (*ReadBackError) Error() string { return "call park policy created but read-back failed" }
-func (e *ReadBackError) Unwrap() error {
-	if e == nil {
-		return nil
-	}
-	return e.Err
-}
-func (ReadBackError) String() string     { return "call park policy created but read-back failed" }
-func (v ReadBackError) GoString() string { return v.String() }
-
-// Create explicitly composes POST and Get, retaining submission on read failure.
-func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *resty.Response, error) {
-	created, e := s.CreateByIdentity(ctx, input.Identity, input.Settings)
-	if e != nil {
-		return nil, created, e
-	}
-	v, r, e := s.GetByIdentity(ctx, input.Identity)
-	if e != nil {
-		return &Policy{Identity: input.Identity}, r, &ReadBackError{CreationResponse: created, Err: e}
-	}
-	return v, r, nil
-}
-
-// UpdateByIdentity sends one sparse PUT, without a preparatory read. Identity-only
+// UpdateById sends one sparse PUT, without a preparatory read. Identity-only
 // updates and false values are preserved; server omission semantics need qualification.
-func (s *Service) UpdateByIdentity(ctx context.Context, id string, input UpdateRequest) (*resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, id string, input UpdateRequest) (*resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, e
 	}
@@ -204,13 +162,8 @@ func (s *Service) UpdateByIdentity(ctx context.Context, id string, input UpdateR
 	return s.do(ctx, setCommand, client.Request{Method: http.MethodPut, Path: path(id), Body: body, Replay: client.ReplayNever}, nil, http.StatusNoContent)
 }
 
-// UpdateGlobal explicitly applies the mapped Set omitted-Identity default.
-func (s *Service) UpdateGlobal(ctx context.Context, input UpdateRequest) (*resty.Response, error) {
-	return s.UpdateByIdentity(ctx, "Global", input)
-}
-
-// DeleteByIdentity sends a bodyless DELETE once and retains response metadata.
-func (s *Service) DeleteByIdentity(ctx context.Context, id string) (*resty.Response, error) {
+// DeleteById sends a bodyless DELETE once and retains response metadata.
+func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, e
 	}
@@ -218,4 +171,24 @@ func (s *Service) DeleteByIdentity(ctx context.Context, id string) (*resty.Respo
 		return nil, ErrInput
 	}
 	return s.do(ctx, deleteCommand, client.Request{Method: http.MethodDelete, Path: path(id), Replay: client.ReplayNever}, nil, http.StatusNoContent)
+}
+
+// Create submits one POST and returns the actual policy body when present.
+func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *resty.Response, error) {
+	if e := s.ready(ctx); e != nil {
+		return nil, nil, e
+	}
+	if !validIdentity(input.Identity) {
+		return nil, nil, ErrInput
+	}
+	body := writeBody(input.Identity, input.Settings)
+	var value Policy
+	r, e := s.do(ctx, newCommand, client.Request{Method: http.MethodPost, Path: path(""), Body: body, Replay: client.ReplayNever}, &value, http.StatusCreated)
+	if e != nil {
+		return nil, r, e
+	}
+	if value.RawFields == nil {
+		return nil, r, nil
+	}
+	return &value, r, nil
 }

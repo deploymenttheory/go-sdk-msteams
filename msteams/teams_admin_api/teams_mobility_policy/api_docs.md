@@ -1,16 +1,27 @@
 # Teams mobility policy
 
-Use `sdk.TeamsAdminAPI.TeamsMobilityPolicies` for the compiled public 8.1.0
-Get/New/Set/Remove/Grant command surface.
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
 
 | Method | Behavior |
-|---|---|
-| `GetByIdentity`, `List`, `ListFiltered` | Direct GET; bare list, exact Global first, local Identity/Tag wildcards |
-| `CreateByIdentity` | One POST; omitted settings are not defaulted locally |
-| `PatchByIdentity` | One sparse PATCH, requiring a bound setting |
-| `UpdateByIdentity` | Explicit Set-metadata GET followed by sparse PATCH |
-| `DeleteByIdentity` | DELETE with Identity and optional Force JSON body |
-| `Assign`, `AssignUser`, `AssignGroup`, `AssignTenantDefault` | Compiled user/group/tenant grant routes |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_mobility_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
+Use `sdk.TeamsAdminAPI.TeamsMobilityPolicies` for the compiled public 8.1.0
+Get/New/Set/Remove/Grant command surface.
 
 Five nullable string getters and `policy.Field[string]` settings preserve
 Description, IPAudioMobileMode, IPVideoMobileMode, MobileDialerPreference and
@@ -18,12 +29,6 @@ LinksInTeams. Omission, explicit null and an empty string remain distinct. The
 pinned setters impose no enum/GUID/length validation, so documented examples are
 not converted into local restrictions. Unknown response fields and owned complete
 JSON remain available in RawFields/RawJSON; marshal returns the received snapshot.
-
-The compiled transport uses MPACmdlet and command headers without modern service
-discovery. A scoped configuration identity splits at its first slash; the
-remaining name stays one escaped segment. Filter whitespace remains literal.
-Bound Force uses the compiled string representation. UpdateResult distinguishes
-preparation and HTTP acceptance from persisted state; mutations never replay.
 
 Grant requires exactly one scope. The baseline's empty Identity set has no
 operation and fails locally. User names are escaped whole route segments; nil and

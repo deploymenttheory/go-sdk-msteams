@@ -7,9 +7,9 @@ outcomes. A group create does not establish that a team or SharePoint site exist
 | Method | Route | Success |
 | --- | --- | --- |
 | `Create` | `POST /v1.0/groups` | 201 and a group snapshot |
-| `GetByID` | `GET /v1.0/groups/{id}` | 200 and a group snapshot |
-| `UpdateByID` | `PATCH /v1.0/groups/{id}` | 204 for the five supported properties |
-| `DeleteByID` | `DELETE /v1.0/groups/{id}` | 204; deletes the group and associated resources |
+| `GetById` | `GET /v1.0/groups/{id}` | 200 and a group snapshot |
+| `UpdateById` | `PATCH /v1.0/groups/{id}` | 204 for the five supported properties |
+| `DeleteById` | `DELETE /v1.0/groups/{id}` | 204; deletes the group and associated resources |
 | `List` | `GET /v1.0/groups` or explicit `/beta/groups` | 200 and one page |
 | `NewPager`, `ListAll` | Collection plus opaque next links | Explicit bounded traversal |
 

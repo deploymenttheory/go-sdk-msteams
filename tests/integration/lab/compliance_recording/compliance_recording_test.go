@@ -140,7 +140,7 @@ func TestAccComplianceRecordingPolicyCRUD(t *testing.T) {
 	}
 
 	initial := "SDK lab non-default initial description"
-	_, response, err := service.CreatePolicyByIdentity(ctx, name, cr.PolicySettings{Enabled: policy.Set(false), WarnUserOnRemoval: policy.Set(false),
+	_, response, err := service.CreatePolicy(ctx, name, cr.PolicySettings{Enabled: policy.Set(false), WarnUserOnRemoval: policy.Set(false),
 		RecordReroutedCalls: policy.Set(true), Description: policy.Set(initial)}, policy.Controls{})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -149,7 +149,7 @@ func TestAccComplianceRecordingPolicyCRUD(t *testing.T) {
 	labkit.WriteResponseFixture(t, fixtureService, "create", response, replacements)
 	var value *cr.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetPolicyByIdentity(ctx, name)
+		read, response, err := service.GetPolicyById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -176,20 +176,20 @@ func TestAccComplianceRecordingPolicyCRUD(t *testing.T) {
 	// Applications: an unknown application instance ID is rejected (40013);
 	// reads, updates and removes of a missing application are 404s.
 	app := randomGUID()
-	_, response, err = service.CreateApplicationByID(ctx, identity, app, cr.ApplicationSettings{RequiredDuringCall: policy.Set(true)}, policy.Controls{})
+	_, response, err = service.CreateApplication(ctx, identity+"/"+app, cr.ApplicationSettings{RequiredDuringCall: policy.Set(true)}, policy.Controls{})
 	var api *client.APIError
 	if !errors.As(err, &api) || api.StatusCode != 400 || !slices.Contains(api.ServiceErrorCodes, 40013) {
 		t.Fatal("unknown application instance was not rejected")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "application_create_invalid", response, map[string]string{name: "fixture-policy", app: "00000000-0000-4000-8000-000000000001"})
-	if _, response, err = service.GetApplicationByID(ctx, identity, app); !labkit.IsHTTP(err, 404) {
+	if _, response, err = service.GetApplicationById(ctx, identity+"/"+app); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing application read was not a 404")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "application_missing", response, map[string]string{name: "fixture-policy", app: "00000000-0000-4000-8000-000000000001"})
-	if _, _, err = service.UpdateApplicationByID(ctx, identity, app, cr.ApplicationUpdate{ApplicationSettings: cr.ApplicationSettings{RequiredDuringCall: policy.Set(false)}}); !labkit.IsHTTP(err, 404) {
+	if _, _, err = service.UpdateApplicationById(ctx, identity+"/"+app, cr.ApplicationSettings{RequiredDuringCall: policy.Set(false)}, policy.Controls{}); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing application update was not a 404")
 	}
-	if _, _, err = service.DeleteApplicationByID(ctx, identity, app, policy.Controls{}); !labkit.IsHTTP(err, 404) {
+	if _, _, err = service.DeleteApplicationById(ctx, identity+"/"+app, policy.Controls{}); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing application remove was not a 404")
 	}
 	apps, response, err := service.ListApplications(ctx)
@@ -205,14 +205,14 @@ func TestAccComplianceRecordingPolicyCRUD(t *testing.T) {
 	t.Log("application rejection and absence: passed")
 
 	updated := "SDK lab non-default updated description"
-	_, response, err = service.UpdatePolicyByIdentity(ctx, identity, cr.PolicyUpdate{PolicySettings: cr.PolicySettings{Description: policy.Set(updated)}})
+	_, response, err = service.UpdatePolicyById(ctx, identity, cr.PolicySettings{Description: policy.Set(updated)}, policy.Controls{})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("compliance recording sparse update failed")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "update", response, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetPolicyByIdentity(ctx, identity)
+		read, response, err := service.GetPolicyById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -245,7 +245,7 @@ func TestAccComplianceRecordingPolicyCRUD(t *testing.T) {
 	labkit.WriteResponseFixture(t, fixtureService, "owned_list", listResponse, replacements)
 	t.Log("policy list: passed")
 
-	_, deleted, err := service.DeletePolicyByIdentity(ctx, identity, policy.Controls{})
+	_, deleted, err := service.DeletePolicyById(ctx, identity, policy.Controls{})
 	if err != nil {
 		labkit.LogAccessResponse(t, deleted, err)
 		t.Fatal("owned policy delete failed")
@@ -254,7 +254,7 @@ func TestAccComplianceRecordingPolicyCRUD(t *testing.T) {
 	if err := cleanup.Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("compliance recording deletion and independent absence were not verified")
 	}
-	_, response, err = service.GetPolicyByIdentity(ctx, identity)
+	_, response, err = service.GetPolicyById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("deleted policy did not return typed 404")
 	}
@@ -278,7 +278,7 @@ func TestAccComplianceRecordingReadOnly(t *testing.T) {
 	service := sdk.TeamsAdminAPI.ComplianceRecording
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	global, response, err := service.GetPolicyByIdentity(ctx, "Global")
+	global, response, err := service.GetPolicyById(ctx, "Global")
 	if err != nil || global == nil || global.Identity == nil || *global.Identity != "Global" || global.Enabled == nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("Global compliance recording policy read failed")

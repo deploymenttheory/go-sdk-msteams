@@ -93,7 +93,7 @@ func TestUnitBrandingTypedProviderRequests(t *testing.T) {
 					v, r, e := s.Create(ctx, resource.CreateRequest{Identity: scoped, Settings: settings(t, f.Nested)})
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "patch":
-					v, r, e := s.PatchByIdentity(ctx, scoped, resource.PatchRequest{Settings: settings(t, f.Nested), BodyIdentity: policy.Set("read-model-identity")})
+					v, r, e := s.UpdateById(ctx, scoped, resource.UpdateRequest{Settings: settings(t, f.Nested)})
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "delete":
 					controls := policy.Controls{}
@@ -101,7 +101,7 @@ func TestUnitBrandingTypedProviderRequests(t *testing.T) {
 						no := false
 						controls.Force = &no
 					}
-					r, e := s.DeleteByIdentity(ctx, scoped, controls)
+					r, e := s.DeleteById(ctx, scoped, controls)
 					return testutil.Observation{Response: r, Err: e}
 				case "user":
 					v, r, e := s.AssignUser(ctx, "user/fixture", nil)
@@ -114,7 +114,7 @@ func TestUnitBrandingTypedProviderRequests(t *testing.T) {
 					v, r, e := s.AssignGroup(ctx, "group/fixture", nil, -1)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				default:
-					v, r, e := s.GetByIdentity(ctx, scoped)
+					v, r, e := s.GetById(ctx, scoped)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
 			}

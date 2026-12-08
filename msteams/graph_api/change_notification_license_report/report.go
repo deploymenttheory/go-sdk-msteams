@@ -9,6 +9,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	graphbatch "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/batch"
+	"github.com/go-resty/resty/v2"
 )
 
 // GetOptions bounds each collection and the number of distinct license subjects.
@@ -22,51 +23,48 @@ type GetOptions struct {
 // license subjects. License reads use documented directory IDs, not source UPN
 // concatenation. Its delegated-only license mode is explicit and never replaced
 // by an automatic identity fallback. Missing or denied data yields partial error.
-func (s *Service) Get(ctx context.Context, period Period, options GetOptions) (*ReportResult, error) {
+func (s *Service) Get(ctx context.Context, period Period, options GetOptions) (*ReportResult, *resty.Response, error) {
 	result := &ReportResult{}
+	var response *resty.Response
 	if e := s.licenseMode(ctx); e != nil {
-		return result, e
+		return result, response, e
 	}
-	result.DocumentedLicenseMode = true
 	if !validPeriod(period) {
-		return result, ErrInput
+		return result, response, ErrInput
 	}
 	if options.MaxUsers == 0 {
 		options.MaxUsers = 10000
 	}
 	if options.MaxUsers < 1 {
-		return result, ErrInput
+		return result, response, ErrInput
 	}
-	activity, e := s.ListActivity(ctx, period, options.Activity)
+	activity, e := s.ListActivityAll(ctx, period, options.Activity)
 	if activity != nil {
-		result.Activity = *activity
+		result.Activity, response = activity.Items, activity.Response
 	}
 	if e != nil {
-		return result, errors.Join(ErrPartial, e)
+		return result, response, errors.Join(ErrPartial, e)
 	}
-	result.ActivityComplete = true
-	if len(result.Activity.Items) == 0 {
+	if len(result.Activity) == 0 {
 		result.Rows = make([]Row, 0)
-		result.Complete = true
-		return result, nil
+		return result, response, nil
 	}
-	result.Rows = make([]Row, len(result.Activity.Items))
-	for i, a := range result.Activity.Items {
+	result.Rows = make([]Row, len(result.Activity))
+	for i, a := range result.Activity {
 		result.Rows[i].Activity = a
 		result.Rows[i].MessageCount, result.Rows[i].Err = total(a)
 	}
-	users, e := s.ListUsers(ctx, options.Users)
+	users, e := s.ListUsersAll(ctx, options.Users)
 	if users != nil {
-		result.Users = *users
+		result.Users, response = users.Items, users.Response
 	}
 	if e != nil {
-		return result, errors.Join(ErrPartial, e)
+		return result, response, errors.Join(ErrPartial, e)
 	}
-	result.UsersComplete = true
 	byID := make(map[string][]*DirectoryUser)
 	byUPN := make(map[string][]*DirectoryUser)
-	for i := range result.Users.Items {
-		u := &result.Users.Items[i]
+	for i := range result.Users {
+		u := &result.Users[i]
 		key := u.ID
 		byID[key] = append(byID[key], u)
 		if u.UserPrincipalName != nil {
@@ -93,16 +91,14 @@ func (s *Service) Get(ctx context.Context, period Period, options GetOptions) (*
 		}
 	}
 	if len(ids) > options.MaxUsers {
-		return result, errors.Join(ErrPartial, client.ErrItemLimit)
+		return result, response, errors.Join(ErrPartial, client.ErrItemLimit)
 	}
-	result.Licenses, e = s.readLicenseBatches(ctx, ids, options.Licenses)
+	var licenseResponse *resty.Response
+	result.Licenses, licenseResponse, e = s.readLicenseBatches(ctx, ids, options.Licenses)
+	if licenseResponse != nil {
+		response = licenseResponse
+	}
 	outcome = errors.Join(outcome, e)
-	result.LicensesComplete = len(ids) > 0
-	for _, license := range result.Licenses {
-		if !license.Complete {
-			result.LicensesComplete = false
-		}
-	}
 	for i := range result.Rows {
 		row := &result.Rows[i]
 		if row.DirectoryUserID == "" {
@@ -121,11 +117,10 @@ func (s *Service) Get(ctx context.Context, period Period, options GetOptions) (*
 			outcome = errors.Join(outcome, row.Err)
 		}
 	}
-	result.Complete = outcome == nil
 	if outcome != nil {
-		return result, errors.Join(ErrPartial, outcome)
+		return result, response, errors.Join(ErrPartial, outcome)
 	}
-	return result, nil
+	return result, response, nil
 }
 
 func resolveUser(activity Activity, byID, byUPN map[string][]*DirectoryUser) (*DirectoryUser, error) {
@@ -143,18 +138,19 @@ func resolveUser(activity Activity, byID, byUPN map[string][]*DirectoryUser) (*D
 	return values[0], nil
 }
 
-func (s *Service) readLicenseBatches(ctx context.Context, ids []string, options ListOptions) ([]LicenseOutcome, error) {
+func (s *Service) readLicenseBatches(ctx context.Context, ids []string, options ListOptions) ([]LicenseOutcome, *resty.Response, error) {
 	results := make([]LicenseOutcome, len(ids))
 	for i, id := range ids {
 		results[i].DirectoryUserID = id
 	}
 	var combined error
+	var lastResponse *resty.Response
 	for start := 0; start < len(ids); start += 20 {
 		if e := ctx.Err(); e != nil {
 			for i := start; i < len(ids); i++ {
 				results[i].Err = e
 			}
-			return results, errors.Join(combined, e)
+			return results, lastResponse, errors.Join(combined, e)
 		}
 		end := min(start+20, len(ids))
 		requests := make([]graphbatch.Request, 0, end-start)
@@ -162,6 +158,9 @@ func (s *Service) readLicenseBatches(ctx context.Context, ids []string, options 
 			requests = append(requests, graphbatch.Request{ID: strconv.Itoa(i - start), Method: http.MethodGet, URL: "/users/" + url.PathEscape(ids[i]) + "/licenseDetails"})
 		}
 		replies, response, e := graphbatch.Execute(ctx, s.scope, "v1.0", requests)
+		if response != nil {
+			lastResponse = response
+		}
 		if responseStatus(response) != http.StatusOK && e == nil {
 			e = client.ErrPageStatus
 		}
@@ -175,7 +174,6 @@ func (s *Service) readLicenseBatches(ctx context.Context, ids []string, options 
 			index := start + offset
 			seen[index] = true
 			result := &results[index]
-			result.Response = response
 			if reply.Status != http.StatusOK {
 				headers := make(http.Header)
 				for key, value := range reply.Headers {
@@ -185,16 +183,18 @@ func (s *Service) readLicenseBatches(ctx context.Context, ids []string, options 
 				combined = errors.Join(combined, result.Err)
 				continue
 			}
-			result.Items, result.Pages, result.Err = s.licenseBody(ctx, ids[index], reply.Body, options)
-			result.Complete = result.Err == nil
-			if result.Complete {
-				result.HasMatchingSourcePlan, result.PlanDataComplete, result.Err = matchingPlan(result.Items)
+			var tailResponse *resty.Response
+			result.Items, tailResponse, result.Err = s.licenseBody(ctx, ids[index], reply.Body, options)
+			if tailResponse != nil {
+				lastResponse = tailResponse
+			}
+			if result.Err == nil {
+				result.HasMatchingSourcePlan, result.Err = matchingPlan(result.Items)
 			}
 			combined = errors.Join(combined, result.Err)
 		}
 		for i := start; i < end; i++ {
 			if !seen[i] {
-				results[i].Response = response
 				results[i].Err = errors.Join(e, graphbatch.ErrResponse)
 				combined = errors.Join(combined, results[i].Err)
 			}
@@ -206,16 +206,16 @@ func (s *Service) readLicenseBatches(ctx context.Context, ids []string, options 
 			for i := end; i < len(ids); i++ {
 				results[i].Err = e
 			}
-			return results, combined
+			return results, lastResponse, combined
 		}
 	}
-	return results, combined
+	return results, lastResponse, combined
 }
 
-func (s *Service) licenseBody(ctx context.Context, id string, body []byte, options ListOptions) ([]LicenseDetail, int, error) {
+func (s *Service) licenseBody(ctx context.Context, id string, body []byte, options ListOptions) ([]LicenseDetail, *resty.Response, error) {
 	page, e := client.DecodeCollection[LicenseDetail](body, "value", "@odata.nextLink")
 	if e != nil {
-		return nil, 0, e
+		return nil, nil, e
 	}
 	maxPages, maxItems := options.MaxPages, options.MaxItems
 	if maxPages == 0 {
@@ -225,44 +225,44 @@ func (s *Service) licenseBody(ctx context.Context, id string, body []byte, optio
 		maxItems = 100000
 	}
 	if maxPages < 1 || maxItems < 1 {
-		return nil, 0, client.ErrPagination
+		return nil, nil, client.ErrPagination
 	}
 	if len(page.Items) > maxItems {
-		return nil, 1, client.ErrItemLimit
+		return nil, nil, client.ErrItemLimit
 	}
 	items := append([]LicenseDetail{}, page.Items...)
 	if page.Next == "" {
-		return items, 1, nil
+		return items, nil, nil
 	}
 	guard, guardErr := s.licenseContinuation(id)
 	if guardErr != nil {
-		return items, 1, guardErr
+		return items, nil, guardErr
 	}
 	if guardErr = guard(page.Next); guardErr != nil {
-		return items, 1, guardErr
+		return items, nil, guardErr
 	}
 	nextURL, parseErr := url.Parse(page.Next)
 	if parseErr == nil && nextURL.RawQuery == "" {
-		return items, 1, client.ErrContinuationLoop
+		return items, nil, client.ErrContinuationLoop
 	}
 	if maxPages == 1 {
-		return items, 1, client.ErrPageLimit
+		return items, nil, client.ErrPageLimit
 	}
 	if len(items) == maxItems {
-		return items, 1, client.ErrItemLimit
+		return items, nil, client.ErrItemLimit
 	}
 	tail, e := s.continueLicenses(ctx, id, page.Next, ListOptions{MaxPages: maxPages - 1, MaxItems: maxItems - len(items)})
-	pages := 1
+	var response *resty.Response
 	if tail != nil {
 		items = append(items, tail.Items...)
-		pages += tail.Pages
+		response = tail.Response
 	}
-	return items, pages, e
+	return items, response, e
 }
 
 // Matching is explicitly the pinned source's ordinal string rule. Unknown plan
 // data can establish neither a negative match nor entitlement/authorization.
-func matchingPlan(items []LicenseDetail) (*bool, bool, error) {
+func matchingPlan(items []LicenseDetail) (*bool, error) {
 	known := true
 	found := false
 	for _, license := range items {
@@ -282,12 +282,12 @@ func matchingPlan(items []LicenseDetail) (*bool, bool, error) {
 	}
 	if found {
 		if !known {
-			return &found, false, client.ErrDecode
+			return &found, client.ErrDecode
 		}
-		return &found, true, nil
+		return &found, nil
 	}
 	if !known {
-		return nil, false, client.ErrDecode
+		return nil, client.ErrDecode
 	}
-	return &found, true, nil
+	return &found, nil
 }

@@ -43,7 +43,7 @@ func TestAccSipDevicesConfigurationUpdateRestore(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, response, err := s.GetByIdentity(ctx, "Global")
+	before, response, err := s.GetById(ctx, "Global")
 	if err != nil || before == nil || before.BulkSignIn == nil || (*before.BulkSignIn != "Enabled" && *before.BulkSignIn != "Disabled") {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("supported original sip-devices setting unavailable; update refused")
@@ -71,7 +71,7 @@ func TestAccSipDevicesConfigurationUpdateRestore(t *testing.T) {
 	if *before.BulkSignIn == want {
 		want = "Enabled"
 	}
-	_, response, err = s.UpdateByIdentity(ctx, "Global", configuration.UpdateRequest{Settings: configuration.Settings{BulkSignIn: policy.Set(want)}})
+	_, response, err = s.UpdateById(ctx, "Global", configuration.UpdateRequest{Settings: configuration.Settings{BulkSignIn: policy.Set(want)}})
 	labkit.WriteResponseFixture(t, "teams_sip_devices_configuration", "update", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -82,7 +82,7 @@ func TestAccSipDevicesConfigurationUpdateRestore(t *testing.T) {
 	}
 	var updated *configuration.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global")
+		v, r, e := s.GetById(ctx, "Global")
 		matched := e == nil && v != nil && v.BulkSignIn != nil && *v.BulkSignIn == want
 		if matched {
 			updated = v
@@ -97,7 +97,7 @@ func TestAccSipDevicesConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("sip-devices original setting restoration failed")
 	}
-	restored, response, err := s.GetByIdentity(ctx, "Global")
+	restored, response, err := s.GetById(ctx, "Global")
 	if err != nil || restored == nil || restored.BulkSignIn == nil || *restored.BulkSignIn != *before.BulkSignIn {
 		t.Fatal("sip-devices original state not independently restored")
 	}

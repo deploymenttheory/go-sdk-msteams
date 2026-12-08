@@ -42,7 +42,7 @@ func TestAccGuestMessagingConfigurationUpdateRestore(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, response, err := s.GetByIdentity(ctx, "Global")
+	before, response, err := s.GetById(ctx, "Global")
 	if err != nil || !guestMessagingComplete(before) || alternateRating(*before.GiphyRatingType) == "" {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("supported original guest messaging setting unavailable; update refused")
@@ -69,7 +69,7 @@ func TestAccGuestMessagingConfigurationUpdateRestore(t *testing.T) {
 	}
 	wantMemes, wantRating := !*before.AllowMemes, alternateRating(*before.GiphyRatingType)
 	want := guestMessagingSnapshot{AllowMemes: &wantMemes, GiphyRatingType: &wantRating}
-	response, err = s.UpdateGlobal(ctx, guestmessaging.UpdateRequest{AllowMemes: want.AllowMemes, GiphyRatingType: want.GiphyRatingType})
+	response, err = s.UpdateById(ctx, "Global", guestmessaging.UpdateRequest{AllowMemes: want.AllowMemes, GiphyRatingType: want.GiphyRatingType})
 	labkit.WriteResponseFixture(t, "teams_guest_messaging_configuration", "update", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -80,7 +80,7 @@ func TestAccGuestMessagingConfigurationUpdateRestore(t *testing.T) {
 	}
 	var updated *guestmessaging.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global")
+		v, r, e := s.GetById(ctx, "Global")
 		matched := e == nil && want.matches(v)
 		if matched {
 			updated = v
@@ -98,7 +98,7 @@ func TestAccGuestMessagingConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("guest messaging original settings restoration failed")
 	}
-	restored, response, err := s.GetByIdentity(ctx, "Global")
+	restored, response, err := s.GetById(ctx, "Global")
 	if err != nil || !original.matches(restored) || !labkit.SameProjection(guestMessagingProjection(before), guestMessagingProjection(restored)) {
 		t.Fatal("guest messaging original state not independently restored")
 	}

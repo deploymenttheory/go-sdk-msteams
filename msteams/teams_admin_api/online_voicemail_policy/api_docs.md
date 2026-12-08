@@ -1,18 +1,28 @@
 # Online voicemail policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+| `GetAssignmentOperation` | One explicit read of the returned assignment-operation identifier. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/online_voicemail_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 `Client.TeamsAdminAPI.OnlineVoicemailPolicies` exposes compiled ConfigAPI policy
 CRUD/list and separately generated assignment operations.
-
-| SDK operation | MicrosoftTeams 8.1.0 mapping |
-|---|---|
-| GetByIdentity / List | Get / Identity; omitted Identity selects List |
-| ListFiltered | Get / Filter, local Identity/Tag wildcard matching |
-| Create / CreateWithGlobalComparison | New / Identity; native POST / explicit optional comparison then POST |
-| PatchByIdentity / UpdateByIdentity | Set / Identity; sparse PATCH / explicit read-then-PATCH composition |
-| DeleteByIdentity | Remove / Identity; DELETE with bound Identity/optional Force body |
-| AssignUser / AssignTenantDefault / AssignGroup | Grant / Identity, GrantToTenant, GrantToGroup |
-| AssignWithPowerShellBinding | Explicit mapped helper's PolicyName/Rank coercions |
-| GetAssignmentOperation | Additional generated operation read after group acceptance |
 
 CRUD `Settings` contains all thirteen source fields. policy.Set/Null preserve
 omitted/value/null, false and empty strings. ShareData remains represented in the
@@ -35,14 +45,6 @@ escaped full route segments. Both share the injected Teams scope/session, token
 lifecycle and destination/audience guards; the discovered forest is only a header.
 CRUD calls do not bootstrap generated discovery or look up users through Graph.
 
-Assignment requires exactly one explicit scope and a bound PolicyName field.
-policy.Null[string]() omits the generated DTO key; policy.Set("") sends empty.
-Native group Priority nil/zero/nonzero remain distinct. AssignWithPowerShellBinding
-maps bound null to empty and zero Priority to omission, following the pinned shared
-helper. Explicit tenant scope represents the helper's truthy Global selection.
-The native API always returns typed outcomes/metadata and exposes no PassThru display
-switch; exported wrapper-to-helper PassThru binding remains a recorded source gap.
-
 User/tenant success is HTTP 200. Group submission accepts 202 or 204; 202 retains
 acceptance and an optional capitalized OperationId. Missing ID stays missing, and
 malformed accepted JSON preserves the result/response with ErrDecode. Operation
@@ -52,12 +54,6 @@ effective-assignment inference, implicit polling or job deletion is provided.
 An HTTP 200 operation response containing JSON `null` is invalid and returns
 `client.ErrDecode` with the actual HTTP response retained. Object responses may
 omit fields or contain future status values; no required status enum is inferred.
-
-Update/Create composition results retain preparation and HTTP acceptance on failure.
-Writes never replay automatically. Read-back, rollback, atomic/ETag guarantees and
-propagation are explicit caller concerns. The [unit tests](service_test.go)
-and [lab plan](../../../docs/acceptance/online-voicemail-lab-acceptance.md)
-separate candidate request correctness from successful tenant qualification.
 
 ### Executed owned CRUD
 
@@ -74,7 +70,6 @@ body supply `TestUnitOwnedCRUDUsesAcceptanceResponses`. Unit checks retain exact
 requests, typed settings, complete snapshots and typed errors. CI requires every
 CRUD milestone, both comparisons and verified journal cleanup. Global, grants,
 media behavior and remaining command/parameter variants are separate scenarios.
-
 
 ### Dedicated empty-group acceptance
 
@@ -106,3 +101,6 @@ at `5c7fafc`. The checked source requires all six comparisons, four group
 journals and independent cleanup. This qualifies the selected empty-group
 configuration workflow; it does not establish user/default grants, operation
 completion, member propagation or voicemail playback.
+
+
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response; malformed 202 output retains that response and returns a decoding error.

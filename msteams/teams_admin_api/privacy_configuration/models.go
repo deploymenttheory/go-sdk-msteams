@@ -7,7 +7,6 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 var ErrInput = policy.ErrInput
@@ -64,31 +63,10 @@ type Settings struct {
 	DisplayPublishedPhotoDefault policy.Field[bool] `json:"DisplayPublishedPhotoDefault,omitzero"`
 }
 
-// PatchRequest sends only selected settings. BodyIdentity overrides the body
-// identity independently of the route, when preparing a source-compatible call.
-type PatchRequest struct {
-	Settings
-	policy.Controls
-	BodyIdentity policy.Field[string]
-}
-
-// UpdateRequest selects settings for the explicit read/modify/PATCH composition.
 type UpdateRequest struct {
 	Settings
 	policy.Controls
 }
 
-// UpdateResult retains preparation and HTTP acceptance on partial failure.
-// HTTPAccepted does not establish persisted or effective tenant settings.
-type UpdateResult struct {
-	Before       *Configuration
-	After        *Configuration
-	ReadResponse *resty.Response
-	PatchInvoked bool
-	HTTPAccepted bool
-}
-
 func (Configuration) String() string     { return "privacy configuration (redacted)" }
 func (v Configuration) GoString() string { return v.String() }
-func (UpdateResult) String() string      { return "privacy configuration update result (redacted)" }
-func (v UpdateResult) GoString() string  { return v.String() }

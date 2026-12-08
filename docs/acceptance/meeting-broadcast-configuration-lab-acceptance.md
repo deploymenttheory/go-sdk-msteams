@@ -29,7 +29,7 @@ to the request URI, then projects Identity, SupportURL,
 AllowSdnProviderForBroadcastMeeting, SdnName, SdnLicenseId,
 SdnAzureSubscriptionId, SdnApiTemplateUrl, SdnApiToken, SdnRuntimeconfiguration
 and SdnAttendeeFallbackCount. The Go `ReadOptions.ExposeSDNConfigurationJsonBlob`
-sends the same query on GetByIdentity, List and ListFiltered and decodes the same
+sends the same query on GetById, List and ListFiltered and decodes the same
 fields; RawFields keeps the full response. The service names the provider
 `SdnName` on read while Set binds `SdnProviderName`, and spells the read field
 `SdnRuntimeconfiguration`; the SDK keeps both wire spellings. Set defaults

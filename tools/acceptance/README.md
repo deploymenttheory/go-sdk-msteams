@@ -84,7 +84,7 @@ policies and group restoration).
 Calling policy has a routine `group-assignment` step after its owned CRUD step.
 It uses the same dedicated empty security-group fixture, two independently
 owned calling policies, explicit rank 1, native family grant and independent
-GetGroup/ListGroup observations. It requires six pinned comparisons and three
+GetGroupById/ListGroup observations. It requires six pinned comparisons and three
 cleaned journal entries. Policy deletion remains blocked while the fixture has
 a calling assignment. This establishes configured assignment state only; it
 does not establish member propagation or effective user behavior.
@@ -109,8 +109,9 @@ Call Park has its own routine `group-assignment` step with the same six-comparis
 three-journal proof and strict empty-group fixture. Its two owned policies use
 Description, AllowCallPark=true and ParkTimeoutSeconds=180, and its typed native
 grant binds rank 1 explicitly. This ConfigAPI family retains the distinction
-between asynchronous HTTP 202 (`Accepted=true`) and a valid empty HTTP 204
-(`Accepted=false`); independent assignment reads establish configured state.
+between asynchronous HTTP 202 (a typed server receipt) and a valid empty HTTP 204
+(a nil receipt); the separate HTTP response preserves the status, and independent
+assignment reads establish configured state.
 It shares recovery guards and captures only `group_call_park_*` plus its own
 native receipt. User grants, tenant defaults and effective call behavior are
 separate qualifications.

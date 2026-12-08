@@ -37,7 +37,7 @@ func TestAccEducationConfigurationUpdateRestore(t *testing.T) {
 	s := sdk.TeamsAdminAPI.TeamsEducationConfigurations
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, response, err := s.GetByIdentity(ctx, "Global")
+	before, response, err := s.GetById(ctx, "Global")
 	if err != nil || before == nil || before.Identity == nil || *before.Identity != "Global" || before.EduGenerativeAIEnhancements == nil || *before.EduGenerativeAIEnhancements != "Enabled" {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("configuration EduGenerativeAIEnhancements original must be Enabled; update refused")
@@ -74,7 +74,7 @@ func TestAccEducationConfigurationUpdateRestore(t *testing.T) {
 		t.Fatal("teams education configuration restore intent not journaled")
 	}
 	want := "Disabled"
-	_, response, err = s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{EduGenerativeAIEnhancements: policy.Set(want)}})
+	_, response, err = s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{EduGenerativeAIEnhancements: policy.Set(want)}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("teams education configuration update failed; restoration intent retained")
@@ -86,7 +86,7 @@ func TestAccEducationConfigurationUpdateRestore(t *testing.T) {
 	expected["EduGenerativeAIEnhancements"] = &want
 	var updated *resource.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, _, err := s.GetByIdentity(ctx, "Global")
+		v, _, err := s.GetById(ctx, "Global")
 		matched := err == nil && v != nil && v.Identity != nil && *v.Identity == "Global" && labkit.SameProjection(expected, educationConfigurationUpdateProjection(v))
 		if matched {
 			updated = v
@@ -100,7 +100,7 @@ func TestAccEducationConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("teams education configuration original restoration failed")
 	}
-	restored, _, err := s.GetByIdentity(ctx, "Global")
+	restored, _, err := s.GetById(ctx, "Global")
 	if err != nil || restored == nil || restored.Identity == nil || *restored.Identity != "Global" || !labkit.SameProjection(educationConfigurationUpdateProjection(before), educationConfigurationUpdateProjection(restored)) {
 		t.Fatal("teams education configuration original state not independently restored")
 	}

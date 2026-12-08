@@ -58,7 +58,7 @@ func TestAccMeetingBroadcastConfigurationUpdateRestore(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	read := func() *broadcast.Configuration {
-		v, response, err := s.GetByIdentity(ctx, "Global", broadcast.ReadOptions{ExposeSDNConfigurationJsonBlob: true})
+		v, response, err := s.GetById(ctx, "Global", broadcast.ReadOptions{ExposeSDNConfigurationJsonBlob: true})
 		if err != nil || v == nil || v.AllowSdnProviderForBroadcastMeeting == nil || v.SupportURL == nil {
 			labkit.LogAccessResponse(t, response, err)
 			t.Fatal("supported meeting broadcast settings unavailable")
@@ -96,7 +96,7 @@ func TestAccMeetingBroadcastConfigurationUpdateRestore(t *testing.T) {
 	// enabling it without an SDN provider (40013 SkypecastSdnMissingParameter),
 	// and the lab has no provider to configure. Its omission is verified instead.
 	wantURL := labSupportURL
-	response, err := s.UpdateGlobal(ctx, broadcast.UpdateRequest{SupportURL: &wantURL})
+	response, err := s.UpdateById(ctx, "Global", broadcast.UpdateRequest{SupportURL: &wantURL})
 	labkit.WriteResponseFixture(t, "teams_meeting_broadcast_configuration", "update", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -108,7 +108,7 @@ func TestAccMeetingBroadcastConfigurationUpdateRestore(t *testing.T) {
 	want := meetingBroadcastSnapshot{Allow: before.AllowSdnProviderForBroadcastMeeting, SupportURL: &wantURL}
 	var updated *broadcast.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global", broadcast.ReadOptions{})
+		v, r, e := s.GetById(ctx, "Global", broadcast.ReadOptions{})
 		matched := e == nil && want.matches(v)
 		if matched {
 			labkit.WriteResponseFixture(t, "teams_meeting_broadcast_configuration", "update_readback", r, nil)
@@ -126,7 +126,7 @@ func TestAccMeetingBroadcastConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("meeting broadcast original settings restoration failed")
 	}
-	restored, response, err := s.GetByIdentity(ctx, "Global", broadcast.ReadOptions{})
+	restored, response, err := s.GetById(ctx, "Global", broadcast.ReadOptions{})
 	original := meetingBroadcastSnapshot{Allow: before.AllowSdnProviderForBroadcastMeeting, SupportURL: before.SupportURL}
 	if err != nil || !original.matches(restored) {
 		t.Fatal("meeting broadcast original state not independently restored")

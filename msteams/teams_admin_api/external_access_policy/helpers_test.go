@@ -96,7 +96,7 @@ func requestInputs(t *testing.T) []requestCase {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/ExternalAccessPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"EnableFederationAccess\": false\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"EnableFederationAccess\": false\n}",
 
 					CmdletName: "Set-CsExternalAccessPolicy",
 				},
@@ -218,7 +218,7 @@ func requestInputs(t *testing.T) []requestCase {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsAcsFederationConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"AllowedAcsResources\": [],\n  \"EnableAcsUsers\": false\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"AllowedAcsResources\": [],\n  \"EnableAcsUsers\": false\n}",
 
 					CmdletName: "Set-CsTeamsAcsFederationConfiguration",
 				},
@@ -268,7 +268,7 @@ func requestInputs(t *testing.T) []requestCase {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsExternalAccessConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"BlockedUsers\": [],\n  \"BlockExternalUserAccess\": null\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"BlockedUsers\": [],\n  \"BlockExternalUserAccess\": null\n}",
 
 					CmdletName: "Set-CsTeamsExternalAccessConfiguration",
 				},

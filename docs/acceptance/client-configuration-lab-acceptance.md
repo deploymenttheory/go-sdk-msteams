@@ -1,5 +1,10 @@
 # Teams client configuration lab acceptance
 
+The 2026-12-08 refactor uses `GetById`, `Create`, `UpdateById` and `DeleteById`
+where supported. Updates now issue one sparse PATCH; original reads and
+verification belong to the caller. The historical tenant evidence below predates
+this change. The refactor was checked offline and has not been rerun live.
+
 On 2026-11-21, TestAccClientConfigurationReadOnly attempted a compiled
 TeamsClientConfiguration Global read with the dedicated SPN in client-secret and
 certificate modes. Both actual resource reads returned HTTP 403. No response

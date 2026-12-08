@@ -35,3 +35,5 @@ Tagging and transfer are exported only to Microsoft support environments
 (`Torus`, `SelfHost`). The lab's app-only Teams Administrator gets 403 for every
 gateway operation, so success shapes are proven from the module's serializers
 only. See the [unit tests](service_test.go).
+
+[Manual examples](../../../examples/teams_admin_api/sip_devices_gateway/README.md) provide one program per public remote method. Run from the repository root; authentication is loaded from the ignored `examples/config.local.json`. The examples supply typed inputs and call the selected method once.

@@ -1,18 +1,29 @@
 # Teams Cortana policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `AssignToUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignToGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `UpdateById` | One sparse PUT using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_cortana_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsCortanaPolicies` for the modern configuration and
 grant paths selected by the MicrosoftTeams 8.1.0 baseline. SDK runtime calls
 require no PowerShell. Retained commands do not prove feature availability or
 effective tenant behavior.
-
-| Operation | Native API | Behavior |
-|---|---|---|
-| Read/list/filter | GetByIdentity / List / ListFiltered | Modern GET; local Identity/Tag filtering; stable case-insensitive Global first |
-| Create primitive | CreateByIdentity | One POST requiring 201 |
-| Create composition | Create | Explicit POST/Get; retains successful submission on read-back failure |
-| Update | UpdateByIdentity / UpdateGlobal | Sparse PUT requiring 204, including identity-only |
-| Delete | DeleteByIdentity | Bodyless DELETE requiring 204 |
-| Assign | Assign / AssignToUser / AssignTenantDefault / AssignToGroup | Scoped modern grants |
 
 The root supplies its shared identity-bound ConfigAPI backend and forest
 discovery. Discovery affects X-MS-Target-Uri; credentials stay on the configured
@@ -30,22 +41,6 @@ public declaration binding converts null strings to empty and numeric Boolean
 zero to false, and rejects null Booleans and Boolean strings. The typed API
 expresses accepted final values explicitly. It adds no mode enum, Description
 length or cross-field rule; server/runtime validation remains separately qualified.
-
-```go
-settings := teamscortanapolicy.Settings{
-    Description: new(""),
-    AllowCortanaVoiceInvocation: new(false),
-}
-response, err := sdk.TeamsAdminAPI.TeamsCortanaPolicies.UpdateByIdentity(
-    ctx, "Tag:Lab", settings,
-)
-```
-
-Read models retain an owned RawJSON snapshot and RawFields alongside known nullable
-projections. Unknown or unprojectable future shapes remain raw with nil projections.
-Marshaling a read model returns the original snapshot; use Settings for updates.
-Create returns a ReadBackError with CreationResponse when POST succeeds but Get
-fails. Submission and HTTP acceptance are separate from persistence/effects.
 
 User/tenant grants require 200; group grants retain 202 acceptance separately from
 204, including malformed accepted-body errors and future operation fields. An
@@ -80,3 +75,6 @@ all four milestones, two PowerShell comparisons and verified cleanup.
 User/tenant/group assignments and clear operations, effective client behavior,
 delegated authentication, other clouds and remaining parameter scenarios still
 require acceptance. The feature ticket stays open.
+
+
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response; malformed 202 output retains that response and returns a decoding error.

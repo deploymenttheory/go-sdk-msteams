@@ -3,13 +3,13 @@ package teamusermanagement_test
 import (
 	"context"
 	"encoding/json"
-
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
+	"github.com/go-resty/resty/v2"
 )
 
 const unknownID = "55555555-5555-4555-8555-555555555555"
@@ -18,16 +18,12 @@ func listRead(kind, body string) testutil.Exchange {
 	return wire("GET", "/v1.0/groups/"+groupID+"/"+kind+"?$select=id%2CdisplayName%2CuserPrincipalName%2CuserType", "", 200, body)
 }
 
-func listed(value management.ListResult, err error) testutil.Observation {
+func listed(value management.ListResult, response *resty.Response, err error) testutil.Observation {
 	items := []map[string]any{}
-	stages := []string{}
 	for _, item := range value.Items {
 		items = append(items, map[string]any{"id": item.UserID, "role": item.Role, "native_user_type": item.DirectoryObject.UserType, "name": item.Name, "user": item.User})
 	}
-	for _, stage := range value.Stages {
-		stages = append(stages, string(stage.Action)+":"+string(stage.State))
-	}
-	return testutil.Observation{Value: map[string]any{"items": items, "complete": value.Complete, "stages": stages}, Response: value.Response, Err: err}
+	return testutil.Observation{Value: map[string]any{"items": items, "complete": (err == nil)}, Response: response, Err: err}
 }
 
 func TestUnitListCompositionOwnerPrecedenceProjectionAndFilters(t *testing.T) {
@@ -43,12 +39,12 @@ func TestUnitListCompositionOwnerPrecedenceProjectionAndFilters(t *testing.T) {
 		name            string
 		role            management.Role
 		owners, members bool
-		items, stages   string
+		items           string
 	}{
-		{"all", "", true, true, `[` + owner + `,` + member + `,` + unknown + `,` + guest + `]`, `["read-owners:succeeded","read-members:succeeded"]`},
-		{"owner-only", management.Owner, true, false, `[` + owner + `]`, `["read-owners:succeeded"]`},
-		{"member-only", management.Role("MEMBER"), true, true, `[` + member + `,` + unknown + `]`, `["read-owners:succeeded","read-members:succeeded"]`},
-		{"guest-only", management.Guest, false, true, `[` + guest + `]`, `["read-members:succeeded"]`},
+		{"all", "", true, true, `[` + owner + `,` + member + `,` + unknown + `,` + guest + `]`},
+		{"owner-only", management.Owner, true, false, `[` + owner + `]`},
+		{"member-only", management.Role("MEMBER"), true, true, `[` + member + `,` + unknown + `]`},
+		{"guest-only", management.Guest, false, true, `[` + guest + `]`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			steps := []testutil.Exchange{}
@@ -61,7 +57,7 @@ func TestUnitListCompositionOwnerPrecedenceProjectionAndFilters(t *testing.T) {
 			runCase(t, testutil.Case{Name: tc.name, Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				return listed(sdk.GraphAPI.TeamUserManagement.List(ctx, groupID, management.ListOptions{Role: tc.role}))
 			},
-				Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"items":` + tc.items + `,"complete":true,"stages":` + tc.stages + `}`)}})
+				Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"items":` + tc.items + `,"complete":true}`)}})
 		})
 	}
 }
@@ -73,5 +69,5 @@ func TestUnitListCompositionPreservesOwnerPrefixOnMemberReadFailure(t *testing.T
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			return listed(sdk.GraphAPI.TeamUserManagement.List(ctx, groupID, management.ListOptions{}))
 		},
-		Want: testutil.Expected{Status: 403, Error: auth.ErrForbidden, JSON: json.RawMessage(`{"items":[` + owner + `],"complete":false,"stages":["read-owners:succeeded","read-members:unconfirmed"]}`)}})
+		Want: testutil.Expected{Status: 403, Error: auth.ErrForbidden, JSON: json.RawMessage(`{"items":[` + owner + `],"complete":false}`)}})
 }

@@ -11,7 +11,7 @@ import (
 
 func recordingRollOutRead(sdk *msteams.Client) labkit.CompiledScalarRead {
 	return func(ctx context.Context) (*labkit.CompiledScalarView, *resty.Response, error) {
-		v, r, e := sdk.TeamsAdminAPI.TeamsRecordingRollOutPolicies.GetByIdentity(ctx, "Global")
+		v, r, e := sdk.TeamsAdminAPI.TeamsRecordingRollOutPolicies.GetById(ctx, "Global")
 		if e != nil || v == nil {
 			return nil, r, e
 		}

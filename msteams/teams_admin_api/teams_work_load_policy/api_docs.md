@@ -1,17 +1,29 @@
 # Workload policy
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `AssignToUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignToGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `UpdateById` | One sparse PUT using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_work_load_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 `TeamsAdminAPI.TeamsWorkLoadPolicies` implements the eight public pinned 8.1.0
 parameter sets with caller context, complete owned RawFields/RawJSON snapshots,
 local Identity/Tag wildcard selection and Global-first lists. Construction has no
 network or auth side effects. Seven settings: description and six publicly non-nullable booleans for calling, meetings, messaging and their pinned flags. Nil request pointers omit; false and empty strings stay explicit.
-
-All public operations use modern ConfigAPI discovery. CreateByIdentity returns
-POST acceptance; Create composes POST/Get and retains the successful creation in
-ReadBackError if the read fails. UpdateByIdentity sends one sparse PUT without a
-preparation read; UpdateGlobal explicitly selects the mapped omitted-Identity
-default. Identity-only PUT remains possible. DeleteByIdentity is bodyless. Public
-string null maps to an explicit empty string; Boolean null has no request bind.
-The unused compiled model does not determine modern write behavior.
 
 Assign selects exactly one user/tenant/group; individual native grant methods
 remain available. Empty PolicyName clears, and the argument is required despite
@@ -32,3 +44,6 @@ The existing lab Teams Administrator application and secrets suffice. Successful
 Grant persistence/clear, other setting persistence, delegated tenant flows and
 other clouds remain unqualified. No existing policy or assignment changed.
 See the [testing guide](../../../docs/guides/testing.md).
+
+
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response; malformed 202 output retains that response and returns a decoding error.

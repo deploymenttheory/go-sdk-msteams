@@ -49,7 +49,7 @@ func TestUnitConditionalGetIdentityFilterAndNullableProjection(t *testing.T) {
 		wire("GET", "", "Get-CsTeamsAppPolicyConfiguration", "", 200, `[`+before+`]`),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		service := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations
-		value, _, err := service.GetByIdentity(ctx, "Global")
+		value, _, err := service.GetById(ctx, "Global")
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
@@ -78,45 +78,37 @@ func TestUnitConditionalGetIdentityFilterAndNullableProjection(t *testing.T) {
 	}})
 }
 
-func TestUnitConditionalSetPreservesExplicitNullAndPreparationReceipt(t *testing.T) {
+func TestUnitConditionalUpdatePreservesExplicitNullAndResource(t *testing.T) {
 	t.Parallel()
 	run(t, testutil.Case{Name: "set-null", Steps: []testutil.Exchange{
-		wire("GET", "/configuration/Global", "Set-CsTeamsAppPolicyConfiguration", "", 200, before),
 		wire("PATCH", "/configuration/Global", "Set-CsTeamsAppPolicyConfiguration", `{"Identity":"Global","AppCatalogUri":null}`, 200, after),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, response, err := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateByIdentity(ctx, "Global", config.UpdateRequest{Settings: config.Settings{AppCatalogURI: policy.Null[string]()}})
-		if err == nil && (result == nil || result.Before == nil || result.After == nil || result.After.AppCatalogURI != nil || string(result.After.RawFields["AppCatalogUri"]) != "null" || !result.PatchInvoked || !result.HTTPAccepted || result.ReadResponse == nil || response == nil) {
-			t.Fatal("conditional set lost explicit null or receipt stages")
+		result, response, err := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateById(ctx, "Global", config.UpdateRequest{Settings: config.Settings{AppCatalogURI: policy.Null[string]()}})
+		if err == nil && (result == nil || result.AppCatalogURI != nil || string(result.RawFields["AppCatalogUri"]) != "null" || string(result.RawFields["Future"]) != "[]" || response == nil) {
+			t.Fatal("conditional update lost explicit null or response fields")
 		}
 		return testutil.Observation{Err: err}
 	}})
 }
 
-func TestUnitConditionalSetRetainsReadDenialAndAcceptedDecodeFailure(t *testing.T) {
+func TestUnitConditionalUpdateRetainsHTTPAndDecodeFailures(t *testing.T) {
 	t.Parallel()
-	for _, scenario := range []string{"preparation-denied", "accepted-invalid-body"} {
-		t.Run(scenario, func(t *testing.T) {
-			var steps []testutil.Exchange
-			var want error
-			if scenario == "preparation-denied" {
-				steps = []testutil.Exchange{wire("GET", "/configuration/Global", "Set-CsTeamsAppPolicyConfiguration", "", 403, `{"code":"Forbidden"}`)}
-				want = auth.ErrForbidden
-			} else {
-				steps = []testutil.Exchange{wire("GET", "/configuration/Global", "Set-CsTeamsAppPolicyConfiguration", "", 200, before), wire("PATCH", "/configuration/Global", "Set-CsTeamsAppPolicyConfiguration", `{"Identity":"Global","AppCatalogUri":null}`, 200, `[]`)}
-				want = client.ErrDecode
-			}
-			run(t, testutil.Case{Name: scenario, Steps: steps, Want: testutil.Expected{Error: want}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				result, response, err := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateByIdentity(ctx, "Global", config.UpdateRequest{Settings: config.Settings{AppCatalogURI: policy.Null[string]()}})
-				if !errors.Is(err, want) || result == nil || result.ReadResponse == nil || response == nil {
-					t.Fatal("conditional partial result lost its error or response")
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		want   error
+	}{
+		{"denied", 403, `{"code":"Forbidden"}`, auth.ErrForbidden},
+		{"invalid-body", 200, `[]`, client.ErrDecode},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{wire("PATCH", "/configuration/Global", "Set-CsTeamsAppPolicyConfiguration", `{"Identity":"Global","AppCatalogUri":null}`, tc.status, tc.body)}, Want: testutil.Expected{Error: tc.want, Status: tc.status, Body: []byte(tc.body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+				result, response, err := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateById(ctx, "Global", config.UpdateRequest{Settings: config.Settings{AppCatalogURI: policy.Null[string]()}})
+				if result != nil || response == nil || !errors.Is(err, tc.want) {
+					t.Fatal("update failure lost response or invented resource")
 				}
-				if scenario == "preparation-denied" && (result.PatchInvoked || result.HTTPAccepted) {
-					t.Fatal("denied preparation invoked a write")
-				}
-				if scenario == "accepted-invalid-body" && (result.Before == nil || !result.PatchInvoked || !result.HTTPAccepted || result.After != nil) {
-					t.Fatal("accepted decode failure lost completed stages")
-				}
-				return testutil.Observation{Err: err}
+				return testutil.Observation{Response: response, Err: err}
 			}})
 		})
 	}
@@ -126,7 +118,7 @@ func TestUnitConditionalSelectedSettingValidationPrecedesCredentials(t *testing.
 	t.Parallel()
 	for _, settings := range []config.Settings{{AppCatalogURI: policy.Set("")}, {ResourceURI: policy.Set("http://resource.example.invalid/")}, {}} {
 		run(t, testutil.Case{Name: "invalid-setting", Want: testutil.Expected{Error: config.ErrInput}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, _, err := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateByIdentity(ctx, "Global", config.UpdateRequest{Settings: settings})
+			_, _, err := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateById(ctx, "Global", config.UpdateRequest{Settings: settings})
 			return testutil.Observation{Err: err}
 		}})
 	}
@@ -154,7 +146,7 @@ func TestUnitConditionalSparsePatchOmitsUnboundFieldsAndKeepsFalseForce(t *testi
 	t.Parallel()
 	flag := false
 	run(t, testutil.Case{Name: "sparse-false-force", Steps: []testutil.Exchange{wire("PATCH", "/configuration/Global", "Set-CsTeamsAppPolicyConfiguration", `{"Identity":"Global","AppCatalogUri":"https://catalog.example.invalid/","Force":"False"}`, 204, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, _, err := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.PatchByIdentity(ctx, "Global", config.PatchRequest{Settings: config.Settings{AppCatalogURI: policy.Set[string]("https://catalog.example.invalid/")}, Controls: policy.Controls{Force: &flag}})
+		_, _, err := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateById(ctx, "Global", config.UpdateRequest{Settings: config.Settings{AppCatalogURI: policy.Set[string]("https://catalog.example.invalid/")}, Controls: policy.Controls{Force: &flag}})
 		return testutil.Observation{Err: err}
 	}})
 }
@@ -164,7 +156,7 @@ func TestUnitConditionalURIPreservesPinnedPrefixAndFinalLFBehavior(t *testing.T)
 	selected := "HTTPS://catalog.example.invalid/\n"
 	body := `{"Identity":"Global","AppCatalogUri":"HTTPS://catalog.example.invalid/\n"}`
 	run(t, testutil.Case{Name: "uri-final-lf", Steps: []testutil.Exchange{wire("PATCH", "/configuration/Global", "Set-CsTeamsAppPolicyConfiguration", body, 204, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, _, err := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.PatchByIdentity(ctx, "Global", config.PatchRequest{Settings: config.Settings{AppCatalogURI: policy.Set(selected)}})
+		_, _, err := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateById(ctx, "Global", config.UpdateRequest{Settings: config.Settings{AppCatalogURI: policy.Set(selected)}})
 		return testutil.Observation{Err: err}
 	}})
 }
@@ -180,15 +172,8 @@ func TestUnitConditionalExplicitEmptyFilterFailsBeforeCredentials(t *testing.T) 
 func TestUnitConditionalForceAloneIsNotASetting(t *testing.T) {
 	t.Parallel()
 	flag := false
-	for _, patch := range []bool{false, true} {
-		run(t, testutil.Case{Name: "force-only", Want: testutil.Expected{Error: config.ErrInput}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			var e error
-			if patch {
-				_, _, e = sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.PatchByIdentity(ctx, "Global", config.PatchRequest{Controls: policy.Controls{Force: &flag}})
-			} else {
-				_, _, e = sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateByIdentity(ctx, "Global", config.UpdateRequest{Controls: policy.Controls{Force: &flag}})
-			}
-			return testutil.Observation{Err: e}
-		}})
-	}
+	run(t, testutil.Case{Name: "force-only", Want: testutil.Expected{Error: config.ErrInput}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+		_, _, err := sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations.UpdateById(ctx, "Global", config.UpdateRequest{Controls: policy.Controls{Force: &flag}})
+		return testutil.Observation{Err: err}
+	}})
 }

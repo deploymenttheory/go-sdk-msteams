@@ -1,18 +1,27 @@
 # Teams meeting policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `AssignToUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignToGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_meeting_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsMeetingPolicies`. The service runs native Go; PowerShell
 8.1.0 is used only by opt-in acceptance comparisons.
-
-| Operation | Method | Request behavior |
-|---|---|---|
-| Read | `GetByIdentity` | Direct compiled-provider GET with explicit identity |
-| List | `List` | Bare collection, exact `Global` first |
-| Filter | `ListFiltered` | Local Identity/Tag wildcard matching; whitespace stays literal |
-| Create | `CreateByIdentity` | POST with identity and selected settings; no implicit read |
-| Update | `PatchByIdentity` | One sparse PATCH; at least one bound setting required |
-| Set composition | `UpdateByIdentity` | Set-metadata GET followed by sparse PATCH |
-| Delete | `DeleteByIdentity` | DELETE with Identity and optional Force JSON body |
-| Grant | `Assign`, `AssignToUser`, `AssignTenantDefault`, `AssignToGroup` | Generated ConfigAPI routing, separate from direct CRUD |
 
 All 123 settings from the pinned public New/Set parameter sets have typed
 `policy.Field[T]` request fields and nullable read fields. Zero fields omit a
@@ -24,8 +33,9 @@ snapshot. Build write requests from settings rather than modifying a read model.
 
 Identities are explicit (`Global`, `Tag:Name`, or an evidenced scoped identity).
 A scoped identity splits at the first slash; the remainder stays one escaped
-route segment. Update results retain preparation and HTTP acceptance even when
-later decoding fails. Writes never replay automatically.
+route segment. Update returns the server resource, or nil for an empty response.
+The HTTP response is retained on decode and remote errors. Writes never replay
+automatically. Reads and verification are separate caller operations.
 
 Grants follow the public wrapper's modern helper, including optional signed
 Int32 group Rank. `Assign` requires exactly one scope and omits zero Rank as the
@@ -67,3 +77,9 @@ use `int64`; `MediaBitRateKb` uses `uint32`. Only evidenced setter constraints
 are enforced: a bound non-null bit rate must be at least 1, and the three GUID
 settings must match the source pattern. Null remains distinct. No enum, length,
 opacity range or cross-field restriction is invented.
+
+The direct-update refactor was verified offline. Historical tenant results above
+predate this change; no live acceptance run was performed for the refactor.
+
+
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response; malformed 202 output retains that response and returns a decoding error.

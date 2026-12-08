@@ -47,7 +47,7 @@ func TestAccUpgradeConfigurationUpdateRestore(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, response, err := s.GetByIdentity(ctx, "Global")
+	before, response, err := s.GetById(ctx, "Global")
 	if err != nil || before == nil || before.DownloadTeams == nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("supported original upgrade setting unavailable; update refused")
@@ -72,7 +72,7 @@ func TestAccUpgradeConfigurationUpdateRestore(t *testing.T) {
 		t.Fatal("upgrade restoration intent not journaled")
 	}
 	want := !*before.DownloadTeams
-	_, response, err = s.UpdateByIdentity(ctx, "Global", configuration.UpdateRequest{Settings: configuration.Settings{DownloadTeams: policy.Set(want)}})
+	_, response, err = s.UpdateById(ctx, "Global", configuration.UpdateRequest{Settings: configuration.Settings{DownloadTeams: policy.Set(want)}})
 	labkit.WriteResponseFixture(t, "teams_upgrade_configuration", "update", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -83,7 +83,7 @@ func TestAccUpgradeConfigurationUpdateRestore(t *testing.T) {
 	}
 	var updated *configuration.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global")
+		v, r, e := s.GetById(ctx, "Global")
 		expected := upgradeConfigurationProjection(before)
 		expected["DownloadTeams"] = &want
 		matched := e == nil && v != nil && labkit.SameProjection(expected, upgradeConfigurationProjection(v))
@@ -100,7 +100,7 @@ func TestAccUpgradeConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("upgrade original setting restoration failed")
 	}
-	restored, response, err := s.GetByIdentity(ctx, "Global")
+	restored, response, err := s.GetById(ctx, "Global")
 	if err != nil || restored == nil || restored.DownloadTeams == nil || !labkit.SameProjection(upgradeConfigurationProjection(before), upgradeConfigurationProjection(restored)) {
 		t.Fatal("upgrade original state not independently restored")
 	}

@@ -11,7 +11,7 @@ import (
 
 func sipDevicesRead(sdk *msteams.Client) labkit.CompiledScalarRead {
 	return func(ctx context.Context) (*labkit.CompiledScalarView, *resty.Response, error) {
-		v, r, e := sdk.TeamsAdminAPI.TeamsSipDevicesConfigurations.GetByIdentity(ctx, "Global")
+		v, r, e := sdk.TeamsAdminAPI.TeamsSipDevicesConfigurations.GetById(ctx, "Global")
 		if e != nil || v == nil {
 			return nil, r, e
 		}

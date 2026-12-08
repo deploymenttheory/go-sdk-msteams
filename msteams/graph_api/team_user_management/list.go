@@ -6,6 +6,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	relation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
+	"github.com/go-resty/resty/v2"
 )
 
 func listRole(value Role) (Role, error) {
@@ -58,29 +59,28 @@ func project(owners, members []relation.DirectoryObject, role Role) []UserSummar
 // Owner precedence deduplicates shared IDs. Guest-only skips owners; Owner-only
 // skips members. The compatibility projection classifies nil userType as member,
 // while preserving its unknown native directory data in each summary.
-func (s *Service) List(ctx context.Context, groupID string, options ListOptions) (ListResult, error) {
+func (s *Service) List(ctx context.Context, groupID string, options ListOptions) (ListResult, *resty.Response, error) {
 	var result ListResult
+	var lastResponse *resty.Response
 	ctx, stop, err := s.begin(ctx, groupID)
 	if err != nil {
-		return result, err
+		return result, lastResponse, err
 	}
 	defer stop()
 	role, err := listRole(options.Role)
 	if err != nil {
-		return result, err
+		return result, lastResponse, err
 	}
 	if !validTraversal(options.Traversal) {
-		return result, client.ErrPagination
+		return result, lastResponse, client.ErrPagination
 	}
-	var observations ChangeResult
+	var observations changeResult
 	var owners, members []relation.DirectoryObject
 	selection := relation.ListOptions{Select: []string{"id", "displayName", "userPrincipalName", "userType"}}
-	finish := func(err error) (ListResult, error) {
+	finish := func(err error) (ListResult, *resty.Response, error) {
 		result.Items = project(owners, members, role)
-		result.Stages = observations.Stages
-		result.Response = observations.Response
-		result.Complete = err == nil
-		return result, err
+		lastResponse = observations.response
+		return result, lastResponse, err
 	}
 	if role != Guest {
 		owners, err = s.read(ctx, groupID, true, selection, options.Traversal, &observations)

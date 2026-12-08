@@ -8,9 +8,11 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	teamoperation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_operation"
 	"github.com/go-resty/resty/v2"
 )
 
@@ -22,18 +24,13 @@ var (
 	odataOperationPath = regexp.MustCompile(`^/v1\.0/teams\('([^']+)'\)/operations\('([a-zA-Z0-9_-]+)'\)$`)
 )
 
-// AcceptedOperation retains the HTTP response even if extracting a safe polling
-// handle fails. A non-nil Operation starts Accepted, never Succeeded. TeamID is
-// populated only from a validated team-operation route. These identifiers and
-// response bodies may contain tenant data; inspect them explicitly.
-type AcceptedOperation struct {
-	Operation *client.Operation
-	TeamID    string
-	Response  *resty.Response
+// OperationReceipt identifies a submitted asynchronous operation. It contains no
+// cached status: use GetOperationById to read the server's operation resource.
+type OperationReceipt struct {
+	TeamID      string `json:"team_id"`
+	OperationID string `json:"operation_id"`
+	Location    string `json:"location"`
 }
-
-func (AcceptedOperation) String() string     { return "accepted team operation (redacted)" }
-func (a AcceptedOperation) GoString() string { return a.String() }
 
 type memberPayload struct {
 	Type  string   `json:"@odata.type"`
@@ -54,29 +51,29 @@ type createPayload struct {
 // Create submits a native team create exactly once. An application request must
 // specify an initial user. It does not resolve users, create a group first, wait,
 // or automatically delete anything after an ambiguous response.
-func (s *Service) Create(ctx context.Context, value CreateRequest) (AcceptedOperation, error) {
+func (s *Service) Create(ctx context.Context, value CreateRequest) (*OperationReceipt, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
-		return AcceptedOperation{}, err
+		return nil, nil, err
 	}
 	if strings.TrimSpace(value.DisplayName) == "" {
-		return AcceptedOperation{}, client.ErrRequest
+		return nil, nil, client.ErrRequest
 	}
 	if value.TemplateID == "" {
 		value.TemplateID = "standard"
 	}
 	if !bindingID.MatchString(value.TemplateID) {
-		return AcceptedOperation{}, client.ErrRequest
+		return nil, nil, client.ErrRequest
 	}
 	mode, err := s.mode()
 	if err != nil {
-		return AcceptedOperation{}, err
+		return nil, nil, err
 	}
 	if mode == auth.Application && len(value.Members) == 0 {
-		return AcceptedOperation{}, client.ErrRequest
+		return nil, nil, client.ErrRequest
 	}
 	env, err := s.scope.Session().Environment()
 	if err != nil {
-		return AcceptedOperation{}, err
+		return nil, nil, err
 	}
 	origin := env.Endpoints.Graph
 	body := createPayload{Settings: value.Settings,
@@ -85,7 +82,7 @@ func (s *Service) Create(ctx context.Context, value CreateRequest) (AcceptedOper
 		Visibility: value.Visibility, FirstChannelName: value.FirstChannelName}
 	for _, member := range value.Members {
 		if !directoryID.MatchString(member.UserID) {
-			return AcceptedOperation{}, client.ErrRequest
+			return nil, nil, client.ErrRequest
 		}
 		roles := []string{}
 		if member.Owner {
@@ -101,20 +98,20 @@ func (s *Service) Create(ctx context.Context, value CreateRequest) (AcceptedOper
 
 // Archive submits the archive operation. Omitting the option sends no body;
 // this intentionally follows Graph rather than PowerShell's JSON-null artifact.
-func (s *Service) Archive(ctx context.Context, id string, options ArchiveOptions) (AcceptedOperation, error) {
+func (s *Service) Archive(ctx context.Context, id string, options ArchiveOptions) (*OperationReceipt, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
-		return AcceptedOperation{}, err
+		return nil, nil, err
 	}
 	if !directoryID.MatchString(id) {
-		return AcceptedOperation{}, client.ErrRequest
+		return nil, nil, client.ErrRequest
 	}
 	if options.ShouldSetSpoSiteReadOnlyForMembers != nil {
 		mode, err := s.mode()
 		if err != nil {
-			return AcceptedOperation{}, err
+			return nil, nil, err
 		}
 		if mode == auth.Application {
-			return AcceptedOperation{}, ErrArchiveOption
+			return nil, nil, ErrArchiveOption
 		}
 	}
 	req := request(http.MethodPost, "teams", id, "archive")
@@ -126,37 +123,29 @@ func (s *Service) Archive(ctx context.Context, id string, options ArchiveOptions
 
 // Unarchive sends no body, as documented by Graph. It does not send the pinned
 // PowerShell helper's empty JSON string or pre-read the archive state.
-func (s *Service) Unarchive(ctx context.Context, id string) (AcceptedOperation, error) {
+func (s *Service) Unarchive(ctx context.Context, id string) (*OperationReceipt, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
-		return AcceptedOperation{}, err
+		return nil, nil, err
 	}
 	if !directoryID.MatchString(id) {
-		return AcceptedOperation{}, client.ErrRequest
+		return nil, nil, client.ErrRequest
 	}
 	return s.submit(ctx, request(http.MethodPost, "teams", id, "unarchive"), id)
 }
 
-func (s *Service) submit(ctx context.Context, req client.Request, expectedTeam string) (AcceptedOperation, error) {
+func (s *Service) submit(ctx context.Context, req client.Request, expectedTeam string) (*OperationReceipt, *resty.Response, error) {
 	response, err := s.do(ctx, req, http.StatusAccepted)
-	result := AcceptedOperation{Response: response}
 	if err != nil {
-		return result, err
+		return nil, response, err
 	}
 	teamID, operationID, location, err := s.operationLocation(response.Header().Get("Location"))
 	if err != nil {
-		return result, err
+		return nil, response, err
 	}
 	if expectedTeam != "" && !strings.EqualFold(teamID, expectedTeam) {
-		return result, client.ErrOperation
+		return nil, response, client.ErrOperation
 	}
-	statusRequest := client.Request{Method: http.MethodGet, URL: location,
-		Header: http.Header{"Accept": {"application/json"}}, Replay: client.ReplaySafe}
-	op, err := client.NewOperation(s.scope, statusRequest, operationID, DecodeOperation, operationInterval, response)
-	if err != nil {
-		return result, err
-	}
-	result.Operation, result.TeamID = op, teamID
-	return result, nil
+	return &OperationReceipt{TeamID: teamID, OperationID: operationID, Location: location}, response, nil
 }
 
 // operationLocation resolves only the documented team-operation route. Graph
@@ -195,44 +184,27 @@ func (s *Service) operationLocation(location string) (string, string, string, er
 	return parts[1], parts[2], u.String(), nil
 }
 
-// ResumeOperation reconstructs a native operation under this client's tenant
-// and cloud. It never resubmits the initiating mutation or follows a target URL.
-// The first read is immediate; subsequent checks observe the Graph cadence.
-func (s *Service) ResumeOperation(teamID, operationID string) (*client.Operation, error) {
-	if err := s.ready(context.Background()); err != nil {
-		return nil, err
+// GetOperationById reads the actual v1.0 operation resource once. It does not
+// interpret server status or poll for completion. Callers schedule further reads.
+func (s *Service) GetOperationById(ctx context.Context, teamID, operationID string) (*teamoperation.Operation, *resty.Response, error) {
+	if err := s.ready(ctx); err != nil {
+		return nil, nil, err
 	}
-	if !directoryID.MatchString(teamID) || !bindingID.MatchString(operationID) {
-		return nil, client.ErrOperation
+	if !directoryID.MatchString(teamID) || strings.TrimSpace(operationID) == "" || operationID == "." || operationID == ".." || strings.ContainsRune(operationID, '\\') || strings.ContainsFunc(operationID, unicode.IsControl) {
+		return nil, nil, client.ErrRequest
 	}
 	req := request(http.MethodGet, "teams", teamID, "operations", operationID)
-	req.Replay = client.ReplaySafe
-	return client.NewOperation(s.scope, req, operationID, DecodeOperation, operationInterval, nil)
-}
-
-// DecodeOperation interprets a native teamsAsyncOperation status envelope.
-// Unknown statuses fail explicitly; targetResourceLocation is opaque metadata.
-func DecodeOperation(body []byte) (client.OperationStatus, error) {
-	var value struct {
-		ID     string `json:"id"`
-		Status string `json:"status"`
-		Target string `json:"targetResourceLocation"`
+	req.Replay, req.MinimumRetryDelay = client.ReplaySafe, operationInterval
+	response, err := s.do(ctx, req, http.StatusOK)
+	if err != nil {
+		return nil, response, err
 	}
-	if json.Unmarshal(body, &value) != nil || value.ID == "" {
-		return client.OperationStatus{}, client.ErrDecode
+	var value teamoperation.Operation
+	if json.Unmarshal(response.Body(), &value) != nil {
+		return nil, response, client.ErrDecode
 	}
-	status := client.OperationStatus{ID: value.ID, TargetLocation: value.Target}
-	switch value.Status {
-	case "notStarted":
-		status.State = client.OperationAccepted
-	case "inProgress":
-		status.State = client.OperationRunning
-	case "succeeded":
-		status.State = client.OperationSucceeded
-	case "failed":
-		status.State = client.OperationFailed
-	default:
-		return client.OperationStatus{}, client.ErrOperationState
+	if value.ID != operationID {
+		return nil, response, client.ErrOperationState
 	}
-	return status, nil
+	return &value, response, nil
 }

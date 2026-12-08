@@ -154,7 +154,7 @@ func TestUnitCRUDAndAssignmentRequests(t *testing.T) {
 		invoke func(context.Context, *policy.Service) error
 	}{
 		{name: "get", steps: []string{"policy-read-escaped"}, invoke: func(ctx context.Context, s *policy.Service) error {
-			_, _, err := s.GetByIdentity(ctx, "tag:Fixture / Policy")
+			_, _, err := s.GetById(ctx, "tag:Fixture / Policy")
 			return err
 		}},
 		{name: "list", steps: []string{"policy-list"}, invoke: func(ctx context.Context, s *policy.Service) error {
@@ -171,11 +171,11 @@ func TestUnitCRUDAndAssignmentRequests(t *testing.T) {
 		}},
 		{name: "update sparse PUT", steps: []string{"policy-update-put"}, invoke: func(ctx context.Context, s *policy.Service) error {
 			description := ""
-			_, err := s.UpdateByIdentity(ctx, "tag:Fixture / Policy", policy.UpdateRequest{AppIDs: policy.ReplaceAppIDs([]string{"fixture-app"}), Description: &description})
+			_, err := s.UpdateById(ctx, "tag:Fixture / Policy", policy.UpdateRequest{AppIDs: policy.ReplaceAppIDs([]string{"fixture-app"}), Description: &description})
 			return err
 		}},
 		{name: "delete", steps: []string{"policy-delete"}, invoke: func(ctx context.Context, s *policy.Service) error {
-			_, err := s.DeleteByIdentity(ctx, "tag:Fixture / Policy")
+			_, err := s.DeleteById(ctx, "tag:Fixture / Policy")
 			return err
 		}},
 		{name: "assign user", steps: []string{"user-assignment"}, invoke: func(ctx context.Context, s *policy.Service) error {
@@ -224,24 +224,6 @@ func TestUnitCRUDAndAssignmentRequests(t *testing.T) {
 	}
 }
 
-func TestUnitCreateReadbackFailureRetainsCreationWithoutCleanup(t *testing.T) {
-	t.Parallel()
-	initial := "SDK lab non-default initial description"
-	sdk, calls := scriptedClient(t, []wireCase{
-		{Method: "POST", URL: policyOrigin + "/Skype.Policy/configurations/ApplicationAccessPolicy", Status: 201,
-			Body: json.RawMessage(`{"Identity":"fixture-policy","AppIds":["` + responseApplicationID + `"],"Description":"` + initial + `"}`)},
-		{Method: "GET", URL: policyOrigin + "/Skype.Policy/configurations/ApplicationAccessPolicy/configuration/fixture-policy", Status: 403},
-	})
-	result, response, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.Create(t.Context(), policy.CreateRequest{Identity: responsePolicyID, AppIDs: policy.ReplaceAppIDs([]string{responseApplicationID}), Description: &initial})
-	var partial *policy.ReadBackError
-	if !errors.As(err, &partial) || !errors.Is(err, auth.ErrForbidden) {
-		t.Fatalf("partial failure lost: %v", err)
-	}
-	if result.Identity != responsePolicyID || response.StatusCode() != 403 || partial.CreationResponse.StatusCode() != 201 || *calls != 3 {
-		t.Fatal("creation metadata lost or cleanup/replay occurred")
-	}
-}
-
 func TestUnitListFilteredUsesAcceptanceResponse(t *testing.T) {
 	t.Parallel()
 	cases := requestCases(t)
@@ -273,9 +255,9 @@ func TestUnitValidationAndCancellationNeverDiscoverOrSend(t *testing.T) {
 		invoke func(context.Context, *policy.Service) error
 		want   error
 	}{
-		{name: "blank identity", invoke: func(ctx context.Context, s *policy.Service) error { _, _, err := s.GetByIdentity(ctx, " "); return err }, want: policy.ErrInput},
+		{name: "blank identity", invoke: func(ctx context.Context, s *policy.Service) error { _, _, err := s.GetById(ctx, " "); return err }, want: policy.ErrInput},
 		{name: "invalid list update", invoke: func(ctx context.Context, s *policy.Service) error {
-			_, err := s.UpdateByIdentity(ctx, "Fixture", policy.UpdateRequest{AppIDs: &policy.ListChange{}})
+			_, err := s.UpdateById(ctx, "Fixture", policy.UpdateRequest{AppIDs: &policy.ListChange{}})
 			return err
 		}, want: policy.ErrInput},
 		{name: "canceled", invoke: func(ctx context.Context, s *policy.Service) error {

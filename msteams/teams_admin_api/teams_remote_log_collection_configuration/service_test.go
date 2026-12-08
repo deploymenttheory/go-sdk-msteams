@@ -72,7 +72,7 @@ func TestUnitConfigurationReadsUseAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "actual-get-global",
 		Steps: []testutil.Exchange{wire(collection+"/configuration/Global", 200, global)}, Want: testutil.Expected{Status: 200, Body: global},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamsRemoteLogCollectionConfigurations.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.TeamsRemoteLogCollectionConfigurations.GetById(ctx, "Global")
 			if err != nil || value == nil || len(value.Devices) != 0 || value.RawFields["SchemaVersion"] == nil {
 				t.Fatal("global configuration was lost")
 			}
@@ -111,7 +111,7 @@ func TestUnitConfigurationFailures(t *testing.T) {
 		Steps: []testutil.Exchange{wire(collection+"/configuration/Global", 200, []byte(`{"Devices":{}}`))},
 		Want:  testutil.Expected{Status: 200, Error: client.ErrDecode},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamsRemoteLogCollectionConfigurations.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.TeamsRemoteLogCollectionConfigurations.GetById(ctx, "Global")
 			if value != nil {
 				t.Fatal("malformed reply returned a value")
 			}
@@ -123,7 +123,7 @@ func TestUnitConfigurationFailures(t *testing.T) {
 			return err
 		},
 		"blank-identity": func(ctx context.Context, s *configuration.Service) error {
-			_, _, err := s.GetByIdentity(ctx, "")
+			_, _, err := s.GetById(ctx, "")
 			return err
 		},
 	} {

@@ -15,7 +15,7 @@ func TestAccVDIPolicyReadOnly(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	s := sdk.TeamsAdminAPI.TeamsVDIPolicies
-	v, r, e := s.GetByIdentity(ctx, "Global")
+	v, r, e := s.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_vdi_policy", "get_global", r, nil)
 	if e != nil || v == nil || v.Identity == nil || *v.Identity != "Global" {
 		labkit.LogAccessResponse(t, r, e)

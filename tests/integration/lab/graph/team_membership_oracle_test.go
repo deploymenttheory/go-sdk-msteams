@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
-	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	relationship "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
@@ -39,13 +40,31 @@ func comparePowerShellTeamUsers(t *testing.T, ctx context.Context, sdk *msteams.
 	if !labkit.OracleEnabled(t) {
 		return
 	}
-	listed, err := sdk.GraphAPI.TeamUserManagement.List(ctx, id, management.ListOptions{})
-	if err != nil || !listed.Complete {
-		t.Fatal("complete Go team-user snapshot required before PowerShell comparison")
+	selection := relationship.ListOptions{Select: []string{"id", "displayName", "userPrincipalName", "userType"}}
+	bounds := client.PagingOptions{MaxPages: 16}
+	owners, err := sdk.GraphAPI.GroupOwners.ListAll(ctx, id, selection, bounds)
+	if err != nil {
+		t.Fatal("complete group owners required before PowerShell comparison")
 	}
-	want := make([]labkit.TeamOracleUser, 0, len(listed.Items))
-	for _, value := range listed.Items {
-		want = append(want, labkit.TeamOracleUser{ID: string(value.UserID), User: value.User, Name: value.Name, Role: string(value.Role)})
+	members, err := sdk.GraphAPI.GroupMembers.ListAll(ctx, id, selection, bounds)
+	if err != nil {
+		t.Fatal("complete group members required before PowerShell comparison")
+	}
+	want := make([]labkit.TeamOracleUser, 0, len(owners.Items)+len(members.Items))
+	ownerIDs := map[string]bool{}
+	for _, value := range owners.Items {
+		ownerIDs[strings.ToLower(string(value.ID))] = true
+		want = append(want, labkit.TeamOracleUser{ID: string(value.ID), User: value.UserPrincipalName, Name: value.DisplayName, Role: "owner"})
+	}
+	for _, value := range members.Items {
+		if ownerIDs[strings.ToLower(string(value.ID))] {
+			continue
+		}
+		role := "member"
+		if value.UserType != nil && strings.EqualFold(*value.UserType, "guest") {
+			role = "guest"
+		}
+		want = append(want, labkit.TeamOracleUser{ID: string(value.ID), User: value.UserPrincipalName, Name: value.DisplayName, Role: role})
 	}
 	observed := labkit.RunTeamOracle(t, ctx, labkit.TeamOracleRequest{Kind: "users", ID: id, Fixture: fixture})
 	if !sameTeamOracleUsers(want, observed.Users) {

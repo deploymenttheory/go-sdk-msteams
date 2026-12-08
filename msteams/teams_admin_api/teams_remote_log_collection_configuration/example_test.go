@@ -8,9 +8,9 @@ import (
 
 // Count the devices with a pending log collection request. No I/O happens
 // during go test.
-func ExampleService_GetByIdentity() {
+func ExampleService_GetById() {
 	pending := func(ctx context.Context, sdk *msteams.Client) (int, error) {
-		global, _, err := sdk.TeamsAdminAPI.TeamsRemoteLogCollectionConfigurations.GetByIdentity(ctx, "Global")
+		global, _, err := sdk.TeamsAdminAPI.TeamsRemoteLogCollectionConfigurations.GetById(ctx, "Global")
 		if err != nil {
 			return 0, err
 		}

@@ -45,6 +45,9 @@ configuration, but no pre-provisioned call-hold audio ID:
 go test -count=1 -run '^TestAccAudioCallHoldComposition$' -v ./tests/integration/lab/call_integration
 ```
 
+The [manual examples](../../examples/teams_admin_api/teams_call_hold_policy/README.md)
+make one service call each; `Create` requires an uploaded audio file ID and
+`UpdateById` sends one sparse PATCH. Read-back is a separate `GetById` call.
 The journaled lab scenario above exercises the typed composition and verifies
 restoration. Its offline regression runs with
 `go test -run '^TestUnit' ./tests/integration/lab/call_integration`. The TenantGlobal-to-CallHold

@@ -30,19 +30,19 @@ func ExampleService_Create() {
 	_ = create
 }
 
-// UpdateByID replaces the whole configuration, so read it first and send every
+// UpdateById replaces the whole configuration, so read it first and send every
 // field back, as Set-CsAgent does with the instance it is given.
-func ExampleService_UpdateByID() {
+func ExampleService_UpdateById() {
 	rename := func(ctx context.Context, sdk *msteams.Client, id, name string) error {
 		agents := sdk.TeamsAdminAPI.AIAgents
-		current, _, err := agents.GetByID(ctx, id)
+		current, _, err := agents.GetById(ctx, id)
 		if err != nil {
 			return err
 		}
 		if current == nil || current.AgentID == nil || current.AgentType == nil {
 			return errors.New("agent configuration is incomplete")
 		}
-		_, _, err = agents.UpdateByID(ctx, id, aiagents.AgentRequest{
+		_, _, err = agents.UpdateById(ctx, id, aiagents.AgentRequest{
 			Name:                     name,
 			AgentID:                  *current.AgentID,
 			AgentType:                *current.AgentType,

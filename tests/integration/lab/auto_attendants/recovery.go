@@ -79,7 +79,7 @@ func (h attendantCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !ownedAttendantFixture(entry.Fixture) || !attendantID.MatchString(entry.ResourceID) {
 		return lab.ErrUnresolved
 	}
-	value, _, err := h.service.GetByID(ctx, entry.ResourceID)
+	value, _, err := h.service.GetById(ctx, entry.ResourceID)
 	if missing(err) {
 		return nil
 	}
@@ -89,7 +89,7 @@ func (h attendantCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !ownedAttendant(value, entry.Fixture) || *value.ID != entry.ResourceID {
 		return lab.ErrUnresolved
 	}
-	if _, err := h.service.DeleteByID(ctx, entry.ResourceID); err != nil && !missing(err) {
+	if _, err := h.service.DeleteById(ctx, entry.ResourceID); err != nil && !missing(err) {
 		return err
 	}
 	return h.absent(ctx, entry)
@@ -97,7 +97,7 @@ func (h attendantCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 
 func (h attendantCleanup) absent(ctx context.Context, entry lab.Entry) error {
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := h.service.GetByID(ctx, entry.ResourceID)
+		_, _, err := h.service.GetById(ctx, entry.ResourceID)
 		if missing(err) {
 			return true, nil
 		}

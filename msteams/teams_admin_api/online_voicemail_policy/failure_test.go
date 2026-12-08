@@ -20,20 +20,20 @@ func TestUnitVoicemailInvalidInputAndContextFailBeforeTokens(t *testing.T) {
 	run(t, testutil.Case{Name: "invalid-input-and-scope", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.OnlineVoicemailPolicies
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity", "scope/..", "/empty-scope", "scope/"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid voicemail identity accepted")}
 			}
 		}
-		if _, _, e := s.PatchByIdentity(ctx, "Global", resource.PatchRequest{}); !errors.Is(e, resource.ErrInput) {
+		if _, _, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty patch accepted")}
 		}
-		if _, _, e := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
+		if _, _, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty update accepted")}
 		}
 		if _, _, e := s.Create(ctx, resource.CreateRequest{}); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty create identity accepted")}
 		}
-		if _, e := s.DeleteByIdentity(ctx, "", policy.Controls{}); !errors.Is(e, resource.ErrInput) {
+		if _, e := s.DeleteById(ctx, "", policy.Controls{}); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty delete identity accepted")}
 		}
 		for _, input := range []resource.Assignment{{}, {User: &resource.UserAssignment{Identity: "Fixture"}}, {PolicyName: policy.Set("Fixture")}, {PolicyName: policy.Null[string](), User: &resource.UserAssignment{}, Tenant: &resource.TenantAssignment{}}, {PolicyName: policy.Set("Fixture"), Group: &resource.GroupAssignment{}}} {
@@ -93,7 +93,7 @@ func TestUnitVoicemailWriteDenialsKeepStatusAndNeverReplay(t *testing.T) {
 				case "create":
 					_, observation.Response, observation.Err = s.Create(ctx, resource.CreateRequest{Identity: "Global"})
 				case "delete":
-					observation.Response, observation.Err = s.DeleteByIdentity(ctx, "Global", policy.Controls{})
+					observation.Response, observation.Err = s.DeleteById(ctx, "Global", policy.Controls{})
 				default:
 					_, observation.Response, observation.Err = s.AssignGroup(ctx, "fixture/group", policy.Set("Fixture"), nil)
 				}

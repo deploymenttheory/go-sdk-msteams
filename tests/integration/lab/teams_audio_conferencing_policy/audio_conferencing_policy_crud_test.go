@@ -52,7 +52,7 @@ func TestAccAudioConferencingPolicyCRUD(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	replacements := map[string]string{name: "fixture-policy"}
-	response, err := service.CreateByIdentity(ctx, name, audio.Settings{AllowTollFreeDialin: new(false), MeetingInvitePhoneNumbers: audio.ReplacePhoneNumbers()})
+	_, response, err := service.Create(ctx, audio.CreateRequest{Identity: name, Settings: audio.Settings{AllowTollFreeDialin: new(false), MeetingInvitePhoneNumbers: audio.ReplacePhoneNumbers()}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("audio policy create failed")
@@ -60,7 +60,7 @@ func TestAccAudioConferencingPolicyCRUD(t *testing.T) {
 	labkit.WriteResponseFixture(t, "teams_audio_conferencing_policy", "create", response, replacements)
 	var value *audio.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -99,14 +99,14 @@ func TestAccAudioConferencingPolicyCRUD(t *testing.T) {
 	}
 	t.Log("policy create/read-back: passed")
 	compare(value)
-	response, err = service.UpdateByIdentity(ctx, identity, audio.Settings{AllowTollFreeDialin: new(true)})
+	response, err = service.UpdateById(ctx, identity, audio.Settings{AllowTollFreeDialin: new(true)})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("audio policy sparse update failed")
 	}
 	labkit.WriteResponseFixture(t, "teams_audio_conferencing_policy", "update", response, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, identity)
+		read, response, err := service.GetById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -136,7 +136,7 @@ func TestAccAudioConferencingPolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "teams_audio_conferencing_policy", "owned_list", response, replacements)
 	t.Log("policy list: passed")
-	response, err = service.DeleteByIdentity(ctx, identity)
+	response, err = service.DeleteById(ctx, identity)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned audio policy delete failed")
@@ -145,7 +145,7 @@ func TestAccAudioConferencingPolicyCRUD(t *testing.T) {
 	if err := (audioPolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("audio policy deletion or independent absence not verified")
 	}
-	_, response, err = service.GetByIdentity(ctx, identity)
+	_, response, err = service.GetById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("deleted audio policy did not return typed404")
 	}

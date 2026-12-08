@@ -7,14 +7,6 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 )
 
-// UserIdentity is the native equivalent of the generated InputObject.Identity
-// field used by Get-CsUserPolicyAssignment's GetViaIdentity parameter set.
-// It is an opaque user identifier, not a caller-supplied request URL.
-type UserIdentity struct{ Identity string }
-
-func (UserIdentity) String() string     { return "policy assignment user identity (redacted)" }
-func (v UserIdentity) GoString() string { return v.String() }
-
 // GroupSettings follows the generated DTO: unset and null keys are omitted;
 // bound empty names and zero/negative priorities remain explicit wire values.
 // Create requires a bound nonempty PolicyName; Update is an additional native

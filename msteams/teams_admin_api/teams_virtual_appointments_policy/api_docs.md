@@ -1,18 +1,30 @@
 # Virtual appointments policy
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_virtual_appointments_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 `TeamsAdminAPI.TeamsVirtualAppointmentsPolicies` implements the nine public pinned 8.1.0 parameter
 sets through compiled PolicyRP, with injected scope and no constructor I/O.
-GetByIdentity/List/ListFiltered retain complete owned response snapshots and
+GetById/List/ListFiltered retain complete owned response snapshots and
 nullable typed getters. Local Identity/Tag wildcard filtering and exact Global-first
 ordering follow the compiled provider.
-
-Settings expose EnableSmsNotifications (nullable bool).
-`policy.Field` distinguishes omission, null, false and empty values. The inspected
-setters execute no enums or cross-field rules. CreateByIdentity submits only bound
-settings; it does not copy Global or make the display-only ShouldProcess read.
-PatchByIdentity submits one sparse PATCH. UpdateByIdentity composes Set's
-preparation GET and sparse PATCH and keeps preparation/HTTP acceptance receipts.
-DeleteByIdentity sends the compiled Identity/optional Force body. No write replays.
 
 Assign/AssignUser/AssignGroup/AssignTenantDefault preserve compiled scope-specific
 casing, null additionalParameters, nullable PolicyName versus explicit empty,

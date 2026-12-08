@@ -8,9 +8,9 @@ Constructing the root client or this service performs no network I/O.
 | Resource method | Wire operation | Declared successful statuses |
 | --- | --- | --- |
 | `Create(ctx, locale, definition)` | POST `/Teams.Templates/api/TeamTemplates/v1.0/Tenant/{locale}` | 201 |
-| `GetByID(ctx, odataID)` | GET `/Teams.Templates/{odataID}` | 200 |
-| `UpdateByID(ctx, odataID, definition)` | PUT `/Teams.Templates/{odataID}` | 200, 201 |
-| `DeleteByID(ctx, odataID)` | DELETE `/Teams.Templates/{odataID}` | 200, 204 |
+| `GetById(ctx, odataID)` | GET `/Teams.Templates/{odataID}` | 200 |
+| `UpdateById(ctx, odataID, definition)` | PUT `/Teams.Templates/{odataID}` | 200, 201 |
+| `DeleteById(ctx, odataID)` | DELETE `/Teams.Templates/{odataID}` | 200, 204 |
 | `List(ctx, options)` | GET `/Teams.Templates/api/TeamTemplates/v1.0/{locale}` | 200 |
 
 Every method takes a context and returns the actual Resty response alongside its
@@ -106,13 +106,13 @@ Offline cloud/mode routing tests do not claim actual sovereign service eligibili
 
 | PowerShell 8.1.0 command/sets | Native SDK composition |
 | --- | --- |
-| Get-CsTeamTemplate: Get, GetViaIdentity | GetByID with the direct or Identity.ODataID selector |
+| Get-CsTeamTemplate: Get, GetViaIdentity | GetById with the direct or Identity.ODataID selector |
 | Get-CsTeamTemplateList: DefaultLocaleOverride | List with omitted/explicit locale options |
 | New-CsTeamTemplate: New, NewViaIdentity | Definition/ParseDefinition + Create with direct or Identity.Locale selector |
 | New-CsTeamTemplate: NewExpanded, NewViaIdentityExpanded | NewDefinition + optional typed fields + Create |
-| Update-CsTeamTemplate: Update, UpdateViaIdentity | Definition/ParseDefinition + UpdateByID |
-| Update-CsTeamTemplate: UpdateExpanded, UpdateViaIdentityExpanded | NewDefinition + optional typed fields + UpdateByID |
-| Remove-CsTeamTemplate: Delete, DeleteViaIdentity | DeleteByID with the direct or Identity.ODataID selector |
+| Update-CsTeamTemplate: Update, UpdateViaIdentity | Definition/ParseDefinition + UpdateById |
+| Update-CsTeamTemplate: UpdateExpanded, UpdateViaIdentityExpanded | NewDefinition + optional typed fields + UpdateById |
+| Remove-CsTeamTemplate: Delete, DeleteViaIdentity | DeleteById with the direct or Identity.ODataID selector |
 | New-CsTeamsHiddenTemplate: Identity | NewHiddenTemplate, a local ID value only |
 | New-CsTeamsHiddenMeetingTemplate: Identity | NewHiddenMeetingTemplate, a local ID value only |
 
@@ -134,7 +134,7 @@ It creates no team and changes no permission policy or Microsoft template.
 Required inputs are `MSTEAMS_LAB_READ_ONLY=1`, `MSTEAMS_LAB_MUTATIONS=1`, an
 explicit private `MSTEAMS_LAB_JOURNAL_DIRECTORY`, and
 `MSTEAMS_LAB_IDENTITY_FILE`. `MSTEAMS_LAB_AUTH_METHOD` selects certificate
-(default) or client-secret. `MSTEAMS_LAB_TIMEOUT_SECONDS` accepts 1–300.
+(default) or client-secret. `MSTEAMS_LAB_TIMEOUT_SECONDS` accepts 1â€“300.
 
 Set `MSTEAMS_LAB_POWERSHELL_ORACLE=1` and an explicitly verified 8.1.0 module path
 in `MSTEAMS_LAB_MODULE_PATH` to compare the same owned template's fields/channel

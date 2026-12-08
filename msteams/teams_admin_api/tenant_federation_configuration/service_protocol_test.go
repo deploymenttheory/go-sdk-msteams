@@ -33,7 +33,7 @@ func TestUnitTenantFederationAuthoredDomainBuilderAndPUTAcceptance(t *testing.T)
 			value := resource.NewAllowList(tc.list...)
 			input := resource.UpdateRequest{Settings: resource.Settings{AllowFederatedUsers: new(false)}, AllowedDomains: value}
 			r, err := testutil.Run(t.Context(), testutil.Case{Name: "put-" + tc.name, Steps: []testutil.Exchange{discovery(t), wire("PUT", "/Skype.Policy/configurations/TenantFederationSettings/configuration/Global", setCommand, tc.body, 204, "")}, Want: testutil.Expected{Status: 204, Body: []byte{}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				response, err := sdk.TeamsAdminAPI.TenantFederationConfigurations.UpdateGlobal(ctx, input)
+				response, err := sdk.TeamsAdminAPI.TenantFederationConfigurations.UpdateById(ctx, "Global", input)
 				if err == nil && (response == nil || response.StatusCode() != 204) {
 					t.Fatal("PUT acceptance lost its no-content response")
 				}

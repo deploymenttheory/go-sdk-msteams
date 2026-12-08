@@ -16,7 +16,7 @@ func TestAccGuestMessagingConfigurationReadOnly(t *testing.T) {
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
 	service := sdk.TeamsAdminAPI.TeamsGuestMessagingConfigurations
-	value, response, err := service.GetByIdentity(ctx, "Global")
+	value, response, err := service.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_guest_messaging_configuration", "get_global", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)

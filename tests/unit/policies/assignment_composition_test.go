@@ -66,7 +66,7 @@ func TestUnitPolicyCompositionKeepsGroupMigrationAndCleanupIdentitiesDistinct(t 
 		Steps: steps, Want: testutil.Expected{Status: 200, Body: []byte(job), JSON: json.RawMessage(job)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			a := sdk.TeamsAdminAPI.PolicyAssignments
 			receipt, response, err := a.CreateGroup(ctx, group, policyType, assignment.GroupSettings{PolicyName: policy.Set("fixture-policy"), Priority: policy.Set(int32(0))})
-			if err != nil || response == nil || response.StatusCode() != 204 || receipt == nil || !receipt.HTTPAccepted || receipt.OperationID != nil {
+			if err != nil || response == nil || response.StatusCode() != 204 || receipt != nil {
 				t.Fatal("group assignment receipt was lost or mistaken for a migration handle")
 			}
 			m := sdk.TeamsAdminAPI.AssignmentMigrations
@@ -87,19 +87,19 @@ func TestUnitPolicyCompositionKeepsGroupMigrationAndCleanupIdentitiesDistinct(t 
 				t.Fatal("accepted migration was incorrectly promoted to completion")
 			}
 			failed, response, err := m.ClearDirectAssignments(ctx, request)
-			if failed != nil || response == nil || response.StatusCode() != 403 || !errors.Is(err, auth.ErrForbidden) || !receipt.HTTPAccepted || string(created.RawFields["Future"]) != "false" {
+			if failed != nil || response == nil || response.StatusCode() != 403 || !errors.Is(err, auth.ErrForbidden) || string(created.RawFields["Future"]) != "false" {
 				t.Fatal("denied consequential clear erased earlier results")
 			}
-			removed, response, err := a.DeleteGroup(ctx, group, policyType)
-			if err != nil || response == nil || response.StatusCode() != 204 || removed == nil || !removed.HTTPAccepted || removed.OperationID != nil {
+			removed, response, err := a.DeleteGroupById(ctx, group, policyType)
+			if err != nil || response == nil || response.StatusCode() != 204 || removed != nil {
 				t.Fatal("explicit assignment-only cleanup lost its receipt")
 			}
-			absent, response, err := a.GetGroup(ctx, group, policyType)
+			absent, response, err := a.GetGroupById(ctx, group, policyType)
 			var api *client.APIError
 			if absent != nil || response == nil || !errors.As(err, &api) || api.StatusCode != 404 {
 				t.Fatal("assignment deletion was not independently confirmed")
 			}
-			last, response, err := m.GetByID(ctx, *created.MigrationEventID)
+			last, response, err := m.GetById(ctx, *created.MigrationEventID)
 			if err == nil && (last == nil || !reflect.DeepEqual(last.RawFields, created.RawFields)) {
 				t.Fatal("assignment cleanup deleted or altered the distinct migration record")
 			}
@@ -117,7 +117,7 @@ func TestUnitPolicyCompositionPackageModeRefusalDoesNotPoisonIndependentService(
 	result, err := testutil.Run(t.Context(), testutil.Case{Name: "package-mode-isolation", Mode: auth.Application,
 
 		Steps: []testutil.Exchange{step, step}, Want: testutil.Expected{Status: 200, Body: before, JSON: before}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			first, _, err := sdk.TeamsAdminAPI.MeetingBrandingPolicies.GetByIdentity(ctx, "Global")
+			first, _, err := sdk.TeamsAdminAPI.MeetingBrandingPolicies.GetById(ctx, "Global")
 			if err != nil || first == nil || first.Identity == nil || *first.Identity != "Global" {
 				t.Fatal("independent permitted primitive failed")
 			}
@@ -125,7 +125,7 @@ func TestUnitPolicyCompositionPackageModeRefusalDoesNotPoisonIndependentService(
 			if packages != nil || response != nil || !errors.Is(err, client.ErrAuthenticationMode) {
 				t.Fatal("documented package application-mode refusal sent a request or lost its classification")
 			}
-			last, response, err := sdk.TeamsAdminAPI.MeetingBrandingPolicies.GetByIdentity(ctx, "Global")
+			last, response, err := sdk.TeamsAdminAPI.MeetingBrandingPolicies.GetById(ctx, "Global")
 			if err == nil && (last == nil || !reflect.DeepEqual(last.RawFields, first.RawFields)) {
 				t.Fatal("one service's local mode refusal poisoned the independent root service")
 			}
@@ -165,15 +165,15 @@ func TestUnitPolicyCompositionBuildsPackageFromRecommendationAndRetainsPartialFa
 			}
 			s := sdk.TeamsAdminAPI.PolicyPackages
 			created, response, err := s.Create(ctx, packages.CustomPackageRequest{Name: new("fixture-package"), Policies: []packages.PolicyPair{{PolicyType: new("TeamsMeetingPolicy"), PolicyName: first[0].PolicyName}}})
-			if err != nil || response == nil || response.StatusCode() != 201 || created == nil || !created.HTTPAccepted || created.ResponseMessage == nil || *created.ResponseMessage != "received" {
+			if err != nil || response == nil || response.StatusCode() != 201 || created == nil || created.ResponseMessage == nil || *created.ResponseMessage != "received" {
 				t.Fatal("package create lost its independent HTTP receipt")
 			}
-			value, _, err := s.GetByName(ctx, "fixture-package")
+			value, _, err := s.GetById(ctx, "fixture-package")
 			if err != nil || value == nil || value.Name == nil || *value.Name != "fixture-package" || value.Description == nil || *value.Description != "" || string(value.Policies["TeamsMeetingPolicy"]) != `"FixtureMeeting"` {
 				t.Fatal("package dictionary confused package and recommended policy name")
 			}
 			assigned, response, err := s.AssignUsers(ctx, packages.UserAssignmentRequest{PackageName: value.Name, UserIDs: []string{"fixture/a", "fixture/a", "fixture/b"}})
-			if err != nil || response == nil || response.StatusCode() != 201 || assigned == nil || !assigned.HTTPAccepted || len(assigned.FailedUserIDs) != 1 || assigned.FailedUserIDs[0] == nil || *assigned.FailedUserIDs[0] != "fixture/b" || assigned.FailedUserErrorMessages == nil || len(assigned.FailedUserErrorMessages.LegacyUser) != 1 || assigned.FailedUserErrorMessages.LegacyUser[0] == nil || *assigned.FailedUserErrorMessages.LegacyUser[0] != "fixture/b" || assigned.OperationID != nil || !created.HTTPAccepted || *first[0].PolicyName != "FixtureMeeting" {
+			if err != nil || response == nil || response.StatusCode() != 201 || assigned == nil || len(assigned.FailedUserIDs) != 1 || assigned.FailedUserIDs[0] == nil || *assigned.FailedUserIDs[0] != "fixture/b" || assigned.FailedUserErrorMessages == nil || len(assigned.FailedUserErrorMessages.LegacyUser) != 1 || assigned.FailedUserErrorMessages.LegacyUser[0] == nil || *assigned.FailedUserErrorMessages.LegacyUser[0] != "fixture/b" || assigned.OperationID != nil || *first[0].PolicyName != "FixtureMeeting" {
 				t.Fatal("synchronous accepted assignment erased a typed per-user failure or invented a batch handle")
 			}
 			// No unassign/reset or package deletion is inferred from a partial

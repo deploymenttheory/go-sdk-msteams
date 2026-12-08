@@ -316,8 +316,8 @@ func (s *Service) ListHostingProvidersFiltered(ctx context.Context, pattern stri
 	return s.listFiltered(ctx, hostingProvider, hostingProviderCmd, pattern)
 }
 
-// GetHostingProviderByIdentity is Get-CsHostingProvider -Identity.
-func (s *Service) GetHostingProviderByIdentity(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
+// GetHostingProviderById is Get-CsHostingProvider -Identity.
+func (s *Service) GetHostingProviderById(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
 	return s.getConfiguration(ctx, hostingProvider, hostingProviderCmd, identity)
 }
 
@@ -333,9 +333,9 @@ func (s *Service) ListTenantLicensingConfigurationsFiltered(ctx context.Context,
 	return s.listFiltered(ctx, tenantLicensing, tenantLicensingCmd, pattern)
 }
 
-// GetTenantLicensingConfigurationByIdentity is
+// GetTenantLicensingConfigurationById is
 // Get-CsTenantLicensingConfiguration -Identity.
-func (s *Service) GetTenantLicensingConfigurationByIdentity(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
+func (s *Service) GetTenantLicensingConfigurationById(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
 	return s.getConfiguration(ctx, tenantLicensing, tenantLicensingCmd, identity)
 }
 

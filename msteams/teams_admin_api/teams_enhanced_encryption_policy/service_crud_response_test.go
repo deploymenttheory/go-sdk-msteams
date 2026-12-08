@@ -48,19 +48,19 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsEnhancedEncryptionPolicies
-			response, err := s.CreateByIdentity(ctx, "fixture-policy", resource.Settings{Description: new(initial), CallingEndToEndEncryptionEnabledType: new("Disabled")})
+			_, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), CallingEndToEndEncryptionEnabledType: new("Disabled")}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetByIdentity(ctx, "fixture-policy")
+			value, response, err := s.GetById(ctx, "fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || value.CallingEndToEndEncryptionEnabledType == nil || *value.CallingEndToEndEncryptionEnabledType != "Disabled" {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
-			response, err = s.UpdateByIdentity(ctx, "Tag:fixture-policy", resource.UpdateRequest{Description: new(updated)})
+			response, err = s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Description: new(updated)})
 			if err != nil || response == nil || response.StatusCode() != 204 {
 				t.Fatal("sparse update lost its HTTP acceptance")
 			}
-			value, response, err = s.GetByIdentity(ctx, "Tag:fixture-policy")
+			value, response, err = s.GetById(ctx, "Tag:fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Description == nil || *value.Description != updated || value.CallingEndToEndEncryptionEnabledType == nil || *value.CallingEndToEndEncryptionEnabledType != "Disabled" || value.RawFields["ConfigMetadata"] == nil {
 				t.Fatal("actual update response lost the changed or omitted setting")
 			}
@@ -77,11 +77,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 			if found != 1 {
 				t.Fatal("owned policy missing or duplicated")
 			}
-			deleted, err := s.DeleteByIdentity(ctx, "Tag:fixture-policy")
+			deleted, err := s.DeleteById(ctx, "Tag:fixture-policy")
 			if err != nil || deleted.StatusCode() != 204 {
 				t.Fatal("actual delete response changed")
 			}
-			_, response, err = s.GetByIdentity(ctx, "Tag:fixture-policy")
+			_, response, err = s.GetById(ctx, "Tag:fixture-policy")
 			var api *client.APIError
 			if !errors.As(err, &api) || api.StatusCode != 404 {
 				t.Fatal("actual absence response lost its typed error")

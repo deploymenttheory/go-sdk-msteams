@@ -125,7 +125,7 @@ func TestUnitCallQueueLifecycleUsesAcceptanceResponses(t *testing.T) {
 			if err != nil || response.StatusCode() != 201 || *value.Identity != queueID || *value.RoutingMethod != cq.RoutingLongestIdle || *value.PresenceAwareRouting {
 				t.Fatal("create receipt was not decoded")
 			}
-			value, _, err = s.GetByID(ctx, queueID)
+			value, _, err = s.GetById(ctx, queueID)
 			if err != nil || *value.TimeoutThreshold != 1200 || *value.LanguageID != "en-US" || len(value.RawFields) != 135 || value.RawFields["ETag"] == nil {
 				t.Fatal("get lost fields")
 			}
@@ -136,10 +136,10 @@ func TestUnitCallQueueLifecycleUsesAcceptanceResponses(t *testing.T) {
 			settings := value.Settings()
 			settings.AgentAlertTime, settings.AllowOptOut, settings.RoutingMethod = ptr(int32(45)), ptr(true), ptr(cq.RoutingRoundRobin)
 			// The service answers an update with diagnostics only.
-			if result, response, err := s.UpdateByID(ctx, queueID, settings, nil); err != nil || result != nil || response.StatusCode() != 200 {
+			if result, response, err := s.UpdateById(ctx, queueID, settings, nil); err != nil || result != nil || response.StatusCode() != 200 {
 				t.Fatal("diagnostics-only update reply was not a nil value")
 			}
-			response, err = s.DeleteByID(ctx, queueID)
+			response, err = s.DeleteById(ctx, queueID)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -152,14 +152,14 @@ func TestUnitCallQueueMissingIdentityIsHTTP400(t *testing.T) {
 	}{
 		"get-missing": {"GET", queues + "/" + probe + "?FilterInvalidObos=False", "Get-CsCallQueue", "get_missing_400.json",
 			func(ctx context.Context, s *cq.Service) (*resty.Response, error) {
-				value, response, err := s.GetByID(ctx, probe)
+				value, response, err := s.GetById(ctx, probe)
 				if value != nil {
 					t.Fatal("missing queue returned a value")
 				}
 				return response, err
 			}},
 		"delete-missing": {"DELETE", queues + "/" + queueID, "Remove-CsCallQueue", "delete_missing_400.json",
-			func(ctx context.Context, s *cq.Service) (*resty.Response, error) { return s.DeleteByID(ctx, queueID) }},
+			func(ctx context.Context, s *cq.Service) (*resty.Response, error) { return s.DeleteById(ctx, queueID) }},
 	} {
 		reply := readFile(t, "testdata/"+c.fixture)
 		run(t, testutil.Case{Name: "actual-" + name,
@@ -205,7 +205,7 @@ func TestUnitCallQueueOptionalQueriesAndNormalization(t *testing.T) {
 			if err != nil || response.StatusCode() != 200 || *value.Name != "q" {
 				t.Fatal("create with channel owner failed")
 			}
-			value, response, err = s.UpdateByID(ctx, queueID, cq.Settings{Name: ptr("q"), NoAgentAction: ptr(cq.NoAgentForward), NoAgentActionCallPriority: ptr(int32(1))}, owner)
+			value, response, err = s.UpdateById(ctx, queueID, cq.Settings{Name: ptr("q"), NoAgentAction: ptr(cq.NoAgentForward), NoAgentActionCallPriority: ptr(int32(1))}, owner)
 			return testutil.Observation{Value: value, Response: response, Err: err}
 		}})
 }
@@ -218,7 +218,7 @@ func TestUnitCallQueueMalformedResponsesFailDecode(t *testing.T) {
 		return r, e
 	}
 	get := func(ctx context.Context, s *cq.Service) (*resty.Response, error) {
-		_, r, e := s.GetByID(ctx, "x")
+		_, r, e := s.GetById(ctx, "x")
 		return r, e
 	}
 	for name, c := range map[string]struct {
@@ -236,7 +236,7 @@ func TestUnitCallQueueMalformedResponsesFailDecode(t *testing.T) {
 			return r, e
 		}},
 		"update-bad": {"PUT", queues + "/x", "Set-CsCallQueue", `{"CallQueue":7}`, 200, func(ctx context.Context, s *cq.Service) (*resty.Response, error) {
-			_, r, e := s.UpdateByID(ctx, "x", cq.Settings{Name: ptr("q")}, nil)
+			_, r, e := s.UpdateById(ctx, "x", cq.Settings{Name: ptr("q")}, nil)
 			return r, e
 		}},
 	} {
@@ -254,7 +254,7 @@ func TestUnitCallQueueMalformedResponsesFailDecode(t *testing.T) {
 	run(t, testutil.Case{Name: "undeclared-status", Steps: []testutil.Exchange{discovery(t), wire("DELETE", queues+"/x", "Remove-CsCallQueue", nil, 202, nil)},
 		Want: testutil.Expected{Status: 202, Error: cq.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.CallQueues.DeleteByID(ctx, "x")
+			response, err := sdk.TeamsAdminAPI.CallQueues.DeleteById(ctx, "x")
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -266,9 +266,9 @@ func TestUnitCallQueueInvalidInputFailsBeforeIO(t *testing.T) {
 		return func(ctx context.Context, s *cq.Service) error { _, _, e := s.Create(ctx, settings, nil); return e }
 	}
 	for label, call := range map[string]func(context.Context, *cq.Service) error{
-		"get-blank":  func(ctx context.Context, s *cq.Service) error { _, _, e := s.GetByID(ctx, " "); return e },
-		"get-slash":  func(ctx context.Context, s *cq.Service) error { _, _, e := s.GetByID(ctx, "a/b"); return e },
-		"delete-dot": func(ctx context.Context, s *cq.Service) error { _, e := s.DeleteByID(ctx, ".."); return e },
+		"get-blank":  func(ctx context.Context, s *cq.Service) error { _, _, e := s.GetById(ctx, " "); return e },
+		"get-slash":  func(ctx context.Context, s *cq.Service) error { _, _, e := s.GetById(ctx, "a/b"); return e },
+		"delete-dot": func(ctx context.Context, s *cq.Service) error { _, e := s.DeleteById(ctx, ".."); return e },
 		"list-negative": func(ctx context.Context, s *cq.Service) error {
 			_, _, e := s.List(ctx, &cq.ListOptions{Skip: ptr(int32(-1))})
 			return e
@@ -285,11 +285,11 @@ func TestUnitCallQueueInvalidInputFailsBeforeIO(t *testing.T) {
 			return e
 		},
 		"update-no-name": func(ctx context.Context, s *cq.Service) error {
-			_, _, e := s.UpdateByID(ctx, "x", cq.Settings{}, nil)
+			_, _, e := s.UpdateById(ctx, "x", cq.Settings{}, nil)
 			return e
 		},
 		"update-blank-id": func(ctx context.Context, s *cq.Service) error {
-			_, _, e := s.UpdateByID(ctx, "", cq.Settings{Name: name}, nil)
+			_, _, e := s.UpdateById(ctx, "", cq.Settings{Name: name}, nil)
 			return e
 		},
 	} {
@@ -337,12 +337,12 @@ func TestUnitCallQueueNilContextAndServiceAreRejected(t *testing.T) {
 	if _, _, err := s.List(nil, nil); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
-	if _, err := s.DeleteByID(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
+	if _, err := s.DeleteById(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil service accepted")
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := cq.NewService(nil).GetByID(ctx, "x"); !errors.Is(err, context.Canceled) {
+	if _, _, err := cq.NewService(nil).GetById(ctx, "x"); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled context accepted")
 	}
 }

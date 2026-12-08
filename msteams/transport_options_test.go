@@ -31,7 +31,7 @@ func optionsAuth(graph string) *auth.Config {
 
 func TestUnitDefaultHeadersPreservePrecedenceAcrossRequestKinds(t *testing.T) {
 	t.Parallel()
-	for _, kind := range []string{"json", "upload", "download", "pager", "operation"} {
+	for _, kind := range []string{"json", "upload", "download", "pager"} {
 		t.Run(kind, func(t *testing.T) {
 			defaults := map[string]string{"Accept": "application/fixture", "X-Fixture": "original"}
 			calls := 0
@@ -77,15 +77,7 @@ func TestUnitDefaultHeadersPreservePrecedenceAcrossRequestKinds(t *testing.T) {
 					if err == nil {
 						_, _, err = pager.Next(t.Context())
 					}
-				case "operation":
-					request.Replay = client.ReplaySafe
-					var operation *client.Operation
-					operation, err = client.NewOperation(scope, request, "fixture", func([]byte) (client.OperationStatus, error) {
-						return client.OperationStatus{ID: "fixture", State: client.OperationSucceeded}, nil
-					}, 0, nil)
-					if err == nil {
-						_, err = operation.Poll(t.Context())
-					}
+
 				}
 				if err != nil {
 					t.Fatal(err)

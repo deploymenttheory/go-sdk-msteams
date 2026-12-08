@@ -22,7 +22,7 @@ func TestUnitReadAndFiltersUseAcceptanceResponses(t *testing.T) {
 	t.Parallel()
 	raw := readResponseFixture(t, "get_global.json")
 	run(t, testutil.Case{Name: "read", Steps: []testutil.Exchange{compiledWire("GET", selected, get, nil, 200, string(raw))}, Want: testutil.Expected{JSON: raw}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.GetByIdentity(ctx, "Global", resource.ReadOptions{})
+		v, r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.GetById(ctx, "Global", resource.ReadOptions{})
 		return testutil.Observation{Value: v, Response: r, Err: e}
 	}})
 	list := readResponseFixture(t, "list.json")
@@ -49,7 +49,7 @@ func TestUnitExposeSDNAppendsQueryForReadsAndLists(t *testing.T) {
 	t.Parallel()
 	raw := readResponseFixture(t, "get_global_sdn.json")
 	run(t, testutil.Case{Name: "exposed-read", Steps: []testutil.Exchange{compiledWire("GET", selected+expose, get, nil, 200, string(raw))}, Want: testutil.Expected{JSON: raw}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.GetByIdentity(ctx, "Global", resource.ReadOptions{ExposeSDNConfigurationJsonBlob: true})
+		v, r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.GetById(ctx, "Global", resource.ReadOptions{ExposeSDNConfigurationJsonBlob: true})
 		if e == nil && (v.SdnName == nil || v.SdnAPIToken == nil || v.SdnRuntimeConfiguration == nil || v.SdnAttendeeFallbackCount == nil || v.AllowSdnProviderForBroadcastMeeting == nil) {
 			t.Fatal("exposed SDN settings not decoded")
 		}
@@ -82,7 +82,7 @@ func TestUnitUpdateUsesSparsePutAndActualEmptyReceipt(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{compiledWire("PUT", selected, set, json.RawMessage(tc.body), 204, string(readResponseFixture(t, "update_204.body")))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.UpdateGlobal(ctx, tc.input)
+				r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.UpdateById(ctx, "Global", tc.input)
 				return testutil.Observation{Response: r, Err: e}
 			}})
 		})
@@ -92,7 +92,7 @@ func TestUnitUpdateUsesSparsePutAndActualEmptyReceipt(t *testing.T) {
 func TestUnitIdentityIsOneEscapedSegment(t *testing.T) {
 	t.Parallel()
 	run(t, testutil.Case{Name: "scoped-identity", Steps: []testutil.Exchange{compiledWire("GET", collection+"/configuration/Scope%2Fa%20b%3F%23%25", get, nil, 200, string(readResponseFixture(t, "get_global.json")))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.GetByIdentity(ctx, "Scope/a b?#%", resource.ReadOptions{})
+		_, r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.GetById(ctx, "Scope/a b?#%", resource.ReadOptions{})
 		return testutil.Observation{Response: r, Err: e}
 	}})
 }
@@ -106,7 +106,7 @@ func TestUnitMalformedAndUnexpectedSuccessKeepMetadata(t *testing.T) {
 	}{{"null", "null", 200, client.ErrDecode}, {"array", "[]", 200, client.ErrDecode}, {"duplicate", `{"Identity":"Global","Identity":"other"}`, 200, client.ErrDecode}, {"nested-case-collision", `{"Future":[{"X":1,"x":2}]}`, 200, client.ErrDecode}, {"unexpected-status", "", 204, resource.ErrResponse}} {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{compiledWire("GET", selected, get, nil, tc.status, tc.body)}, Want: testutil.Expected{Error: tc.err}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				v, r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.GetByIdentity(ctx, "Global", resource.ReadOptions{})
+				v, r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations.GetById(ctx, "Global", resource.ReadOptions{})
 				if v != nil || r == nil || r.StatusCode() != tc.status {
 					t.Fatal("failed read lost HTTP response or returned a configuration")
 				}
@@ -121,10 +121,10 @@ func TestUnitValidationAndCancellationMakeNoRequests(t *testing.T) {
 	run(t, testutil.Case{Name: "local", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsMeetingBroadcastConfigurations
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id, resource.ReadOptions{}); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id, resource.ReadOptions{}); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid identity reached transport")
 			}
-			if _, e := s.UpdateByIdentity(ctx, id, resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
+			if _, e := s.UpdateById(ctx, id, resource.UpdateRequest{}); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid update identity reached transport")
 			}
 		}
@@ -133,10 +133,10 @@ func TestUnitValidationAndCancellationMakeNoRequests(t *testing.T) {
 		}
 		canceled, stop := context.WithCancel(ctx)
 		stop()
-		if _, e := s.UpdateGlobal(canceled, resource.UpdateRequest{}); !errors.Is(e, context.Canceled) {
+		if _, e := s.UpdateById(canceled, "Global", resource.UpdateRequest{}); !errors.Is(e, context.Canceled) {
 			t.Fatal("cancellation lost")
 		}
-		if _, _, e := s.GetByIdentity(canceled, "Global", resource.ReadOptions{ExposeSDNConfigurationJsonBlob: true}); !errors.Is(e, context.Canceled) {
+		if _, _, e := s.GetById(canceled, "Global", resource.ReadOptions{ExposeSDNConfigurationJsonBlob: true}); !errors.Is(e, context.Canceled) {
 			t.Fatal("cancellation lost")
 		}
 		for _, empty := range []*resource.Service{nil, {}, resource.NewService(nil)} {

@@ -91,7 +91,7 @@ func testSharedCallingPolicyCRUD(t *testing.T, populated bool) {
 	for i, number := range allNumbers {
 		replacements[number] = fmt.Sprintf("+120255501%02d", i+1)
 	}
-	_, response, err := service.CreateByIdentity(ctx, name, sharedCalling.CreateRequest{ScalarSettings: sharedCalling.ScalarSettings{Description: policy.Set("SDK lab non-default initial description"), ResourceAccount: account}, EmergencyNumbers: policy.ReplaceStrings(numbers...)})
+	_, response, err := service.Create(ctx, name, sharedCalling.CreateRequest{Settings: sharedCalling.Settings{ScalarSettings: sharedCalling.ScalarSettings{Description: policy.Set("SDK lab non-default initial description"), ResourceAccount: account}, EmergencyNumbers: policy.Strings(numbers...)}})
 	labkit.WriteResponseFixture(t, "teams_shared_calling_routing_policy", "create", response, replacements)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -99,7 +99,7 @@ func testSharedCallingPolicyCRUD(t *testing.T, populated bool) {
 	}
 	var value *sharedCalling.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -135,14 +135,14 @@ func testSharedCallingPolicyCRUD(t *testing.T, populated bool) {
 	}
 	t.Log("policy create/read-back: passed")
 	compare(value)
-	_, response, err = service.UpdateByIdentity(ctx, identity, sharedCalling.UpdateRequest{ScalarSettings: sharedCalling.ScalarSettings{Description: policy.Set("SDK lab non-default updated description")}})
+	_, response, err = service.UpdateById(ctx, identity, sharedCalling.UpdateRequest{Settings: sharedCalling.Settings{ScalarSettings: sharedCalling.ScalarSettings{Description: policy.Set("SDK lab non-default updated description")}}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("shared calling sparse update failed")
 	}
 	labkit.WriteResponseFixture(t, "teams_shared_calling_routing_policy", "update", response, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, identity)
+		read, response, err := service.GetById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -160,20 +160,20 @@ func testSharedCallingPolicyCRUD(t *testing.T, populated bool) {
 	if populated {
 		for _, stage := range []struct {
 			name string
-			edit *policy.ListEdit
+			edit *policy.StringList
 			want []string
 		}{
-			{"emergency_list_edit", policy.ChangeStrings([]string{allNumbers[1]}, []string{allNumbers[0]}), []string{allNumbers[1]}},
-			{"emergency_list_clear", policy.ReplaceStrings(), []string{}},
+			{"emergency_list_edit", policy.Strings([]string{allNumbers[1]}...), []string{allNumbers[1]}},
+			{"emergency_list_clear", policy.Strings(), []string{}},
 		} {
-			_, r, e := service.UpdateByIdentity(ctx, identity, sharedCalling.UpdateRequest{EmergencyNumbers: stage.edit})
+			_, r, e := service.UpdateById(ctx, identity, sharedCalling.UpdateRequest{Settings: sharedCalling.Settings{EmergencyNumbers: stage.edit}})
 			labkit.WriteResponseFixture(t, "teams_shared_calling_routing_policy", stage.name, r, replacements)
 			if e != nil {
 				labkit.LogAccessResponse(t, r, e)
 				t.Fatal("shared calling list edit failed")
 			}
 			if e := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-				read, r, e := service.GetByIdentity(ctx, identity)
+				read, r, e := service.GetById(ctx, identity)
 				matched := e == nil && read != nil && slices.Equal(read.EmergencyNumbers, stage.want) && read.Description != nil && *read.Description == "SDK lab non-default updated description"
 				if matched {
 					value = read
@@ -202,7 +202,7 @@ func testSharedCallingPolicyCRUD(t *testing.T, populated bool) {
 	}
 	labkit.WriteResponseFixture(t, "teams_shared_calling_routing_policy", "owned_list", listResponse, replacements)
 	t.Log("policy list: passed")
-	if _, deletedResponse, err := service.DeleteByIdentity(ctx, identity, policy.Controls{}); err != nil {
+	if _, deletedResponse, err := service.DeleteById(ctx, identity, policy.Controls{}); err != nil {
 		labkit.LogAccessResponse(t, deletedResponse, err)
 		t.Fatal("owned policy delete failed")
 	} else {
@@ -211,7 +211,7 @@ func testSharedCallingPolicyCRUD(t *testing.T, populated bool) {
 	if err := (sharedCallingPolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("shared calling deletion and independent absence were not verified")
 	}
-	_, response, err = service.GetByIdentity(ctx, identity)
+	_, response, err = service.GetById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("shared calling deleted policy did not return typed404")
 	}

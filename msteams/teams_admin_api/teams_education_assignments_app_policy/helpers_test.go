@@ -74,7 +74,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsEducationAssignmentsAppPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"ParentDigestEnabledType\": \"FutureParent\",\n  \"MakeCodeEnabledType\": \"FutureCode\",\n  \"TurnItInEnabledType\": \"FutureTurnItIn\",\n  \"TurnItInApiUrl\": \"HTTPS://fixture.invalid\",\n  \"TurnItInApiKey\": \"offline-fixture-key\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"ParentDigestEnabledType\": \"FutureParent\",\n  \"MakeCodeEnabledType\": \"FutureCode\",\n  \"TurnItInEnabledType\": \"FutureTurnItIn\",\n  \"TurnItInApiUrl\": \"HTTPS://fixture.invalid\",\n  \"TurnItInApiKey\": \"offline-fixture-key\"\n}",
 
 					CmdletName: "Set-CsTeamsEducationAssignmentsAppPolicy",
 				},
@@ -91,7 +91,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsEducationAssignmentsAppPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"ParentDigestEnabledType\": null,\n  \"MakeCodeEnabledType\": null,\n  \"TurnItInEnabledType\": null,\n  \"TurnItInApiUrl\": null,\n  \"TurnItInApiKey\": null\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"ParentDigestEnabledType\": null,\n  \"MakeCodeEnabledType\": null,\n  \"TurnItInEnabledType\": null,\n  \"TurnItInApiUrl\": null,\n  \"TurnItInApiKey\": null\n}",
 
 					CmdletName: "Set-CsTeamsEducationAssignmentsAppPolicy",
 				},
@@ -108,7 +108,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsEducationAssignmentsAppPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"ParentDigestEnabledType\": \"\",\n  \"MakeCodeEnabledType\": \"\",\n  \"TurnItInEnabledType\": \"\",\n  \"TurnItInApiKey\": \"\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"ParentDigestEnabledType\": \"\",\n  \"MakeCodeEnabledType\": \"\",\n  \"TurnItInEnabledType\": \"\",\n  \"TurnItInApiKey\": \"\"\n}",
 
 					CmdletName: "Set-CsTeamsEducationAssignmentsAppPolicy",
 				},
@@ -125,7 +125,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsEducationAssignmentsAppPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"TurnItInApiKey\": \"\",\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"TurnItInApiKey\": \"\",\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsEducationAssignmentsAppPolicy",
 				},
@@ -142,7 +142,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsEducationAssignmentsAppPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"TurnItInApiKey\": \"\",\n  \"Force\": \"True\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"TurnItInApiKey\": \"\",\n  \"Force\": \"True\"\n}",
 
 					CmdletName: "Set-CsTeamsEducationAssignmentsAppPolicy",
 				},
@@ -159,7 +159,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsEducationAssignmentsAppPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"TurnItInApiUrl\": \"https://opaque\\n\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"TurnItInApiUrl\": \"https://opaque\\n\"\n}",
 
 					CmdletName: "Set-CsTeamsEducationAssignmentsAppPolicy",
 				},

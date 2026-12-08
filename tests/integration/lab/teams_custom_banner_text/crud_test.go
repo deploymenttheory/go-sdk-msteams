@@ -14,7 +14,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
-func TestAccBannerTextCRUDByID(t *testing.T)       { runOwnedRecordCRUD(t, true) }
+func TestAccBannerTextCRUDById(t *testing.T)       { runOwnedRecordCRUD(t, true) }
 func TestAccBannerTextCRUDByIdentity(t *testing.T) { runOwnedRecordCRUD(t, false) }
 
 // runOwnedRecordCRUD creates an unassigned record. Both route variants use the
@@ -60,7 +60,7 @@ func runOwnedRecordCRUD(t *testing.T, byID bool) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	// Check for a collision before journaling any permission to delete.
-	if _, _, err := service.GetByID(ctx, id); !labkit.IsHTTP(err, 404) {
+	if _, _, err := service.GetById(ctx, "Global/"+id); !labkit.IsHTTP(err, 404) {
 		t.Fatal("owned record preflight did not establish absence")
 	}
 	entry, err := journal.PlanCreate("banner-text", fixture)
@@ -73,11 +73,11 @@ func runOwnedRecordCRUD(t *testing.T, byID bool) {
 	}
 	replacements := map[string]string{id: "00000000-0000-4000-8000-000000000031", fixture: "fixture-record"}
 	input := resource.CreateRequest{Text: "SDK lab non-default initial description", Description: policy.Set(fixture)}
-	create := service.CreateByIdentity
+	create := service.Create
 	selector := identity
 	if byID {
-		create = service.CreateByID
-		selector = id
+		create = service.Create
+		selector = identity
 	}
 	_, createResponse, responseErr := create(ctx, selector, input)
 	labkit.WriteResponseFixture(t, "teams_custom_banner_text", label+"_create", createResponse, replacements)
@@ -93,7 +93,7 @@ func runOwnedRecordCRUD(t *testing.T, byID bool) {
 	read := func(stage string, updated bool) *resource.Banner {
 		var found *resource.Banner
 		if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-			v, response, err := service.GetByIdentity(ctx, identity)
+			v, response, err := service.GetById(ctx, identity)
 			if labkit.IsHTTP(err, 404) {
 				return false, nil
 			}
@@ -134,9 +134,9 @@ func runOwnedRecordCRUD(t *testing.T, byID bool) {
 	t.Log("policy create/read-back: passed")
 	compare(value)
 	update := resource.UpdateRequest{Settings: resource.Settings{Text: policy.Set("SDK lab non-default updated description")}}
-	updateCall := service.UpdateByIdentity
+	updateCall := service.UpdateById
 	if byID {
-		updateCall = service.UpdateByID
+		updateCall = service.UpdateById
 	}
 	_, updateResponse, err := updateCall(ctx, selector, update)
 	if err != nil {
@@ -162,9 +162,9 @@ func runOwnedRecordCRUD(t *testing.T, byID bool) {
 	labkit.WriteResponseFixture(t, "teams_custom_banner_text", label+"_list", response, replacements)
 	t.Log("policy list: passed")
 	if byID {
-		_, response, err = service.DeleteByID(ctx, id, policy.Controls{})
+		_, response, err = service.DeleteById(ctx, "Global/"+id, policy.Controls{})
 	} else {
-		_, response, err = service.DeleteByIdentity(ctx, identity, policy.Controls{})
+		_, response, err = service.DeleteById(ctx, identity, policy.Controls{})
 	}
 	if err != nil {
 		t.Fatal("owned record delete failed")
@@ -173,7 +173,7 @@ func runOwnedRecordCRUD(t *testing.T, byID bool) {
 	if err := cleanup.Delete(ctx, lab.Entry{Fixture: fixture, ResourceID: identity}); err != nil {
 		t.Fatal("record deletion and independent absence not verified")
 	}
-	_, response, err = service.GetByID(ctx, id)
+	_, response, err = service.GetById(ctx, "Global/"+id)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("deleted record did not return typed404")
 	}

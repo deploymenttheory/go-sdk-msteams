@@ -11,17 +11,16 @@ import (
 func ExampleService_CreateGroup() {
 	use := func(ctx context.Context, sdk *msteams.Client, groupID string) error {
 		service := sdk.TeamsAdminAPI.PolicyAssignments
-		created, _, err := service.CreateGroup(ctx, groupID, "TeamsMeetingPolicy", resource.GroupSettings{PolicyName: policy.Set("LabMeetingPolicy"), Priority: policy.Set(int32(0))})
+		_, _, err := service.CreateGroup(ctx, groupID, "TeamsMeetingPolicy", resource.GroupSettings{PolicyName: policy.Set("LabMeetingPolicy"), Priority: policy.Set(int32(0))})
 		if err != nil {
 			return err
 		}
 		// Acceptance is independent of effective policy propagation.
-		_ = created.HTTPAccepted
-		_, _, err = service.GetGroup(ctx, groupID, "TeamsMeetingPolicy")
+		_, _, err = service.GetGroupById(ctx, groupID, "TeamsMeetingPolicy")
 		if err != nil {
 			return err
 		}
-		_, _, err = service.UpdateGroup(ctx, groupID, "TeamsMeetingPolicy", resource.GroupSettings{Priority: policy.Set(int32(1))})
+		_, _, err = service.UpdateGroupById(ctx, groupID, "TeamsMeetingPolicy", resource.GroupSettings{Priority: policy.Set(int32(1))})
 		if err != nil {
 			return err
 		}
@@ -29,7 +28,7 @@ func ExampleService_CreateGroup() {
 		if err != nil {
 			return err
 		}
-		_, _, err = service.DeleteGroup(ctx, groupID, "TeamsMeetingPolicy")
+		_, _, err = service.DeleteGroupById(ctx, groupID, "TeamsMeetingPolicy")
 		return err
 	}
 	_ = use // Compiling example; no tenant operation runs automatically.
@@ -43,7 +42,7 @@ func ExampleService_CreateBatch() {
 			return err
 		}
 		if result.OperationID != nil && *result.OperationID != "" {
-			status, _, err := service.GetBatch(ctx, *result.OperationID)
+			status, _, err := service.GetBatchById(ctx, *result.OperationID)
 			if err != nil {
 				return err
 			}
@@ -54,18 +53,13 @@ func ExampleService_CreateBatch() {
 	_ = use
 }
 
-func ExampleService_ListOCEBatchStatuses() {
+func ExampleService_ListOCEBatchStatusesAllRegions() {
 	use := func(ctx context.Context, sdk *msteams.Client, targetTenant string) error {
-		result, _, err := sdk.TeamsAdminAPI.PolicyAssignments.ListOCEBatchStatuses(ctx, resource.OCEContext{TenantID: targetTenant}, nil)
+		result, _, err := sdk.TeamsAdminAPI.PolicyAssignments.ListOCEBatchStatusesAllRegions(ctx, resource.OCEContext{TenantID: targetTenant})
 		// A failing region does not erase successful results from other regions.
-		if result != nil {
-			for _, attempt := range result.Attempts {
-				_ = attempt.Err
-			}
-			for _, status := range result.Values {
-				_ = status.Region
-				_ = status.UserState
-			}
+		for _, status := range result {
+			_ = status.Region
+			_ = status.UserState
 		}
 		return err
 	}

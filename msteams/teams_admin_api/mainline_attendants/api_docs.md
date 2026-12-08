@@ -14,22 +14,22 @@ All routes are under `/Teams.VoiceApps`; `{flows}` below is
 | --- | --- | --- | --- |
 | `GetTenantInformation(ctx)` | `Get-CsMainlineAttendantTenantInformation`, `Get-CsMainlineAttendantSupportedLanguages`, `Get-CsMainlineAttendantSupportedVoices` | GET `/Teams.VoiceApps/information` | 200 |
 | `ListFlows(ctx, options)` | `Get-CsMainlineAttendantFlow` | GET `{flows}[?type=&relatedConfigurationId=&First=&Skip=&NameFilter=&SortBy=&Descending=True]` | 200 |
-| `GetFlowByID(ctx, id)` | `Get-CsMainlineAttendantFlow -Identity` | GET `{flows}/{id}` | 200 |
+| `GetFlowById(ctx, id)` | `Get-CsMainlineAttendantFlow -Identity` | GET `{flows}/{id}` | 200 |
 | `ListAppointmentBookingFlows(ctx, options)` | `Get-CsMainlineAttendantAppointmentBookingFlow` | GET `{flows}/appointment-booking[?First=…]` | 200 |
-| `GetAppointmentBookingFlowByID(ctx, id)` | `Get-CsMainlineAttendantAppointmentBookingFlow -Identity` | GET `{flows}/appointment-booking/{id}` | 200 |
+| `GetAppointmentBookingFlowById(ctx, id)` | `Get-CsMainlineAttendantAppointmentBookingFlow -Identity` | GET `{flows}/appointment-booking/{id}` | 200 |
 | `CreateAppointmentBookingFlow(ctx, request)` | `New-CsMainlineAttendantAppointmentBookingFlow` | POST `{flows}/appointment-booking` | 201, 200 |
-| `UpdateAppointmentBookingFlowByID(ctx, id, request)` | `Set-CsMainlineAttendantAppointmentBookingFlow` | PUT `{flows}/appointment-booking/{id}` | 200 |
-| `DeleteAppointmentBookingFlowByID(ctx, id)` | `Remove-CsMainlineAttendantAppointmentBookingFlow` | DELETE `{flows}/appointment-booking/{id}` | 200, 204 |
+| `UpdateAppointmentBookingFlowById(ctx, id, request)` | `Set-CsMainlineAttendantAppointmentBookingFlow` | PUT `{flows}/appointment-booking/{id}` | 200 |
+| `DeleteAppointmentBookingFlowById(ctx, id)` | `Remove-CsMainlineAttendantAppointmentBookingFlow` | DELETE `{flows}/appointment-booking/{id}` | 200, 204 |
 | `ListQuestionAnswerFlows(ctx, options)` | `Get-CsMainlineAttendantQuestionAnswerFlow` | GET `{flows}/question-answer[?First=…]` | 200 |
-| `GetQuestionAnswerFlowByID(ctx, id)` | `Get-CsMainlineAttendantQuestionAnswerFlow -Identity` | GET `{flows}/question-answer/{id}` | 200 |
+| `GetQuestionAnswerFlowById(ctx, id)` | `Get-CsMainlineAttendantQuestionAnswerFlow -Identity` | GET `{flows}/question-answer/{id}` | 200 |
 | `CreateQuestionAnswerFlow(ctx, request)` | `New-CsMainlineAttendantQuestionAnswerFlow` | POST `{flows}/question-answer` | 201, 200 |
-| `UpdateQuestionAnswerFlowByID(ctx, id, request)` | `Set-CsMainlineAttendantQuestionAnswerFlow` | PUT `{flows}/question-answer/{id}` | 200 |
-| `DeleteQuestionAnswerFlowByID(ctx, id)` | `Remove-CsMainlineAttendantQuestionAnswerFlow` | DELETE `{flows}/question-answer/{id}` | 200, 204 |
+| `UpdateQuestionAnswerFlowById(ctx, id, request)` | `Set-CsMainlineAttendantQuestionAnswerFlow` | PUT `{flows}/question-answer/{id}` | 200 |
+| `DeleteQuestionAnswerFlowById(ctx, id)` | `Remove-CsMainlineAttendantQuestionAnswerFlow` | DELETE `{flows}/question-answer/{id}` | 200, 204 |
 | `ListSpamDetectionTemplates(ctx, options)` | `Get-CsMainlineAttendantSpamDetectionTemplate` | GET `{flows}/spam-detection-template[?First=…]` | 200 |
-| `GetSpamDetectionTemplateByID(ctx, id)` | `Get-CsMainlineAttendantSpamDetectionTemplate -Identity` | GET `{flows}/spam-detection-template/{id}` | 200 |
+| `GetSpamDetectionTemplateById(ctx, id)` | `Get-CsMainlineAttendantSpamDetectionTemplate -Identity` | GET `{flows}/spam-detection-template/{id}` | 200 |
 | `CreateSpamDetectionTemplate(ctx, request)` | `New-CsMainlineAttendantSpamDetectionTemplate` | POST `{flows}/spam-detection-template` | 201, 200 |
-| `UpdateSpamDetectionTemplateByID(ctx, id, request)` | `Set-CsMainlineAttendantSpamDetectionTemplate` | PUT `{flows}/spam-detection-template/{id}` | 200 |
-| `DeleteSpamDetectionTemplateByID(ctx, id)` | `Remove-CsMainlineAttendantSpamDetectionTemplate` | DELETE `{flows}/spam-detection-template/{id}` | 200, 204 |
+| `UpdateSpamDetectionTemplateById(ctx, id, request)` | `Set-CsMainlineAttendantSpamDetectionTemplate` | PUT `{flows}/spam-detection-template/{id}` | 200 |
+| `DeleteSpamDetectionTemplateById(ctx, id)` | `Remove-CsMainlineAttendantSpamDetectionTemplate` | DELETE `{flows}/spam-detection-template/{id}` | 200, 204 |
 
 Every method takes a context and returns the actual Resty response alongside
 its value/error. Reads are replay-safe; writes are never replayed automatically.
@@ -49,8 +49,8 @@ and `-NameFilter`; nil fields and a false `Descending` are omitted.
 ## Updates replace
 
 The module's `Set-*` commands send the whole object read back. The update
-requests omit nil fields, so pass the values read back for anything you want
-to keep. Flow updates always send their `Type`. `RelatedConfigurationIDs` is
+requests omit nil fields. Supply the complete desired state, including every
+setting you want to retain. The SDK does not fetch or merge the existing flow. Flow updates always send their `Type`. `RelatedConfigurationIDs` is
 sent only when non-nil; an empty, non-nil slice is sent as `[]`, as the module
 does for a flow with no related configurations.
 
@@ -79,8 +79,7 @@ indexing state in `KnowledgeBase` (a JSON status list, not the uploaded
 content): parse it with `KnowledgeBaseDocuments`, or call `Indexing`. A false
 `Indexing` result only means no document reports `InProgress`; it is not proof
 of successful ingestion. Check document statuses for `KnowledgeBaseStatusFailed`
-and inspect their typed error details. The runnable example returns an error
-for that failure while retaining the flow for inspection. Other or
+and inspect their typed error details. Other or
 missing statuses need application-specific handling and do not establish
 successful ingestion by themselves. The
 service rejects updates with HTTP 400 while any document is still in progress,
@@ -105,3 +104,5 @@ the voice apps tenant information. The module projects its defaults as
 `DefaultLanguageId`, `DefaultVoiceId` and `DefaultTimeZoneId`; the SDK keeps the
 wire names. The auto attendant part of the same response stays in the response
 body.
+
+[Manual examples](../../../examples/teams_admin_api/mainline_attendants/README.md) provide one program per public remote method. Run from the repository root; authentication is loaded from the ignored `examples/config.local.json`. The examples supply typed inputs and call the selected method once.

@@ -6,26 +6,25 @@ the root client's tenant, selected Graph cloud and Graph audience.
 
 | Method | Behavior |
 | --- | --- |
-| `Create` | One POST; standard/private return a channel at 201; shared returns an accepted operation at 202 |
-| `GetByID` | One 200 resource read, with optional select/unknown-enum preference |
-| `UpdateByID` | One PATCH of display name/description; requires 204 |
-| `DeleteByID` | One channel DELETE; requires 204 |
+| `Create` | One POST; standard/private return a channel at 201; shared returns a typed receipt at 202 |
+| `GetById` | One 200 resource read, with optional select/unknown-enum preference |
+| `UpdateById` | One PATCH of display name/description; requires 204 |
+| `DeleteById` | One channel DELETE; requires 204 |
 | `List` | One hosted/all/incoming page with an opaque next link |
-| `NewPager`, `ListComplete` | Lazy or collected bounded paging; failures retain partial results |
-| `ListAll`, `ListIncoming` | Complete distinct allChannels/incomingChannels collections |
-| `CreateWithOwner` | Explicit directory-user resolution followed by creation |
-| `ResolveByDisplayName`, `UpdateByDisplayName`, `DeleteByDisplayName` | Complete unique hosted-name lookup and optional ID-based mutation |
-| `ResumeOperation` | Local reopening of a validated beta team-operation location |
+| `NewPager`, `ListAll` | Explicit bounded traversal of the selected collection; failures retain partial results |
+| `ListIncoming` | One incomingChannels page |
+| `ListIncomingAll` | Explicit bounded traversal of incomingChannels |
 
-`CreateWithOwner` retains `OwnerResolution` and its last `OwnerResponse` alongside
-the creation result. If a later local owner guard or cancellation prevents the
-POST, `Response` retains that preparation response. When POST returns an HTTP
-response, `Response` describes creation while `OwnerResponse` remains independently
-available, including on denial or accepted malformed output. A directory read
-does not establish creation eligibility. Primitive `Create` has no resolution
-metadata; no retry or compensation is added by the composition.
-If creation produces no HTTP response, the fallback is a lookup receipt; it does
-not establish the creation outcome.
+`Create` returns `(*CreateResult, *resty.Response, error)`. The result contains
+either the actual `Channel` or a `Receipt` with `TeamID`, `OperationID` and
+`Location`. The HTTP response remains available when decoding the resource or
+receipt fails. Owner IDs and channel IDs are caller inputs; creation, update and
+deletion perform no directory lookup, name search, status read or cleanup.
+
+`List` and `ListIncoming` return one server page without following its next link.
+`ListAll` and `NewPager` honor `ListOptions.Collection`: zero selects hosted
+channels, `All` selects allChannels and `Incoming` selects incomingChannels.
+The word "All" in `ListAll` means all pages of the selected collection.
 
 IDs remain opaque channel strings and are escaped as individual segments. Team
 and owner directory IDs must be UUIDs. Creation defaults to `standard`; only
@@ -38,8 +37,10 @@ becomes a write payload. Moderation settings and summaries remain raw JSON.
 An accepted shared create is not a channel. Its Location must match the selected
 Graph origin, beta team-operation family and initiating team. Versionless Graph
 locations resolve to beta explicitly. No query, fragment, alternate origin/team,
-v1.0 status route or arbitrary same-origin URL is accepted. Polling uses the
-shared waiter with a 31-second minimum; caller cancellation preserves the handle.
+v1.0 status route or arbitrary same-origin URL is accepted. Read status explicitly
+with `TeamOperations.GetById(ctx, receipt.TeamID, receipt.OperationID)`. Callers
+schedule subsequent reads more than 30 seconds apart and honor longer Retry-After
+values. A cancelled local request does not cancel the submitted operation.
 No create/update/delete mutation is automatically replayed. Operation target URLs
 remain metadata. `HostTeamID` passively parses the tenant-prefixed OData channel
 identity for enhanced projections and rejects unknown/inconsistent shapes.
@@ -47,29 +48,25 @@ identity for enhanced projections and rejects unknown/inconsistent shapes.
 Current documented tenant-wide application permissions are Channel.ReadBasic.All
 for reads, Channel.Create for creation, ChannelSettings.ReadWrite.All for update,
 and Channel.Delete.All for deletion. Resource-specific `.Group` alternatives
-require consent on the team. Owner lookup additionally needs suitable user-read
-access. The role/consent, private/shared eligibility, external access and cloud
+require consent on the team. The role/consent, private/shared eligibility, external access and cloud
 restrictions remain server decisions. A token or Teams role alone proves none
 of these operations works. Never turn a 403 into an unsupported-feature result.
 
 The canonical payload uses documented lowercase membership values and configured
 cloud bindings. The pinned serializer used uppercase values and hard-coded the
 commercial bind origin. The SDK rejects an owner on standard creation even when
-type was omitted; pinned PowerShell bypassed that guard for omitted type. Name
-composition traverses all bounded pages and rejects ambiguity; pinned Set/Remove
-searched the first page. These are explicit SDK decisions, not byte-equivalence
-claims. The historical myorganization user fallback is not used.
+type was omitted; pinned PowerShell bypassed that guard for omitted type. These
+are explicit SDK decisions, not byte-equivalence claims.
 
-See [unit tests](service_test.go)
-and [unit tests](service_test.go).
+See [resource tests](service_test.go) and [creation tests](creation_test.go).
 Live tenant CRUD and PowerShell conformance remain unqualified.
 
 Shared-channel 202 receipts accept Location and, when it is absent, the
 [documented Content-Location](https://learn.microsoft.com/en-us/graph/api/channel-post?view=graph-rest-beta).
 Both pass the same Graph origin and addressed-team operation-route validation.
 A present malformed Location remains an error; the fallback does not hide it.
-Acceptance retains an operation handle rather than a completed channel, and local
-wait cancellation does not cancel or resubmit the remote create.
+Acceptance retains a receipt. Neither submission nor explicit status reads
+resubmit the remote create.
 
 `CreateRequest.SharedWithTeams` accepts typed `InitialSharedTeam` references for
 initial sharing while creating a shared channel, as documented in beta Example8.

@@ -8,21 +8,21 @@ import (
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/privacy_configuration"
 )
 
-func ExampleService_PatchByIdentity() {
+func ExampleService_UpdateById() {
 
 	var sdk *msteams.Client
 	if sdk == nil {
 		return
 	}
-	_, _, _ = sdk.TeamsAdminAPI.PrivacyConfigurations.PatchByIdentity(context.Background(), "Global", resource.PatchRequest{Settings: resource.Settings{EnablePrivacyMode: policy.Set(false), PublishLocationDataDefault: policy.Null[bool]()}})
+	_, _, _ = sdk.TeamsAdminAPI.PrivacyConfigurations.UpdateById(context.Background(), "Global", resource.UpdateRequest{Settings: resource.Settings{EnablePrivacyMode: policy.Set(false), PublishLocationDataDefault: policy.Null[bool]()}})
 }
 
-func ExampleService_UpdateByIdentity() {
+func ExampleService_UpdateById_direct() {
 	var sdk *msteams.Client
 	if sdk == nil {
 		return
 	}
 
-	result, _, err := sdk.TeamsAdminAPI.PrivacyConfigurations.UpdateByIdentity(context.Background(), "Global", resource.UpdateRequest{Settings: resource.Settings{AutoInitiateContacts: policy.Set(false)}})
+	result, _, err := sdk.TeamsAdminAPI.PrivacyConfigurations.UpdateById(context.Background(), "Global", resource.UpdateRequest{Settings: resource.Settings{AutoInitiateContacts: policy.Set(false)}})
 	_, _ = result, err
 }

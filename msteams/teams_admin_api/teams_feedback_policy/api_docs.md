@@ -1,19 +1,29 @@
 # Teams feedback policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `AssignToUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignToGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_feedback_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsFeedbackPolicies` for MicrosoftTeams 8.1.0 feedback
 policy operations. CRUD/list use the observed compiled Core backend; exported
 Grant uses the observed modern backend. Both share the injected Teams scope and
 session. The SDK runs native Go without a PowerShell runtime.
-
-| Operation | Native API | Behavior |
-|---|---|---|
-| Read | GetByIdentity | One compiled GET |
-| List | List / ListFiltered | Bare collection; exact Global first; local Identity/Tag wildcard matching |
-| Create | CreateByIdentity | One compiled POST; empty settings permitted |
-| Update | PatchByIdentity | Sparse compiled PATCH; at least one bound setting |
-| Set composition | UpdateByIdentity | Set-metadata GET then PATCH; retains preparation and acceptance |
-| Delete | DeleteByIdentity | Compiled DELETE with Identity/optional Force JSON body |
-| Assign | AssignToUser / AssignTenantDefault / AssignToGroup / Assign | Modern scoped grants with forest-target discovery |
 
 All six settings use `policy.Field[T]`: string UserInitiatedMode and
 ReceiveSurveysMode, and nullable Boolean AllowScreenshotCollection,
@@ -23,26 +33,14 @@ null. Empty strings, false and null remain distinct. The pinned setters impose n
 enum, length or cross-field rule. Native JSON requires actual string/Boolean
 types and does not emulate arbitrary shell coercion.
 
-```go
-settings := teamsfeedbackpolicy.Settings{
-    AllowEmailCollection: policy.Set(false),
-    AllowLogCollection: policy.Null[bool](),
-    UserInitiatedMode: policy.Set("FutureMode"),
-}
-_, response, err := sdk.TeamsAdminAPI.TeamsFeedbackPolicies.CreateByIdentity(
-    ctx, "Tag:Lab", teamsfeedbackpolicy.CreateRequest{Settings: settings},
-)
-```
-
 Select the full configuration identity explicitly. Compiled identities split at
 the first slash and escape the remainder as one opaque name; wildcard whitespace
 stays literal. Read models preserve nullable getters, RawFields and owned RawJSON.
 Marshaling a read model returns its received snapshot; change settings through
-request types. Set composition retains the read-model Identity in its body,
-including null, and preserves the selected route identity. `UpdateResult` retains
-Before, ReadResponse, PatchInvoked and HTTPAccepted on partial failure. It offers
-no atomic update or persistence guarantee and does not replay unbound fields.
-Compiled bound Force is sent as a string.
+request types. UpdateById sends one sparse PATCH using the supplied identity in
+its route and Identity body field. It returns the server Policy, or nil for an
+empty response, and retains the HTTP response on API or decode errors. Read back
+explicitly with GetById when needed. Compiled bound Force is sent as a string.
 
 Modern grants require a native policy name argument; an empty string sends the
 captured clear form. The mapped PowerShell helper coerces null to empty. `Assign`
@@ -75,8 +73,14 @@ update changes `UserInitiatedMode=Enabled` while preserving omitted screenshot c
 
 The actual create/update/delete replies, created/updated reads, owned list and
 missing-policy JSON supply `TestUnitOwnedCRUDUsesAcceptanceResponses`. The test
-checks exact request bodies, omitted settings, update preparation/acceptance,
+checks exact request bodies, omitted settings, the single PATCH and response handling,
 typed fields and complete raw snapshots. CI requires all four CRUD milestones,
 both oracle comparisons and one cleaned journal entry. Global is never edited.
 Assignments, effective end-user behavior and remaining parameter variants are
 separate acceptance scenarios; these CRUD results do not close the parity ticket.
+
+The recorded tenant runs predate the direct UpdateById refactor. Offline tests
+reuse their sanitized response fixtures; this change has not been rerun live.
+
+
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response; malformed 202 output retains that response and returns a decoding error.

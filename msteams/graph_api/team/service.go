@@ -58,8 +58,8 @@ func (s *Service) do(ctx context.Context, req client.Request, status int) (*rest
 	return response, err
 }
 
-// GetByID reads one native team. Group properties are not separately hydrated.
-func (s *Service) GetByID(ctx context.Context, id string) (*Team, *resty.Response, error) {
+// GetById reads one native team. Group properties are not separately hydrated.
+func (s *Service) GetById(ctx context.Context, id string) (*Team, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -76,9 +76,9 @@ func (s *Service) GetByID(ctx context.Context, id string) (*Team, *resty.Respons
 	return value, response, err
 }
 
-// UpdateByID sparsely patches settings. Explicit false/empty containers survive.
+// UpdateById sparsely patches settings. Explicit false/empty containers survive.
 // It does not patch the backing group or perform a follow-up read.
-func (s *Service) UpdateByID(ctx context.Context, id string, settings Settings) (*resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, id string, settings Settings) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
@@ -90,10 +90,10 @@ func (s *Service) UpdateByID(ctx context.Context, id string, settings Settings) 
 	return s.do(ctx, req, http.StatusNoContent)
 }
 
-// DeleteByID deletes the backing Microsoft 365 group, including the team and its
+// DeleteById deletes the backing Microsoft 365 group, including the team and its
 // associated group resources. There is no native DELETE /teams endpoint. The
 // caller owns lifecycle recovery; a failed/ambiguous delete is never replayed.
-func (s *Service) DeleteByID(ctx context.Context, id string) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
@@ -125,8 +125,8 @@ func (s *Service) CreateFromGroup(ctx context.Context, groupID string, settings 
 }
 
 // ListOptions maps only the documented native teams collection parameters.
-// Filter is an OData expression, not a display-name search shortcut. Limits
-// bound traversal without reporting a truncated result as complete.
+// Filter is an OData expression, not a display-name search shortcut. MaxPages
+// and MaxItems bound only ListAll and NewPager; List always reads one page.
 type ListOptions struct {
 	Filter    string
 	Select    []string
@@ -138,13 +138,28 @@ type ListOptions struct {
 }
 
 // NewPager constructs a lazy, bounded native list. It acquires no token. Only
-// basic properties are populated by Graph; use GetByID for individual settings.
+// basic properties are populated by Graph; use GetById for individual settings.
 func (s *Service) NewPager(options ListOptions) (*client.Pager[Team], error) {
 	if err := s.ready(context.Background()); err != nil {
 		return nil, err
 	}
+	req, err := listRequest(options)
+	if err != nil {
+		return nil, err
+	}
+	return client.NewPager(s.scope, req, decodePage,
+		client.PagingOptions{Style: client.LinkPaging, MaxPages: options.MaxPages, MaxItems: options.MaxItems, ExpectedStatus: http.StatusOK})
+}
+
+// ListPage is one server page. NextLink is opaque continuation metadata.
+type ListPage struct {
+	Items    []Team `json:"value"`
+	NextLink string `json:"@odata.nextLink,omitempty"`
+}
+
+func listRequest(options ListOptions) (client.Request, error) {
 	if options.Top < 0 {
-		return nil, client.ErrRequest
+		return client.Request{}, client.ErrRequest
 	}
 	query := make(url.Values)
 	for key, value := range map[string]string{"$filter": options.Filter, "$skiptoken": options.SkipToken} {
@@ -155,7 +170,7 @@ func (s *Service) NewPager(options ListOptions) (*client.Pager[Team], error) {
 	if len(options.Select) != 0 {
 		for _, field := range options.Select {
 			if strings.TrimSpace(field) == "" || strings.ContainsAny(field, ",\r\n") {
-				return nil, client.ErrRequest
+				return client.Request{}, client.ErrRequest
 			}
 		}
 		query.Set("$select", strings.Join(options.Select, ","))
@@ -168,13 +183,36 @@ func (s *Service) NewPager(options ListOptions) (*client.Pager[Team], error) {
 	}
 	req := request(http.MethodGet, "teams")
 	req.Query, req.Replay = query, client.ReplaySafe
-	return client.NewPager(s.scope, req, decodePage,
-		client.PagingOptions{Style: client.LinkPaging, MaxPages: options.MaxPages, MaxItems: options.MaxItems, ExpectedStatus: http.StatusOK})
+	return req, nil
 }
 
-// List collects all native pages within the supplied bounds. On error its
+func (s *Service) listPage(ctx context.Context, req client.Request) (*ListPage, *resty.Response, error) {
+	response, err := s.do(ctx, req, http.StatusOK)
+	if err != nil {
+		return nil, response, err
+	}
+	page, err := decodePage(response.Body())
+	if err != nil {
+		return nil, response, err
+	}
+	return &ListPage{Items: page.Items, NextLink: page.Next}, response, nil
+}
+
+// List reads one page. Use NewPager or ListAll to follow continuations explicitly.
+func (s *Service) List(ctx context.Context, options ListOptions) (*ListPage, *resty.Response, error) {
+	if err := s.ready(ctx); err != nil {
+		return nil, nil, err
+	}
+	req, err := listRequest(options)
+	if err != nil {
+		return nil, nil, err
+	}
+	return s.listPage(ctx, req)
+}
+
+// ListAll collects all native pages within the supplied bounds. On error its
 // result retains partial items and the last response; it is not a complete list.
-func (s *Service) List(ctx context.Context, options ListOptions) (client.ListResult[Team], error) {
+func (s *Service) ListAll(ctx context.Context, options ListOptions) (client.ListResult[Team], error) {
 	if err := s.ready(ctx); err != nil {
 		return client.ListResult[Team]{}, err
 	}

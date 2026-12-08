@@ -56,13 +56,13 @@ func TestUnitMutationsKeepFailuresAndNeverReplay(t *testing.T) {
 					service := sdk.TeamsAdminAPI.TeamsMessagingPolicies
 					switch operation {
 					case "create":
-						_, r, e := service.CreateByIdentity(ctx, "fixture-policy", resource.CreateRequest{})
+						_, r, e := service.Create(ctx, "fixture-policy", resource.CreateRequest{})
 						return testutil.Observation{Response: r, Err: e}
 					case "patch":
-						_, r, e := service.PatchByIdentity(ctx, "fixture-policy", resource.PatchRequest{Settings: resource.Settings{Description: policy.Null[string]()}})
+						_, r, e := service.UpdateById(ctx, "fixture-policy", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Null[string]()}})
 						return testutil.Observation{Response: r, Err: e}
 					case "delete":
-						_, r, e := service.DeleteByIdentity(ctx, "fixture-policy", policy.Controls{})
+						_, r, e := service.DeleteById(ctx, "fixture-policy", policy.Controls{})
 						return testutil.Observation{Response: r, Err: e}
 					case "user":
 						r, e := service.AssignToUser(ctx, "user/fixture", "")
@@ -112,7 +112,7 @@ func TestUnitGroupAcceptanceKeepsMalformedReceiptStatus(t *testing.T) {
 		}
 		run(t, testutil.Case{Name: fmt.Sprintf("bad-receipt-%d", index), Steps: steps, Want: testutil.Expected{Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			value, response, err := sdk.TeamsAdminAPI.TeamsMessagingPolicies.AssignToGroup(ctx, "group", "fixture-policy", new(int32(0)))
-			if value == nil || !value.Accepted || response == nil || response.StatusCode() != 202 || !errors.Is(err, client.ErrDecode) {
+			if value != nil || response == nil || response.StatusCode() != 202 || !errors.Is(err, client.ErrDecode) {
 				t.Fatal("accepted POST status was lost on invalid group receipt")
 			}
 			return testutil.Observation{Response: response, Err: err}

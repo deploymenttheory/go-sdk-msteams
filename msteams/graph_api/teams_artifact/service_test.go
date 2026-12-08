@@ -118,7 +118,7 @@ func TestUnitTeamsArtifactsScanFollowsTheModuleRules(t *testing.T) {
 		},
 		Want: testutil.Expected{JSON: want},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			result, err := sdk.GraphAPI.TeamsArtifacts.List(ctx, ta.Options{Start: &start})
+			result, err := sdk.GraphAPI.TeamsArtifacts.Enumerate(ctx, ta.Options{Start: &start})
 			if err != nil || !errors.Is(result.Failures[0].Err, auth.ErrForbidden) || result.Artifacts[0].Item.RawFields["file"] == nil {
 				t.Fatal("scan failed or lost the failure classification")
 			}
@@ -139,7 +139,7 @@ func TestUnitTeamsArtifactsSharePointDenialUsesLabResponse(t *testing.T) {
 		Steps: []testutil.Exchange{get(graph+"/sites?search=%2A", 403, string(denied))},
 		Want:  testutil.Expected{JSON: []byte(`{"artifacts":[],"failures":[{"stage":"sites","id":"","status":403}]}`)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			result, err := sdk.GraphAPI.TeamsArtifacts.List(ctx, ta.Options{SharePoint: true})
+			result, err := sdk.GraphAPI.TeamsArtifacts.Enumerate(ctx, ta.Options{SharePoint: true})
 			var api *client.APIError
 			if err != nil || !errors.As(result.Failures[0].Err, &api) || api.Codes[0] != "accessDenied" || !errors.Is(api, auth.ErrForbidden) {
 				t.Fatal("site search denial was not classified")
@@ -155,7 +155,7 @@ func TestUnitTeamsArtifactsSelectorsAndPaging(t *testing.T) {
 		Steps: []testutil.Exchange{get(graph+"/users?"+filter, 200, page())},
 		Want:  testutil.Expected{JSON: []byte(`{"artifacts":[],"failures":[]}`)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			result, err := sdk.GraphAPI.TeamsArtifacts.List(ctx, ta.Options{OneDrive: "o'neil@example.invalid"})
+			result, err := sdk.GraphAPI.TeamsArtifacts.Enumerate(ctx, ta.Options{OneDrive: "o'neil@example.invalid"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -178,7 +178,7 @@ func TestUnitTeamsArtifactsSelectorsAndPaging(t *testing.T) {
 			{"name":"two.WhiteBoard","mime":"application/octet-stream","url":"https://download.example.invalid/f2","modified":"2026-01-01T00:00:00Z","drive":"drives/b!fixture-drive","folder":["Whiteboards"]}],"failures":[]}`)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			end := time.Date(2026, 6, 1, 0, 0, 0, 0, time.FixedZone("x", 3600))
-			result, err := sdk.GraphAPI.TeamsArtifacts.List(ctx, ta.Options{SharePoint: true, Type: &whiteboard, End: &end})
+			result, err := sdk.GraphAPI.TeamsArtifacts.Enumerate(ctx, ta.Options{SharePoint: true, Type: &whiteboard, End: &end})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -199,16 +199,16 @@ func TestUnitTeamsArtifactsRejectsInvalidOptions(t *testing.T) {
 		run(t, testutil.Case{Name: name, Steps: []testutil.Exchange{},
 			Want: testutil.Expected{Error: ta.ErrInput},
 			Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				_, err := sdk.GraphAPI.TeamsArtifacts.List(ctx, options)
+				_, err := sdk.GraphAPI.TeamsArtifacts.Enumerate(ctx, options)
 				return testutil.Observation{Err: err}
 			}})
 	}
 	var s *ta.Service
 	//nolint:staticcheck // A nil context is the guarded input.
-	if _, err := s.List(nil, ta.Options{}); !errors.Is(err, client.ErrNilContext) {
+	if _, err := s.Enumerate(nil, ta.Options{}); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
-	if _, err := s.List(t.Context(), ta.Options{}); !errors.Is(err, client.ErrClosed) {
+	if _, err := s.Enumerate(t.Context(), ta.Options{}); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil service accepted")
 	}
 }

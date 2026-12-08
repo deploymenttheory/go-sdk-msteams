@@ -1,15 +1,27 @@
 # Meeting-template permission policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_meeting_template_permission_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsMeetingTemplatePermissionPolicies` for the five
 public compiled MicrosoftTeams 8.1.0 commands and their nine parameter sets.
-
-| Operation | Methods |
-|---|---|
-| Read/list/filter | `GetByIdentity`, `List`, `ListFiltered` |
-| Create | `CreateByIdentity` |
-| Update | `PatchByIdentity` for one sparse PATCH; `UpdateByIdentity` for Get then local list edits then PATCH |
-| Delete | `DeleteByIdentity` |
-| Scoped grant | `AssignUser`, `AssignGroup`, `AssignTenantDefault`, or exactly one scope in `Assign` |
 
 This family uses direct compiled PolicyRP routing for CRUD and grants. Grant's
 parameterless Identity set has no source operation and rejects locally. User,
@@ -25,42 +37,12 @@ length validation. `HiddenTemplate` preserves Identity, nullable/missing Id and
 unknown response fields; an explicit null Id setter fails like the pinned class.
 `NewHiddenTemplate` is a pure local constructor accepting a Go string.
 
-A nil `HiddenTemplateEdit` leaves the list unbound. `ClearHiddenTemplates` clears
-it, `ReplaceHiddenTemplates` replaces it, and `ChangeHiddenTemplates` removes the
-first ordinal Id match per Remove item then appends Add items without deduplication.
-Results own their pointers and snapshots. An empty delta clears the list like the
-source's empty modifier. Native requests send complete replacement arrays, not
-server-side Add/Remove operators. A bound nil slice sends `[]`; explicit array
-null is not a source DTO representation.
-
-```go
-_, response, err := sdk.TeamsAdminAPI.TeamsMeetingTemplatePermissionPolicies.CreateByIdentity(
-    ctx, "Tag:Lab", teamsmeetingtemplatepermissionpolicy.CreateRequest{
-        ScalarSettings: teamsmeetingtemplatepermissionpolicy.ScalarSettings{
-            Description: policy.Set("Lab meeting templates"),
-        },
-        HiddenMeetingTemplates: teamsmeetingtemplatepermissionpolicy.ClearHiddenTemplates(),
-    },
-)
-```
-
-Update preparation and HTTP acceptance remain available in `UpdateResult` on
-partial failure. Force alone is not a setting. Bound CRUD Force is serialized as
-the compiled string representation. Mutations never replay automatically.
-
 The dedicated lab SPN uses Teams Administrator; no additional permissions were
 granted for this service. Global read/list and owned create/read/update/list/delete
 passed under certificate and client-secret authentication. Created/updated
 getters matched the pinned module; a description-only update preserved the bound
 empty hidden-template list. Deletion required GET404 and list absence. Tests use
 uniquely named unassigned policies and private recovery journals.
-
-Permanent acceptance responses in `testdata` are used by read/CRUD unit tests.
-Failure injection separately checks source-defined grant requests, authorization,
-errors, cancellation and replay safety. Local list-edit tests are not tenant
-responses. Live nonempty hidden lists, default-template changes, grants/clear,
-propagation, effective meeting behavior, delegated flows and other clouds remain
-unqualified; issue #132 remains open.
 
 See [qualification details](../../../docs/acceptance/meeting-template-policies-lab-acceptance.md).
 

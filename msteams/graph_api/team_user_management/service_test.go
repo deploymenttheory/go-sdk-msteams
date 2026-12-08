@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
@@ -12,6 +11,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
+	"github.com/go-resty/resty/v2"
 )
 
 const (
@@ -66,12 +66,8 @@ func remove(kind string, status int) testutil.Exchange {
 	return wire("DELETE", "/v1.0/groups/"+groupID+"/"+kind+"/"+userID+"/$ref", "", status, "")
 }
 
-func changed(result management.ChangeResult, err error) testutil.Observation {
-	stages := []string{}
-	for _, stage := range result.Stages {
-		stages = append(stages, string(stage.Action)+":"+string(stage.State))
-	}
-	return testutil.Observation{Value: map[string]any{"id": result.UserID, "resolution": result.ResolutionSource, "stages": stages}, Response: result.Response, Err: err}
+func changed(result management.ChangeResult, response *resty.Response, err error) testutil.Observation {
+	return testutil.Observation{Value: map[string]any{"id": result.UserID, "resolution": result.ResolutionSource}, Response: response, Err: err}
 }
 
 func TestUnitAddCompositionStagesAndCorrectedPreflight(t *testing.T) {
@@ -81,22 +77,21 @@ func TestUnitAddCompositionStagesAndCorrectedPreflight(t *testing.T) {
 		name   string
 		role   management.Role
 		steps  []testutil.Exchange
-		stages string
 		status int
 		want   error
 	}{
-		{"empty-preflight-adds-member", "", []testutil.Exchange{read("members", `{"value":[]}`), add("members", 204)}, `["resolve-user:succeeded","read-members:succeeded","add-member-reference:succeeded"]`, 204, nil},
-		{"present-member-skips-post", management.Member, []testutil.Exchange{read("members", `{"value":[{"id":"`+userID+`"}]}`)}, `["resolve-user:succeeded","read-members:succeeded","add-member-reference:skipped"]`, 200, nil},
-		{"owner-adds-member-before-owner", management.Role("OWNER"), []testutil.Exchange{read("members", `{"value":[]}`), add("members", 204), read("owners", `{"value":[]}`), add("owners", 204)}, `["resolve-user:succeeded","read-members:succeeded","add-member-reference:succeeded","read-owners:succeeded","add-owner-reference:succeeded"]`, 204, nil},
-		{"existing-both-skips-writes", management.Owner, []testutil.Exchange{read("members", `{"value":[{"id":"`+userID+`"}]}`), read("owners", `{"value":[{"id":"`+userID+`"}]}`)}, `["resolve-user:succeeded","read-members:succeeded","add-member-reference:skipped","read-owners:succeeded","add-owner-reference:skipped"]`, 200, nil},
-		{"forbidden-preflight-no-write", "", []testutil.Exchange{wire("GET", "/v1.0/groups/"+groupID+"/members?$select=id", "", 403, `{"error":{"code":"Forbidden"}}`)}, `["resolve-user:succeeded","read-members:unconfirmed"]`, 403, auth.ErrForbidden},
-		{"member-survives-owner-failure", management.Owner, []testutil.Exchange{read("members", `{"value":[]}`), add("members", 204), read("owners", `{"value":[]}`), add("owners", 403)}, `["resolve-user:succeeded","read-members:succeeded","add-member-reference:succeeded","read-owners:succeeded","add-owner-reference:unconfirmed"]`, 403, auth.ErrForbidden},
+		{"empty-preflight-adds-member", "", []testutil.Exchange{read("members", `{"value":[]}`), add("members", 204)}, 204, nil},
+		{"present-member-skips-post", management.Member, []testutil.Exchange{read("members", `{"value":[{"id":"`+userID+`"}]}`)}, 200, nil},
+		{"owner-adds-member-before-owner", management.Role("OWNER"), []testutil.Exchange{read("members", `{"value":[]}`), add("members", 204), read("owners", `{"value":[]}`), add("owners", 204)}, 204, nil},
+		{"existing-both-skips-writes", management.Owner, []testutil.Exchange{read("members", `{"value":[{"id":"`+userID+`"}]}`), read("owners", `{"value":[{"id":"`+userID+`"}]}`)}, 200, nil},
+		{"forbidden-preflight-no-write", "", []testutil.Exchange{wire("GET", "/v1.0/groups/"+groupID+"/members?$select=id", "", 403, `{"error":{"code":"Forbidden"}}`)}, 403, auth.ErrForbidden},
+		{"member-survives-owner-failure", management.Owner, []testutil.Exchange{read("members", `{"value":[]}`), add("members", 204), read("owners", `{"value":[]}`), add("owners", 403)}, 403, auth.ErrForbidden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			runCase(t, testutil.Case{Name: tc.name, Steps: tc.steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				return changed(sdk.GraphAPI.TeamUserManagement.Add(ctx, groupID, userID, management.ChangeOptions{Role: tc.role}))
 			},
-				Want: testutil.Expected{Status: tc.status, Error: tc.want, JSON: json.RawMessage(`{"id":"` + userID + `","resolution":"identifier","stages":` + tc.stages + `}`)}})
+				Want: testutil.Expected{Status: tc.status, Error: tc.want, JSON: json.RawMessage(`{"id":"` + userID + `","resolution":"identifier"}`)}})
 		})
 	}
 }
@@ -109,10 +104,9 @@ func TestUnitAddCompletePreflightAndResolvedIdentity(t *testing.T) {
 		limit  int
 		second bool
 		want   error
-		stages string
 	}{
-		{"later-member-skips", 0, true, nil, `["resolve-user:succeeded","read-members:succeeded","add-member-reference:skipped"]`},
-		{"partial-cannot-establish-absence", 1, false, client.ErrPageLimit, `["resolve-user:succeeded","read-members:unconfirmed"]`},
+		{"later-member-skips", 0, true, nil},
+		{"partial-cannot-establish-absence", 1, false, client.ErrPageLimit},
 	} {
 		steps := []testutil.Exchange{read("members", `{"value":[],"@odata.nextLink":"`+next+`"}`)}
 		if tc.second {
@@ -121,13 +115,13 @@ func TestUnitAddCompletePreflightAndResolvedIdentity(t *testing.T) {
 		runCase(t, testutil.Case{Name: tc.name, Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			return changed(sdk.GraphAPI.TeamUserManagement.Add(ctx, groupID, userID, management.ChangeOptions{Traversal: client.PagingOptions{MaxPages: tc.limit}}))
 		},
-			Want: testutil.Expected{Status: 200, Error: tc.want, JSON: json.RawMessage(`{"id":"` + userID + `","resolution":"identifier","stages":` + tc.stages + `}`)}})
+			Want: testutil.Expected{Status: 200, Error: tc.want, JSON: json.RawMessage(`{"id":"` + userID + `","resolution":"identifier"}`)}})
 	}
 	runCase(t, testutil.Case{Name: "resolved-upn", Steps: []testutil.Exchange{wire("GET", "/v1.0/users/fixture@example.invalid?$select=id", "", 200, `{"id":"`+userID+`"}`), read("members", `{"value":[{"id":"`+userID+`"}]}`)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			return changed(sdk.GraphAPI.TeamUserManagement.Add(ctx, groupID, "fixture@example.invalid", management.ChangeOptions{}))
 		},
-		Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"id":"` + userID + `","resolution":"direct","stages":["resolve-user:succeeded","read-members:succeeded","add-member-reference:skipped"]}`)}})
+		Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"id":"` + userID + `","resolution":"direct"}`)}})
 }
 
 func TestUnitRemoveCompositionPreservesLastOwnerAndPartialWrites(t *testing.T) {
@@ -138,22 +132,21 @@ func TestUnitRemoveCompositionPreservesLastOwnerAndPartialWrites(t *testing.T) {
 		name   string
 		role   management.Role
 		steps  []testutil.Exchange
-		stages string
 		status int
 		want   error
 	}{
-		{"last-owner-blocks-all-deletes", "", []testutil.Exchange{read("owners", `{"value":[{"id":"`+userID+`"}]}`)}, `["resolve-user:succeeded","read-owners:succeeded","check-last-owner:blocked"]`, 200, management.ErrLastOwner},
-		{"owner-role-demotes-only", management.Owner, []testutil.Exchange{read("owners", owners), remove("owners", 204)}, `["resolve-user:succeeded","read-owners:succeeded","check-last-owner:succeeded","remove-owner-reference:succeeded"]`, 204, nil},
-		{"default-removes-owner-then-member", "", []testutil.Exchange{read("owners", owners), remove("owners", 204), remove("members", 204)}, `["resolve-user:succeeded","read-owners:succeeded","check-last-owner:succeeded","remove-owner-reference:succeeded","remove-member-reference:succeeded"]`, 204, nil},
-		{"nonowner-owner-request-noop", management.Owner, []testutil.Exchange{read("owners", `{"value":[{"id":"`+otherID+`"}]}`)}, `["resolve-user:succeeded","read-owners:succeeded","check-last-owner:succeeded","remove-owner-reference:skipped"]`, 200, nil},
-		{"nonowner-member-only", management.Member, []testutil.Exchange{read("owners", `{"value":[{"id":"`+otherID+`"}]}`), remove("members", 204)}, `["resolve-user:succeeded","read-owners:succeeded","check-last-owner:succeeded","remove-owner-reference:skipped","remove-member-reference:succeeded"]`, 204, nil},
-		{"owner-removal-survives-member-failure", management.Member, []testutil.Exchange{read("owners", owners), remove("owners", 204), remove("members", 403)}, `["resolve-user:succeeded","read-owners:succeeded","check-last-owner:succeeded","remove-owner-reference:succeeded","remove-member-reference:unconfirmed"]`, 403, auth.ErrForbidden},
+		{"last-owner-blocks-all-deletes", "", []testutil.Exchange{read("owners", `{"value":[{"id":"`+userID+`"}]}`)}, 200, management.ErrLastOwner},
+		{"owner-role-demotes-only", management.Owner, []testutil.Exchange{read("owners", owners), remove("owners", 204)}, 204, nil},
+		{"default-removes-owner-then-member", "", []testutil.Exchange{read("owners", owners), remove("owners", 204), remove("members", 204)}, 204, nil},
+		{"nonowner-owner-request-noop", management.Owner, []testutil.Exchange{read("owners", `{"value":[{"id":"`+otherID+`"}]}`)}, 200, nil},
+		{"nonowner-member-only", management.Member, []testutil.Exchange{read("owners", `{"value":[{"id":"`+otherID+`"}]}`), remove("members", 204)}, 204, nil},
+		{"owner-removal-survives-member-failure", management.Member, []testutil.Exchange{read("owners", owners), remove("owners", 204), remove("members", 403)}, 403, auth.ErrForbidden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			runCase(t, testutil.Case{Name: tc.name, Steps: tc.steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				return changed(sdk.GraphAPI.TeamUserManagement.Remove(ctx, groupID, userID, management.ChangeOptions{Role: tc.role}))
 			},
-				Want: testutil.Expected{Status: tc.status, Error: tc.want, JSON: json.RawMessage(`{"id":"` + userID + `","resolution":"identifier","stages":` + tc.stages + `}`)}})
+				Want: testutil.Expected{Status: tc.status, Error: tc.want, JSON: json.RawMessage(`{"id":"` + userID + `","resolution":"identifier"}`)}})
 		})
 	}
 }
@@ -167,7 +160,7 @@ func TestUnitRemoveReadsAllOwnersBeforeLastOwnerGuard(t *testing.T) {
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			return changed(sdk.GraphAPI.TeamUserManagement.Remove(ctx, groupID, userID, management.ChangeOptions{Role: management.Owner}))
 		},
-		Want: testutil.Expected{Status: 204, JSON: json.RawMessage(`{"id":"` + userID + `","resolution":"identifier","stages":["resolve-user:succeeded","read-owners:succeeded","check-last-owner:succeeded","remove-owner-reference:succeeded"]}`)}})
+		Want: testutil.Expected{Status: 204, JSON: json.RawMessage(`{"id":"` + userID + `","resolution":"identifier"}`)}})
 }
 
 func TestUnitCompositionInvalidInputAndCancellationAreLocal(t *testing.T) {
@@ -209,11 +202,11 @@ func TestUnitCompositionInvalidInputAndCancellationAreLocal(t *testing.T) {
 				var err error
 				switch method {
 				case "add":
-					_, err = service.Add(ctx, id, userID, management.ChangeOptions{Role: role, Traversal: limits})
+					_, _, err = service.Add(ctx, id, userID, management.ChangeOptions{Role: role, Traversal: limits})
 				case "remove":
-					_, err = service.Remove(ctx, id, userID, management.ChangeOptions{Role: role, Traversal: limits})
+					_, _, err = service.Remove(ctx, id, userID, management.ChangeOptions{Role: role, Traversal: limits})
 				case "list":
-					_, err = service.List(ctx, id, management.ListOptions{Role: role, Traversal: limits})
+					_, _, err = service.List(ctx, id, management.ListOptions{Role: role, Traversal: limits})
 				}
 				return testutil.Observation{Err: err}
 			}, Want: testutil.Expected{Error: want}})

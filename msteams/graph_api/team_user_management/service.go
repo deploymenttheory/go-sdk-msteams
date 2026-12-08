@@ -9,6 +9,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
 	relation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
+	"github.com/go-resty/resty/v2"
 )
 
 // ErrLastOwner is a local precheck rejection, not a fabricated server HTTP 412.
@@ -20,14 +21,14 @@ var directoryID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]
 // It does not create directory users or native conversation memberships.
 type Service struct {
 	scope    *client.Scope
-	resolver *directoryuser.Resolver
+	resolver *directoryuser.Service
 	members  *relation.MemberService
 	owners   *relation.OwnerService
 }
 
 // NewService constructs local dependencies on one tenant/cloud/identity binding.
 func NewService(scope *client.Scope) *Service {
-	return &Service{scope: scope, resolver: directoryuser.NewResolver(scope), members: relation.NewMemberService(scope), owners: relation.NewOwnerService(scope)}
+	return &Service{scope: scope, resolver: directoryuser.NewService(scope), members: relation.NewMemberService(scope), owners: relation.NewOwnerService(scope)}
 }
 
 func (s *Service) begin(ctx context.Context, groupID string) (context.Context, context.CancelFunc, error) {
@@ -65,16 +66,12 @@ func validTraversal(value client.PagingOptions) bool {
 		(value.ExpectedStatus == 0 || value.ExpectedStatus == 200) && value.MaxPages >= 0 && value.MaxItems >= 0
 }
 
-func (s *Service) resolve(ctx context.Context, user string, maxPages int, result *ChangeResult) error {
+func (s *Service) resolve(ctx context.Context, user string, maxPages int, result *changeResult) error {
 	if strings.TrimSpace(user) == "" {
 		return client.ErrRequest
 	}
 	resolved, response, err := s.resolver.Resolve(ctx, user, directoryuser.ResolveOptions{MaxPages: maxPages})
-	state := Succeeded
-	if err != nil {
-		state = Unconfirmed
-	}
-	result.record(ResolveUser, state, response)
+	result.setResponse(response)
 	if err != nil {
 		return err
 	}
@@ -105,133 +102,104 @@ func unique(items []relation.DirectoryObject) []relation.DirectoryObject {
 	return result
 }
 
-func (s *Service) read(ctx context.Context, groupID string, owners bool, options relation.ListOptions, limits client.PagingOptions, result *ChangeResult) ([]relation.DirectoryObject, error) {
+func (s *Service) read(ctx context.Context, groupID string, owners bool, options relation.ListOptions, limits client.PagingOptions, result *changeResult) ([]relation.DirectoryObject, error) {
 	var list client.ListResult[relation.DirectoryObject]
 	var err error
-	action := ReadMembers
 	if owners {
-		action = ReadOwners
 		list, err = s.owners.ListAll(ctx, groupID, options, limits)
 	} else {
 		list, err = s.members.ListAll(ctx, groupID, options, limits)
 	}
-	state := Succeeded
-	if err != nil {
-		state = Unconfirmed
-	}
-	result.record(action, state, list.Response)
+	result.setResponse(list.Response)
 	return unique(list.Items), err
 }
 
 // Add ensures membership, then ownership only when Role Owner is selected.
 // Complete preflight enumeration distinguishes absent from present. Any read
 // failure stops writes; 200 + [] permits creation, explicitly correcting the
-// pinned status-only no-op. Later failures retain completed stages; no rollback.
-func (s *Service) Add(ctx context.Context, groupID, user string, options ChangeOptions) (ChangeResult, error) {
-	var result ChangeResult
+// pinned status-only no-op. Later failures retain the selected user ID; no rollback.
+func (s *Service) Add(ctx context.Context, groupID, user string, options ChangeOptions) (ChangeResult, *resty.Response, error) {
+	var result changeResult
 	ctx, stop, err := s.begin(ctx, groupID)
 	if err != nil {
-		return result, err
+		return result.ChangeResult, result.response, err
 	}
 	defer stop()
 	role, err := changeRole(options.Role)
 	if err != nil {
-		return result, err
+		return result.ChangeResult, result.response, err
 	}
 	if !validTraversal(options.Traversal) || options.ResolveMaxPages < 0 {
-		return result, client.ErrPagination
+		return result.ChangeResult, result.response, client.ErrPagination
 	}
 	if err = s.resolve(ctx, user, options.ResolveMaxPages, &result); err != nil {
-		return result, err
+		return result.ChangeResult, result.response, err
 	}
 	items, err := s.read(ctx, groupID, false, relation.ListOptions{Select: []string{"id"}}, options.Traversal, &result)
 	if err != nil {
-		return result, err
+		return result.ChangeResult, result.response, err
 	}
-	if contains(items, result.UserID) {
-		result.record(AddMemberReference, Skipped, nil)
-	} else {
+	if !contains(items, result.UserID) {
 		response, err := s.members.AddReference(ctx, groupID, relation.Reference{ID: result.UserID})
-		state := Succeeded
+		result.setResponse(response)
 		if err != nil {
-			state = Unconfirmed
-		}
-		result.record(AddMemberReference, state, response)
-		if err != nil {
-			return result, err
+			return result.ChangeResult, result.response, err
 		}
 	}
 	if role != Owner {
-		return result, nil
+		return result.ChangeResult, result.response, nil
 	}
 	items, err = s.read(ctx, groupID, true, relation.ListOptions{Select: []string{"id"}}, options.Traversal, &result)
 	if err != nil {
-		return result, err
+		return result.ChangeResult, result.response, err
 	}
 	if contains(items, result.UserID) {
-		result.record(AddOwnerReference, Skipped, nil)
-		return result, nil
+		return result.ChangeResult, result.response, nil
 	}
 	response, err := s.owners.AddReference(ctx, groupID, relation.Reference{ID: result.UserID})
-	state := Succeeded
-	if err != nil {
-		state = Unconfirmed
-	}
-	result.record(AddOwnerReference, state, response)
-	return result, err
+	result.setResponse(response)
+	return result.ChangeResult, result.response, err
 }
 
 // Remove reads all owners, blocks the pinned last-returned-owner case, then
 // removes ownership first. Role Owner retains membership; omitted/Member removes
 // the member reference afterwards. A non-owner Owner request is a no-op.
-func (s *Service) Remove(ctx context.Context, groupID, user string, options ChangeOptions) (ChangeResult, error) {
-	var result ChangeResult
+func (s *Service) Remove(ctx context.Context, groupID, user string, options ChangeOptions) (ChangeResult, *resty.Response, error) {
+	var result changeResult
 	ctx, stop, err := s.begin(ctx, groupID)
 	if err != nil {
-		return result, err
+		return result.ChangeResult, result.response, err
 	}
 	defer stop()
 	role, err := changeRole(options.Role)
 	if err != nil {
-		return result, err
+		return result.ChangeResult, result.response, err
 	}
 	if !validTraversal(options.Traversal) || options.ResolveMaxPages < 0 {
-		return result, client.ErrPagination
+		return result.ChangeResult, result.response, client.ErrPagination
 	}
 	if err = s.resolve(ctx, user, options.ResolveMaxPages, &result); err != nil {
-		return result, err
+		return result.ChangeResult, result.response, err
 	}
 	owners, err := s.read(ctx, groupID, true, relation.ListOptions{Select: []string{"id"}}, options.Traversal, &result)
 	if err != nil {
-		return result, err
+		return result.ChangeResult, result.response, err
 	}
 	isOwner := contains(owners, result.UserID)
 	if isOwner && len(owners) == 1 {
-		result.record(CheckLastOwner, Blocked, nil)
-		return result, ErrLastOwner
+		return result.ChangeResult, result.response, ErrLastOwner
 	}
-	result.record(CheckLastOwner, Succeeded, nil)
 	if isOwner {
 		response, err := s.owners.RemoveReference(ctx, groupID, result.UserID)
-		state := Succeeded
+		result.setResponse(response)
 		if err != nil {
-			state = Unconfirmed
+			return result.ChangeResult, result.response, err
 		}
-		result.record(RemoveOwnerReference, state, response)
-		if err != nil {
-			return result, err
-		}
-	} else {
-		result.record(RemoveOwnerReference, Skipped, nil)
 	}
 	if role == Owner {
-		return result, nil
+		return result.ChangeResult, result.response, nil
 	}
 	response, err := s.members.RemoveReference(ctx, groupID, result.UserID)
-	state := Succeeded
-	if err != nil {
-		state = Unconfirmed
-	}
-	result.record(RemoveMemberReference, state, response)
-	return result, err
+	result.setResponse(response)
+	return result.ChangeResult, result.response, err
 }

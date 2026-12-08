@@ -60,9 +60,9 @@ func TestUnitSharedNullEmailAndTenantSelectionUseReturnedMembership(t *testing.T
 				want = json.RawMessage(`{"membership":"` + tc.id + `"}`)
 			}
 			run(t, testutil.Case{Name: tc.name, Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				v, e := sdk.GraphAPI.ChannelUserManagement.Add(ctx, teamID, "fixture", userID, management.ChangeOptions{Role: management.Owner, TenantID: tc.tenant})
+				v, response, e := sdk.GraphAPI.ChannelUserManagement.Add(ctx, teamID, "fixture", userID, management.ChangeOptions{Role: management.Owner, TenantID: tc.tenant})
 
-				return testutil.Observation{Value: map[string]string{"membership": string(v.MembershipID)}, Response: v.Response, Err: e}
+				return testutil.Observation{Value: map[string]string{"membership": string(v.MembershipID)}, Response: response, Err: e}
 			}, Want: testutil.Expected{Status: status, JSON: want, Error: tc.err}})
 		})
 	}

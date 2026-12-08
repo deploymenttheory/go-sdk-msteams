@@ -154,7 +154,7 @@ func TestAccApplicationAccessPolicyGroupAssignment(t *testing.T) {
 	}
 	result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.CreateGroup(ctx, fixture.GroupID, "ApplicationAccessPolicy", settings(names[0]))
 	labkit.WriteResponseFixture(t, "policy_assignments", "group_application_access_create", response, replacements)
-	if err != nil || result == nil || !result.HTTPAccepted {
+	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group assignment create failed")
 	}
@@ -165,7 +165,7 @@ func TestAccApplicationAccessPolicyGroupAssignment(t *testing.T) {
 		t.Helper()
 		var selected *assignments.GroupAssignment
 		if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-			value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, fixture.GroupID, "ApplicationAccessPolicy")
+			value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, fixture.GroupID, "ApplicationAccessPolicy")
 			if labkit.IsHTTP(err, 404) {
 				return false, nil
 			}
@@ -190,9 +190,9 @@ func TestAccApplicationAccessPolicyGroupAssignment(t *testing.T) {
 	}
 	read(names[0], "group_application_access_created")
 	t.Log("group policy create/read-back: passed")
-	result, response, err = sdk.TeamsAdminAPI.PolicyAssignments.UpdateGroup(ctx, fixture.GroupID, "ApplicationAccessPolicy", settings(names[1]))
+	result, response, err = sdk.TeamsAdminAPI.PolicyAssignments.UpdateGroupById(ctx, fixture.GroupID, "ApplicationAccessPolicy", settings(names[1]))
 	labkit.WriteResponseFixture(t, "policy_assignments", "group_application_access_update", response, replacements)
-	if err != nil || result == nil || !result.HTTPAccepted {
+	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group assignment update failed")
 	}
@@ -200,16 +200,16 @@ func TestAccApplicationAccessPolicyGroupAssignment(t *testing.T) {
 	t.Log("group policy update/read-back: passed")
 	remove := func(label string) {
 		t.Helper()
-		result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroup(ctx, fixture.GroupID, "ApplicationAccessPolicy")
+		result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroupById(ctx, fixture.GroupID, "ApplicationAccessPolicy")
 		labkit.WriteResponseFixture(t, "policy_assignments", label+"_delete", response, replacements)
-		if err != nil || result == nil || !result.HTTPAccepted {
+		if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
 			labkit.LogAccessResponse(t, response, err)
 			t.Fatal("owned group assignment delete failed")
 		}
 		if err := labkit.ObserveUntil(ctx, handler.absent); err != nil {
 			t.Fatal("owned group assignment absence not verified")
 		}
-		_, response, err = sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, fixture.GroupID, "ApplicationAccessPolicy")
+		_, response, err = sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, fixture.GroupID, "ApplicationAccessPolicy")
 		if !labkit.IsHTTP(err, 404) {
 			t.Fatal("deleted group assignment did not return HTTP404")
 		}

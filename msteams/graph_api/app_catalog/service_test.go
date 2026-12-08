@@ -82,7 +82,7 @@ func TestUnitAppCatalogListBuildsTheModuleFilterAndFollowsPages(t *testing.T) {
 		Steps: []testutil.Exchange{get(filtered(filter), 200, first), get(next, 200, second)},
 		Want:  testutil.Expected{Status: 200, Body: second},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			result, err := sdk.GraphAPI.AppCatalog.List(ctx, ac.ListOptions{ID: "a", ExternalID: "b", DisplayName: "o'brien", DistributionMethod: "organization"})
+			result, err := sdk.GraphAPI.AppCatalog.ListAll(ctx, ac.ListOptions{ID: "a", ExternalID: "b", DisplayName: "o'brien", DistributionMethod: "organization"})
 			if err != nil || len(result.Items) != 2 || result.Pages != 2 || result.Items[0] == nil || result.Items[1] == nil || result.Items[0].DisplayName == nil || *result.Items[0].DisplayName != "Fixture App" || result.Items[0].RawFields["future"] == nil ||
 				result.Items[1].ID == nil || *result.Items[1].ID != "com.microsoft.teamspace.tab.fixture" || result.Items[1].ExternalID != nil {
 				t.Fatal("catalog pages were not collected")
@@ -94,7 +94,7 @@ func TestUnitAppCatalogListBuildsTheModuleFilterAndFollowsPages(t *testing.T) {
 		Steps: []testutil.Exchange{get(route, 200, empty)},
 		Want:  testutil.Expected{Status: 200, Body: empty},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			result, err := sdk.GraphAPI.AppCatalog.List(ctx, ac.ListOptions{DisplayName: "  "})
+			result, err := sdk.GraphAPI.AppCatalog.ListAll(ctx, ac.ListOptions{DisplayName: "  "})
 			return testutil.Observation{Response: result.Response, Err: err}
 		}})
 	if (ac.ListOptions{DisplayName: "x"}).Filter() != "displayName eq 'x'" || (ac.ListOptions{}).Filter() != "" {
@@ -109,7 +109,7 @@ func TestUnitAppCatalogListDenialUsesLabResponse(t *testing.T) {
 		Steps: []testutil.Exchange{get(filtered("distributionMethod eq 'organization'"), 403, denied)},
 		Want:  testutil.Expected{Status: 403, Body: denied, APIError: &client.APIError{Backend: client.Graph, StatusCode: 403, Codes: []string{"Forbidden"}, RequestIDs: []string{"00000000-0000-4000-8000-0000000000c1"}, ClientRequestIDs: []string{"00000000-0000-4000-8000-0000000000c1"}}},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			result, err := sdk.GraphAPI.AppCatalog.List(ctx, ac.ListOptions{DistributionMethod: "organization"})
+			result, err := sdk.GraphAPI.AppCatalog.ListAll(ctx, ac.ListOptions{DistributionMethod: "organization"})
 			if !errors.Is(err, auth.ErrForbidden) || len(result.Items) != 0 {
 				t.Fatal("403 was not classified as forbidden")
 			}
@@ -120,7 +120,7 @@ func TestUnitAppCatalogListDenialUsesLabResponse(t *testing.T) {
 		Steps: []testutil.Exchange{get(filtered("displayName eq 'x'"), 400, bad)},
 		Want:  testutil.Expected{Status: 400, Body: bad, APIError: &client.APIError{Backend: client.Graph, StatusCode: 400, Codes: []string{"BadRequest"}, RequestIDs: []string{"00000000-0000-4000-8000-0000000000c3"}, ClientRequestIDs: []string{"00000000-0000-4000-8000-0000000000c3"}}},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			result, err := sdk.GraphAPI.AppCatalog.List(ctx, ac.ListOptions{DisplayName: "x"})
+			result, err := sdk.GraphAPI.AppCatalog.ListAll(ctx, ac.ListOptions{DisplayName: "x"})
 			return testutil.Observation{Response: result.Response, Err: err}
 		}})
 }
@@ -142,7 +142,7 @@ func TestUnitAppCatalogPackageWrites(t *testing.T) {
 			Steps: []testutil.Exchange{upload(http.MethodPut, route+"/"+appID, status, nil)},
 			Want:  testutil.Expected{Status: status},
 			Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				response, err := sdk.GraphAPI.AppCatalog.UpdateByID(ctx, appID, pkg)
+				response, err := sdk.GraphAPI.AppCatalog.UpdateById(ctx, appID, pkg)
 				return testutil.Observation{Response: response, Err: err}
 			}})
 	}
@@ -150,7 +150,7 @@ func TestUnitAppCatalogPackageWrites(t *testing.T) {
 		Steps: []testutil.Exchange{{Request: testutil.WireRequest{Method: http.MethodDelete, URL: route + "/" + appID, Audience: auth.GraphAudience, Headers: http.Header{"Accept": {"application/json"}}}, Reply: reply(204, nil)}},
 		Want:  testutil.Expected{Status: 204},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.GraphAPI.AppCatalog.DeleteByID(ctx, appID)
+			response, err := sdk.GraphAPI.AppCatalog.DeleteById(ctx, appID)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -176,9 +176,9 @@ func TestUnitAppCatalogFailuresStayTyped(t *testing.T) {
 			_, _, err := s.Create(ctx, ac.CreateRequest{DistributionMethod: "organization"})
 			return err
 		}},
-		{"update-slash", "Set-TeamsApp", func(ctx context.Context, s *ac.Service) error { _, err := s.UpdateByID(ctx, "a/b", pkg); return err }},
-		{"update-omitted-package", "Set-TeamsApp", func(ctx context.Context, s *ac.Service) error { _, err := s.UpdateByID(ctx, appID, nil); return err }},
-		{"delete-blank", "Remove-TeamsApp", func(ctx context.Context, s *ac.Service) error { _, err := s.DeleteByID(ctx, " "); return err }},
+		{"update-slash", "Set-TeamsApp", func(ctx context.Context, s *ac.Service) error { _, err := s.UpdateById(ctx, "a/b", pkg); return err }},
+		{"update-omitted-package", "Set-TeamsApp", func(ctx context.Context, s *ac.Service) error { _, err := s.UpdateById(ctx, appID, nil); return err }},
+		{"delete-blank", "Remove-TeamsApp", func(ctx context.Context, s *ac.Service) error { _, err := s.DeleteById(ctx, " "); return err }},
 	} {
 		run(t, testutil.Case{Name: item.name, Want: testutil.Expected{Error: ac.ErrInput}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			return testutil.Observation{Err: item.invoke(ctx, sdk.GraphAPI.AppCatalog)}
@@ -190,10 +190,10 @@ func TestUnitAppCatalogNilContextAndServiceAreRejected(t *testing.T) {
 	t.Parallel()
 	var s *ac.Service
 	//nolint:staticcheck // A nil context is the guarded input.
-	if _, err := s.List(nil, ac.ListOptions{}); !errors.Is(err, client.ErrNilContext) {
+	if _, err := s.ListAll(nil, ac.ListOptions{}); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
-	if _, err := s.DeleteByID(t.Context(), appID); !errors.Is(err, client.ErrClosed) {
+	if _, err := s.DeleteById(t.Context(), appID); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil service accepted")
 	}
 	if _, err := ac.NewService(nil).NewPager(ac.ListOptions{}); !errors.Is(err, client.ErrClosed) {

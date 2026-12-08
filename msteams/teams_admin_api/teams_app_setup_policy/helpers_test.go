@@ -108,7 +108,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsAppSetupPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"AppPresetList\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-AppPresetList\"\n    }\n  ],\n  \"PinnedAppBarApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-PinnedAppBarApps\",\n      \"Order\": 9007199254740993\n    }\n  ],\n  \"PinnedMessageBarApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-PinnedMessageBarApps\",\n      \"Order\": 9007199254740993\n    }\n  ],\n  \"AppPresetMeetingList\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-AppPresetMeetingList\"\n    }\n  ],\n  \"AdditionalCustomizationApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-AdditionalCustomizationApps\",\n      \"AdditionalCustomizationId\": \"fixture-customization\"\n    }\n  ],\n  \"PinnedCallingBarApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-PinnedCallingBarApps\"\n    }\n  ],\n  \"Description\": \"\",\n  \"AllowSideLoading\": false,\n  \"AllowUserPinning\": null,\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"AppPresetList\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-AppPresetList\"\n    }\n  ],\n  \"PinnedAppBarApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-PinnedAppBarApps\",\n      \"Order\": 9007199254740993\n    }\n  ],\n  \"PinnedMessageBarApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-PinnedMessageBarApps\",\n      \"Order\": 9007199254740993\n    }\n  ],\n  \"AppPresetMeetingList\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-AppPresetMeetingList\"\n    }\n  ],\n  \"AdditionalCustomizationApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-AdditionalCustomizationApps\",\n      \"AdditionalCustomizationId\": \"fixture-customization\"\n    }\n  ],\n  \"PinnedCallingBarApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-PinnedCallingBarApps\"\n    }\n  ],\n  \"Description\": \"\",\n  \"AllowSideLoading\": false,\n  \"AllowUserPinning\": null,\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsAppSetupPolicy",
 				},
@@ -125,7 +125,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsAppSetupPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"AppPresetList\": [],\n  \"PinnedAppBarApps\": [],\n  \"PinnedMessageBarApps\": [],\n  \"AppPresetMeetingList\": [],\n  \"AdditionalCustomizationApps\": [],\n  \"PinnedCallingBarApps\": [],\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"AppPresetList\": [],\n  \"PinnedAppBarApps\": [],\n  \"PinnedMessageBarApps\": [],\n  \"AppPresetMeetingList\": [],\n  \"AdditionalCustomizationApps\": [],\n  \"PinnedCallingBarApps\": [],\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsAppSetupPolicy",
 				},
@@ -142,7 +142,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsAppSetupPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"AllowSideLoading\": false,\n  \"AllowUserPinning\": null,\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"AllowSideLoading\": false,\n  \"AllowUserPinning\": null,\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsAppSetupPolicy",
 				},

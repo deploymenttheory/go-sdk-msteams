@@ -1,24 +1,35 @@
 # Teams channels policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `AssignToUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignToGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_channels_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsChannelsPolicies` to manage TeamsChannelsPolicy.
 The MicrosoftTeams 8.1.0 exports select compiled CRUD and modern grants. Native
 SDK calls require no PowerShell runtime.
 
-| Operation | API | Protocol |
-|---|---|---|
-| Read/list/filter | GetByIdentity / List / ListFiltered | Compiled GET; local Identity/Tag wildcards, exact Global first |
-| Create | CreateByIdentity | One compiled POST |
-| Sparse update | PatchByIdentity | One compiled PATCH; at least one setting |
-| Set composition | UpdateByIdentity | Explicit Set-metadata GET then sparse PATCH |
-| Delete | DeleteByIdentity | Compiled DELETE with Identity/optional Force JSON body |
-| Assign | AssignToUser / AssignTenantDefault / AssignToGroup / Assign | Modern generated grants with session forest discovery |
-
 Pass full identities explicitly, such as Global or Tag:Lab. Compiled filter
-whitespace is literal. Create does not perform the source Global comparison used
-for ShouldProcess presentation or implicit read-back. Set composition retains
-Before, ReadResponse, PatchInvoked and HTTPAccepted on partial failure; the read
-model Identity, including null, goes in the body while the route stays requested.
-Only bound fields are patched. No ETag or atomicity guarantee is added.
+whitespace is literal. `Create` sends one POST. `UpdateById` sends one sparse
+PATCH with the supplied identity in both the route and JSON body. It does not
+read or merge the stored policy. The returned `*Policy` is the actual response
+body, or nil for an empty successful response. Errors retain the HTTP response,
+including policy decoding failures. Use `GetById` explicitly for read-back.
 
 ## Settings
 
@@ -30,17 +41,6 @@ string mode. Newer creation, outside-team membership/sharing and default-type
 fields are preserved alongside the legacy permissions. The captured setters do
 not enforce enums, Description length or cross-field rules. Future string values
 are allowed locally; server rules and effective behavior need tenant validation.
-
-```go
-settings := teamschannelspolicy.Settings{
-    AllowPrivateChannelCreation: policy.Set(false),
-    AllowCreatePrivateChannel: policy.Set("FutureMode"),
-    Description: policy.Null[string](),
-}
-_, response, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.PatchByIdentity(
-    ctx, "Tag:Lab", teamschannelspolicy.PatchRequest{Settings: settings},
-)
-```
 
 FutureMode demonstrates type/presence, not a qualified server value. Read models
 retain nullable known fields, RawFields and an owned RawJSON snapshot. Marshaling
@@ -87,14 +87,12 @@ User/tenant/group assignments and clear operations, effective client behavior,
 delegated authentication, other clouds and remaining parameter scenarios still
 require acceptance. The feature ticket stays open.
 
-
 ## Dedicated empty-group acceptance (live proof pending)
 
 `TestAccChannelsPolicyGroupAssignment` creates two owned policies using the
 qualified Description and AllowPrivateChannelCreation=false settings. It verifies
 generic assignment create/update/delete and the existing generated native
-AssignToGroup at rank1, with six independent pinned comparisons. Native202/204,
-Accepted, optional opaque OperationID and RawJSON remain distinct. No operation
+AssignToGroup at rank1, with six independent pinned comparisons. Native HTTP status, optional opaque OperationID and RawJSON remain distinct; HTTP 204 returns nil. No operation
 getter route is invented; complete exact GetGroup/ListGroup read-back precedes
 durable barrier advancement. Opaque IDs are replaced before response capture.
 
@@ -106,3 +104,10 @@ foreign, denied or incomplete state. Exact owned read-back permits shared
 restoration and independent absence checks before policy cleanup. Four journal
 entries cover the group case; separate CRUD adds one. No user, Global, member,
 licence, role or consent change is performed, and propagation is not inferred.
+
+The direct CRUD method names and single-PATCH updates are verified offline; the
+recorded tenant runs above predate this refactor. Runnable examples for every
+service method are in [the examples directory](../../../examples/teams_admin_api/teams_channels_policy/README.md).
+
+
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response; malformed 202 output retains that response and returns a decoding error.

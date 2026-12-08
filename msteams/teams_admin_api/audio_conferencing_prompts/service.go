@@ -36,8 +36,8 @@ func (s *Service) ready(ctx context.Context) error {
 	return s.resource.Ready(ctx)
 }
 
-// GetByIdentity reads one full configuration identity.
-func (s *Service) GetByIdentity(ctx context.Context, id string) (*Configuration, *resty.Response, error) {
+// GetById reads one full configuration identity.
+func (s *Service) GetById(ctx context.Context, id string) (*Configuration, *resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}
@@ -63,9 +63,9 @@ func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]*Configur
 	return s.resource.ListFiltered(ctx, pattern, getCommand)
 }
 
-// PatchByIdentity sends complete bound arrays in one sparse native PATCH.
+// UpdateById sends complete bound arrays in one sparse native PATCH.
 // Force alone is not a setting; mutation requests are never replayed.
-func (s *Service) PatchByIdentity(ctx context.Context, id string, input PatchRequest) (*Configuration, *resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, id string, input UpdateRequest) (*Configuration, *resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}
@@ -76,43 +76,8 @@ func (s *Service) PatchByIdentity(ctx context.Context, id string, input PatchReq
 	if len(body) == 0 {
 		return nil, nil, ErrInput
 	}
-	if e := policyrp.Identity(body, id, input.BodyIdentity, input.Controls); e != nil {
+	if e := policyrp.Identity(body, id, policy.Field[string]{}, input.Controls); e != nil {
 		return nil, nil, e
 	}
 	return s.resource.Write(ctx, id, setCommand, http.MethodPatch, body)
-}
-
-// UpdateByIdentity explicitly reads with Set metadata, edits owned copies, then
-// PATCHes bound arrays once. Read preparation and HTTP acceptance remain visible
-// on failure. A package removal can fail locally after the read, before PATCH.
-func (s *Service) UpdateByIdentity(ctx context.Context, id string, input UpdateRequest) (*UpdateResult, *resty.Response, error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, nil, e
-	}
-	if e := validateEdits(input); e != nil {
-		return nil, nil, e
-	}
-	if input.Prompts == nil && input.Packages == nil {
-		return nil, nil, ErrInput
-	}
-	before, read, e := s.resource.Get(ctx, id, setCommand)
-	result := &UpdateResult{Before: before, ReadResponse: read}
-	if e != nil {
-		return result, read, e
-	}
-	if before == nil {
-		return result, read, client.ErrDecode
-	}
-	settings, e := resolve(input, before)
-	if e != nil {
-		return result, read, e
-	}
-	identity := policy.Null[string]()
-	if before.Identity != nil {
-		identity = policy.Set(*before.Identity)
-	}
-	result.PatchInvoked = true
-	result.After, read, e = s.PatchByIdentity(ctx, id, PatchRequest{Settings: settings, Controls: input.Controls, BodyIdentity: identity})
-	result.HTTPAccepted = read != nil && read.StatusCode() >= 200 && read.StatusCode() < 300
-	return result, read, e
 }

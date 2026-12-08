@@ -37,7 +37,7 @@ func (h privacyConfigurationCleanup) Restore(ctx context.Context, entry lab.Entr
 	if entry.ResourceID != "Global" || d.Decode(&original) != nil || d.Decode(new(any)) != io.EOF || original.Value == nil {
 		return lab.ErrUnresolved
 	}
-	current, _, err := h.service.GetByIdentity(ctx, "Global")
+	current, _, err := h.service.GetById(ctx, "Global")
 	if err != nil {
 		return err
 	}
@@ -48,11 +48,11 @@ func (h privacyConfigurationCleanup) Restore(ctx context.Context, entry lab.Entr
 		return nil
 	}
 	// A sparse PATCH preserves settings changed independently of this scenario.
-	if _, _, err := h.service.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{DisplayPublishedPhotoDefault: policy.Set(*original.Value)}}); err != nil {
+	if _, _, err := h.service.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{DisplayPublishedPhotoDefault: policy.Set(*original.Value)}}); err != nil {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, _, err := h.service.GetByIdentity(ctx, "Global")
+		v, _, err := h.service.GetById(ctx, "Global")
 		return err == nil && v != nil && v.Identity != nil && *v.Identity == "Global" && v.DisplayPublishedPhotoDefault != nil && *v.DisplayPublishedPhotoDefault == *original.Value, err
 	})
 }

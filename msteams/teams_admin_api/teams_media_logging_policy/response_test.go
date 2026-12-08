@@ -26,7 +26,7 @@ func TestUnitActualModernReadAndCollection(t *testing.T) {
 		run(t, testutil.Case{Name: strings.TrimSuffix(tc.file, ".json"), Steps: []testutil.Exchange{compiledWire("GET", tc.path, "Get-CsTeamsMediaLoggingPolicy", nil, 200, string(raw))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsMediaLoggingPolicies
 			if tc.identity != "" {
-				v, r, e := s.GetByIdentity(ctx, tc.identity)
+				v, r, e := s.GetById(ctx, tc.identity)
 				if e == nil && (v.Identity != tc.identity || v.AllowMediaLogging == nil || *v.AllowMediaLogging != (tc.identity != "Global")) {
 					t.Fatal("actual getter projection lost")
 				}
@@ -84,7 +84,7 @@ func TestUnitReadFailuresRetainResponses(t *testing.T) {
 		{"wrong-shape", 200, `"text"`, testutil.Expected{Error: client.ErrDecode}},
 	} {
 		run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{compiledWire("GET", collection+"/configuration/Global", "Get-CsTeamsMediaLoggingPolicy", nil, tc.status, tc.body)}, Want: tc.want, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, r, e := sdk.TeamsAdminAPI.TeamsMediaLoggingPolicies.GetByIdentity(ctx, "Global")
+			v, r, e := sdk.TeamsAdminAPI.TeamsMediaLoggingPolicies.GetById(ctx, "Global")
 			if e == nil || v != nil {
 				t.Fatal("read failure returned a value")
 			}
@@ -103,7 +103,7 @@ func TestUnitGrantScopeIdentityAndCancellationRejectBeforeHTTP(t *testing.T) {
 			}
 		}
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid identity reached HTTP")
 			}
 			if _, _, e := s.Assign(ctx, resource.Assignment{User: &resource.UserAssignment{Identity: id, PolicyName: "Enabled"}}); !errors.Is(e, resource.ErrInput) {
@@ -124,7 +124,7 @@ func TestUnitGrantScopeIdentityAndCancellationRejectBeforeHTTP(t *testing.T) {
 		if _, e := s.AssignTenantDefault(canceled, "", false); !errors.Is(e, context.Canceled) {
 			t.Fatal("tenant cancellation lost")
 		}
-		if _, _, e := s.GetByIdentity(canceled, "Global"); !errors.Is(e, context.Canceled) {
+		if _, _, e := s.GetById(canceled, "Global"); !errors.Is(e, context.Canceled) {
 			t.Fatal("read cancellation lost")
 		}
 		for _, value := range []*resource.Service{nil, {}, resource.NewService(nil)} {

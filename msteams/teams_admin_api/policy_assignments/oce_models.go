@@ -2,8 +2,6 @@ package policyassignments
 
 import (
 	"encoding/json"
-
-	"github.com/go-resty/resty/v2"
 )
 
 // OCEGroupMember is the conditional internal-support member projection.
@@ -70,38 +68,13 @@ type OCEBatchCommand struct {
 	RawFields   map[string]json.RawMessage `json:"-"`
 }
 
-// RegionAttempt retains every completed attempt, including failures before a
-// later successful lookup. Error/response bodies are never formatted implicitly.
-type RegionAttempt struct {
-	Region   Region
-	Response *resty.Response
-	Err      error
-}
-
-// RegionalLookup is a first-success regional lookup, with the complete attempt
-// history. A later successful region does not erase earlier diagnostics.
-type RegionalLookup[T any] struct {
-	Value    *T
-	Region   Region
-	Attempts []RegionAttempt
-}
-
-// RegionalList retains partial results when another region fails. Each result's
-// Region field identifies its actual request region. Errors are also per-attempt.
-type RegionalList[T any] struct {
-	Values   []*T
-	Attempts []RegionAttempt
-}
-
 // OCEActionResult records GPA action acceptance and its nullable string response.
 // Value is not treated as a polling handle or evidence of effective completion.
 type OCEActionResult struct {
-	HTTPAccepted bool
-	Value        *string
+	Value *string
 }
 type OCEBatchReprocessResult struct {
-	HTTPAccepted bool
-	OperationID  *string
+	OperationID *string
 }
 
 func (v *OCEGroupMember) UnmarshalJSON(data []byte) error {
@@ -195,12 +168,6 @@ func (OCEBatchDefinition) String() string          { return "OCE batch definitio
 func (v OCEBatchDefinition) GoString() string      { return v.String() }
 func (OCEBatchCommand) String() string             { return "OCE batch command (redacted)" }
 func (v OCEBatchCommand) GoString() string         { return v.String() }
-func (RegionAttempt) String() string               { return "OCE region attempt (redacted)" }
-func (v RegionAttempt) GoString() string           { return v.String() }
-func (RegionalLookup[T]) String() string           { return "OCE regional lookup (redacted)" }
-func (v RegionalLookup[T]) GoString() string       { return v.String() }
-func (RegionalList[T]) String() string             { return "OCE regional list (redacted)" }
-func (v RegionalList[T]) GoString() string         { return v.String() }
 func (OCEActionResult) String() string             { return "OCE action result (redacted)" }
 func (v OCEActionResult) GoString() string         { return v.String() }
 func (OCEBatchReprocessResult) String() string     { return "OCE batch reprocess result (redacted)" }

@@ -17,7 +17,7 @@ func TestUnitConfigurationInputAndContextRejectBeforeHTTP(t *testing.T) {
 	run(t, testutil.Case{Name: "local-input-context", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		service := sdk.TeamsAdminAPI.TeamsMultiTenantOrganizationConfigurations
 		for _, id := range []string{"", " ", ".", "..", "scope/", "/empty", "bad\\id", "bad\nidentity"} {
-			if _, _, err := service.GetByIdentity(ctx, id); !errors.Is(err, resource.ErrInput) {
+			if _, _, err := service.GetById(ctx, id); !errors.Is(err, resource.ErrInput) {
 				t.Fatal("invalid configuration identity acquired credentials")
 			}
 		}
@@ -32,7 +32,7 @@ func TestUnitConfigurationInputAndContextRejectBeforeHTTP(t *testing.T) {
 			t.Fatal("cancellation lost")
 		}
 		//nolint:contextcheck,staticcheck // Deliberately verify SDK rejection of nil caller contexts (SA1012).
-		if _, _, err := service.GetByIdentity(nil, "Global"); !errors.Is(err, client.ErrNilContext) {
+		if _, _, err := service.GetById(nil, "Global"); !errors.Is(err, client.ErrNilContext) {
 			t.Fatal("nil context accepted")
 		}
 		for _, value := range []*resource.Service{nil, {}, resource.NewService(nil)} {
@@ -50,10 +50,10 @@ func TestUnitConfigurationInputAndContextRejectBeforeHTTP(t *testing.T) {
 		// The concrete source guard counts only setting keys, including null/false,
 		// and emits an error before token acquisition when only Force is bound.
 		for _, force := range []*bool{nil, new(false), new(true)} {
-			if value, response, err := service.PatchByIdentity(ctx, "Global", resource.PatchRequest{Controls: policy.Controls{Force: force}}); !errors.Is(err, resource.ErrInput) || value != nil || response != nil {
+			if value, response, err := service.UpdateById(ctx, "Global", resource.UpdateRequest{Controls: policy.Controls{Force: force}}); !errors.Is(err, resource.ErrInput) || value != nil || response != nil {
 				t.Fatal("no-settings PATCH or Force-only acquired credentials or invented a receipt")
 			}
-			if value, response, err := service.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{Controls: policy.Controls{Force: force}}); !errors.Is(err, resource.ErrInput) || value != nil || response != nil {
+			if value, response, err := service.UpdateById(ctx, "Global", resource.UpdateRequest{Controls: policy.Controls{Force: force}}); !errors.Is(err, resource.ErrInput) || value != nil || response != nil {
 				t.Fatal("no-settings Update or Force-only acquired credentials or invented preparation")
 			}
 		}

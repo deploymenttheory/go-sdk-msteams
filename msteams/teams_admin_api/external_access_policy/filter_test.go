@@ -96,7 +96,7 @@ func TestUnitWrongBackendAndNilServiceRejectLocally(t *testing.T) {
 		if e != nil {
 			return testutil.Observation{Err: e}
 		}
-		if _, _, e := resource.NewService(graph).GetByIdentity(ctx, "Global"); !errors.Is(e, client.ErrDestination) {
+		if _, _, e := resource.NewService(graph).GetById(ctx, "Global"); !errors.Is(e, client.ErrDestination) {
 			return testutil.Observation{Err: errors.New("wrong backend accepted")}
 		}
 		var missing *resource.Service

@@ -63,3 +63,5 @@ returns the HTTP 201 receipt (`OperationId`) or nil for HTTP 204.
   fail in the module with `NamedParameterNotFound`; they are not exposed.
 - See the [testing guide](../../../docs/guides/testing.md) for evidence and
   what remains unqualified.
+
+[Manual examples](../../../examples/teams_admin_api/migration/README.md) provide one program per public remote method. Run from the repository root; authentication is loaded from the ignored `examples/config.local.json`. The examples supply typed inputs and call the selected method once.

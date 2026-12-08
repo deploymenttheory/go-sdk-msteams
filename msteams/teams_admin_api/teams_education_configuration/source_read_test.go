@@ -95,7 +95,7 @@ func TestUnitConfigurationScalarReadUsesRootClientAndKeepsReceipt(t *testing.T) 
 		Steps: []testutil.Exchange{compiledWire("GET", collection+"/configuration/Global", "Get-CsTeamsEducationConfiguration", nil, 200, body)},
 		Want:  testutil.Expected{Status: 200, Body: []byte(body)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamsEducationConfigurations.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.TeamsEducationConfigurations.GetById(ctx, "Global")
 			if err != nil || value == nil || response == nil || string(response.Body()) != body || value.RawFields["future"] == nil {
 				t.Fatal("source scalar read lost its value, raw extension or receipt")
 			}

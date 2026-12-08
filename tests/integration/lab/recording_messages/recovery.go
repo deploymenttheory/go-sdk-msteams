@@ -45,7 +45,7 @@ func (h ownedRecordCleanup) Resolve(ctx context.Context, entry lab.Entry) (strin
 	if entry.ResourceID != "" && !strings.EqualFold(entry.ResourceID, identity) {
 		return "", lab.ErrUnresolved
 	}
-	value, _, err := h.service.GetByID(ctx, id)
+	value, _, err := h.service.GetById(ctx, "Global/"+id)
 	if labkit.IsHTTP(err, 404) {
 		// A denied or inconsistent collection read cannot prove absence.
 		values, _, listErr := h.service.List(ctx)
@@ -76,7 +76,7 @@ func (h ownedRecordCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if err != nil || identity == "" {
 		return err
 	}
-	if _, _, err := h.service.DeleteByIdentity(ctx, identity, policy.Controls{}); err != nil && !labkit.IsHTTP(err, 404) {
+	if _, _, err := h.service.DeleteById(ctx, identity, policy.Controls{}); err != nil && !labkit.IsHTTP(err, 404) {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {

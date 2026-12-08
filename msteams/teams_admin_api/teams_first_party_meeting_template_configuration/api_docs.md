@@ -1,65 +1,26 @@
-# Teams first-party meeting-template configuration
+# teams first party meeting template configuration
 
-Use `sdk.TeamsAdminAPI.TeamsFirstPartyMeetingTemplateConfigurations` for the
-compiled public MicrosoftTeams 8.1.0 Get and Set commands.
+Use `sdk.TeamsAdminAPI.TeamsFirstPartyMeetingTemplateConfigurations`.
 
-| Native operation | PowerShell behavior |
-|---|---|
-| `GetByIdentity` | Get Identity; explicit Global or full scoped identity |
-| `List` | Get with omitted Identity; bare collection, exact Global first |
-| `ListFiltered` | Get Filter; local Identity/Tag wildcard matching |
-| `PatchByIdentity` | One sparse PATCH, with at least one bound setting |
-| `UpdateByIdentity` | Set's preparation GET, local template edits and PATCH |
+| Method | Result |
+| --- | --- |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]*Configuration, *resty.Response, error` |
+| `ListFiltered` | `[]*Configuration, *resty.Response, error` |
+| `UpdateById` | `*Configuration, *resty.Response, error` |
 
-The direct compiled provider sends `MPACmdlet: true` and command metadata to
-`/Skype.Policy/configurations/TeamsFirstPartyMeetingTemplateConfiguration`
-without modern ConfigAPI discovery. Scoped identities split at the first slash.
-Empty identity/filter and malformed filters fail before credentials.
+TeamsMeetingTemplates is a complete replacement array of Template values. A selected nil slice becomes []; explicit null rejects locally. Template and Option constructors are local helpers. Updates serialize known template/option fields, preserve order and duplicates, and omit the root Description unless the caller selected it.
 
-`ScalarSettings.Description` distinguishes omission, explicit null and empty.
-`UpdateRequest.TeamsMeetingTemplates` takes a `TemplateEdit`:
-`ReplaceTemplates`, `ClearTemplates`, or `ChangeTemplates(add, remove)`, which
-removes the first ordinal (case-sensitive) `Name` match per Remove entry and
-then appends Add entries without deduplication. An empty delta clears the list,
-like the source's empty modifier. Results own their pointers and snapshots.
-`NewTemplate` and `NewOption` are pure local constructors.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-Template writes send the complete replacement array with every typed template
-and option property; unknown response fields are not written back. As in the
-pinned serializer, binding the template list also sends the prepared root
-Description. A bound nil slice on `PatchByIdentity` sends `[]`; a null array is
-not a source DTO value and is rejected. Bound Force retains the compiled string
-form. Read/modify/write has no concurrency or ETag guarantee, and mutations
-never replay automatically. `UpdateResult` preserves preparation, mutation
-invocation and HTTP acceptance separately; a 204 is not a persisted-state claim.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-Getters are typed nullable fields with materialized template/option lists;
-`RawFields` and owned `RawJSON` retain unknown fields, and marshaling a received
-model returns the original snapshot.
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
 
-The lab identity uses Teams Administrator; no additional permissions are needed.
-Global read/list/filter and a journaled Description update/read-back/restore to
-the original null value passed against the pinned module. Live template-list
-writes, effective meeting behavior, delegated flows and other clouds remain
-unqualified.
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
 
-```go
-_, _, err := sdk.TeamsAdminAPI.TeamsFirstPartyMeetingTemplateConfigurations.UpdateByIdentity(
-    ctx, "Global", teamsfirstpartymeetingtemplateconfiguration.UpdateRequest{
-        ScalarSettings: teamsfirstpartymeetingtemplateconfiguration.ScalarSettings{
-            Description: policy.Set("Lab first-party templates"),
-        },
-    },
-)
-```
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
 
-See [qualification](../../../docs/acceptance/first-party-meeting-template-lab-acceptance.md).
+See [manual examples](../../../examples/teams_admin_api/teams_first_party_meeting_template_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
 
-Received JSON uses the own pinned DTO scalar profile: numeric/Boolean string
-values and nullable Boolean conversions are accepted where the model does,
-while explicit null required names and invalid objects still fail. Numeric
-string projections preserve their original numeric token text. Getter-only
-list arrays accumulate duplicate/case aliases, null aliases retain previous
-items, and whole primitive assignments are ignored. These read rules do not
-relax typed write construction or the strict canonical PowerShell lab oracle.
-Raw snapshots retain the received tokens independently of typed projection.
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

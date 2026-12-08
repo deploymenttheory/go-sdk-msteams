@@ -148,7 +148,7 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	files, policies := sdk.TeamsAdminAPI.AudioFiles, sdk.TeamsAdminAPI.TeamsCallHoldPolicies
-	global, _, err := policies.GetByIdentity(ctx, "Global")
+	global, _, err := policies.GetById(ctx, "Global")
 	if err != nil {
 		t.Fatal("audio/hold read prerequisite failed")
 	}
@@ -202,12 +202,12 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 	if err := journal.Applied(audioEntry, id); err != nil {
 		t.Fatal("audio receipt not journaled")
 	}
-	read, response, err := files.GetByID(ctx, audio.TenantGlobal, id, nil)
+	read, response, err := files.GetById(ctx, audio.TenantGlobal, id, nil)
 	capture("audio_prompts", "get", response)
 	if err != nil || !ownedHoldAudio(read, filename, id, false) {
 		t.Fatal("audio/hold upload independent read failed")
 	}
-	content, _, err := files.GetContentByID(ctx, audio.TenantGlobal, id)
+	content, _, err := files.GetContentById(ctx, audio.TenantGlobal, id)
 	if err != nil || len(content) < 44 || !bytes.Equal(content[:4], []byte("RIFF")) || !bytes.Equal(content[8:12], []byte("WAVE")) {
 		t.Fatal("audio/hold stored WAV export failed")
 	}
@@ -217,7 +217,7 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 		t.Fatal("dependent policy intent not journaled")
 	}
 	initial := "SDK lab non-default initial description"
-	_, response, err = policies.CreateByIdentity(ctx, policyName, hold.CreateRequest{Settings: hold.Settings{Description: policy.Set(initial), AudioFileID: policy.Set(id)}})
+	_, response, err = policies.Create(ctx, policyName, hold.CreateRequest{Settings: hold.Settings{Description: policy.Set(initial), AudioFileID: policy.Set(id)}})
 	capture("teams_call_hold_policy", "create", response)
 	if err != nil {
 		t.Fatal("audio/hold policy create failed; dependent journal retained")
@@ -226,7 +226,7 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 	observe := func(description string, original *hold.Policy, label string) {
 		t.Helper()
 		if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-			read, response, err := policies.GetByIdentity(ctx, policyName)
+			read, response, err := policies.GetById(ctx, policyName)
 			capture("teams_call_hold_policy", label, response)
 			if labkit.IsHTTP(err, 404) {
 				return false, nil
@@ -254,7 +254,7 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 	t.Log("audio-call-hold returned identity create/read: passed")
 	original := value
 	updated := "SDK lab non-default updated description"
-	_, response, err = policies.UpdateByIdentity(ctx, policyName, hold.UpdateRequest{Settings: hold.Settings{Description: policy.Set(updated)}})
+	_, response, err = policies.UpdateById(ctx, policyName, hold.UpdateRequest{Settings: hold.Settings{Description: policy.Set(updated)}})
 	capture("teams_call_hold_policy", "update", response)
 	if err != nil {
 		t.Fatal("audio/hold sparse description update failed")
@@ -265,7 +265,7 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("audio/hold ordered cleanup failed; journal retained")
 	}
-	_, response, err = policies.GetByIdentity(ctx, policyName)
+	_, response, err = policies.GetById(ctx, policyName)
 	capture("teams_call_hold_policy", "deleted_get", response)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("audio/hold policy independent absence not confirmed")
@@ -280,7 +280,7 @@ func TestAccAudioCallHoldComposition(t *testing.T) {
 		}
 	}
 	t.Log("audio-call-hold policy independent absence: passed")
-	read, response, err = files.GetByID(ctx, audio.TenantGlobal, id, nil)
+	read, response, err = files.GetById(ctx, audio.TenantGlobal, id, nil)
 	capture("audio_prompts", "deleted_get", response)
 	if err != nil || !ownedHoldAudio(read, filename, id, true) {
 		t.Fatal("audio/hold owned audio soft deletion not independently confirmed")

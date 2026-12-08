@@ -34,9 +34,6 @@ type UserAssignmentRequest struct {
 	UserIDs     []string `json:"UserIds,omitzero"`
 }
 
-// Identity maps InputObject.PackageName rather than a caller-supplied URI.
-type Identity struct{ PackageName string }
-
 func (PolicyPair) String() string                 { return "policy package pair (redacted)" }
 func (v PolicyPair) GoString() string             { return v.String() }
 func (PolicyRanking) String() string              { return "policy package ranking (redacted)" }
@@ -47,5 +44,3 @@ func (GroupAssignmentRequest) String() string     { return "group policy package
 func (v GroupAssignmentRequest) GoString() string { return v.String() }
 func (UserAssignmentRequest) String() string      { return "user policy package request (redacted)" }
 func (v UserAssignmentRequest) GoString() string  { return v.String() }
-func (Identity) String() string                   { return "policy package identity (redacted)" }
-func (v Identity) GoString() string               { return v.String() }

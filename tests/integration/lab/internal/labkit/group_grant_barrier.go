@@ -40,7 +40,7 @@ func (h GroupGrantBarrier) Resolve(ctx context.Context, entry lab.Entry) (string
 	if err != nil {
 		return "", err
 	}
-	selected, _, err := h.service.GetGroup(ctx, h.group, h.policyType)
+	selected, _, err := h.service.GetGroupById(ctx, h.group, h.policyType)
 	if err != nil {
 		return "", errors.Join(lab.ErrUnresolved, err)
 	}

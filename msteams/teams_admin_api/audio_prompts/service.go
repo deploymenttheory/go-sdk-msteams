@@ -111,9 +111,9 @@ func (s *Service) List(ctx context.Context, applicationID string) ([]*AudioFile,
 	return values, response, nil
 }
 
-// GetByID reads one audio file. A deleted file may still read successfully
+// GetById reads one audio file. A deleted file may still read successfully
 // with MarkedForDeletion true until the service purges it.
-func (s *Service) GetByID(ctx context.Context, applicationID, id string, options *GetOptions) (*AudioFile, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, applicationID, id string, options *GetOptions) (*AudioFile, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -160,8 +160,8 @@ func (s *Service) Create(ctx context.Context, request ImportRequest) (*AudioFile
 	return value, response, nil
 }
 
-// GetContentByID downloads the audio bytes (Export-CsOnlineAudioFile).
-func (s *Service) GetContentByID(ctx context.Context, applicationID, id string) ([]byte, *resty.Response, error) {
+// GetContentById downloads the audio bytes (Export-CsOnlineAudioFile).
+func (s *Service) GetContentById(ctx context.Context, applicationID, id string) ([]byte, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -185,10 +185,10 @@ func (s *Service) GetContentByID(ctx context.Context, applicationID, id string) 
 	return content, response, nil
 }
 
-// DeleteByID marks a TenantGlobal audio file for deletion, as the module's
+// DeleteById marks a TenantGlobal audio file for deletion, as the module's
 // Remove-CsOnlineAudioFile always does. The file stays readable with
 // MarkedForDeletion true; deleting it again is rejected by the service.
-func (s *Service) DeleteByID(ctx context.Context, id string) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}

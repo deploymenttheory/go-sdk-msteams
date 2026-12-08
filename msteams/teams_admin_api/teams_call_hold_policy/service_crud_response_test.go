@@ -35,7 +35,6 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsCallHoldPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"`+initial+`","AudioFileId":"`+audioID+`"}`), 201, string(create)),
 		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsCallHoldPolicy", nil, 200, string(before)),
-		compiledWire("GET", tagged, "Set-CsTeamsCallHoldPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", tagged, "Set-CsTeamsCallHoldPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"`+updated+`"}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsCallHoldPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsCallHoldPolicy", nil, 200, string(list)),
@@ -55,19 +54,19 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsCallHoldPolicies
-			_, response, err := s.CreateByIdentity(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set(initial), AudioFileID: policy.Set(audioID)}})
+			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set(initial), AudioFileID: policy.Set(audioID)}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetByIdentity(ctx, "fixture-policy")
+			value, response, err := s.GetById(ctx, "fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != initial || value.AudioFileID == nil || *value.AudioFileID != audioID {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
-			changed, response, err := s.UpdateByIdentity(ctx, "Tag:fixture-policy", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Set(updated)}})
-			if err != nil || response == nil || response.StatusCode() != 204 || changed == nil || !changed.HTTPAccepted || changed.Before == nil || changed.Before.Description == nil || *changed.Before.Description != initial || !changed.PatchInvoked {
-				t.Fatal("sparse update lost preparation or HTTP acceptance")
+			changed, response, err := s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Set(updated)}})
+			if err != nil || response == nil || response.StatusCode() != 204 || changed != nil {
+				t.Fatal("sparse update lost its empty HTTP response")
 			}
-			value, response, err = s.GetByIdentity(ctx, "Tag:fixture-policy")
+			value, response, err = s.GetById(ctx, "Tag:fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Description == nil || *value.Description != updated || value.AudioFileID == nil || *value.AudioFileID != audioID || value.RawFields["ConfigMetadata"] == nil {
 				t.Fatal("actual update response lost the changed or omitted setting")
 			}
@@ -84,11 +83,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 			if found != 1 {
 				t.Fatal("owned policy missing or duplicated")
 			}
-			_, deleted, err := s.DeleteByIdentity(ctx, "Tag:fixture-policy", policy.Controls{})
+			_, deleted, err := s.DeleteById(ctx, "Tag:fixture-policy", policy.Controls{})
 			if err != nil || deleted.StatusCode() != 204 {
 				t.Fatal("actual delete response changed")
 			}
-			_, response, err = s.GetByIdentity(ctx, "Tag:fixture-policy")
+			_, response, err = s.GetById(ctx, "Tag:fixture-policy")
 			var api *client.APIError
 			if !errors.As(err, &api) || api.StatusCode != 404 {
 				t.Fatal("actual absence response lost its typed error")

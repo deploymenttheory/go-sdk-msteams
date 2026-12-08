@@ -51,8 +51,8 @@ func TestUnitCallerDeadlineBoundsWholeCompositionBeforeMutation(t *testing.T) {
 		started := time.Now()
 		ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 		defer cancel()
-		result, err := sdk.GraphAPI.ChannelUserManagement.Add(ctx, teamID, "fixture", "member@fixture.invalid", management.ChangeOptions{})
-		if !errors.Is(err, context.DeadlineExceeded) || calls != 2 || time.Since(started) != 45*time.Second || len(result.Stages) != 2 || result.Stages[1].Action != management.ResolveUser || result.Stages[1].State != management.Unconfirmed {
+		_, response, err := sdk.GraphAPI.ChannelUserManagement.Add(ctx, teamID, "fixture", "member@fixture.invalid", management.ChangeOptions{})
+		if !errors.Is(err, context.DeadlineExceeded) || calls != 2 || time.Since(started) != 45*time.Second || response == nil {
 			t.Fatal("whole-operation deadline or retained failure stages differed")
 		}
 	})

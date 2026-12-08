@@ -1,17 +1,24 @@
 # Teams education assignments app policy
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_education_assignments_app_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 `Client.TeamsAdminAPI.TeamsEducationAssignmentsAppPolicies` exposes native Go
 read/list/update operations for the public MicrosoftTeams 8.1.0 surface.
 PowerShell is used only by development captures and separately enabled lab
 comparisons. The baseline exports Get and Set. Unexported Core New/Remove/Grant
 classes do not establish additional public operations.
-
-| Go method | Baseline command / parameter set |
-|---|---|
-| GetByIdentity, List | Get-CsTeamsEducationAssignmentsAppPolicy / Identity |
-| ListFiltered | Get / Filter |
-| PatchByIdentity | Set / Identity; one sparse native PATCH |
-| UpdateByIdentity | Set / Identity; explicit preparation read and sparse PATCH |
 
 Identities preserve the compiled first-slash scope/name escaping, with the
 remainder treated as one opaque component. List consumes the bare collection,
@@ -27,19 +34,6 @@ rule. TurnItInAPIURL allows null, otherwise applies the source's explicit ASCII
 HTTPS scheme alternatives with a nonempty non-LF suffix. It accepts an opaque
 host, a space suffix and one final LF, and rejects empty, HTTP and a middle LF.
 This validates the source string pattern; no TurnItIn network request occurs.
-
-Set requires at least one bound setting; Identity/Force alone rejects locally.
-Force serializes as the compiled string True or False. Direct PatchByIdentity
-sends known bound settings and defaults body Identity to the selected route;
-BodyIdentity can explicitly override it, including null. UpdateByIdentity reads
-using Set metadata and retains that read model's nullable Identity in the PATCH
-body while keeping the caller's route. Invalid settings reject before the read.
-
-UpdateResult retains Before, ReadResponse, PatchInvoked and HTTPAccepted on
-partial failure. A 204 has no fabricated Policy. An accepted malformed reply
-returns ErrDecode with HTTP metadata retained. Neither method implicitly reads
-back, waits, rolls back or replays mutations; HTTP acceptance does not establish
-persistence or effective assignment app behavior.
 
 Response models own raw snapshots/future fields, preserve nullable values and
 apply URL setter validation in input order. An earlier invalid URL fails even

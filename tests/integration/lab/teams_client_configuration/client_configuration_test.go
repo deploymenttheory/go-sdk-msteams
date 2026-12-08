@@ -101,7 +101,7 @@ func TestAccClientConfigurationReadOnly(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, response, err := sdk.TeamsAdminAPI.TeamsClientConfigurations.GetByIdentity(ctx, "Global")
+	value, response, err := sdk.TeamsAdminAPI.TeamsClientConfigurations.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_client_configuration", "get_global", response, nil)
 	if err != nil {
 		status := 0

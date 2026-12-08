@@ -17,7 +17,7 @@ func TestAccIPPhonePolicyReadOnly(t *testing.T) {
 	service := sdk.TeamsAdminAPI.TeamsIPPhonePolicies
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	global, response, err := service.GetByIdentity(ctx, "Global")
+	global, response, err := service.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_ip_phone_policy", "get_global", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)

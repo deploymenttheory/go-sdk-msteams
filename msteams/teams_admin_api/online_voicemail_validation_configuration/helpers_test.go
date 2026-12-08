@@ -74,7 +74,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/OnlineVoicemailValidationConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"AudioFileValidationEnabled\": false,\n  \"AudioFileValidationUri\": null\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"AudioFileValidationEnabled\": false,\n  \"AudioFileValidationUri\": null\n}",
 
 					CmdletName: "Set-CsOnlineVoicemailValidationConfiguration",
 				},
@@ -91,7 +91,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/OnlineVoicemailValidationConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"AudioFileValidationEnabled\": false,\n  \"AudioFileValidationUri\": \"HTTPS://example.invalid/validate\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"AudioFileValidationEnabled\": false,\n  \"AudioFileValidationUri\": \"HTTPS://example.invalid/validate\"\n}",
 
 					CmdletName: "Set-CsOnlineVoicemailValidationConfiguration",
 				},
@@ -108,7 +108,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/OnlineVoicemailValidationConfiguration/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"AudioFileValidationEnabled\": false,\n  \"AudioFileValidationUri\": null,\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"AudioFileValidationEnabled\": false,\n  \"AudioFileValidationUri\": null,\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsOnlineVoicemailValidationConfiguration",
 				},

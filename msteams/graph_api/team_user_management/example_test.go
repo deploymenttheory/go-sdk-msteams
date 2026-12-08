@@ -5,12 +5,12 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
+	"github.com/go-resty/resty/v2"
 )
 
-// This example is compile-only. Retain stages on error: membership can have
-// succeeded before the owner stage fails.
+// This example is compile-only. Membership can have succeeded before ownership fails.
 func ExampleService_Add() {
-	ensureOwner := func(ctx context.Context, sdk *msteams.Client, groupID, userID string) (management.ChangeResult, error) {
+	ensureOwner := func(ctx context.Context, sdk *msteams.Client, groupID, userID string) (management.ChangeResult, *resty.Response, error) {
 		return sdk.GraphAPI.TeamUserManagement.Add(ctx, groupID, userID, management.ChangeOptions{Role: management.Owner})
 	}
 	_ = ensureOwner
@@ -18,7 +18,7 @@ func ExampleService_Add() {
 
 // demoteOwner removes only the owner reference and leaves membership intact.
 func ExampleService_Remove() {
-	demoteOwner := func(ctx context.Context, sdk *msteams.Client, groupID, userID string) (management.ChangeResult, error) {
+	demoteOwner := func(ctx context.Context, sdk *msteams.Client, groupID, userID string) (management.ChangeResult, *resty.Response, error) {
 		return sdk.GraphAPI.TeamUserManagement.Remove(ctx, groupID, userID, management.ChangeOptions{Role: management.Owner})
 	}
 	_ = demoteOwner

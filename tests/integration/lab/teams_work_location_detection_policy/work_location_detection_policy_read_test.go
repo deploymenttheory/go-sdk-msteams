@@ -17,7 +17,7 @@ func TestAccWorkLocationDetectionPolicyReadOnly(t *testing.T) {
 	service := sdk.TeamsAdminAPI.TeamsWorkLocationDetectionPolicies
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	global, response, err := service.GetByIdentity(ctx, "Global")
+	global, response, err := service.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_work_location_detection_policy", "get_global", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)

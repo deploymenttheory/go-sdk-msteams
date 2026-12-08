@@ -166,12 +166,12 @@ func TestUnitNativeCRUDRequestDenials(t *testing.T) {
 			case "PUT":
 				_, response, err = sdk.GraphAPI.Teams.CreateFromGroup(t.Context(), teamID, team.Settings{})
 			case "GET":
-				_, response, err = sdk.GraphAPI.Teams.GetByID(t.Context(), teamID)
+				_, response, err = sdk.GraphAPI.Teams.GetById(t.Context(), teamID)
 			case "PATCH":
 				disabled := false
-				response, err = sdk.GraphAPI.Teams.UpdateByID(t.Context(), teamID, team.Settings{MemberSettings: &team.MemberSettings{}, GuestSettings: &team.GuestSettings{AllowDeleteChannels: &disabled}})
+				response, err = sdk.GraphAPI.Teams.UpdateById(t.Context(), teamID, team.Settings{MemberSettings: &team.MemberSettings{}, GuestSettings: &team.GuestSettings{AllowDeleteChannels: &disabled}})
 			case "DELETE":
-				response, err = sdk.GraphAPI.Teams.DeleteByID(t.Context(), teamID)
+				response, err = sdk.GraphAPI.Teams.DeleteById(t.Context(), teamID)
 			}
 			if !errors.Is(err, auth.ErrForbidden) || response == nil || response.StatusCode() != 403 || *calls != 1 {
 				t.Fatal("native request denial lost metadata, classification or single-attempt behavior")
@@ -199,7 +199,7 @@ func TestUnitListRequestOptionsAreFrozenOnDenial(t *testing.T) {
 func TestUnitListDenialNeverClaimsACompletedPage(t *testing.T) {
 	t.Parallel()
 	sdk, _, calls := fixture(t, "commercial", auth.Application, exchange{method: "GET", path: "/v1.0/teams", status: 403, body: `{"error":{"code":"UnitRequestDenied"}}`})
-	result, err := sdk.GraphAPI.Teams.List(t.Context(), team.ListOptions{MaxPages: 1})
+	result, err := sdk.GraphAPI.Teams.ListAll(t.Context(), team.ListOptions{MaxPages: 1})
 	if !errors.Is(err, auth.ErrForbidden) || *calls != 1 || result.Pages != 0 || len(result.Items) != 0 || result.Response == nil {
 		t.Fatal("denied list was reported as complete traversal")
 	}
@@ -221,7 +221,7 @@ func TestUnitReadEnvelopeAndStatusValidation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sdk, _, _ := fixture(t, "commercial", auth.Application, exchange{method: "GET", path: "/v1.0/teams/" + teamID, status: tc.status, body: tc.body})
-			value, response, err := sdk.GraphAPI.Teams.GetByID(t.Context(), teamID)
+			value, response, err := sdk.GraphAPI.Teams.GetById(t.Context(), teamID)
 			if value != nil || response == nil || response.StatusCode() != tc.status || !errors.Is(err, tc.want) {
 				t.Fatal("invalid response lost or accepted")
 			}
@@ -234,21 +234,21 @@ func TestUnitLocalValidationAndCancellationPerformNoIO(t *testing.T) {
 	sdk, p, calls := fixture(t, "commercial", auth.Application)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := sdk.GraphAPI.Teams.GetByID(ctx, teamID); !errors.Is(err, context.Canceled) {
+	if _, _, err := sdk.GraphAPI.Teams.GetById(ctx, teamID); !errors.Is(err, context.Canceled) {
 		t.Fatal("cancellation lost")
 	}
 	//nolint:staticcheck // Deliberately verifies nil context rejection before any I/O.
-	if _, err := sdk.GraphAPI.Teams.UpdateByID(nil, teamID, team.Settings{}); !errors.Is(err, client.ErrNilContext) {
+	if _, err := sdk.GraphAPI.Teams.UpdateById(nil, teamID, team.Settings{}); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
 	for _, id := range []string{"", ".", "../groups", "id/segment", "id?query", "id\\segment", "private\n"} {
-		if _, _, err := sdk.GraphAPI.Teams.GetByID(t.Context(), id); !errors.Is(err, client.ErrRequest) {
+		if _, _, err := sdk.GraphAPI.Teams.GetById(t.Context(), id); !errors.Is(err, client.ErrRequest) {
 			t.Fatal("invalid team identity accepted")
 		}
 		if _, _, err := sdk.GraphAPI.Teams.CreateFromGroup(t.Context(), id, team.Settings{}); !errors.Is(err, client.ErrRequest) {
 			t.Fatal("invalid group identity accepted")
 		}
-		if _, err := sdk.GraphAPI.Teams.DeleteByID(t.Context(), id); !errors.Is(err, client.ErrRequest) {
+		if _, err := sdk.GraphAPI.Teams.DeleteById(t.Context(), id); !errors.Is(err, client.ErrRequest) {
 			t.Fatal("invalid delete identity accepted")
 		}
 	}
@@ -262,13 +262,13 @@ func TestUnitLocalValidationAndCancellationPerformNoIO(t *testing.T) {
 		t.Fatal("negative bound accepted")
 	}
 	wrong := team.NewService(sdk.TeamsAdminAPI.Scope())
-	if _, _, err := wrong.GetByID(t.Context(), teamID); !errors.Is(err, client.ErrDestination) {
+	if _, _, err := wrong.GetById(t.Context(), teamID); !errors.Is(err, client.ErrDestination) {
 		t.Fatal("wrong backend accepted")
 	}
 	if err := sdk.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := sdk.GraphAPI.Teams.GetByID(t.Context(), teamID); !errors.Is(err, client.ErrClosed) {
+	if _, _, err := sdk.GraphAPI.Teams.GetById(t.Context(), teamID); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("closed session accepted")
 	}
 	if p.calls != 0 || *calls != 0 {
@@ -296,9 +296,9 @@ func TestUnitMutationFailuresAreNotReplayed(t *testing.T) {
 			case "PUT":
 				_, _, err = sdk.GraphAPI.Teams.CreateFromGroup(t.Context(), teamID, team.Settings{})
 			case "PATCH":
-				_, err = sdk.GraphAPI.Teams.UpdateByID(t.Context(), teamID, team.Settings{})
+				_, err = sdk.GraphAPI.Teams.UpdateById(t.Context(), teamID, team.Settings{})
 			case "DELETE":
-				_, err = sdk.GraphAPI.Teams.DeleteByID(t.Context(), teamID)
+				_, err = sdk.GraphAPI.Teams.DeleteById(t.Context(), teamID)
 			}
 			var apiErr *client.APIError
 			if !errors.As(err, &apiErr) || apiErr.StatusCode != 503 || *calls != 1 {
@@ -313,7 +313,7 @@ func TestUnitListRejectsUnexpectedSuccessfulPageStatus(t *testing.T) {
 	for _, status := range []int{202, 206} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			sdk, _, calls := fixture(t, "commercial", auth.Application, exchange{method: "GET", path: "/v1.0/teams", status: status, body: `{"value":[{"id":"` + teamID + `"}]}`})
-			result, err := sdk.GraphAPI.Teams.List(t.Context(), team.ListOptions{})
+			result, err := sdk.GraphAPI.Teams.ListAll(t.Context(), team.ListOptions{})
 			if !errors.Is(err, client.ErrPageStatus) || len(result.Items) != 0 || result.Pages != 0 || result.Response == nil || result.Response.StatusCode() != status || *calls != 1 {
 				t.Fatal("unexpected status became a complete native teams page")
 			}
@@ -354,12 +354,12 @@ func TestUnitNativeCRUDSuccessfulTypedAndRawResponses(t *testing.T) {
 			case "PUT":
 				v, r, err = sdk.GraphAPI.Teams.CreateFromGroup(t.Context(), teamID, team.Settings{})
 			case "GET":
-				v, r, err = sdk.GraphAPI.Teams.GetByID(t.Context(), teamID)
+				v, r, err = sdk.GraphAPI.Teams.GetById(t.Context(), teamID)
 			case "PATCH":
 				disabled := false
-				r, err = sdk.GraphAPI.Teams.UpdateByID(t.Context(), teamID, team.Settings{MemberSettings: &team.MemberSettings{}, GuestSettings: &team.GuestSettings{AllowDeleteChannels: &disabled}})
+				r, err = sdk.GraphAPI.Teams.UpdateById(t.Context(), teamID, team.Settings{MemberSettings: &team.MemberSettings{}, GuestSettings: &team.GuestSettings{AllowDeleteChannels: &disabled}})
 			case "DELETE":
-				r, err = sdk.GraphAPI.Teams.DeleteByID(t.Context(), teamID)
+				r, err = sdk.GraphAPI.Teams.DeleteById(t.Context(), teamID)
 			}
 			if err != nil || r == nil || r.StatusCode() != status || *calls != 1 {
 				t.Fatal("native success contract failed")

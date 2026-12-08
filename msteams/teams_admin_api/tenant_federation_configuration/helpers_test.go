@@ -2,10 +2,8 @@ package tenantfederationconfiguration_test
 
 import (
 	"encoding/json"
-
 	"net/http"
 	"os"
-
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"

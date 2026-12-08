@@ -42,7 +42,7 @@ func TestUnitUserReadsUseAcceptanceResponses(t *testing.T) {
 				run(t, testutil.Case{Name: label, Steps: []testutil.Exchange{discovery(t), wire("GET", origin+"/Skype.User/users/"+user+"/policies?policyType=ApplicationAccessPolicy", "Get-CsUserPolicyAssignment", nil, 200, string(raw))}, Want: testutil.Expected{Status: 200, Body: raw, JSON: raw}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 					var values []*resource.EffectivePolicy
 					if inputObject {
-						values, response, e := sdk.TeamsAdminAPI.PolicyAssignments.GetUserByIdentity(ctx, resource.UserIdentity{Identity: user}, "ApplicationAccessPolicy")
+						values, response, e := sdk.TeamsAdminAPI.PolicyAssignments.GetUser(ctx, user, "ApplicationAccessPolicy")
 						if e != nil {
 							return testutil.Observation{Response: response, Err: e}
 						}

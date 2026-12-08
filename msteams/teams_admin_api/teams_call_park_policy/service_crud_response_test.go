@@ -48,19 +48,19 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsCallParkPolicies
-			response, err := s.CreateByIdentity(ctx, "fixture-policy", resource.Settings{Description: new(initial), AllowCallPark: new(true), ParkTimeoutSeconds: new(int64(180))})
+			_, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), AllowCallPark: new(true), ParkTimeoutSeconds: new(int64(180))}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetByIdentity(ctx, "fixture-policy")
+			value, response, err := s.GetById(ctx, "fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || value.AllowCallPark == nil || !*value.AllowCallPark || value.ParkTimeoutSeconds == nil || *value.ParkTimeoutSeconds != 180 {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
-			response, err = s.UpdateByIdentity(ctx, "Tag:fixture-policy", resource.UpdateRequest{Description: new(updated)})
+			response, err = s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Description: new(updated)})
 			if err != nil || response == nil || response.StatusCode() != 204 {
 				t.Fatal("sparse update lost its HTTP acceptance")
 			}
-			value, response, err = s.GetByIdentity(ctx, "Tag:fixture-policy")
+			value, response, err = s.GetById(ctx, "Tag:fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Description == nil || *value.Description != updated || value.AllowCallPark == nil || !*value.AllowCallPark || value.ParkTimeoutSeconds == nil || *value.ParkTimeoutSeconds != 180 || value.RawFields["ConfigMetadata"] == nil {
 				t.Fatal("actual update response lost the changed or omitted setting")
 			}
@@ -77,11 +77,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 			if found != 1 {
 				t.Fatal("owned policy missing or duplicated")
 			}
-			deleted, err := s.DeleteByIdentity(ctx, "Tag:fixture-policy")
+			deleted, err := s.DeleteById(ctx, "Tag:fixture-policy")
 			if err != nil || deleted.StatusCode() != 204 {
 				t.Fatal("actual delete response changed")
 			}
-			_, response, err = s.GetByIdentity(ctx, "Tag:fixture-policy")
+			_, response, err = s.GetById(ctx, "Tag:fixture-policy")
 			var api *client.APIError
 			if !errors.As(err, &api) || api.StatusCode != 404 {
 				t.Fatal("actual absence response lost its typed error")
@@ -91,7 +91,7 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 }
 
 // Tenant run 47408466274 at f11d925 returned an empty native204, which is a
-// successful receipt distinct from asynchronous202 Accepted=true.
+// successful response distinct from an asynchronous 202 receipt.
 func TestUnitGroupGrantUsesAcceptanceReceipt(t *testing.T) {
 	t.Parallel()
 	const group = "00000000-0000-4000-8000-000000000020"
@@ -101,7 +101,7 @@ func TestUnitGroupGrantUsesAcceptanceReceipt(t *testing.T) {
 	}, Want: testutil.Expected{Status: 204, Body: raw}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		rank := int32(1)
 		value, response, err := sdk.TeamsAdminAPI.TeamsCallParkPolicies.AssignToGroup(ctx, group, "fixture-policy-a", &rank)
-		if err == nil && (value == nil || value.Accepted || value.OperationID != "" || value.RawJSON != nil || response == nil || response.StatusCode() != 204) {
+		if err == nil && (value != nil || response == nil || response.StatusCode() != 204) {
 			t.Error("native204 receipt invented asynchronous acceptance or operation data")
 		}
 		return testutil.Observation{Response: response, Err: err}

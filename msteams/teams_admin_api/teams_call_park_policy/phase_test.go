@@ -22,7 +22,7 @@ func TestUnitCallParkDiscoveryCannotEstablishAssignmentAcceptance(t *testing.T) 
 		}
 		run(t, testutil.Case{Name: name, Steps: []testutil.Exchange{step}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			v, r, e := sdk.TeamsAdminAPI.TeamsCallParkPolicies.AssignToGroup(ctx, "fixture/group", "Fixture", nil)
-			if e == nil || v != nil && v.Accepted {
+			if e == nil || v != nil {
 				return testutil.Observation{Err: errors.New("discovery response falsely reported assignment acceptance")}
 			}
 			return testutil.Observation{Response: r}

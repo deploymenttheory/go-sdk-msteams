@@ -125,9 +125,9 @@ func (s *Service) NewPager(options ListOptions) (*client.Pager[*TeamsApp], error
 	return client.NewPager(s.scope, req, decode, bounds)
 }
 
-// List is Get-TeamsApp: every page of the filtered catalog. The result keeps
+// ListAll is Get-TeamsApp: every page of the filtered catalog. The result keeps
 // partial items and the last response when traversal fails.
-func (s *Service) List(ctx context.Context, options ListOptions) (client.ListResult[*TeamsApp], error) {
+func (s *Service) ListAll(ctx context.Context, options ListOptions) (client.ListResult[*TeamsApp], error) {
 	if err := s.ready(ctx); err != nil {
 		return client.ListResult[*TeamsApp]{}, err
 	}
@@ -173,10 +173,10 @@ func (s *Service) Create(ctx context.Context, value CreateRequest) (*TeamsApp, *
 	return app, response, nil
 }
 
-// UpdateByID is Set-TeamsApp: it PUTs a new app package to
+// UpdateById is Set-TeamsApp: it PUTs a new app package to
 // /appCatalogs/teamsApps/{id}. The module accepts any 2xx and reads no body;
 // every 2xx is accepted. Never retried.
-func (s *Service) UpdateByID(ctx context.Context, id string, pkg []byte) (*resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, id string, pkg []byte) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
@@ -186,8 +186,8 @@ func (s *Service) UpdateByID(ctx context.Context, id string, pkg []byte) (*resty
 	return s.upload(ctx, http.MethodPut, []string{id}, pkg)
 }
 
-// DeleteByID is Remove-TeamsApp: any 2xx succeeds. It is not replayed automatically.
-func (s *Service) DeleteByID(ctx context.Context, id string) (*resty.Response, error) {
+// DeleteById is Remove-TeamsApp: any 2xx succeeds. It is not replayed automatically.
+func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}

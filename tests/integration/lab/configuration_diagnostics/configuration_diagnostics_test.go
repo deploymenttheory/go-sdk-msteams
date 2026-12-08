@@ -101,23 +101,23 @@ func TestAccConfigurationDiagnosticsReads(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 
-	listed, response, err := service.ListConfigurations(ctx, probeType, nil)
+	listed, response, err := service.List(ctx, probeType, nil)
 	if err != nil || len(listed) == 0 || listed[0] == nil || listed[0].Identity == nil {
 		t.Fatal("configuration list failed")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "list", response, replacements)
-	global, response, err := service.GetConfiguration(ctx, probeType, "Global", nil)
+	global, response, err := service.GetById(ctx, probeType, "Global", nil)
 	if err != nil || global.Identity == nil || *global.Identity != "Global" || global.ConfigID == nil {
 		t.Fatal("Global configuration read failed")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "get_global", response, replacements)
 	t.Log("configuration list/get: passed")
 
-	if _, response, err = service.GetConfiguration(ctx, probeType, missingName, nil); !labkit.IsHTTP(err, 404) {
+	if _, response, err = service.GetById(ctx, probeType, missingName, nil); !labkit.IsHTTP(err, 404) {
 		t.Fatal("missing configuration was not a 404")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "get_missing", response, replacements)
-	if _, response, err = service.ListConfigurations(ctx, "MsTeamsSdkUnknownType", nil); !labkit.IsHTTP(err, 400) {
+	if _, response, err = service.List(ctx, "MsTeamsSdkUnknownType", nil); !labkit.IsHTTP(err, 400) {
 		t.Fatal("unknown configuration type was not a 400")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "list_unknown_type", response, replacements)
@@ -215,7 +215,7 @@ func TestAccConfigurationLifecycle(t *testing.T) {
 	replacements[fixture] = fixtureIdentity
 
 	// Disabled differs from the type default, so the read-back proves the body.
-	response, err := service.CreateConfiguration(ctx, probeType, cd.ConfigurationRequest{Identity: fixture,
+	response, err := service.Create(ctx, probeType, cd.ConfigurationRequest{Identity: fixture,
 		Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil)
 	labkit.WriteResponseFixture(t, fixtureService, "create", response, replacements)
 	if err != nil || response.StatusCode() != 201 {
@@ -224,7 +224,7 @@ func TestAccConfigurationLifecycle(t *testing.T) {
 	if err := journal.Applied(entry, fixture); err != nil {
 		t.Fatal("created configuration was not journaled")
 	}
-	value, response, err := service.GetConfiguration(ctx, probeType, fixture, nil)
+	value, response, err := service.GetById(ctx, probeType, fixture, nil)
 	if err != nil || value.Identity == nil || !labkit.SamePolicyName(*value.Identity, fixture) || setting(value, "UserInitiatedMode") != "Disabled" {
 		t.Fatal("created configuration read-back differs")
 	}
@@ -238,20 +238,20 @@ func TestAccConfigurationLifecycle(t *testing.T) {
 	}
 	t.Log("configuration create/read-back: passed")
 
-	response, err = service.SetConfiguration(ctx, probeType, fixture, cd.ConfigurationRequest{Identity: fixture,
+	response, err = service.UpdateById(ctx, probeType, fixture, cd.ConfigurationRequest{Identity: fixture,
 		Settings: map[string]any{"UserInitiatedMode": "Enabled", "ReceiveSurveysMode": "Disabled"}}, nil)
 	labkit.WriteResponseFixture(t, fixtureService, "set", response, replacements)
 	if err != nil || response.StatusCode() != 204 {
 		t.Fatal("live configuration replace failed")
 	}
-	value, response, err = service.GetConfiguration(ctx, probeType, fixture, nil)
+	value, response, err = service.GetById(ctx, probeType, fixture, nil)
 	if err != nil || setting(value, "UserInitiatedMode") != "Enabled" || setting(value, "ReceiveSurveysMode") != "Disabled" {
 		t.Fatal("replaced configuration read-back differs")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "get_replaced", response, replacements)
 	t.Log("configuration set/read-back: passed")
 
-	response, err = service.RemoveConfiguration(ctx, probeType, fixture)
+	response, err = service.DeleteById(ctx, probeType, fixture)
 	labkit.WriteResponseFixture(t, fixtureService, "remove", response, replacements)
 	if err != nil || response.StatusCode() != 204 {
 		t.Fatal("live configuration remove failed")

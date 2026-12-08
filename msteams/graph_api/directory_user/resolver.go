@@ -80,14 +80,14 @@ type ResolveOptions struct {
 // ReadOptions selects the user properties returned by a supporting read.
 type ReadOptions struct{ Select []string }
 
-// Resolver is bound to one Graph scope. Construction is local and lazy; it
+// Service is bound to one Graph scope. Construction is local and lazy; it
 // retains no caller context, worker, arbitrary destination or directory cache.
-type Resolver struct{ scope *client.Scope }
+type Service struct{ scope *client.Scope }
 
-// NewResolver binds supporting reads to an existing Graph scope without I/O.
-func NewResolver(scope *client.Scope) *Resolver { return &Resolver{scope: scope} }
+// NewService binds supporting reads to an existing Graph scope without I/O.
+func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
 
-func (r *Resolver) ready(ctx context.Context) error {
+func (r *Service) ready(ctx context.Context) error {
 	if ctx == nil {
 		return client.ErrNilContext
 	}
@@ -126,7 +126,7 @@ func selectQuery(options ReadOptions) (url.Values, error) {
 	return query, nil
 }
 
-func (r *Resolver) read(ctx context.Context, req client.Request) (*User, *resty.Response, error) {
+func (r *Service) read(ctx context.Context, req client.Request) (*User, *resty.Response, error) {
 	response, err := r.scope.Do(ctx, req, nil)
 	if err != nil {
 		return nil, response, err
@@ -154,7 +154,7 @@ func (r *Resolver) read(ctx context.Context, req client.Request) (*User, *resty.
 // Get reads by directory ID or UPN. It uses the documented OData key form for
 // a leading-$ UPN; other selectors are escaped as one path segment. It never
 // falls back to mail implicitly. A 202 retains metadata/snapshot with ErrPending.
-func (r *Resolver) Get(ctx context.Context, selector string, options ReadOptions) (*User, *resty.Response, error) {
+func (r *Service) GetById(ctx context.Context, selector string, options ReadOptions) (*User, *resty.Response, error) {
 	if err := r.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -175,7 +175,7 @@ func (r *Resolver) Get(ctx context.Context, selector string, options ReadOptions
 
 // Current reads /me only in configured delegated mode, without prompting or
 // changing credentials. Applications must supply an explicit owner/user identity.
-func (r *Resolver) Current(ctx context.Context, options ReadOptions) (*User, *resty.Response, error) {
+func (r *Service) Current(ctx context.Context, options ReadOptions) (*User, *resty.Response, error) {
 	if err := r.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -198,7 +198,7 @@ func (r *Resolver) Current(ctx context.Context, options ReadOptions) (*User, *re
 // Resolve accepts an explicit UUID without reads. Otherwise it tries the direct
 // UPN read; only a received 404 starts the canonical mail-filter lookup. It does
 // not use the pinned myorganization alias or pick an arbitrary first mail match.
-func (r *Resolver) Resolve(ctx context.Context, selector string, options ResolveOptions) (Resolution, *resty.Response, error) {
+func (r *Service) Resolve(ctx context.Context, selector string, options ResolveOptions) (Resolution, *resty.Response, error) {
 	if err := r.ready(ctx); err != nil {
 		return Resolution{}, nil, err
 	}
@@ -222,7 +222,7 @@ func (r *Resolver) Resolve(ctx context.Context, selector string, options Resolve
 	if directoryID.MatchString(selector) {
 		return Resolution{ID: selector, Source: Identifier}, nil, nil
 	}
-	user, response, err := r.Get(ctx, selector, ReadOptions{Select: []string{"id"}})
+	user, response, err := r.GetById(ctx, selector, ReadOptions{Select: []string{"id"}})
 	if err == nil {
 		resolved, resolveErr := resolution(Direct, user)
 		return resolved, response, resolveErr
@@ -252,7 +252,7 @@ func resolution(source Source, user *User) (Resolution, error) {
 	return result, nil
 }
 
-func (r *Resolver) byMail(ctx context.Context, selector string, maxPages int) (Resolution, *resty.Response, error) {
+func (r *Service) byMail(ctx context.Context, selector string, maxPages int) (Resolution, *resty.Response, error) {
 	if maxPages == 0 {
 		maxPages = 16
 	}

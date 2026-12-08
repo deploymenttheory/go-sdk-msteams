@@ -1,50 +1,26 @@
-# Teams guest meeting configuration
+# teams guest meeting configuration
 
-Use `sdk.TeamsAdminAPI.TeamsGuestMeetingConfigurations` for the compiled public
-MicrosoftTeams 8.1.0 Get-CsTeamsGuestMeetingConfiguration and
-Set-CsTeamsGuestMeetingConfiguration cmdlets.
+Use `sdk.TeamsAdminAPI.TeamsGuestMeetingConfigurations`.
 
-| Native operation | PowerShell behavior |
-|---|---|
-| `GetByIdentity` | Get Identity; explicit Global or full scoped identity |
-| `List` | Get with omitted Identity; bare collection, exact Global first |
-| `ListFiltered` | Get Filter; local Identity/Tag wildcard matching |
-| `PatchByIdentity` | One sparse PATCH with at least one bound setting |
-| `UpdateByIdentity` | Set's preparation GET and sparse PATCH, retaining both receipts |
+| Method | Result |
+| --- | --- |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]*Configuration, *resty.Response, error` |
+| `ListFiltered` | `[]*Configuration, *resty.Response, error` |
+| `UpdateById` | `*Configuration, *resty.Response, error` |
 
-The exported commands are compiled Core cmdlets that use the direct PolicyRP
-provider. The module's unexported ConfigAPI proxy entries for the same type are
-not the selected protocol. Requests send `MPACmdlet: true` and command metadata,
-with no modern ConfigAPI discovery. Scoped identities split at the first slash.
-Empty or invalid identities, empty or malformed filters, and canceled contexts
-fail before credentials are acquired. Filter whitespace remains literal.
+The service retains its existing typed fields and native endpoint validation. GetById requires an explicit backend identity; use Global where the endpoint manages tenant settings.
 
-`Configuration` has all eight getters as nullable values. These are
-`AllowIPVideo`, `ScreenSharingMode`, `AllowMultipleScreenshare`, `AllowMeetNow`,
-`LiveCaptionsEnabledType`, `AllowTranscription`,
-`AllowParticipantGiveRequestControl` and
-`AllowExternalParticipantGiveRequestControl`. It also keeps unknown `RawFields`
-and an owned `RawJSON` snapshot. `Settings` uses `policy.Field[T]`, so omission,
-explicit null and false or empty values stay distinct. The two string settings
-have no invented enum restriction. The documented values, such as `EntireScreen`
-and `DisabledUserOverride`, are service values and are not checked locally.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-Set requires an Identity and has no Global default. Bound Force keeps the
-compiled string form. `UpdateResult` keeps the preparation read, mutation
-invocation and HTTP acceptance separate. A 204 receipt does not show that a
-setting persisted or took effect. Mutations never replay automatically. The
-assigned baseline has no public create or delete command for this singleton.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-The SDK lab identity has Teams Administrator. Certificate and client-secret
-acceptance tests read and list Global and compare all eight getters with pinned
-PowerShell. They toggle `AllowMeetNow`, verify that the other seven getters are
-preserved, and restore the original value with an independent read. Recovery
-journals the original value before the mutation. CI serializes these Global reads
-and writes. Permanent sanitized acceptance `testdata` supplies the unit response
-fixtures.
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
 
-These tests do not qualify live writes of the other settings, explicit
-null/empty persistence, effective guest meeting behavior, delegated
-authentication or other clouds.
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
 
-See [qualification](../../../docs/acceptance/guest-meeting-configuration-lab-acceptance.md).
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
+
+See [manual examples](../../../examples/teams_admin_api/teams_guest_meeting_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
+
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

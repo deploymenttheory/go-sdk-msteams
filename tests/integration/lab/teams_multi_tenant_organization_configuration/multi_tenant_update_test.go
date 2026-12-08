@@ -43,7 +43,7 @@ func TestAccMultiTenantOrganizationConfigurationUpdateRestore(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, response, err := s.GetByIdentity(ctx, "Global")
+	before, response, err := s.GetById(ctx, "Global")
 	if err != nil || before == nil || before.CopilotFromHomeTenant == nil || (*before.CopilotFromHomeTenant != "Enabled" && *before.CopilotFromHomeTenant != "Disabled") {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("supported original multi-tenant setting unavailable; update refused")
@@ -71,7 +71,7 @@ func TestAccMultiTenantOrganizationConfigurationUpdateRestore(t *testing.T) {
 	if *before.CopilotFromHomeTenant == want {
 		want = "Enabled"
 	}
-	_, response, err = s.UpdateByIdentity(ctx, "Global", configuration.UpdateRequest{Settings: configuration.Settings{CopilotFromHomeTenant: policy.Set(want)}})
+	_, response, err = s.UpdateById(ctx, "Global", configuration.UpdateRequest{Settings: configuration.Settings{CopilotFromHomeTenant: policy.Set(want)}})
 	labkit.WriteResponseFixture(t, "teams_multi_tenant_organization_configuration", "update", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -82,7 +82,7 @@ func TestAccMultiTenantOrganizationConfigurationUpdateRestore(t *testing.T) {
 	}
 	var updated *configuration.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global")
+		v, r, e := s.GetById(ctx, "Global")
 		matched := e == nil && v != nil && v.CopilotFromHomeTenant != nil && *v.CopilotFromHomeTenant == want
 		if matched {
 			updated = v
@@ -97,7 +97,7 @@ func TestAccMultiTenantOrganizationConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("multi-tenant original setting restoration failed")
 	}
-	restored, response, err := s.GetByIdentity(ctx, "Global")
+	restored, response, err := s.GetById(ctx, "Global")
 	if err != nil || restored == nil || restored.CopilotFromHomeTenant == nil || *restored.CopilotFromHomeTenant != *before.CopilotFromHomeTenant {
 		t.Fatal("multi-tenant original state not independently restored")
 	}

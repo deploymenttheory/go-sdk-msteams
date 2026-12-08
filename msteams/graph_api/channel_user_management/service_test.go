@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-
 	"strconv"
 	"strings"
 	"testing"
@@ -17,6 +16,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_user_management"
+	"github.com/go-resty/resty/v2"
 )
 
 const (
@@ -24,7 +24,7 @@ const (
 	userID       = "22222222-2222-4222-8222-222222222222"
 	tenantID     = "33333333-3333-4333-8333-333333333333"
 	channelID    = "19:fixture/part@thread.tacv2"
-	memberID     = "opaque/returned+=#雪"
+	memberID     = "opaque/returned+=#ÃƒÆ’Ã‚Â©ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂºÃƒâ€šÃ‚Âª"
 	channelsPath = "/beta/teams/" + teamID + "/channels"
 )
 
@@ -64,13 +64,8 @@ func run(t *testing.T, c testutil.Case) testutil.Result {
 	return result
 }
 
-func changed(value management.ChangeResult, err error) testutil.Observation {
-	actions, states := []management.Action{}, []management.State{}
-	for _, stage := range value.Stages {
-		actions = append(actions, stage.Action)
-		states = append(states, stage.State)
-	}
-	return testutil.Observation{Value: map[string]any{"channel": value.ChannelID, "user": value.UserID, "membership": value.MembershipID, "actions": actions, "states": states}, Response: value.Response, Err: err}
+func changed(value management.ChangeResult, response *resty.Response, err error) testutil.Observation {
+	return testutil.Observation{Value: map[string]any{"channel": value.ChannelID, "user": value.UserID, "membership": value.MembershipID}, Response: response, Err: err}
 }
 
 func TestUnitAddRemoveAndOwnerCompositions(t *testing.T) {
@@ -93,12 +88,10 @@ func TestUnitAddRemoveAndOwnerCompositions(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			steps := []testutil.Exchange{channelRead(tc.kind)}
-			actions := []string{"resolve-channel"}
 			if tc.method == "POST" || tc.kind == "private" {
 				if tc.lookup {
 					steps = append(steps, wire("GET", "/v1.0/users/member@fixture.invalid?$select=id", "", 200, `{"id":"`+userID+`"}`))
 				}
-				actions = append(actions, "resolve-user")
 			}
 			path, body, status, response := memberPath(), "", 204, ""
 			if tc.method == "POST" {
@@ -108,27 +101,14 @@ func TestUnitAddRemoveAndOwnerCompositions(t *testing.T) {
 					body += `,"tenantId":"` + *tc.tenant + `"`
 				}
 				body += `}`
-				actions = append(actions, "create-member")
 			} else {
 				steps = append(steps, roster())
-				actions = append(actions, "resolve-membership")
 				if tc.method == "PATCH" {
 					body, status, response = `{"roles":`+tc.roles+`}`, 200, nativeMember(tc.roles)
-					action := "demote-owner"
-					if tc.add {
-						action = "promote-owner"
-					}
-					actions = append(actions, action)
-				} else {
-					actions = append(actions, "delete-member")
 				}
 			}
 			steps = append(steps, wire(tc.method, path, body, status, response))
-			states := make([]string, len(actions))
-			for i := range states {
-				states[i] = "succeeded"
-			}
-			want, err := json.Marshal(map[string]any{"channel": channelID, "user": userID, "membership": memberID, "actions": actions, "states": states})
+			want, err := json.Marshal(map[string]any{"channel": channelID, "user": userID, "membership": memberID})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -171,28 +151,21 @@ func TestUnitFailuresStopBeforeFurtherChanges(t *testing.T) {
 				run(t, testutil.Case{Name: action + "-" + strconv.Itoa(status), Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 					options := management.ChangeOptions{Role: role}
 					var value management.ChangeResult
+					var response *resty.Response
 					var err error
 					if action == "create" || action == "promote" {
-						value, err = sdk.GraphAPI.ChannelUserManagement.Add(ctx, teamID, "fixture", userID, options)
+						value, response, err = sdk.GraphAPI.ChannelUserManagement.Add(ctx, teamID, "fixture", userID, options)
 					} else {
-						value, err = sdk.GraphAPI.ChannelUserManagement.Remove(ctx, teamID, "fixture", userID, options)
+						value, response, err = sdk.GraphAPI.ChannelUserManagement.Remove(ctx, teamID, "fixture", userID, options)
 					}
 					membership := memberID
 					if action == "create" {
 						membership = ""
 					}
-					if len(value.Stages) < 3 {
-						t.Fatal("failed mutation omitted prerequisite stages")
-					}
-					if value.ChannelID != channelID || string(value.UserID) != userID || string(value.MembershipID) != membership || value.Stages[len(value.Stages)-1].State != management.Unconfirmed {
+					if value.ChannelID != channelID || string(value.UserID) != userID || string(value.MembershipID) != membership {
 						t.Error("failed mutation lost resolved identity or unconfirmed final stage")
 					}
-					for _, stage := range value.Stages[:len(value.Stages)-1] {
-						if stage.State != management.Succeeded {
-							t.Error("failed mutation rewrote a successful prerequisite")
-						}
-					}
-					return changed(value, err)
+					return changed(value, response, err)
 				}, Want: testutil.Expected{Status: status, APIError: &client.APIError{Backend: client.Graph, StatusCode: status, Codes: []string{"FixtureDenied"}}}})
 			})
 		}

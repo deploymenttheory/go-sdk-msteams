@@ -50,13 +50,13 @@ func TestUnitCatalogMutationRetainsResolvedIDOnLostResponseAndCancellation(t *te
 					t.Error(err)
 				}
 			})
-			result, err := sdk.GraphAPI.AppInstallations.DeleteByCatalogID(ctx, ai.Target{TeamID: "owned-team"}, catalogID)
+			result, _, err := sdk.GraphAPI.AppInstallations.DeleteByCatalogId(ctx, ai.Target{TeamID: "owned-team"}, catalogID)
 			want := client.ErrTransport
 			if scenario == "cancelled-write" {
 				want = context.Canceled
 			}
-			if !errors.Is(err, want) || result == nil || result.CatalogID != catalogID || result.InstallationID != installedID || !result.LookupComplete || !result.ActionInvoked || result.HTTPAccepted || result.LookupResponse == nil || result.LookupResponse.StatusCode() != 200 || reads != 1 || writes != 1 {
-				t.Fatalf("catalog mutation lost receipt: reads=%d writes=%d errtype=%T transport=%t cancelled=%t result=%t resolved=%t complete=%t invoked=%t accepted=%t lookup=%t", reads, writes, err, errors.Is(err, client.ErrTransport), errors.Is(err, context.Canceled), result != nil, result != nil && result.InstallationID == installedID, result != nil && result.LookupComplete, result != nil && result.ActionInvoked, result != nil && result.HTTPAccepted, result != nil && result.LookupResponse != nil)
+			if !errors.Is(err, want) || result == nil || result.CatalogID != catalogID || result.InstallationID != installedID || reads != 1 || writes != 1 {
+				t.Fatalf("catalog mutation lost selected IDs: reads=%d writes=%d error=%v", reads, writes, err)
 			}
 		})
 	}

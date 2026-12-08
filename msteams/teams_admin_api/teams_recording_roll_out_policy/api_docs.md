@@ -1,16 +1,28 @@
 # Teams recording rollout policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_recording_roll_out_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsRecordingRollOutPolicies` for the pinned compiled
 Get/New/Set/Remove/Grant surface. Public Go method names do not include a module
 version.
-
-| Method | Behavior |
-|---|---|
-| `GetByIdentity`, `List`, `ListFiltered` | Direct compiled GET, bare collection, local wildcard selection |
-| `CreateByIdentity` | One POST without implicit Global read |
-| `PatchByIdentity`, `UpdateByIdentity` | Sparse PATCH or explicit Set read/PATCH composition |
-| `DeleteByIdentity` | DELETE with Identity and optional Force body |
-| `Assign`, `AssignUser`, `AssignGroup`, `AssignTenantDefault` | Explicit compiled user/group/tenant grants |
 
 MeetingRecordingOwnership is an opaque nullable source string, with
 policy.Field[string] preserving omission/null/empty bindings. No enum restrictions
@@ -21,8 +33,10 @@ actual meeting recording is stored.
 The shared compiled provider preserves first-slash identity escaping, exact Global
 ordering, literal filter whitespace, MPACmdlet/command headers and optional string
 Force. It performs no modern tenant discovery. Writes never replay automatically.
-RawFields and owned RawJSON retain the full response. UpdateResult keeps read
-preparation and HTTP acceptance independently of later decode/read-back failures.
+RawFields and owned RawJSON retain the full response. UpdateById sends one sparse
+PATCH using the supplied identity in its route and Identity body field. It returns
+the server Policy, or nil for an empty response, and retains the HTTP response on
+API or decode errors. Read back explicitly with GetById when needed.
 Grant requires one explicit scope and preserves nullable policy names, signed group
 rank and tenant Force; propagation needs independent qualification.
 
@@ -41,3 +55,6 @@ and actual API results are retained as the baseline contract; a current command
 reference URL redirects to the general module index.
 
 See [qualification](../../../docs/acceptance/personal-recording-lab-acceptance.md).
+
+The recorded tenant runs predate the direct UpdateById refactor. Offline tests
+reuse their sanitized response fixtures; this change has not been rerun live.

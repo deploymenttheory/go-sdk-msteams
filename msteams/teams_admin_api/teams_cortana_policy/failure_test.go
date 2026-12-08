@@ -37,13 +37,13 @@ func TestUnitCortanaMutationErrorsNeverReplay(t *testing.T) {
 				var o testutil.Observation
 				switch operation {
 				case "create":
-					r, e := s.CreateByIdentity(ctx, "Global", resource.Settings{})
+					_, r, e := s.Create(ctx, resource.CreateRequest{Identity: "Global", Settings: resource.Settings{}})
 					o = testutil.Observation{Response: r, Err: e}
 				case "update":
-					r, e := s.UpdateByIdentity(ctx, "Global", resource.Settings{})
+					r, e := s.UpdateById(ctx, "Global", resource.Settings{})
 					o = testutil.Observation{Response: r, Err: e}
 				case "delete":
-					r, e := s.DeleteByIdentity(ctx, "Global")
+					r, e := s.DeleteById(ctx, "Global")
 					o = testutil.Observation{Response: r, Err: e}
 				case "user":
 					r, e := s.AssignToUser(ctx, "fixture/user", "")
@@ -53,7 +53,7 @@ func TestUnitCortanaMutationErrorsNeverReplay(t *testing.T) {
 					o = testutil.Observation{Response: r, Err: e}
 				case "group":
 					v, r, e := s.AssignToGroup(ctx, "fixture/group", "", nil)
-					if v != nil && v.Accepted {
+					if v != nil {
 						return testutil.Observation{Err: errors.New("failed group POST reported accepted")}
 					}
 					o = testutil.Observation{Response: r, Err: e}
@@ -74,10 +74,10 @@ func TestUnitCortanaInputsAndBuildersHaveNoHTTP(t *testing.T) {
 	run(t, testutil.Case{Name: "local-input-context-and-builders", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsCortanaPolicies
 		for _, id := range []string{"", " ", ".", "..", "bad\\identity", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid identity accepted")}
 			}
-			if _, e := s.CreateByIdentity(ctx, id, resource.Settings{}); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.Create(ctx, resource.CreateRequest{Identity: id, Settings: resource.Settings{}}); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid create identity accepted")}
 			}
 		}
@@ -98,7 +98,7 @@ func TestUnitCortanaInputsAndBuildersHaveNoHTTP(t *testing.T) {
 		}
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
-		if _, e := s.UpdateGlobal(canceled, resource.Settings{}); !errors.Is(e, context.Canceled) {
+		if _, e := s.UpdateById(canceled, "Global", resource.Settings{}); !errors.Is(e, context.Canceled) {
 			return testutil.Observation{Err: errors.New("cancellation lost")}
 		}
 		for _, missing := range []*resource.Service{nil, {}, resource.NewService(nil)} {

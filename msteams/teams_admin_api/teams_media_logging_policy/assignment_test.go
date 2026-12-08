@@ -90,17 +90,16 @@ func TestUnitGroupGrantReceiptsDistinguishAcceptedFromNoContent(t *testing.T) {
 	t.Parallel()
 	path := "/Skype.Policy/groupPolicyAssignments/group/policyTypes/TeamsMediaLoggingPolicy"
 	for _, tc := range []struct {
-		name     string
-		status   int
-		reply    []byte
-		accepted bool
-		op       string
-		decode   bool
+		name   string
+		status int
+		reply  []byte
+		op     string
+		decode bool
 	}{
-		{"accepted", 202, []byte(`{"OperationId":"00000000-0000-4000-8000-000000000099"}`), true, "00000000-0000-4000-8000-000000000099", false},
-		{"no-content", 204, nil, false, "", false},
-		{"accepted-malformed", 202, []byte(`[`), true, "", true},
-		{"accepted-empty", 202, nil, true, "", true},
+		{"accepted", 202, []byte(`{"OperationId":"00000000-0000-4000-8000-000000000099"}`), "00000000-0000-4000-8000-000000000099", false},
+		{"no-content", 204, nil, "", false},
+		{"accepted-malformed", 202, []byte(`[`), "", true},
+		{"accepted-empty", 202, nil, "", true},
 	} {
 		want := testutil.Expected{}
 		if tc.decode {
@@ -108,7 +107,7 @@ func TestUnitGroupGrantReceiptsDistinguishAcceptedFromNoContent(t *testing.T) {
 		}
 		runExplicit(t, testutil.Case{Name: tc.name, Steps: grantSteps(t, "POST", path, `{"policyName":"Enabled","priority":1}`, tc.status, tc.reply), Want: want, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			out, r, e := sdk.TeamsAdminAPI.TeamsMediaLoggingPolicies.Assign(ctx, resource.Assignment{Group: &resource.GroupGrant{ID: "group", PolicyName: "Enabled", Rank: new(int32(1))}})
-			if out == nil || out.Accepted != tc.accepted || out.OperationID != tc.op {
+			if r == nil || r.StatusCode() != tc.status || (out != nil) != (tc.status == 202 && !tc.decode) || (out != nil && out.OperationID != tc.op) {
 				t.Fatalf("group receipt differs: %v", out)
 			}
 			if tc.decode != errors.Is(e, client.ErrDecode) {
@@ -137,7 +136,7 @@ func TestUnitActualGrantReceiptsFromAcceptance(t *testing.T) {
 	group := "/Skype.Policy/groupPolicyAssignments/00000000-0000-4000-8000-000000000020/policyTypes/TeamsMediaLoggingPolicy"
 	runExplicit(t, testutil.Case{Name: "assign_group_204", Steps: grantSteps(t, "POST", group, `{"policyName":"Enabled","priority":1}`, 204, readResponseFixture(t, "assign_group_204.body")), Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		out, r, e := sdk.TeamsAdminAPI.TeamsMediaLoggingPolicies.Assign(ctx, resource.Assignment{Group: &resource.GroupGrant{ID: "00000000-0000-4000-8000-000000000020", PolicyName: "Enabled", Rank: new(int32(1))}})
-		if e == nil && (out == nil || out.Accepted || out.RawJSON != nil) {
+		if e == nil && (out != nil) {
 			t.Fatal("204 group grant receipt differs")
 		}
 		return testutil.Observation{Response: r, Err: e}

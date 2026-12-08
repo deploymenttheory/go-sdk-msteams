@@ -10,8 +10,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 )
 
-// Status remains open to future read values. Only known states can establish a
-// polling outcome; an unknown value is never interpreted as completion.
+// Status is the server value and remains open to future strings.
 type Status string
 
 const (
@@ -24,7 +23,7 @@ const (
 // Type is the server's operation kind, retained without a closed enum validator.
 type Type string
 
-// Operation is a native status snapshot, including nullable/future properties.
+// Operation is a native operation resource, including nullable/future properties.
 // TargetResourceLocation is opaque metadata and is never followed or parsed.
 // RawFields retains property presence and the original values for inspection.
 type Operation struct {
@@ -40,12 +39,12 @@ type Operation struct {
 	RawFields              map[string]json.RawMessage `json:"-"`
 }
 
-func (Operation) String() string     { return "team operation snapshot (redacted)" }
+func (Operation) String() string     { return "team operation (redacted)" }
 func (o Operation) GoString() string { return o.String() }
 
 func (o *Operation) UnmarshalJSON(data []byte) error {
-	type snapshot Operation
-	var value snapshot
+	type resource Operation
+	var value resource
 	if json.Unmarshal(data, &value) != nil || strings.TrimSpace(value.ID) == "" || json.Unmarshal(data, &value.RawFields) != nil {
 		return client.ErrDecode
 	}
@@ -65,31 +64,11 @@ func (OperationError) String() string     { return "team operation error (redact
 func (e OperationError) GoString() string { return e.String() }
 
 func (e *OperationError) UnmarshalJSON(data []byte) error {
-	type snapshot OperationError
-	var value snapshot
+	type resource OperationError
+	var value resource
 	if json.Unmarshal(data, &value) != nil || json.Unmarshal(data, &value.RawFields) != nil || value.RawFields == nil {
 		return client.ErrDecode
 	}
 	*e = OperationError(value)
 	return nil
-}
-
-// State explicitly interprets a snapshot's status. Missing/unknown states remain
-// available in the read model but fail this interpretation.
-func (o Operation) State() (client.OperationState, error) {
-	if o.Status == nil {
-		return "", client.ErrOperationState
-	}
-	switch *o.Status {
-	case NotStarted:
-		return client.OperationAccepted, nil
-	case InProgress:
-		return client.OperationRunning, nil
-	case Succeeded:
-		return client.OperationSucceeded, nil
-	case Failed:
-		return client.OperationFailed, nil
-	default:
-		return "", client.ErrOperationState
-	}
 }

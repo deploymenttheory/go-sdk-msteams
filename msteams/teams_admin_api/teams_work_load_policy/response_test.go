@@ -22,7 +22,7 @@ func TestUnitActualModernReadAndCollection(t *testing.T) {
 		run(t, testutil.Case{Name: strings.TrimSuffix(file, ".json"), Steps: []testutil.Exchange{compiledWire("GET", path, "Get-CsTeamsWorkLoadPolicy", nil, 200, string(raw))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsWorkLoadPolicies
 			if !list {
-				v, r, e := s.GetByIdentity(ctx, "Global")
+				v, r, e := s.GetById(ctx, "Global")
 				if e == nil && (v.Identity != "Global" || v.AllowCalling == nil || v.AllowMeeting == nil || v.AllowMessaging == nil) {
 					t.Fatal("actual getter projection lost")
 				}

@@ -39,7 +39,7 @@ func TestUnitGetGlobalResponseFixture(t *testing.T) {
 		Steps: responseFixtureSteps(t, "/Skype.Policy/configurations/TeamsWorkLocationDetectionPolicy/configuration/Global", 200, raw),
 		Want:  testutil.Expected{Status: http.StatusOK, Body: raw, JSON: raw},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamsWorkLocationDetectionPolicies.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.TeamsWorkLocationDetectionPolicies.GetById(ctx, "Global")
 			if err == nil {
 				if value == nil || value.Identity == nil || *value.Identity != "Global" || !reflect.DeepEqual(value.EnableWorkLocationDetection, expected.Enable) || !reflect.DeepEqual(value.UserSettingsDefault, expected.Defaults) {
 					t.Fatal("typed identity or settings differ from the real response")

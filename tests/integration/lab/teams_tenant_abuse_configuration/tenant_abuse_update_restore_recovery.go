@@ -31,18 +31,18 @@ func (h tenantAbuseConfigurationCleanup) Restore(ctx context.Context, entry lab.
 	if entry.ResourceID != "Global" || d.Decode(&original) != nil || d.Decode(new(any)) != io.EOF || original.Value == nil {
 		return lab.ErrUnresolved
 	}
-	current, _, e := h.service.GetByIdentity(ctx, "Global")
+	current, _, e := h.service.GetById(ctx, "Global")
 	if e != nil {
 		return e
 	}
 	if current != nil && current.LowSeatLimit != nil && *current.LowSeatLimit == *original.Value {
 		return nil
 	}
-	if _, _, e := h.service.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{LowSeatLimit: policy.Set(*original.Value)}}); e != nil {
+	if _, _, e := h.service.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{LowSeatLimit: policy.Set(*original.Value)}}}); e != nil {
 		return e
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, _, e := h.service.GetByIdentity(ctx, "Global")
+		v, _, e := h.service.GetById(ctx, "Global")
 		return e == nil && v != nil && v.LowSeatLimit != nil && *v.LowSeatLimit == *original.Value, e
 	})
 }

@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
 )
 
 var (
@@ -148,41 +147,12 @@ func (v *HierarchyOperation) UnmarshalJSON(data []byte) error {
 func (HierarchyOperation) String() string     { return "hierarchy v2 operation (redacted)" }
 func (v HierarchyOperation) GoString() string { return v.String() }
 
-// Status is the pinned command projection plus retained native data. ErrorMessage
-// is presentation text, never an automatically logged error. RawStatus remains
-// distinct from the v2 normalized presentation status, including future values.
-type Status struct {
-	Version         Version
-	ID              string
-	Status          *string
-	RawStatus       *string
-	LastKnownStatus *string
-	ErrorMessage    *string
-	LastUpdatedAt   *string
-	LastModifiedBy  *string
-	Filename        *string
-	Retail          *RetailOperation
-	Hierarchy       *HierarchyOperation
+// Operation contains the native operation for the requested protocol.
+// Status strings and errors remain exactly as returned by that protocol.
+type Operation struct {
+	Retail    *RetailOperation    `json:"retail,omitempty"`
+	Hierarchy *HierarchyOperation `json:"hierarchy,omitempty"`
 }
 
-func (Status) String() string     { return "hierarchy status projection (redacted)" }
-func (v Status) GoString() string { return v.String() }
-
-// UploadResult retains preparation and mutation outcomes even if a later stage
-// fails. A successful import HTTP response is not proof of completed ingestion.
-// Failed/ambiguous create/import writes are never rolled back or replayed.
-type UploadResult struct {
-	Version              Version
-	LookupHTTPAccepted   bool
-	CreateAttempted      bool
-	CreationHTTPAccepted bool
-	ImportAttempted      bool
-	ImportHTTPAccepted   bool
-	Import               *ImportResult
-	LookupResponse       *resty.Response
-	CreationResponse     *resty.Response
-	Response             *resty.Response
-}
-
-func (UploadResult) String() string     { return "hierarchy upload result (redacted)" }
-func (v UploadResult) GoString() string { return v.String() }
+func (Operation) String() string     { return "hierarchy operation (redacted)" }
+func (v Operation) GoString() string { return v.String() }

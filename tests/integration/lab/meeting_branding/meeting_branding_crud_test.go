@@ -62,7 +62,7 @@ func TestAccMeetingBrandingPolicyCRUD(t *testing.T) {
 	labkit.WriteResponseFixture(t, "meeting_branding", "create", response, replacements)
 	var value *branding.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -98,14 +98,14 @@ func TestAccMeetingBrandingPolicyCRUD(t *testing.T) {
 	}
 	t.Log("policy create/read-back: passed")
 	compare(value)
-	_, response, err = service.UpdateByIdentity(ctx, identity, branding.UpdateRequest{Fields: branding.Fields{EnableMeetingOptionsThemeOverride: policy.Set(true)}})
+	_, response, err = service.UpdateById(ctx, identity, branding.UpdateRequest{Fields: branding.Fields{EnableMeetingOptionsThemeOverride: policy.Set(true)}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("branding sparse update failed")
 	}
 	labkit.WriteResponseFixture(t, "meeting_branding", "update", response, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, identity)
+		read, response, err := service.GetById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -135,7 +135,7 @@ func TestAccMeetingBrandingPolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "meeting_branding", "owned_list", listResponse, replacements)
 	t.Log("policy list: passed")
-	if deletedResponse, err := service.DeleteByIdentity(ctx, identity, policy.Controls{}); err != nil {
+	if deletedResponse, err := service.DeleteById(ctx, identity, policy.Controls{}); err != nil {
 		labkit.LogAccessResponse(t, deletedResponse, err)
 		t.Fatal("owned policy delete failed")
 	} else {
@@ -144,7 +144,7 @@ func TestAccMeetingBrandingPolicyCRUD(t *testing.T) {
 	if err := (brandingPolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("branding deletion and independent absence were not verified")
 	}
-	_, response, err = service.GetByIdentity(ctx, identity)
+	_, response, err = service.GetById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("branding deleted policy did not return typed404")
 	}

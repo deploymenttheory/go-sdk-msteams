@@ -8,7 +8,6 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 var ErrInput = policy.ErrInput
@@ -127,35 +126,11 @@ type Settings struct {
 	BlockedExternalDomains *policy.StringList `json:"BlockedExternalDomains,omitempty"`
 }
 
-// PatchRequest is one native sparse PATCH. BodyIdentity defaults to the route
-// identity; compositions bind the preceding read model's identity explicitly.
-type PatchRequest struct {
+// UpdateRequest contains the settings sent in one sparse PATCH.
+type UpdateRequest struct {
 	Settings
 	policy.Controls
-	BodyIdentity policy.Field[string]
 }
-
-// UpdateRequest composes a read, local list edits and one sparse PATCH. No ETag,
-// atomic Add/Remove, automatic retry or rollback is inferred.
-type UpdateRequest struct {
-	Fields
-	policy.Controls
-	AllowedExternalDomains *policy.ListEdit
-	BlockedExternalDomains *policy.ListEdit
-}
-
-// UpdateResult preserves preparation and HTTP acceptance if the later step fails.
-// PatchInvoked records the SDK call, not proof of a network send or propagation.
-type UpdateResult struct {
-	Before       *Policy
-	After        *Policy
-	ReadResponse *resty.Response
-	PatchInvoked bool
-	HTTPAccepted bool
-}
-
-func (UpdateResult) String() string     { return "compiled policy update result (redacted)" }
-func (v UpdateResult) GoString() string { return v.String() }
 
 // CreateRequest describes one native creation; no comparison/preflight read is implicit.
 type CreateRequest struct {
@@ -163,17 +138,3 @@ type CreateRequest struct {
 	Settings
 	policy.Controls
 }
-
-// CreateResult separates the optional comparison observation from submission.
-// Comparison errors are retained but do not prevent a later explicitly requested Create.
-type CreateResult struct {
-	Comparison         *Policy
-	ComparisonResponse *resty.Response
-	ComparisonError    error
-	Created            *Policy
-	CreateInvoked      bool
-	HTTPAccepted       bool
-}
-
-func (CreateResult) String() string     { return "compiled policy create result (redacted)" }
-func (v CreateResult) GoString() string { return v.String() }

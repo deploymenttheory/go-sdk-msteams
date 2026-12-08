@@ -1,17 +1,27 @@
 # Teams files policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_files_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsFilesPolicies` for the compiled MicrosoftTeams 8.1.0
 files policy resource. The SDK runs native Go without a PowerShell runtime.
-
-| Operation | Native API | Behavior |
-|---|---|---|
-| Read | GetByIdentity | One compiled GET |
-| List | List / ListFiltered | Bare collection; exact Global first; local Identity/Tag wildcard matching |
-| Create | CreateByIdentity | One POST; empty settings permitted |
-| Update | PatchByIdentity | One sparse PATCH; at least one bound setting |
-| Set composition | UpdateByIdentity | Set-metadata GET then PATCH; retains preparation and acceptance |
-| Delete | DeleteByIdentity | DELETE with Identity/optional Force JSON body |
-| Assign | AssignUser / AssignTenantDefault / AssignGroup / Assign | Compiled scoped grants |
 
 All four settings are `policy.Field[string]`: NativeFileEntryPoints,
 SPChannelFilesTab, DefaultFileUploadAppID and FileSharingInChatsWithExternalUsers.
@@ -22,25 +32,14 @@ The source setters impose no enum, GUID, length or cross-field rule; server
 constraints remain separately qualified. Native JSON requires actual strings and
 does not emulate arbitrary shell coercion.
 
-```go
-settings := teamsfilespolicy.Settings{
-    NativeFileEntryPoints: policy.Set(""),
-    SPChannelFilesTab: policy.Null[string](),
-}
-_, response, err := sdk.TeamsAdminAPI.TeamsFilesPolicies.PatchByIdentity(
-    ctx, "Tag:Lab", teamsfilespolicy.PatchRequest{Settings: settings},
-)
-```
-
 Pass the full identity explicitly. Compiled identities split at the first slash
 and escape the remainder as one opaque name. Wildcard whitespace stays literal.
 Read models preserve nullable getters, RawFields and owned RawJSON. Marshaling a
 read model returns its received snapshot; use request settings for changes.
-`UpdateResult` retains Before, ReadResponse, PatchInvoked and HTTPAccepted on
-partial failure. Set composition retains the read-model Identity in the body,
-including null, while retaining the selected route identity. It provides no
-atomicity or persistence guarantee and does not replay unbound fields. Bound
-CRUD Force serializes as a string.
+UpdateById sends one sparse PATCH using the supplied identity in its route and
+Identity body field. It returns the server Policy, or nil for an empty response,
+and retains the HTTP response on API or decode errors. Read back explicitly with
+GetById when needed. Bound CRUD Force serializes as a string.
 
 Compiled grants preserve nil versus empty PolicyName. User and tenant PATCH
 include additionalParameters:null; tenant uses capitalized PolicyName and Boolean
@@ -67,8 +66,11 @@ update changes `SPChannelFilesTab=Disabled` while preserving omitted native entr
 
 The actual create/update/delete replies, created/updated reads, owned list and
 missing-policy JSON supply `TestUnitOwnedCRUDUsesAcceptanceResponses`. The test
-checks exact request bodies, omitted settings, update preparation/acceptance,
+checks exact request bodies, omitted settings, the single PATCH and response handling,
 typed fields and complete raw snapshots. CI requires all four CRUD milestones,
 both oracle comparisons and one cleaned journal entry. Global is never edited.
 Assignments, effective end-user behavior and remaining parameter variants are
 separate acceptance scenarios; these CRUD results do not close the parity ticket.
+
+The recorded tenant runs predate the direct UpdateById refactor. Offline tests
+reuse their sanitized response fixtures; this change has not been rerun live.

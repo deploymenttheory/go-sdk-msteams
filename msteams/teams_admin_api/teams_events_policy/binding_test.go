@@ -4189,19 +4189,19 @@ func TestUnitEventsPolicyRequestdCompiledBindings(t *testing.T) {
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
 				if _, ok := bound["Identity"]; ok {
-					v, r, e := s.GetByIdentity(ctx, identity)
+					v, r, e := s.GetById(ctx, identity)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
 				v, r, e := s.List(ctx)
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			case "New-CsTeamsEventsPolicy":
-				v, r, e := s.CreateByIdentity(ctx, identity, resource.CreateRequest{Settings: input, Controls: controls})
+				v, r, e := s.Create(ctx, identity, resource.CreateRequest{Settings: input, Controls: controls})
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			case setCommand:
-				v, r, e := s.PatchByIdentity(ctx, identity, resource.PatchRequest{Settings: input, Controls: controls})
+				v, r, e := s.UpdateById(ctx, identity, resource.UpdateRequest{Settings: input, Controls: controls})
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			case "Remove-CsTeamsEventsPolicy":
-				v, r, e := s.DeleteByIdentity(ctx, identity, controls)
+				v, r, e := s.DeleteById(ctx, identity, controls)
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			case grantCommand:
 				switch target {

@@ -1584,7 +1584,7 @@ func TestUnitCallingPolicyRequestsRetainTypedModelSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 		run(t, testutil.Case{Name: fmt.Sprintf("typed-model-request-%03d", index), Steps: []testutil.Exchange{compiledWire("PATCH", item, setCommand, body, 400, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, r, e := sdk.TeamsAdminAPI.TeamsCallingPolicies.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: settings, Controls: policy.Controls{}})
+			_, r, e := sdk.TeamsAdminAPI.TeamsCallingPolicies.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: settings, Controls: policy.Controls{}})
 			return testutil.Observation{Response: r, Err: e}
 		}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.
 			TeamsAdmin, StatusCode: 400,

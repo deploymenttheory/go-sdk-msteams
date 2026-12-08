@@ -17,7 +17,7 @@ import (
 var errAgentIdentity = errors.New("agent read-back changed the created configuration identity")
 
 func readAgentByCreatedID(ctx context.Context, service *agents.Service, id string) (*agents.Agent, *resty.Response, error) {
-	value, response, err := service.GetByID(ctx, id)
+	value, response, err := service.GetById(ctx, id)
 	if err != nil {
 		return value, response, err
 	}
@@ -136,7 +136,7 @@ func TestAccAgentTargetTemplateComposition(t *testing.T) {
 		if err != nil || value == nil || value.ConfigurationID == nil || *value.ConfigurationID != *agent.ConfigurationID || value.Name == nil || *value.Name != expectedName || value.AgentTargetTagTemplateID == nil || *value.AgentTargetTagTemplateID != *template.ID {
 			t.Fatal("agent lost its owned tag template reference")
 		}
-		read, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetByID(ctx, *template.ID)
+		read, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetById(ctx, *template.ID)
 		if err != nil || read == nil || read.ID == nil || *read.ID != *template.ID || read.Name == nil || *read.Name != templateName || len(read.Tags) != 1 || read.Tags[0].TagName == nil || *read.Tags[0].TagName != expectedTag || read.Tags[0].TagDetails == nil || read.Tags[0].TagDetails.ID == nil || *read.Tags[0].TagDetails.ID != "tel:+15550001111" || read.Tags[0].TagDetails.Type == nil || *read.Tags[0].TagDetails.Type != "ExternalPstn" {
 			t.Fatal("agent target template read-back differs")
 		}
@@ -147,19 +147,19 @@ func TestAccAgentTargetTemplateComposition(t *testing.T) {
 	t.Log("EXT agent-template create/read-back: passed")
 	request.Name = agentName + "-renamed"
 	replacements[request.Name] = "msteams-sdk-fixture-agent-renamed"
-	if _, _, err := sdk.TeamsAdminAPI.AIAgents.UpdateByID(ctx, *agent.ConfigurationID, request); err != nil {
+	if _, _, err := sdk.TeamsAdminAPI.AIAgents.UpdateById(ctx, *agent.ConfigurationID, request); err != nil {
 		t.Fatal("owned agent/template replacement failed")
 	}
 	check(request.Name, "support")
 	t.Log("EXT agent-template update/read-back: passed")
 	// Replace the referenced template without replacing the agent configuration.
 	// The reserved external target remains unchanged and has no attached call flow.
-	updatedTemplate, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetByID(ctx, *template.ID)
+	updatedTemplate, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetById(ctx, *template.ID)
 	if err != nil || updatedTemplate == nil || updatedTemplate.ID == nil || *updatedTemplate.ID != *template.ID || updatedTemplate.Name == nil || *updatedTemplate.Name != templateName || len(updatedTemplate.Tags) != 1 {
 		t.Fatal("owned template snapshot unavailable before replacement")
 	}
 	updatedTemplate.Tags[0].TagName = ptr("billing")
-	if _, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.UpdateByID(ctx, *template.ID, updatedTemplate); err != nil {
+	if _, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.UpdateById(ctx, *template.ID, updatedTemplate); err != nil {
 		t.Fatal("owned referenced template replacement failed")
 	}
 	check(request.Name, "billing")

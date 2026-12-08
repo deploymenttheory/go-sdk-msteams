@@ -1,48 +1,39 @@
 # External access policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/external_access_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 `Client.TeamsAdminAPI.ExternalAccessPolicies` uses the compiled provider's direct ConfigAPI
 protocol for MicrosoftTeams 8.1.0. It shares the selected Teams audience and
 client lifecycle. It adds MPACmdlet and per-request correlation/command metadata;
 it performs no generated forest discovery or Graph identity lookup.
-
-| Operation | Behavior |
-|---|---|
-| GetByIdentity | GET one identity; preserve the first scope/name slash and escape each side |
-| List | One GET of a bare array; stable exact-Global-first ordering |
-| ListFiltered | List plus local Identity/Tag:Identity wildcard matching |
-| PatchByIdentity | One sparse PATCH with materialized full arrays |
-| UpdateByIdentity | GET current, apply bound scalar/list changes, then one sparse PATCH |
-| Create | One sparse POST; no implicit comparison/read-back |
-| CreateWithGlobalComparison | Explicit comparison GET for non-Global names, then Create; comparison failure does not stop creation |
-| DeleteByIdentity | One DELETE with Identity and optional Force in its JSON body |
-| Assign / AssignUser / AssignTenantDefault / AssignGroup | Explicit user, tenant or group scope; no polling or generated operation-handle decoding |
 
 `policy.Set(value)` binds false, empty strings and numeric values. `policy.Null[T]()`
 binds JSON null; a zero `policy.Field[T]` omits the property. Native list fields
 use `policy.Strings(...)`: nil field omits, an empty value sends `[]`. Scalars and
 full arrays are independent; no service defaults are inserted.
 
-Composed updates use `policy.ReplaceStrings` or `policy.ChangeStrings` for
-AllowedExternalDomains / BlockedExternalDomains. They copy current data, remove the first ordinal match per Remove item,
-then append Add values without deduplication. A nonnil empty edit clears the list,
-matching the compiled cmdlet's IsEmpty branch. These are local read/modify/write
-edits; no server Add/Remove operator object, atomicity or ETag guarantee is inferred.
-The PATCH body uses the read model's Identity while the route keeps the caller's
-identity. PatchByIdentity exposes BodyIdentity explicitly for native callers.
-
 At least one family property must be bound for Update/Patch; Force alone is not
 an update. Bound CRUD Force becomes string `"True"`/`"False"`; unbound Force is
 absent. Caller code owns confirmation/planning; no implicit PowerShell WhatIf or
 interactive prompt is implemented.
-
-Any 2xx follows the pinned provider's optional-object dispatch. Empty/null bodies
-remain nil, with raw status/body/headers available. A 202 is not propagation or
-workflow completion. `Policy.RawFields` retains omitted/null/future data; native
-reads preserve wire presence rather than materializing CLR constructor defaults.
-String/enum values are not closed from mutable documentation. Error metadata,
-warnings and malformed bodies remain available; standard model/error formatting
-redacts tenant data. Mutations never replay, and updates retain preparation and
-HTTP acceptance if a later step fails. No rollback is automatic.
 
 CommunicationWithExternalOrgs uses the evidenced numeric Int32 enum; unknown
 numeric values remain representable. Null collection fields rejected by the

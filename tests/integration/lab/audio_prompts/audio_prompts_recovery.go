@@ -59,7 +59,7 @@ func (h audioCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !ownedAudioFixture(entry.Fixture) || !audioID.MatchString(entry.ResourceID) {
 		return lab.ErrUnresolved
 	}
-	value, _, err := h.service.GetByID(ctx, audio.TenantGlobal, entry.ResourceID, nil)
+	value, _, err := h.service.GetById(ctx, audio.TenantGlobal, entry.ResourceID, nil)
 	if labkit.IsHTTP(err, 404) {
 		return nil
 	}
@@ -70,7 +70,7 @@ func (h audioCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 		return lab.ErrUnresolved
 	}
 	if !value.MarkedForDeletion() {
-		if _, err := h.service.DeleteByID(ctx, entry.ResourceID); err != nil && !labkit.IsHTTP(err, 404) {
+		if _, err := h.service.DeleteById(ctx, entry.ResourceID); err != nil && !labkit.IsHTTP(err, 404) {
 			return err
 		}
 	}
@@ -79,7 +79,7 @@ func (h audioCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 
 func (h audioCleanup) absent(ctx context.Context, entry lab.Entry) error {
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		value, _, err := h.service.GetByID(ctx, audio.TenantGlobal, entry.ResourceID, nil)
+		value, _, err := h.service.GetById(ctx, audio.TenantGlobal, entry.ResourceID, nil)
 		if labkit.IsHTTP(err, 404) {
 			return true, nil
 		}

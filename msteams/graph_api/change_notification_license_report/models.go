@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
 )
 
 var (
@@ -172,10 +171,6 @@ type ListOptions struct{ MaxPages, MaxItems int }
 type LicenseOutcome struct {
 	DirectoryUserID       string
 	Items                 []LicenseDetail
-	Response              *resty.Response
-	Pages                 int
-	Complete              bool
-	PlanDataComplete      bool
 	HasMatchingSourcePlan *bool
 	Err                   error
 }
@@ -197,16 +192,13 @@ type Row struct {
 func (Row) String() string     { return "native license report row (redacted)" }
 func (v Row) GoString() string { return v.String() }
 
-// ReportResult preserves completed stages and partial rows instead of emitting
-// mixed error strings as successful report objects. Complete is a traversal and
-// data-availability result, never subscription or authorization qualification.
+// ReportResult retains source resources and derived rows, including partial
+// results when a collection or an individual license lookup fails.
 type ReportResult struct {
-	Activity                                                    client.ListResult[Activity]
-	Users                                                       client.ListResult[DirectoryUser]
-	Licenses                                                    []LicenseOutcome
-	Rows                                                        []Row
-	ActivityComplete, UsersComplete, LicensesComplete, Complete bool
-	DocumentedLicenseMode                                       bool
+	Activity []Activity
+	Users    []DirectoryUser
+	Licenses []LicenseOutcome
+	Rows     []Row
 }
 
 func (ReportResult) String() string     { return "Graph license report result (redacted)" }

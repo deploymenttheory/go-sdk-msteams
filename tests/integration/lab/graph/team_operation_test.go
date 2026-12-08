@@ -47,7 +47,7 @@ func TestAccTeamOperationReadOnly(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	value, _, err := sdk.GraphAPI.TeamOperations.GetByID(ctx, fixture.TeamID, fixture.OperationID)
+	value, _, err := sdk.GraphAPI.TeamOperations.GetById(ctx, fixture.TeamID, fixture.OperationID)
 	if err != nil || value == nil || value.ID != fixture.OperationID || value.Status == nil {
 		t.Fatal("selected beta team-operation read failed")
 	}

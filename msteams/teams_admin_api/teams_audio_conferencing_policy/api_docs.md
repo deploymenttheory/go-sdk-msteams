@@ -1,19 +1,28 @@
 # Teams audio conferencing policies
 
-Use `sdk.TeamsAdminAPI.TeamsAudioConferencingPolicies`. The service uses the
-root client's shared Teams ConfigAPI backend and forest discovery. Constructor
-injection performs no I/O and requires a backend bound to the Teams audience.
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
 
 | Method | Behavior |
 | --- | --- |
-| `GetByIdentity` | GET one explicit, opaque identity segment |
-| `List`, `ListFiltered` | Bare collection; stable Global-first and local Identity/Tag wildcard filtering |
-| `CreateByIdentity` | One POST; returns HTTP creation metadata |
-| `Create` | Explicit POST/Get composition matching mapped New |
-| `UpdateByIdentity`, `UpdateGlobal` | One sparse PUT; Global is an explicit omitted-Identity adapter |
-| `DeleteByIdentity` | One bodyless DELETE |
-| `AssignToUser`, `AssignTenantDefault`, `AssignToGroup` | Native scoped grant requests |
-| `Assign` | Select one scope and apply mapped group Rank-zero omission |
+| `AssignToUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignToGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `UpdateById` | One sparse PUT using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_audio_conferencing_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
+Use `sdk.TeamsAdminAPI.TeamsAudioConferencingPolicies`. The service uses the
+root client's shared Teams ConfigAPI backend and forest discovery. Constructor
+injection performs no I/O and requires a backend bound to the Teams audience.
 
 This family is exported through the remoting/modern path. Its Core classes are
 not the selected baseline export. Updates use PUT and send server-side list
@@ -38,12 +47,6 @@ future shapes remain available in raw data without a misleading partial value.
 Marshaling a received policy returns its raw snapshot. Writes are explicit
 known-field request models and do not copy unknown response data implicitly.
 
-`Create` returns the requested identity and `ReadBackError` when POST succeeds
-but the separate read fails. CreationResponse retains the successful POST for
-reconciliation. No successful mutation is replayed, deleted or restored
-automatically. Sparse PUT identity-only requests remain possible; the wire
-contract does not establish backend replacement/default semantics.
-
 PolicyName is a required native string argument. Empty is the source clear form;
 the mapped source binder converts an explicitly bound null string to empty.
 `AssignToGroup` sends an explicit nonnil Int32 priority, including zero. `Assign`
@@ -51,12 +54,7 @@ uses Rank semantics and omits nil/zero. Tenant force is an explicit native optio
 of the mapped helper/DTO; this public command's wrapper does not expose Force.
 Public PassThru is rejected by the mapped modern function, including bound false.
 
-GroupAssignment.Accepted means the actual group POST returned 202. Discovery
-202 responses cannot establish acceptance. Accepted POSTs with a malformed or
-empty body retain acceptance plus a decoding error; 204 remains distinct. The
-full accepted raw response is retained, including unknown fields. No polling or
-effective assignment guarantee is implied. Mutations use ReplayNever; reads use
-the client's replay-safe policy.
+Group assignment returns the native operation receipt for HTTP 202 and nil for HTTP 204. HTTP status is available on the separate response. Malformed or empty 202 bodies return a decoding error with the HTTP response retained. Native mutations do not poll or retry automatically.
 
 Identity is escaped as one complete path segment. Tests normalize the valid
 Go/.NET colon spellings per segment once, retaining escaped slashes. No tenant

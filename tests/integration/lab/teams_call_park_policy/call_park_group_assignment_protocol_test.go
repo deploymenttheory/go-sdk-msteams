@@ -48,19 +48,19 @@ func TestUnitCallParkNativeGroupGrantReceiptsThenIndependentAssignmentRead(t *te
 				if err != nil {
 					return testutil.Observation{Err: err}
 				}
-				if receipt == nil {
+				if status == 202 && receipt == nil {
 					t.Fatal("native grant receipt missing")
 				}
-				if receipt.Accepted != (status == 202) || response == nil || response.StatusCode() != status {
+				if (receipt != nil) != (status == 202) || response == nil || response.StatusCode() != status {
 					t.Error("native grant receipt acceptance differs")
 				}
 				if status == 202 && (receipt.OperationID != "00000000-0000-4000-8000-000000000030" || string(receipt.RawJSON) != body) {
 					t.Error("native asynchronous receipt lost its actual payload")
 				}
-				if status == 204 && (receipt.OperationID != "" || receipt.RawJSON != nil) {
+				if status == 204 && receipt != nil {
 					t.Error("empty204 receipt invented completion metadata")
 				}
-				value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, group, "TeamsCallParkPolicy")
+				value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, group, "TeamsCallParkPolicy")
 				if err == nil && (value == nil || value.PolicyName == nil || *value.PolicyName != "fixture-policy-a" || value.Priority == nil || *value.Priority != 1) {
 					t.Error("native grant independent persisted assignment differs")
 				}

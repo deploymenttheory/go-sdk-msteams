@@ -22,7 +22,7 @@ func TestUnitAllBooleanBindsAndOmissionUseSparseModernPut(t *testing.T) {
 		{"all-true", `{"Identity":"Global","AllowCalling":true,"AllowCallingPinned":true,"AllowMeeting":true,"AllowMeetingPinned":true,"AllowMessaging":true,"AllowMessagingPinned":true}`, resource.Settings{AllowCalling: new(true), AllowCallingPinned: new(true), AllowMeeting: new(true), AllowMeetingPinned: new(true), AllowMessaging: new(true), AllowMessagingPinned: new(true)}},
 	} {
 		run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{compiledWire("PUT", selected, set, json.RawMessage(tc.body), 503, "")}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 503}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			r, e := sdk.TeamsAdminAPI.TeamsWorkLoadPolicies.UpdateGlobal(ctx, tc.input)
+			r, e := sdk.TeamsAdminAPI.TeamsWorkLoadPolicies.UpdateById(ctx, "Global", tc.input)
 			return testutil.Observation{Response: r, Err: e}
 		}})
 	}

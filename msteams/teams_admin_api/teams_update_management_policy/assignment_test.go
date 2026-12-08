@@ -65,17 +65,17 @@ func TestUnitWeekdayAndMissingSettingsFailBeforeHTTP(t *testing.T) {
 		s := sdk.TeamsAdminAPI.TeamsUpdateManagementPolicies
 		for _, day := range []int64{-1, 7, 9223372036854775807} {
 			settings := resource.ScalarSettings{UpdateDayOfWeek: policy.Set(day)}
-			if _, _, e := s.CreateByIdentity(ctx, "fixture", resource.CreateRequest{ScalarSettings: settings}); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.Create(ctx, "fixture", resource.CreateRequest{Settings: resource.Settings{ScalarSettings: settings}}); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("source weekday range reached credentials")
 			}
-			if _, _, e := s.PatchByIdentity(ctx, "fixture", resource.PatchRequest{Settings: resource.Settings{ScalarSettings: settings}}); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.UpdateById(ctx, "fixture", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: settings}}); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid weekday patch reached credentials")
 			}
-			if _, _, e := s.UpdateByIdentity(ctx, "fixture", resource.UpdateRequest{ScalarSettings: settings}); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.UpdateById(ctx, "fixture", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: settings}}); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid weekday preparation reached credentials")
 			}
 		}
-		if _, _, e := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{Controls: policy.Controls{Force: new(true)}}); !errors.Is(e, resource.ErrInput) {
+		if _, _, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{}, Controls: policy.Controls{Force: new(true)}}); !errors.Is(e, resource.ErrInput) {
 			t.Fatal("Force alone reached credentials")
 		}
 		for _, input := range []resource.Assignment{{}, {User: &resource.UserAssignment{Identity: "fixture"}, Tenant: &resource.TenantAssignment{}}} {

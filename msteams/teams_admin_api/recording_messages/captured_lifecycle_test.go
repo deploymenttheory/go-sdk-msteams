@@ -47,15 +47,8 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 			deleteBody := map[string]string{"Identity": identity}
 			createBody["RecordingAndTranscriptionLocalizationCustomMessage"] = json.RawMessage(`[{"Identity":null,"Language":"en-US","InitiatorImplicit":null,"ParticipantImplicit":"SDK lab initial recording notice","InitiatorExplicit":null,"ParticipantExplicitRequested":null,"ParticipantExplicitProvided":null,"AgreementDialogue":null}]`)
 			patchBody["RecordingAndTranscriptionLocalizationCustomMessage"] = json.RawMessage(`[{"Identity":null,"Language":"en-US","InitiatorImplicit":null,"ParticipantImplicit":"SDK lab updated recording notice","InitiatorExplicit":null,"ParticipantExplicitRequested":null,"ParticipantExplicitProvided":null,"AgreementDialogue":null}]`)
-			if byID {
-				createBody["Id"] = nil
-				patchBody["Id"] = id
-				patchBody["Identity"] = identity
-				deleteBody = map[string]string{"Id": id}
-			} else {
-				createBody["Id"] = id
-				patchBody["Identity"] = identity
-			}
+			createBody["Id"] = id
+			patchBody["Identity"] = identity
 			encode := func(v any) json.RawMessage {
 				t.Helper()
 				b, err := json.Marshal(v)
@@ -67,7 +60,6 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 			steps := []testutil.Exchange{
 				wire("POST", collection, "New-CsTeamsRecordingAndTranscriptionCustomMessage", encode(createBody), 201, string(read("create_201.body"))),
 				wire("GET", path, "Get-CsTeamsRecordingAndTranscriptionCustomMessage", nil, 200, string(before)),
-				wire("GET", path, "Set-CsTeamsRecordingAndTranscriptionCustomMessage", nil, 200, string(before)),
 				wire("PATCH", path, "Set-CsTeamsRecordingAndTranscriptionCustomMessage", encode(patchBody), 204, ""),
 				wire("GET", path, "Get-CsTeamsRecordingAndTranscriptionCustomMessage", nil, 200, string(after)),
 				wire("GET", collection, "Get-CsTeamsRecordingAndTranscriptionCustomMessage", nil, 200, string(list)),
@@ -83,16 +75,16 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				input := resource.CreateRequest{Description: policy.Set("Fixture description"), Localizations: resource.ReplaceLocalizations(loc)}
-				create, chosen := service.CreateByIdentity, identity
+				input := resource.CreateRequest{Settings: resource.Settings{Description: policy.Set("Fixture description"), Localizations: policy.Set([]*resource.Localization{loc})}}
+				create, chosen := service.Create, identity
 				if byID {
-					create, chosen = service.CreateByID, id
+					create, chosen = service.Create, identity
 				}
 				value, response, err := create(ctx, chosen, input)
 				if err != nil || value != nil || response == nil || response.StatusCode() != 201 || len(response.Body()) != 0 {
 					t.Fatal("empty captured create acceptance became a snapshot")
 				}
-				beforeValue, response, err := service.GetByIdentity(ctx, identity)
+				beforeValue, response, err := service.GetById(ctx, identity)
 				if err != nil || beforeValue == nil || len(beforeValue.RawFields["ConfigMetadata"]) == 0 || beforeValue.Description == nil || *beforeValue.Description != "Fixture description" || !bytes.Equal(response.Body(), before) {
 					t.Fatal("captured initial snapshot lost response or description")
 				}
@@ -103,35 +95,35 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				updateInput := resource.UpdateRequest{Localizations: resource.ReplaceLocalizations(loc)}
-				update := service.UpdateByIdentity
+				updateInput := resource.UpdateRequest{Settings: resource.Settings{Localizations: policy.Set([]*resource.Localization{loc})}}
+				update := service.UpdateById
 				if byID {
-					update = service.UpdateByID
+					update = service.UpdateById
 				}
 				changed, response, err := update(ctx, chosen, updateInput)
-				if err != nil || changed == nil || !changed.HTTPAccepted || !changed.PatchInvoked || changed.Before == nil || changed.After != nil || response == nil || response.StatusCode() != 204 || changed.ReadResponse == nil || !bytes.Equal(changed.ReadResponse.Body(), before) {
-					t.Fatal("prepared update lost its captured before-state or invented a read-back")
+				if err != nil || changed != nil || response == nil || response.StatusCode() != 204 {
+					t.Fatal("direct update returned an unexpected resource")
 				}
-				afterValue, response, err := service.GetByID(ctx, id)
+				afterValue, response, err := service.GetById(ctx, "Global/"+id)
 				if err != nil || afterValue == nil || len(afterValue.RawFields["ConfigMetadata"]) == 0 || afterValue.Description == nil || *afterValue.Description != "Fixture description" || !bytes.Equal(response.Body(), after) {
 					t.Fatal("captured update lost omitted description or response")
 				}
-				if len(afterValue.Localizations) != 1 || afterValue.Localizations[0] == nil || afterValue.Localizations[0].ParticipantImplicit == nil || *afterValue.Localizations[0].ParticipantImplicit != "SDK lab updated recording notice" || len(changed.Before.Localizations) != 1 || changed.Before.Localizations[0] == nil || changed.Before.Localizations[0].ParticipantImplicit == nil || *changed.Before.Localizations[0].ParticipantImplicit != "SDK lab initial recording notice" {
+				if len(afterValue.Localizations) != 1 || afterValue.Localizations[0] == nil || afterValue.Localizations[0].ParticipantImplicit == nil || *afterValue.Localizations[0].ParticipantImplicit != "SDK lab updated recording notice" || len(beforeValue.Localizations) != 1 || beforeValue.Localizations[0] == nil || beforeValue.Localizations[0].ParticipantImplicit == nil || *beforeValue.Localizations[0].ParticipantImplicit != "SDK lab initial recording notice" {
 					t.Fatal("persisted localization or retained before snapshot changed")
 				}
 				values, _, err := service.List(ctx)
 				if err != nil || len(values) != 1 || values[0] == nil || values[0].Identity == nil || *values[0].Identity != identity {
 					t.Fatal("captured owned record missing from list")
 				}
-				remove := service.DeleteByIdentity
+				remove := service.DeleteById
 				if byID {
-					remove = service.DeleteByID
+					remove = service.DeleteById
 				}
 				deleted, response, err := remove(ctx, chosen, policy.Controls{})
 				if err != nil || deleted != nil || response == nil || response.StatusCode() != 204 {
 					t.Fatal("empty captured delete acceptance lost")
 				}
-				_, response, err = service.GetByIdentity(ctx, identity)
+				_, response, err = service.GetById(ctx, identity)
 				var api *client.APIError
 				if !errors.As(err, &api) || api.StatusCode != 404 || !slices.Equal(api.ServiceErrorCodes, []int{40407}) || response == nil || !bytes.Equal(response.Body(), missing) {
 					t.Fatal("captured absence lost typed status, service code or receipt")

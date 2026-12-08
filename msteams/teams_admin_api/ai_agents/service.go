@@ -168,9 +168,9 @@ func (s *Service) List(ctx context.Context, options *ListOptions) (*AgentList, *
 	return &value, response, nil
 }
 
-// GetByID reads one AI agent configuration (Get-CsAgent -Id). A missing
+// GetById reads one AI agent configuration (Get-CsAgent -Id). A missing
 // configuration is an HTTP 404 API error.
-func (s *Service) GetByID(ctx context.Context, id string) (*Agent, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, id string) (*Agent, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -212,9 +212,9 @@ func (s *Service) Create(ctx context.Context, request AgentRequest) (*Agent, *re
 	return value, response, nil
 }
 
-// UpdateByID replaces an AI agent configuration (Set-CsAgent). The request is a
+// UpdateById replaces an AI agent configuration (Set-CsAgent). The request is a
 // full replacement: the module sends every field of the instance it was given.
-func (s *Service) UpdateByID(ctx context.Context, id string, request AgentRequest) (*Agent, *resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, id string, request AgentRequest) (*Agent, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -234,9 +234,9 @@ func (s *Service) UpdateByID(ctx context.Context, id string, request AgentReques
 	return value, response, nil
 }
 
-// DeleteByID removes an AI agent configuration (Remove-CsAgent). A missing
+// DeleteById removes an AI agent configuration (Remove-CsAgent). A missing
 // configuration is an HTTP 404 API error.
-func (s *Service) DeleteByID(ctx context.Context, id string) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}

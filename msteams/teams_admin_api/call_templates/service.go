@@ -170,9 +170,9 @@ func (t *Templates[T]) List(ctx context.Context) ([]*T, *resty.Response, error) 
 	return values, response, nil
 }
 
-// GetByID reads one template (Get-* -Id). A missing template is an HTTP 404
+// GetById reads one template (Get-* -Id). A missing template is an HTTP 404
 // API error with service code 100004.
-func (t *Templates[T]) GetByID(ctx context.Context, id string) (*T, *resty.Response, error) {
+func (t *Templates[T]) GetById(ctx context.Context, id string) (*T, *resty.Response, error) {
 	if err := t.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -207,11 +207,11 @@ func (t *Templates[T]) Create(ctx context.Context, value *T) (*T, *resty.Respons
 	return created, response, err
 }
 
-// UpdateByID replaces a template (Set-*). The service stores the body as
-// sent, so pass the full template — typically one read with GetByID and then
+// UpdateById replaces a template (Set-*). The service stores the body as
+// sent, so pass the full template — typically one read with GetById and then
 // edited. A non-nil value ID must equal id. An ambiguous failed replacement is
-// never replayed automatically; reconcile it with GetByID before another write.
-func (t *Templates[T]) UpdateByID(ctx context.Context, id string, value *T) (*T, *resty.Response, error) {
+// never replayed automatically; reconcile it with GetById before another write.
+func (t *Templates[T]) UpdateById(ctx context.Context, id string, value *T) (*T, *resty.Response, error) {
 	if err := t.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -228,9 +228,9 @@ func (t *Templates[T]) UpdateByID(ctx context.Context, id string, value *T) (*T,
 	return updated, response, err
 }
 
-// DeleteByID removes a template (Remove-*). Deleting a missing template is an
+// DeleteById removes a template (Remove-*). Deleting a missing template is an
 // HTTP 404 API error with service code 100004.
-func (t *Templates[T]) DeleteByID(ctx context.Context, id string) (*resty.Response, error) {
+func (t *Templates[T]) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
 	if err := t.check(ctx); err != nil {
 		return nil, err
 	}

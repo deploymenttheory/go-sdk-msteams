@@ -115,9 +115,9 @@ func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest
 	return s.resource(ctx, req, http.StatusCreated)
 }
 
-// GetByID reads the native opaque membership identity. It neither accepts a
+// GetById reads the native opaque membership identity. It neither accepts a
 // directory-user selector nor decodes or synthesizes a membership ID.
-func (s *Service) GetByID(ctx context.Context, teamID string, id MembershipID) (*Member, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, teamID string, id MembershipID) (*Member, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -131,11 +131,11 @@ func (s *Service) GetByID(ctx context.Context, teamID string, id MembershipID) (
 	return s.resource(ctx, req, http.StatusOK)
 }
 
-// UpdateByID patches roles and returns the updated member. Omitted roles remain
+// UpdateById patches roles and returns the updated member. Omitted roles remain
 // omitted; explicit [] demotes, ["owner"] promotes. Null, guest, member and
 // unknown write qualifiers are rejected locally. Graph enforces guest promotion
 // restrictions and the caller's authority; no pre-read or deletion is hidden.
-func (s *Service) UpdateByID(ctx context.Context, teamID string, id MembershipID, value UpdateRequest) (*Member, *resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, teamID string, id MembershipID, value UpdateRequest) (*Member, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -150,9 +150,9 @@ func (s *Service) UpdateByID(ctx context.Context, teamID string, id MembershipID
 	return s.resource(ctx, req, http.StatusOK)
 }
 
-// DeleteByID removes only the addressed conversation membership. It never
+// DeleteById removes only the addressed conversation membership. It never
 // deletes a directory user, team, backing group or group relationship directly.
-func (s *Service) DeleteByID(ctx context.Context, teamID string, id MembershipID) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, teamID string, id MembershipID) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
@@ -173,13 +173,13 @@ func (s *Service) DeleteByID(ctx context.Context, teamID string, id MembershipID
 // PromoteOwner updates the member's role without changing its identity.
 func (s *Service) PromoteOwner(ctx context.Context, teamID string, id MembershipID) (*Member, *resty.Response, error) {
 	roles := []Role{Owner}
-	return s.UpdateByID(ctx, teamID, id, UpdateRequest{Roles: &roles})
+	return s.UpdateById(ctx, teamID, id, UpdateRequest{Roles: &roles})
 }
 
 // DemoteOwner retains membership and explicitly removes the owner qualifier.
 func (s *Service) DemoteOwner(ctx context.Context, teamID string, id MembershipID) (*Member, *resty.Response, error) {
 	roles := []Role{}
-	return s.UpdateByID(ctx, teamID, id, UpdateRequest{Roles: &roles})
+	return s.UpdateById(ctx, teamID, id, UpdateRequest{Roles: &roles})
 }
 
 // ListOptions selects the documented members collection query parameters.

@@ -118,13 +118,13 @@ func spamCleanup(service *ma.Service) ownedCleanup {
 			return names, err
 		},
 		read: func(ctx context.Context, id string) (string, error) {
-			value, _, err := service.GetSpamDetectionTemplateByID(ctx, id)
+			value, _, err := service.GetSpamDetectionTemplateById(ctx, id)
 			if err != nil {
 				return "", err
 			}
 			return text(value.Name), nil
 		},
-		remove: service.DeleteSpamDetectionTemplateByID}
+		remove: service.DeleteSpamDetectionTemplateById}
 }
 
 func bookingCleanup(service *ma.Service) ownedCleanup {
@@ -134,13 +134,13 @@ func bookingCleanup(service *ma.Service) ownedCleanup {
 			return flowNames(values), err
 		},
 		read: func(ctx context.Context, id string) (string, error) {
-			value, _, err := service.GetAppointmentBookingFlowByID(ctx, id)
+			value, _, err := service.GetAppointmentBookingFlowById(ctx, id)
 			if err != nil {
 				return "", err
 			}
 			return text(value.Name), nil
 		},
-		remove: service.DeleteAppointmentBookingFlowByID}
+		remove: service.DeleteAppointmentBookingFlowById}
 }
 
 func qaCleanup(service *ma.Service) ownedCleanup {
@@ -150,11 +150,11 @@ func qaCleanup(service *ma.Service) ownedCleanup {
 			return flowNames(values), err
 		},
 		read: func(ctx context.Context, id string) (string, error) {
-			value, _, err := service.GetQuestionAnswerFlowByID(ctx, id)
+			value, _, err := service.GetQuestionAnswerFlowById(ctx, id)
 			if err != nil {
 				return "", err
 			}
 			return text(value.Name), nil
 		},
-		remove: service.DeleteQuestionAnswerFlowByID}
+		remove: service.DeleteQuestionAnswerFlowById}
 }

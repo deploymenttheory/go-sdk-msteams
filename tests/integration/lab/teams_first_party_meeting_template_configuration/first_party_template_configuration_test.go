@@ -22,7 +22,7 @@ func TestAccFirstPartyMeetingTemplateConfigurationReadOnly(t *testing.T) {
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
 	service := sdk.TeamsAdminAPI.TeamsFirstPartyMeetingTemplateConfigurations
-	value, response, err := service.GetByIdentity(ctx, "Global")
+	value, response, err := service.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, fixtureFamily, "get_global", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -80,7 +80,7 @@ func TestAccFirstPartyMeetingTemplateConfigurationUpdateRestore(t *testing.T) {
 	s := sdk.TeamsAdminAPI.TeamsFirstPartyMeetingTemplateConfigurations
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, r, err := s.GetByIdentity(ctx, "Global")
+	before, r, err := s.GetById(ctx, "Global")
 	if err != nil || before == nil {
 		labkit.LogAccessResponse(t, r, err)
 		t.Fatal("first-party template original read failed; mutation refused")
@@ -123,7 +123,7 @@ func TestAccFirstPartyMeetingTemplateConfigurationUpdateRestore(t *testing.T) {
 	if before.Description != nil && *before.Description == want {
 		want = "SDK lab non-default initial description"
 	}
-	_, r, err = s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{Description: policy.Set(want)}})
+	_, r, err = s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Set(want)}}})
 	labkit.WriteResponseFixture(t, fixtureFamily, "update", r, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, r, err)
@@ -136,7 +136,7 @@ func TestAccFirstPartyMeetingTemplateConfigurationUpdateRestore(t *testing.T) {
 	expected["Description"] = &want
 	var updated *resource.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, err := s.GetByIdentity(ctx, "Global")
+		v, r, err := s.GetById(ctx, "Global")
 		matched := err == nil && v != nil && labkit.SameProjection(expected, firstPartyTemplateProjection(v))
 		if matched {
 			updated = v
@@ -151,7 +151,7 @@ func TestAccFirstPartyMeetingTemplateConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("first-party template original restoration failed")
 	}
-	restored, r, err := s.GetByIdentity(ctx, "Global")
+	restored, r, err := s.GetById(ctx, "Global")
 	if err != nil || restored == nil || !labkit.SameProjection(firstPartyTemplateProjection(before), firstPartyTemplateProjection(restored)) {
 		t.Fatal("first-party template original was not independently restored")
 	}

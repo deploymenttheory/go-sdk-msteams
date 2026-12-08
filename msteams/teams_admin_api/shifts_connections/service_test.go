@@ -98,11 +98,11 @@ func TestUnitShiftsConnectionsAuthorizationDenialUsesAcceptanceResponses(t *test
 		{"connectors", "GET", v2 + "/connectors", "Get-CsTeamsShiftsConnectionConnector", "", "", denied, func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) { return s.ListConnectors(ctx) }},
 		{"connections", "GET", v2 + "/connections", "Get-CsTeamsShiftsConnection", "", "", denied, func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) { return s.ListConnections(ctx) }},
 		{"connection", "GET", v2 + "/connections/" + probe, "Get-CsTeamsShiftsConnection", "", "", denied, func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-			return s.GetConnectionByID(ctx, probe)
+			return s.GetConnectionById(ctx, probe)
 		}},
 		{"instances", "GET", v2 + "/connectorinstances", "Get-CsTeamsShiftsConnectionInstance", "", "", denied, func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) { return s.ListInstances(ctx) }},
 		{"instance", "GET", v2 + "/connectorinstances/" + probe, "Get-CsTeamsShiftsConnectionInstance", "", "", denied, func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-			return s.GetInstanceByID(ctx, probe)
+			return s.GetInstanceById(ctx, probe)
 		}},
 		{"create-connection", "POST", v2 + "/connections", "New-CsTeamsShiftsConnection", "",
 			`{"connectorId":"` + connector + `","connectorSpecificSettings":{"apiUrl":"https://example.invalid"},"name":"msteams-sdk-probe","state":"Inactive"}`, created,
@@ -111,14 +111,14 @@ func TestUnitShiftsConnectionsAuthorizationDenialUsesAcceptanceResponses(t *test
 			}},
 		{"replace-connection", "PUT", v2 + "/connections/" + probe, "Set-CsTeamsShiftsConnection", "probe-etag", `{"name":"msteams-sdk-probe"}`, denied,
 			func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-				return s.ReplaceConnectionByID(ctx, probe, sc.ConnectionUpdate{IfMatch: ptr("probe-etag"), Name: ptr("msteams-sdk-probe")})
+				return s.ReplaceConnectionById(ctx, probe, sc.ConnectionUpdate{IfMatch: ptr("probe-etag"), Name: ptr("msteams-sdk-probe")})
 			}},
 		{"update-connection", "PATCH", v2 + "/connections/" + probe, "Update-CsTeamsShiftsConnection", "probe-etag", `{"name":"msteams-sdk-probe"}`, denied,
 			func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-				return s.UpdateConnectionByID(ctx, probe, sc.ConnectionUpdate{IfMatch: ptr("probe-etag"), Name: ptr("msteams-sdk-probe")})
+				return s.UpdateConnectionById(ctx, probe, sc.ConnectionUpdate{IfMatch: ptr("probe-etag"), Name: ptr("msteams-sdk-probe")})
 			}},
 		{"delete-connection", "DELETE", v2 + "/connections/" + probe, "Remove-CsTeamsShiftsConnection", "", "", denied, func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-			response, err := s.DeleteConnectionByID(ctx, probe)
+			response, err := s.DeleteConnectionById(ctx, probe)
 			return nil, response, err
 		}},
 		{"validate", "POST", "/Teams.ShiftsConnector/api/v1/connect", "Test-CsTeamsShiftsConnectionValidate", "",
@@ -133,15 +133,15 @@ func TestUnitShiftsConnectionsAuthorizationDenialUsesAcceptanceResponses(t *test
 			}},
 		{"replace-instance", "PUT", v2 + "/connectorinstances/" + probe, "Set-CsTeamsShiftsConnectionInstance", "probe-etag", `{"name":"msteams-sdk-probe"}`, denied,
 			func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-				return s.ReplaceInstanceByID(ctx, probe, sc.InstanceUpdate{IfMatch: "probe-etag", InstanceRequest: sc.InstanceRequest{Name: ptr("msteams-sdk-probe")}})
+				return s.ReplaceInstanceById(ctx, probe, sc.InstanceUpdate{IfMatch: "probe-etag", InstanceRequest: sc.InstanceRequest{Name: ptr("msteams-sdk-probe")}})
 			}},
 		{"update-instance", "PATCH", v2 + "/connectorinstances/" + probe, "Update-CsTeamsShiftsConnectionInstance", "probe-etag", `{"name":"msteams-sdk-probe"}`, denied,
 			func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-				return s.UpdateInstanceByID(ctx, probe, sc.InstanceUpdate{IfMatch: "probe-etag", InstanceRequest: sc.InstanceRequest{Name: ptr("msteams-sdk-probe")}})
+				return s.UpdateInstanceById(ctx, probe, sc.InstanceUpdate{IfMatch: "probe-etag", InstanceRequest: sc.InstanceRequest{Name: ptr("msteams-sdk-probe")}})
 			}},
 		{"delete-instance", "DELETE", v2 + "/connectorinstances/" + probe, "Remove-CsTeamsShiftsConnectionInstance", "", "", denied,
 			func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-				response, err := s.DeleteInstanceByID(ctx, probe)
+				response, err := s.DeleteInstanceById(ctx, probe)
 				return nil, response, err
 			}},
 	}
@@ -213,7 +213,7 @@ func TestUnitShiftsConnectionsSuccessShapesPreserveFields(t *testing.T) {
 			if err != nil || len(listed) != 1 || listed[0].TenantID != nil || listed[0].RawFields["future"] == nil || string(listed[0].ConnectorSpecificSettings["ssoUrl"]) != "null" {
 				t.Fatal("connection list lost null or unknown fields")
 			}
-			connection, _, err := s.GetConnectionByID(ctx, probe)
+			connection, _, err := s.GetConnectionById(ctx, probe)
 			if err != nil || *connection.Etag != `"1"` || connection.LastModifiedDateTime != nil {
 				t.Fatal("connection detail was not decoded")
 			}
@@ -221,7 +221,7 @@ func TestUnitShiftsConnectionsSuccessShapesPreserveFields(t *testing.T) {
 			if err != nil || len(all) != 1 {
 				t.Fatal("instance list was not decoded")
 			}
-			instance, response, err := s.GetInstanceByID(ctx, probe)
+			instance, response, err := s.GetInstanceById(ctx, probe)
 			if err != nil || *instance.SyncFrequencyInMin != 10 || *instance.SyncScenarios.Shift != "TwoWay" || instance.SyncScenarios.OpenShift != nil ||
 				instance.ConnectorAdminEmails[0] != "admin@example.invalid" || *instance.WorkforceIntegrationID != "wi" {
 				t.Fatal("instance detail was not decoded")
@@ -254,11 +254,11 @@ func TestUnitShiftsConnectionsSuccessShapesPreserveFields(t *testing.T) {
 				t.Fatal("connection create receipt was not decoded")
 			}
 			update := sc.ConnectionUpdate{Etag: ptr(`"1"`), State: ptr("Inactive"), ConnectorSpecificSettings: sc.Settings{"apiUrl": "https://wfm2.example.invalid"}}
-			if _, _, err := s.ReplaceConnectionByID(ctx, probe, update); err != nil {
+			if _, _, err := s.ReplaceConnectionById(ctx, probe, update); err != nil {
 				t.Fatal("connection replace without If-Match failed")
 			}
 			update.IfMatch = ptr(`"1"`)
-			if _, _, err := s.UpdateConnectionByID(ctx, probe, update); err != nil {
+			if _, _, err := s.UpdateConnectionById(ctx, probe, update); err != nil {
 				t.Fatal("connection update with If-Match failed")
 			}
 			if _, _, err := s.CreateInstance(ctx, sc.InstanceRequest{ConnectionID: ptr(probe), ConnectorAdminEmails: []string{}, DesignatedActorID: ptr("actor"),
@@ -266,19 +266,19 @@ func TestUnitShiftsConnectionsSuccessShapesPreserveFields(t *testing.T) {
 				t.Fatal("instance create did not keep empty and zero values")
 			}
 			instanceUpdate := sc.InstanceUpdate{IfMatch: `"2"`, Etag: ptr(`"2"`), InstanceRequest: sc.InstanceRequest{SyncFrequencyInMin: ptr(int32(15))}}
-			if _, _, err := s.ReplaceInstanceByID(ctx, probe, instanceUpdate); err != nil {
+			if _, _, err := s.ReplaceInstanceById(ctx, probe, instanceUpdate); err != nil {
 				t.Fatal("instance replace failed")
 			}
-			if _, _, err := s.UpdateInstanceByID(ctx, probe, instanceUpdate); err != nil {
+			if _, _, err := s.UpdateInstanceById(ctx, probe, instanceUpdate); err != nil {
 				t.Fatal("instance update failed")
 			}
 			if response, err := s.Validate(ctx, sc.ValidateRequest{Name: "n", ConnectorID: "c", ConnectorSpecificSettings: sc.Settings{}}); err != nil || response.StatusCode() != 204 {
 				t.Fatal("validation was not accepted")
 			}
-			if response, err := s.DeleteInstanceByID(ctx, probe); err != nil || response.StatusCode() != 204 {
+			if response, err := s.DeleteInstanceById(ctx, probe); err != nil || response.StatusCode() != 204 {
 				t.Fatal("instance delete was not accepted")
 			}
-			response, err = s.DeleteConnectionByID(ctx, probe)
+			response, err = s.DeleteConnectionById(ctx, probe)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -293,10 +293,10 @@ func TestUnitShiftsConnectionsMalformedResponsesFailDecode(t *testing.T) {
 		"connections-null":   {v2 + "/connections", "Get-CsTeamsShiftsConnection", `{"value":null}`, func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) { return s.ListConnections(ctx) }},
 		"instances-nil-item": {v2 + "/connectorinstances", "Get-CsTeamsShiftsConnectionInstance", `{"value":[null]}`, func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) { return s.ListInstances(ctx) }},
 		"connection-null": {v2 + "/connections/x", "Get-CsTeamsShiftsConnection", `null`, func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-			return s.GetConnectionByID(ctx, "x")
+			return s.GetConnectionById(ctx, "x")
 		}},
 		"instance-bad-type": {v2 + "/connectorinstances/x", "Get-CsTeamsShiftsConnectionInstance", `{"syncFrequencyInMin":"ten"}`, func(ctx context.Context, s *sc.Service) (any, *resty.Response, error) {
-			return s.GetInstanceByID(ctx, "x")
+			return s.GetInstanceById(ctx, "x")
 		}},
 	} {
 		run(t, testutil.Case{Name: name, Steps: []testutil.Exchange{discovery(t), wire("GET", c.path, c.command, "", nil, 200, []byte(c.body))},
@@ -312,7 +312,7 @@ func TestUnitShiftsConnectionsMalformedResponsesFailDecode(t *testing.T) {
 	run(t, testutil.Case{Name: "undeclared-status", Steps: []testutil.Exchange{discovery(t), wire("DELETE", v2+"/connections/x", "Remove-CsTeamsShiftsConnection", "", nil, 202, nil)},
 		Want: testutil.Expected{Status: 202, Error: sc.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.ShiftsConnections.DeleteConnectionByID(ctx, "x")
+			response, err := sdk.TeamsAdminAPI.ShiftsConnections.DeleteConnectionById(ctx, "x")
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -321,8 +321,8 @@ func TestUnitShiftsConnectionsInvalidInputFailsBeforeIO(t *testing.T) {
 	t.Parallel()
 	settings := sc.Settings{"apiUrl": "u"}
 	for name, call := range map[string]func(context.Context, *sc.Service) error{
-		"get-connection-blank": func(ctx context.Context, s *sc.Service) error { _, _, e := s.GetConnectionByID(ctx, " "); return e },
-		"get-instance-slash":   func(ctx context.Context, s *sc.Service) error { _, _, e := s.GetInstanceByID(ctx, "a/b"); return e },
+		"get-connection-blank": func(ctx context.Context, s *sc.Service) error { _, _, e := s.GetConnectionById(ctx, " "); return e },
+		"get-instance-slash":   func(ctx context.Context, s *sc.Service) error { _, _, e := s.GetInstanceById(ctx, "a/b"); return e },
 		"create-no-settings": func(ctx context.Context, s *sc.Service) error {
 			_, _, e := s.CreateConnection(ctx, sc.CreateConnectionRequest{Name: "n", ConnectorID: "c", State: "s"})
 			return e
@@ -332,27 +332,27 @@ func TestUnitShiftsConnectionsInvalidInputFailsBeforeIO(t *testing.T) {
 			return e
 		},
 		"replace-traversal": func(ctx context.Context, s *sc.Service) error {
-			_, _, e := s.ReplaceConnectionByID(ctx, "..", sc.ConnectionUpdate{})
+			_, _, e := s.ReplaceConnectionById(ctx, "..", sc.ConnectionUpdate{})
 			return e
 		},
 		"update-control-etag": func(ctx context.Context, s *sc.Service) error {
-			_, _, e := s.UpdateConnectionByID(ctx, "x", sc.ConnectionUpdate{IfMatch: ptr("a\nb")})
+			_, _, e := s.UpdateConnectionById(ctx, "x", sc.ConnectionUpdate{IfMatch: ptr("a\nb")})
 			return e
 		},
-		"delete-connection-dot": func(ctx context.Context, s *sc.Service) error { _, e := s.DeleteConnectionByID(ctx, "."); return e },
+		"delete-connection-dot": func(ctx context.Context, s *sc.Service) error { _, e := s.DeleteConnectionById(ctx, "."); return e },
 		"create-instance-email": func(ctx context.Context, s *sc.Service) error {
 			_, _, e := s.CreateInstance(ctx, sc.InstanceRequest{ConnectorAdminEmails: []string{""}})
 			return e
 		},
 		"replace-instance-no-if-match": func(ctx context.Context, s *sc.Service) error {
-			_, _, e := s.ReplaceInstanceByID(ctx, "x", sc.InstanceUpdate{})
+			_, _, e := s.ReplaceInstanceById(ctx, "x", sc.InstanceUpdate{})
 			return e
 		},
 		"update-instance-no-if-match": func(ctx context.Context, s *sc.Service) error {
-			_, _, e := s.UpdateInstanceByID(ctx, "x", sc.InstanceUpdate{IfMatch: " "})
+			_, _, e := s.UpdateInstanceById(ctx, "x", sc.InstanceUpdate{IfMatch: " "})
 			return e
 		},
-		"delete-instance-blank": func(ctx context.Context, s *sc.Service) error { _, e := s.DeleteInstanceByID(ctx, ""); return e },
+		"delete-instance-blank": func(ctx context.Context, s *sc.Service) error { _, e := s.DeleteInstanceById(ctx, ""); return e },
 		"validate-no-name": func(ctx context.Context, s *sc.Service) error {
 			_, e := s.Validate(ctx, sc.ValidateRequest{ConnectorID: "c", ConnectorSpecificSettings: settings})
 			return e
@@ -372,7 +372,7 @@ func TestUnitShiftsConnectionsNilContextServiceAndSecretsAreGuarded(t *testing.T
 	if _, _, err := s.ListConnectors(nil); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
-	if _, err := s.DeleteInstanceByID(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
+	if _, err := s.DeleteInstanceById(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil service accepted")
 	}
 	ctx, cancel := context.WithCancel(t.Context())

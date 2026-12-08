@@ -459,7 +459,7 @@
           "proof": "owned-crud",
           "journal_entries_per_test": 1,
           "tests": [
-            "TestAccRecordingMessagesCRUDByID",
+            "TestAccRecordingMessagesCRUDById",
             "TestAccRecordingMessagesCRUDByIdentity"
           ]
         }
@@ -816,7 +816,7 @@
           "proof": "owned-crud",
           "journal_entries_per_test": 1,
           "tests": [
-            "TestAccBannerTextCRUDByID",
+            "TestAccBannerTextCRUDById",
             "TestAccBannerTextCRUDByIdentity"
           ]
         }

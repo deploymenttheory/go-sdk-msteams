@@ -1,17 +1,27 @@
 # Teams calling policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_calling_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsCallingPolicies` for the compiled MicrosoftTeams 8.1.0
 TeamsCallingPolicy resource. No PowerShell runtime is required by the SDK.
-
-| Operation | Native API | Behavior |
-|---|---|---|
-| Read | GetByIdentity | One compiled GET |
-| List | List / ListFiltered | Bare collection; exact Global first; local Identity/Tag wildcard filter |
-| Create | CreateByIdentity | One POST; no implicit Global comparison/read-back |
-| Update | PatchByIdentity | One sparse PATCH; at least one setting required |
-| Set composition | UpdateByIdentity | Explicit Set-metadata GET then sparse PATCH; retains preparation/acceptance |
-| Delete | DeleteByIdentity | One DELETE with Identity/optional Force JSON body |
-| Assign | AssignUser / AssignTenantDefault / AssignGroup | Compiled scoped grants; exactly one scope via Assign |
 
 Pass the full configuration identity explicitly, such as `Global` or `Tag:Lab`.
 Compiled wildcard filtering keeps whitespace literal. Scoped identities encode
@@ -36,24 +46,12 @@ source Newtonsoft model additionally coerces some numeric strings/fractions;
 those coercions are observed in the fixture and are not performed by the SDK.
 Typed settings can express their final accepted values without precision loss.
 
-```go
-settings := teamscallingpolicy.Settings{
-    AllowPrivateCalling: policy.Set(false),
-    CallingSpendUserLimit: policy.Set(int64(0)),
-    CallRecordingExpirationDays: policy.Set(int64(120)),
-    Description: policy.Null[string](),
-}
-_, response, err := sdk.TeamsAdminAPI.TeamsCallingPolicies.CreateByIdentity(
-    ctx, "Tag:Lab", teamscallingpolicy.CreateRequest{Settings: settings},
-)
-```
-
-The API example requires appropriate tenant authorization. Creation and HTTP
-acceptance do not prove persistence or effective calling behavior. UpdateResult
-retains Before, ReadResponse, PatchInvoked and HTTPAccepted on partial failure.
-Set composition uses the read model Identity in the body, including explicit
-null, while retaining the requested route identity. It does not merge/replay
-unbound fields or provide ETag/atomicity guarantees.
+`Create` sends one POST. `UpdateById` sends one sparse PATCH with the supplied
+identity in both the route and JSON body; it does not read or merge the stored
+policy. It returns the actual `*Policy` body, or nil for an empty successful
+response, together with the HTTP response. Errors retain that response, including
+when a successful HTTP response has an invalid policy body. Use `GetById`
+explicitly when you need read-back. Writes require appropriate tenant authorization.
 
 Compiled grant PolicyName is `*string`: nil and empty remain distinct on the
 wire. Group Rank is a required signed Int32, including zero. Tenant Force is a
@@ -80,7 +78,6 @@ This proves configured assignment state on that empty group. User inheritance,
 member propagation, alternate ranks and tenant-default assignment remain open
 under #186. All five commands and nine parameter sets retain their mappings.
 
-
 ### Dedicated user grant and explicit null clear
 
 The opt-in `TestAccCallingPolicyUserAssignment` is implemented with one owned policy,
@@ -104,3 +101,7 @@ The [typed assignment examples](example_test.go) show named user grants, explici
 null restoration for a qualified empty original, and a rank-1 group grant. They
 retain the initiating HTTP response even when an acknowledgement has no Policy
 body; applications must independently verify assignment state and restoration.
+
+The direct CRUD method names and single-PATCH updates are verified offline; the
+recorded tenant runs above predate this refactor. Runnable examples for every
+service method are in [the examples directory](../../../examples/teams_admin_api/teams_calling_policy/README.md).

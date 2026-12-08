@@ -1,5 +1,10 @@
 # Guest meeting configuration qualification
 
+The 2026-12-08 refactor uses `GetById`, `Create`, `UpdateById` and `DeleteById`
+where supported. Updates now issue one sparse PATCH; original reads and
+verification belong to the caller. The historical tenant evidence below predates
+this change. The refactor was checked offline and has not been rerun live.
+
 Owner: #123 (POL-50). Baseline: MicrosoftTeams 8.1.0.
 
 The pinned public runtime metadata (`runtime.json` commands 127 and 600) has
@@ -47,7 +52,7 @@ authority and AllowMeetNow true.
 
 The update test refuses a missing or null original AllowMeetNow. It persists the
 original in a bound private recovery journal and toggles only AllowMeetNow through
-`UpdateByIdentity`. It waits for a persisted read-back in which the other seven
+`UpdateById`. It waits for a persisted read-back in which the other seven
 getters are unchanged, and compares that read-back with the pinned getter. It then
 restores the original value through the journal handler, independently reads the
 complete original projection back, and compares again. Both application auth modes

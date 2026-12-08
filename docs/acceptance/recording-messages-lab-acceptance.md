@@ -1,5 +1,8 @@
 # Recording message tenant tests
 
+> Historical pre-refactor acceptance evidence. The current SDK uses explicit resource reads and direct native writes; earlier workflow/preparation descriptions below document the prior API. No live acceptance was performed for this refactor. Current methods and runnable examples are documented in the service's `api_docs.md`.
+
+
 `recording_messages` runs bounded list/full-identity/relative-ID reads against the
 configured tenant. The current read scenario passes with the lab application
 identity; the earlier 403 observation no longer describes current access.

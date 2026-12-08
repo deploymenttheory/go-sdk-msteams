@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,15 +23,16 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
-	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_management"
+	teamoperation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_operation"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
+	"github.com/go-resty/resty/v2"
 )
 
 const lifecycleFixtureKind = "team-lifecycle"
 
 var lifecycleDirectoryID = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$`)
 
-var lifecycleFixtureName = regexp.MustCompile(`^msteams-sdk-[a-z2-7]{26,64}-(team|migration)$`)
+var lifecycleFixtureName = regexp.MustCompile(`^msteams-sdk-[a-z2-7]{26,64}-(team|native-team|migration)$`)
 
 type lifecycleOwner struct {
 	Tenant string `json:"tenant_id"`
@@ -66,7 +68,11 @@ func (h lifecycleCleanup) Resolve(ctx context.Context, entry lab.Entry) (string,
 	}
 	id := ""
 	for _, value := range listed.Items {
-		if value.DisplayName == nil || *value.DisplayName != entry.Fixture || value.MailNickname == nil || *value.MailNickname != entry.Fixture || !lifecycleDirectoryID.MatchString(value.ID) {
+		if value.DisplayName == nil || *value.DisplayName != entry.Fixture || !lifecycleDirectoryID.MatchString(value.ID) {
+			return "", lab.ErrUnresolved
+		}
+		// Native POST /teams assigns its own backing-group alias.
+		if !strings.HasSuffix(entry.Fixture, "-native-team") && (value.MailNickname == nil || *value.MailNickname != entry.Fixture) {
 			return "", lab.ErrUnresolved
 		}
 		if id != "" && !strings.EqualFold(id, value.ID) {
@@ -84,7 +90,7 @@ func (h lifecycleCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !lifecycleFixtureName.MatchString(entry.Fixture) || !lifecycleDirectoryID.MatchString(entry.ResourceID) {
 		return lab.ErrUnresolved
 	}
-	paired, err := h.sdk.GraphAPI.TeamManagement.GetByID(ctx, entry.ResourceID)
+	backing, _, err := h.sdk.GraphAPI.Groups.GetById(ctx, entry.ResourceID, group.ReadOptions{})
 	if labkit.IsHTTP(err, http.StatusNotFound) {
 		// A prior delete may have completed before the journal was persisted.
 		// Confirm both resources independently; a single missing read is not enough.
@@ -93,19 +99,25 @@ func (h lifecycleCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if err != nil {
 		return err
 	}
-	value := paired.Value
-	if value == nil || value.GroupSnapshot == nil || value.TeamSnapshot == nil || value.DisplayName == nil || *value.DisplayName != entry.Fixture || value.MailNickname == nil || *value.MailNickname != entry.Fixture ||
-		value.TeamSnapshot.DisplayName == nil || *value.TeamSnapshot.DisplayName != entry.Fixture {
+	value, _, err := h.sdk.GraphAPI.Teams.GetById(ctx, entry.ResourceID)
+	if err != nil {
+		return err
+	}
+	if backing == nil || !strings.EqualFold(backing.ID, entry.ResourceID) || backing.DisplayName == nil || *backing.DisplayName != entry.Fixture ||
+		value == nil || !strings.EqualFold(value.ID, entry.ResourceID) || value.DisplayName == nil || *value.DisplayName != entry.Fixture {
+		return lab.ErrUnresolved
+	}
+	if !strings.HasSuffix(entry.Fixture, "-native-team") && (backing.MailNickname == nil || *backing.MailNickname != entry.Fixture) {
 		return lab.ErrUnresolved
 	}
 	unified := false
-	for _, kind := range value.GroupSnapshot.GroupTypes {
+	for _, kind := range backing.GroupTypes {
 		unified = unified || kind == "Unified"
 	}
 	if !unified {
 		return lab.ErrUnresolved
 	}
-	_, err = h.sdk.GraphAPI.Teams.DeleteByID(ctx, entry.ResourceID)
+	_, err = h.sdk.GraphAPI.Teams.DeleteById(ctx, entry.ResourceID)
 	if err != nil && !labkit.IsHTTP(err, http.StatusNotFound) {
 		return err
 	}
@@ -167,20 +179,26 @@ func TestAccTeamLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal("explicit private same-tenant owner fixture is required")
 	}
-	for _, mode := range []string{"team", "migration"} {
+	for _, mode := range []string{"native-team", "migration"} {
 		t.Run(mode, func(t *testing.T) {
 			journal, fixture, intent := lifecycleJournal(t, cfg, sdk, binding, mode)
 			ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 			defer cancel()
-			var result management.CreationResult
-			if mode == "team" {
-				result, err = sdk.GraphAPI.TeamManagement.Create(ctx, management.CreateRequest{
-					DisplayName: fixture, MailNickname: &fixture, Owner: owner.UserID,
-					RetainCreatedGroup: true, Options: management.CreationOptions{Timeout: cfg.Timeout}})
-				if result.CreatedGroupOwned && result.ID != "" {
-					if err := journal.Applied(intent, result.ID); err != nil {
-						t.Fatal("created group identity could not be journalled")
+			var id string
+			if mode == "native-team" {
+				receipt, _, createErr := sdk.GraphAPI.Teams.Create(ctx, team.CreateRequest{
+					DisplayName: fixture, Members: []team.InitialMember{{UserID: owner.UserID, Owner: true}}})
+				if receipt != nil && lifecycleDirectoryID.MatchString(receipt.TeamID) {
+					id = receipt.TeamID
+					if err := journal.Applied(intent, id); err != nil {
+						t.Fatal("accepted team identity could not be journalled")
 					}
+				}
+				if createErr != nil || receipt == nil || id == "" {
+					t.Fatal("native team creation was not accepted; retain journal")
+				}
+				if err := observeTeamOperation(ctx, sdk, receipt); err != nil {
+					t.Fatal("team creation did not complete successfully; retain journal")
 				}
 			} else {
 				request, buildErr := group.NewMicrosoft365Group(fixture, fixture)
@@ -197,13 +215,27 @@ func TestAccTeamLifecycle(t *testing.T) {
 				if createErr != nil || created == nil {
 					t.Fatal("migration group creation failed; retain journal")
 				}
-				result, err = sdk.GraphAPI.TeamManagement.MigrateGroup(ctx, created.ID, management.CreationOptions{Timeout: cfg.Timeout})
-			}
-			if err != nil || result.Value == nil || !lifecycleDirectoryID.MatchString(result.ID) {
-				t.Fatal("team creation/migration was not confirmed; retain journal")
+				id = created.ID
+				// A newly created group may not yet be replicated to Teams.
+				for attempt := 0; ; attempt++ {
+					_, _, err := sdk.GraphAPI.Teams.CreateFromGroup(ctx, id, team.Settings{})
+					if err == nil {
+						break
+					}
+					if !labkit.IsHTTP(err, http.StatusNotFound) || attempt == 2 {
+						t.Fatal("group teamification failed; retain journal")
+					}
+					timer := time.NewTimer(10 * time.Second)
+					select {
+					case <-ctx.Done():
+						timer.Stop()
+						t.Fatal("group replication timed out; retain journal")
+					case <-timer.C:
+					}
+				}
 			}
 			cancel()
-			checkLifecycleTeam(t, cfg, sdk, result.ID, fixture, owner.UserID)
+			checkLifecycleTeam(t, cfg, sdk, id, fixture, owner.UserID)
 			deleteCtx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 			defer stop()
 			// The same ownership-checked journal handler performs the explicit
@@ -211,7 +243,7 @@ func TestAccTeamLifecycle(t *testing.T) {
 			if _, err := journal.Recover(deleteCtx, map[string]lab.Handler{lifecycleFixtureKind: lifecycleCleanup{sdk: sdk}}); err != nil {
 				t.Fatal("explicit owned-team deletion remains unresolved")
 			}
-			if err := lifecycleObserveAbsent(deleteCtx, sdk, result.ID); err != nil {
+			if err := lifecycleObserveAbsent(deleteCtx, sdk, id); err != nil {
 				t.Fatal("team/group readback did not confirm deletion")
 			}
 			t.Log("team lifecycle observations passed; education and delegated qualification remain separate")
@@ -223,42 +255,71 @@ func checkLifecycleTeam(t *testing.T, cfg lab.Config, sdk *msteams.Client, id, f
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	paired, err := sdk.GraphAPI.TeamManagement.GetByID(ctx, id)
-	if err != nil || paired.Value == nil || paired.Value.DisplayName == nil || *paired.Value.DisplayName != fixture {
-		t.Fatal("paired read did not confirm creation")
+	backing, _, err := sdk.GraphAPI.Groups.GetById(ctx, id, group.ReadOptions{})
+	if err != nil || backing == nil || backing.DisplayName == nil || *backing.DisplayName != fixture {
+		t.Fatal("group read did not confirm creation")
 	}
-	comparePowerShellTeam(t, ctx, paired.Value, fixture, ownerID)
-	for _, user := range []*string{nil, &ownerID} {
-		listed, err := sdk.GraphAPI.TeamManagement.List(ctx, management.ListOptions{User: user, DisplayName: fixture, Traversal: client.PagingOptions{MaxPages: 16}, Timeout: cfg.Timeout})
-		if err != nil || !listed.Complete {
-			t.Fatal("bounded tenant/user enriched list did not complete")
-		}
+	value, _, err := sdk.GraphAPI.Teams.GetById(ctx, id)
+	if err != nil || value == nil || value.DisplayName == nil || *value.DisplayName != fixture {
+		t.Fatal("team read did not confirm creation")
+	}
+	comparePowerShellTeam(t, ctx, backing, value, fixture, ownerID)
+	tenantTeams, err := sdk.GraphAPI.Teams.ListAll(ctx, team.ListOptions{Filter: "displayName eq '" + fixture + "'", MaxPages: 16})
+	if err != nil {
+		t.Fatal("bounded tenant team list did not complete")
+	}
+	joinedTeams, err := sdk.GraphAPI.Teams.ListJoinedAll(ctx, ownerID, client.PagingOptions{MaxPages: 16})
+	if err != nil {
+		t.Fatal("bounded joined-team list did not complete")
+	}
+	for _, listed := range [][]team.Team{tenantTeams.Items, joinedTeams.Items} {
 		found := false
-		for _, value := range listed.Items {
+		for _, value := range listed {
 			found = found || strings.EqualFold(value.ID, id)
 		}
 		if !found {
-			t.Fatal("tenant/user enriched list did not confirm fixture")
+			t.Fatal("tenant/user team list did not confirm fixture")
 		}
 	}
 	description, disabled := "SDK lifecycle updated description", false
-	updated, err := sdk.GraphAPI.TeamManagement.UpdateByID(ctx, id, management.UpdateRequest{
-		Properties: group.UpdateRequest{Description: &description}, Settings: team.Settings{
-			FunSettings: &team.FunSettings{AllowGiphy: &disabled}}})
-	if err != nil || updated.Value == nil || updated.Value.Description == nil || *updated.Value.Description != description || updated.Value.TeamSnapshot == nil ||
-		updated.Value.TeamSnapshot.FunSettings == nil || updated.Value.TeamSnapshot.FunSettings.AllowGiphy == nil || *updated.Value.TeamSnapshot.FunSettings.AllowGiphy {
-		t.Fatal("paired readback did not confirm group/settings update")
+	if _, err := sdk.GraphAPI.Groups.UpdateById(ctx, id, group.UpdateRequest{Description: &description}); err != nil {
+		t.Fatal("group description update failed")
 	}
-	comparePowerShellTeam(t, ctx, updated.Value, fixture, ownerID)
+	if _, err := sdk.GraphAPI.Teams.UpdateById(ctx, id, team.Settings{FunSettings: &team.FunSettings{AllowGiphy: &disabled}}); err != nil {
+		t.Fatal("team settings update failed")
+	}
+	backing, _, err = sdk.GraphAPI.Groups.GetById(ctx, id, group.ReadOptions{})
+	if err != nil || backing == nil || backing.Description == nil || *backing.Description != description {
+		t.Fatal("group readback did not confirm description update")
+	}
+	value, _, err = sdk.GraphAPI.Teams.GetById(ctx, id)
+	if err != nil || value == nil || value.FunSettings == nil || value.FunSettings.AllowGiphy == nil || *value.FunSettings.AllowGiphy {
+		t.Fatal("team readback did not confirm settings update")
+	}
+	comparePowerShellTeam(t, ctx, backing, value, fixture, ownerID)
 	cancel()
 	for _, archived := range []bool{true, false} {
 		actionCtx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
-		result, err := sdk.GraphAPI.TeamManagement.SetArchivedState(actionCtx, id, archived, management.ArchiveStateOptions{Wait: client.WaitOptions{Timeout: cfg.Timeout}})
-		if err != nil || !result.Confirmed {
-			stop()
-			t.Fatal("archive transition was not confirmed; do not resubmit")
+		defer stop()
+		var receipt *team.OperationReceipt
+		if archived {
+			receipt, _, err = sdk.GraphAPI.Teams.Archive(actionCtx, id, team.ArchiveOptions{})
+		} else {
+			receipt, _, err = sdk.GraphAPI.Teams.Unarchive(actionCtx, id)
 		}
-		comparePowerShellTeam(t, actionCtx, result.After, fixture, ownerID)
+		if err != nil || receipt == nil {
+			stop()
+			t.Fatal("archive transition was not accepted; do not resubmit")
+		}
+		if err := observeTeamOperation(actionCtx, sdk, receipt); err != nil {
+			t.Fatal("archive operation did not complete successfully; retain journal")
+		}
+		value, _, err = sdk.GraphAPI.Teams.GetById(actionCtx, id)
+		if err != nil || value == nil || value.IsArchived == nil || *value.IsArchived != archived {
+			stop()
+			t.Fatal("team readback did not confirm archive transition")
+		}
+		comparePowerShellTeam(t, actionCtx, backing, value, fixture, ownerID)
 		stop()
 	}
 	photoCtx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
@@ -285,10 +346,56 @@ func checkLifecycleTeam(t *testing.T, cfg lab.Config, sdk *msteams.Client, id, f
 	}
 }
 
+func observeTeamOperation(ctx context.Context, sdk *msteams.Client, receipt *team.OperationReceipt) error {
+	if receipt == nil || receipt.TeamID == "" || receipt.OperationID == "" {
+		return client.ErrRequest
+	}
+	_, err := observeOperation(ctx, func(ctx context.Context) (*teamoperation.Operation, *resty.Response, error) {
+		return sdk.GraphAPI.Teams.GetOperationById(ctx, receipt.TeamID, receipt.OperationID)
+	})
+	return err
+}
+
+// Tests schedule explicit native status reads; each caller selects its API route.
+func observeOperation(ctx context.Context, read func(context.Context) (*teamoperation.Operation, *resty.Response, error)) (*teamoperation.Operation, error) {
+	for {
+		value, response, err := read(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if value == nil || value.Status == nil {
+			return value, client.ErrDecode
+		}
+		switch *value.Status {
+		case teamoperation.Succeeded:
+			return value, nil
+		case teamoperation.NotStarted, teamoperation.InProgress:
+		default:
+			return value, errors.New("team operation did not succeed")
+		}
+		// Graph requires operation reads more than 30 seconds apart.
+		delay := 31 * time.Second
+		retryAfter := strings.TrimSpace(response.Header().Get("Retry-After"))
+		if seconds, err := strconv.ParseUint(retryAfter, 10, 64); err == nil || errors.Is(err, strconv.ErrRange) {
+			const maxSeconds = uint64((1<<63 - 1) / time.Second)
+			delay = max(delay, time.Duration(min(seconds, maxSeconds))*time.Second)
+		} else if date, err := http.ParseTime(retryAfter); err == nil {
+			delay = max(delay, time.Until(date))
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return value, ctx.Err()
+		case <-timer.C:
+		}
+	}
+}
+
 func lifecycleObserveAbsent(ctx context.Context, sdk *msteams.Client, id string) error {
 	for {
-		_, _, groupErr := sdk.GraphAPI.Groups.GetByID(ctx, id, group.ReadOptions{})
-		_, _, teamErr := sdk.GraphAPI.Teams.GetByID(ctx, id)
+		_, _, groupErr := sdk.GraphAPI.Groups.GetById(ctx, id, group.ReadOptions{})
+		_, _, teamErr := sdk.GraphAPI.Teams.GetById(ctx, id)
 		missing := func(err error) bool {
 			var apiError *client.APIError
 			return errors.As(err, &apiError) && apiError.Backend == client.Graph && apiError.StatusCode == http.StatusNotFound

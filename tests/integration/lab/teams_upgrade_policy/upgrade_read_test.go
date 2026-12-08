@@ -12,7 +12,7 @@ import (
 func TestAccUpgradePolicyReadOnly(t *testing.T) {
 	labkit.RunCompiledScalarGlobal(t, "upgrade-policy", "teams_upgrade_policy", func(sdk *msteams.Client) labkit.CompiledScalarRead {
 		return func(ctx context.Context) (*labkit.CompiledScalarView, *resty.Response, error) {
-			v, r, e := sdk.TeamsAdminAPI.TeamsUpgradePolicies.GetByIdentity(ctx, "Global")
+			v, r, e := sdk.TeamsAdminAPI.TeamsUpgradePolicies.GetById(ctx, "Global")
 			if e != nil || v == nil {
 				return nil, r, e
 			}

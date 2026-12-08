@@ -108,7 +108,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsAppPermissionPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"DefaultCatalogApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-default\"\n    }\n  ],\n  \"GlobalCatalogApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-global\"\n    }\n  ],\n  \"PrivateCatalogApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-private\"\n    }\n  ],\n  \"Description\": \"\",\n  \"DefaultCatalogAppsType\": \"FutureDefaultMode\",\n  \"GlobalCatalogAppsType\": \"\",\n  \"PrivateCatalogAppsType\": null,\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"DefaultCatalogApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-default\"\n    }\n  ],\n  \"GlobalCatalogApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-global\"\n    }\n  ],\n  \"PrivateCatalogApps\": [\n    {\n      \"Identity\": null,\n      \"Id\": \"fixture-private\"\n    }\n  ],\n  \"Description\": \"\",\n  \"DefaultCatalogAppsType\": \"FutureDefaultMode\",\n  \"GlobalCatalogAppsType\": \"\",\n  \"PrivateCatalogAppsType\": null,\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsAppPermissionPolicy",
 				},
@@ -125,7 +125,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsAppPermissionPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"DefaultCatalogApps\": [],\n  \"GlobalCatalogApps\": [],\n  \"PrivateCatalogApps\": [],\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"DefaultCatalogApps\": [],\n  \"GlobalCatalogApps\": [],\n  \"PrivateCatalogApps\": [],\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsAppPermissionPolicy",
 				},
@@ -142,7 +142,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsAppPermissionPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"DefaultCatalogAppsType\": \"FutureDefaultMode\",\n  \"GlobalCatalogAppsType\": \"\",\n  \"PrivateCatalogAppsType\": null,\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"DefaultCatalogAppsType\": \"FutureDefaultMode\",\n  \"GlobalCatalogAppsType\": \"\",\n  \"PrivateCatalogAppsType\": null,\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsAppPermissionPolicy",
 				},

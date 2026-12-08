@@ -11,7 +11,7 @@ import (
 
 func notificationRead(sdk *msteams.Client) labkit.CompiledScalarRead {
 	return func(ctx context.Context) (*labkit.CompiledScalarView, *resty.Response, error) {
-		v, r, e := sdk.TeamsAdminAPI.TeamsNotificationAndFeedsPolicies.GetByIdentity(ctx, "Global")
+		v, r, e := sdk.TeamsAdminAPI.TeamsNotificationAndFeedsPolicies.GetById(ctx, "Global")
 		if e != nil || v == nil {
 			return nil, r, e
 		}

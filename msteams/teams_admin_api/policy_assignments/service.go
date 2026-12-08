@@ -97,8 +97,8 @@ func array[T any](r *resty.Response) ([]*T, error) {
 	return value, nil
 }
 
-// GetGroup reads one group/policy-type assignment, including its server rank.
-func (s *Service) GetGroup(ctx context.Context, groupID, policyType string) (*GroupAssignment, *resty.Response, error) {
+// GetGroupById reads one group/policy-type assignment, including its server rank.
+func (s *Service) GetGroupById(ctx context.Context, groupID, policyType string) (*GroupAssignment, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -158,12 +158,6 @@ func (s *Service) GetUser(ctx context.Context, identity, policyType string) ([]*
 	return value, r, err
 }
 
-// GetUserByIdentity maps the exported InputObject variant, whose command passes
-// InputObject.Identity to the same generated UserGetPolicyAssignment operation.
-func (s *Service) GetUserByIdentity(ctx context.Context, input UserIdentity, policyType string) ([]*EffectivePolicy, *resty.Response, error) {
-	return s.GetUser(ctx, input.Identity, policyType)
-}
-
 func (s *Service) groupWrite(ctx context.Context, method, command, groupID, policyType string, settings *GroupSettings, status int) (*OperationResult, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
@@ -200,21 +194,21 @@ func (s *Service) CreateGroup(ctx context.Context, groupID, policyType string, s
 	return s.groupWrite(ctx, http.MethodPut, "New-CsGroupPolicyAssignment", groupID, policyType, &settings, http.StatusCreated)
 }
 
-// UpdateGroup is an additional native operation backed by the pinned generated
+// UpdateGroupById is an additional native operation backed by the pinned generated
 // GroupSetPolicyAssignment method. It has no exported baseline command claim.
-func (s *Service) UpdateGroup(ctx context.Context, groupID, policyType string, settings GroupSettings) (*OperationResult, *resty.Response, error) {
+func (s *Service) UpdateGroupById(ctx context.Context, groupID, policyType string, settings GroupSettings) (*OperationResult, *resty.Response, error) {
 	return s.groupWrite(ctx, http.MethodPatch, "Set-CsGroupPolicyAssignment", groupID, policyType, &settings, http.StatusAccepted)
 }
 
-func (s *Service) DeleteGroup(ctx context.Context, groupID, policyType string) (*OperationResult, *resty.Response, error) {
+func (s *Service) DeleteGroupById(ctx context.Context, groupID, policyType string) (*OperationResult, *resty.Response, error) {
 	return s.groupWrite(ctx, http.MethodDelete, "Remove-CsGroupPolicyAssignment", groupID, policyType, nil, http.StatusAccepted)
 }
 
 func operation(r *resty.Response) (*OperationResult, error) {
-	result := &OperationResult{HTTPAccepted: true}
 	if r.StatusCode() == http.StatusNoContent {
-		return result, nil
+		return nil, nil
 	}
+	result := &OperationResult{}
 	if json.Unmarshal(r.Body(), &result.RawFields) != nil || result.RawFields == nil {
 		return result, client.ErrDecode
 	}
@@ -228,7 +222,7 @@ func operation(r *resty.Response) (*OperationResult, error) {
 	return result, nil
 }
 
-func (s *Service) GetBatch(ctx context.Context, id string) (*BatchStatus, *resty.Response, error) {
+func (s *Service) GetBatchById(ctx context.Context, id string) (*BatchStatus, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}

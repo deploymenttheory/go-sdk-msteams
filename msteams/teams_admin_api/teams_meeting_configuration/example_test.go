@@ -8,17 +8,17 @@ import (
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_meeting_configuration"
 )
 
-func ExampleService_GetByIdentity() {
+func ExampleService_GetById() {
 	read := func(ctx context.Context, sdk *msteams.Client) (*resource.Configuration, error) {
-		value, _, err := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.GetByIdentity(ctx, "Global")
+		value, _, err := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.GetById(ctx, "Global")
 		return value, err
 	}
 	_ = read
 }
 
-func ExampleService_UpdateByIdentity() {
+func ExampleService_UpdateById() {
 	update := func(ctx context.Context, sdk *msteams.Client) error {
-		_, _, err := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{
+		_, _, err := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{
 			ScalarSettings: resource.ScalarSettings{
 				CustomFooterText: policy.Set("Contoso meetings"),
 				HelpURL:          policy.Null[string](), // explicit null clears the link

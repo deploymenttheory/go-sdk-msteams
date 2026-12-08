@@ -23,7 +23,7 @@ func TestUnitApplicationSchemaPreservesScopedIdentityAndPresence(t *testing.T) {
 		compiledWire("GET", appPath, "Get-CsTeamsComplianceRecordingApplication", nil, 200, body),
 		compiledWire("PATCH", appPath, "Set-CsTeamsComplianceRecordingApplication", json.RawMessage(`{"Identity":"`+identity+`","RequiredDuringCall":null,"ConcurrentInvitationCount":0,"ComplianceRecordingPairedApplications":[],"Force":"False"}`), 204, ""),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		value, _, err := sdk.TeamsAdminAPI.ComplianceRecording.GetApplicationByID(ctx, "Tag:fixture-policy", appID)
+		value, _, err := sdk.TeamsAdminAPI.ComplianceRecording.GetApplicationById(ctx, "Tag:fixture-policy"+"/"+appID)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
@@ -33,7 +33,7 @@ func TestUnitApplicationSchemaPreservesScopedIdentityAndPresence(t *testing.T) {
 		if !bytes.Equal(value.RawFields["RequiredDuringMeeting"], []byte("null")) || value.RawFields["RequiredDuringCall"] != nil || !bytes.Equal(value.RawFields["FutureField"], []byte(`{"Enabled":false}`)) || !bytes.Equal(value.RawJSON, []byte(body)) {
 			t.Fatal("application raw model lost null/omission or unknown data")
 		}
-		_, response, err := sdk.TeamsAdminAPI.ComplianceRecording.PatchApplicationByIdentity(ctx, identity, cr.ApplicationSettings{RequiredDuringCall: policy.Null[bool](), ConcurrentInvitationCount: policy.Set[uint32](0), ComplianceRecordingPairedApplications: policy.Set([]*cr.PairedApplication{})}, policy.Controls{Force: new(false)})
+		_, response, err := sdk.TeamsAdminAPI.ComplianceRecording.UpdateApplicationById(ctx, identity, cr.ApplicationSettings{RequiredDuringCall: policy.Null[bool](), ConcurrentInvitationCount: policy.Set[uint32](0), ComplianceRecordingPairedApplications: policy.Set([]*cr.PairedApplication{})}, policy.Controls{Force: new(false)})
 		return testutil.Observation{Response: response, Err: err}
 	}})
 }

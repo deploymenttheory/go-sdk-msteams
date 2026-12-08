@@ -15,7 +15,7 @@ func TestAccVoiceApplicationsPolicyReadOnly(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	s := sdk.TeamsAdminAPI.TeamsVoiceApplicationsPolicies
-	v, r, e := s.GetByIdentity(ctx, "Global")
+	v, r, e := s.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_voice_applications_policy", "get_global", r, nil)
 	if e != nil || v == nil || v.Identity == nil || *v.Identity != "Global" {
 		labkit.LogAccessResponse(t, r, e)

@@ -18,7 +18,6 @@ import (
 
 const route = "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TenantConfiguration"
 const before = `{"Identity":"Global","MaxAllowedDomains":4294967295,"MaxBlockedDomains":1,"Future":[]}`
-const after = `{"Identity":"Global","MaxAllowedDomains":null,"MaxBlockedDomains":1,"Future":[]}`
 
 // Bodies below are authored model vectors constrained by the pinned setters and
 // serializer observation, not successful tenant responses.
@@ -49,7 +48,7 @@ func TestUnitConditionalGetIdentityFilterAndNullableProjection(t *testing.T) {
 		wire("GET", "", "Get-CsTenantConfiguration", "", 200, `[`+before+`]`),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		service := sdk.TeamsAdminAPI.TenantConfigurations
-		value, _, err := service.GetByIdentity(ctx, "Global")
+		value, _, err := service.GetById(ctx, "Global")
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
@@ -78,55 +77,11 @@ func TestUnitConditionalGetIdentityFilterAndNullableProjection(t *testing.T) {
 	}})
 }
 
-func TestUnitConditionalSetPreservesExplicitNullAndPreparationReceipt(t *testing.T) {
-	t.Parallel()
-	run(t, testutil.Case{Name: "set-null", Steps: []testutil.Exchange{
-		wire("GET", "/configuration/Global", "Set-CsTenantConfiguration", "", 200, before),
-		wire("PATCH", "/configuration/Global", "Set-CsTenantConfiguration", `{"Identity":"Global","MaxAllowedDomains":null}`, 200, after),
-	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, response, err := sdk.TeamsAdminAPI.TenantConfigurations.UpdateByIdentity(ctx, "Global", config.UpdateRequest{Settings: config.Settings{MaxAllowedDomains: policy.Null[uint32]()}})
-		if err == nil && (result == nil || result.Before == nil || result.After == nil || result.After.MaxAllowedDomains != nil || string(result.After.RawFields["MaxAllowedDomains"]) != "null" || !result.PatchInvoked || !result.HTTPAccepted || result.ReadResponse == nil || response == nil) {
-			t.Fatal("conditional set lost explicit null or receipt stages")
-		}
-		return testutil.Observation{Err: err}
-	}})
-}
-
-func TestUnitConditionalSetRetainsReadDenialAndAcceptedDecodeFailure(t *testing.T) {
-	t.Parallel()
-	for _, scenario := range []string{"preparation-denied", "accepted-invalid-body"} {
-		t.Run(scenario, func(t *testing.T) {
-			var steps []testutil.Exchange
-			var want error
-			if scenario == "preparation-denied" {
-				steps = []testutil.Exchange{wire("GET", "/configuration/Global", "Set-CsTenantConfiguration", "", 403, `{"code":"Forbidden"}`)}
-				want = auth.ErrForbidden
-			} else {
-				steps = []testutil.Exchange{wire("GET", "/configuration/Global", "Set-CsTenantConfiguration", "", 200, before), wire("PATCH", "/configuration/Global", "Set-CsTenantConfiguration", `{"Identity":"Global","MaxAllowedDomains":null}`, 200, `[]`)}
-				want = client.ErrDecode
-			}
-			run(t, testutil.Case{Name: scenario, Steps: steps, Want: testutil.Expected{Error: want}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				result, response, err := sdk.TeamsAdminAPI.TenantConfigurations.UpdateByIdentity(ctx, "Global", config.UpdateRequest{Settings: config.Settings{MaxAllowedDomains: policy.Null[uint32]()}})
-				if !errors.Is(err, want) || result == nil || result.ReadResponse == nil || response == nil {
-					t.Fatal("conditional partial result lost its error or response")
-				}
-				if scenario == "preparation-denied" && (result.PatchInvoked || result.HTTPAccepted) {
-					t.Fatal("denied preparation invoked a write")
-				}
-				if scenario == "accepted-invalid-body" && (result.Before == nil || !result.PatchInvoked || !result.HTTPAccepted || result.After != nil) {
-					t.Fatal("accepted decode failure lost completed stages")
-				}
-				return testutil.Observation{Err: err}
-			}})
-		})
-	}
-}
-
 func TestUnitConditionalSelectedSettingValidationPrecedesCredentials(t *testing.T) {
 	t.Parallel()
 	for _, settings := range []config.Settings{{MaxAllowedDomains: policy.Set(uint32(0))}, {MaxBlockedDomains: policy.Set(uint32(0))}, {}} {
 		run(t, testutil.Case{Name: "invalid-setting", Want: testutil.Expected{Error: config.ErrInput}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, _, err := sdk.TeamsAdminAPI.TenantConfigurations.UpdateByIdentity(ctx, "Global", config.UpdateRequest{Settings: settings})
+			_, _, err := sdk.TeamsAdminAPI.TenantConfigurations.UpdateById(ctx, "Global", config.UpdateRequest{Settings: settings})
 			return testutil.Observation{Err: err}
 		}})
 	}
@@ -154,7 +109,7 @@ func TestUnitConditionalSparsePatchOmitsUnboundFieldsAndKeepsFalseForce(t *testi
 	t.Parallel()
 	flag := false
 	run(t, testutil.Case{Name: "sparse-false-force", Steps: []testutil.Exchange{wire("PATCH", "/configuration/Global", "Set-CsTenantConfiguration", `{"Identity":"Global","MaxAllowedDomains":1,"Force":"False"}`, 204, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, _, err := sdk.TeamsAdminAPI.TenantConfigurations.PatchByIdentity(ctx, "Global", config.PatchRequest{Settings: config.Settings{MaxAllowedDomains: policy.Set[uint32](1)}, Controls: policy.Controls{Force: &flag}})
+		_, _, err := sdk.TeamsAdminAPI.TenantConfigurations.UpdateById(ctx, "Global", config.UpdateRequest{Settings: config.Settings{MaxAllowedDomains: policy.Set[uint32](1)}, Controls: policy.Controls{Force: &flag}})
 		return testutil.Observation{Err: err}
 	}})
 }
@@ -174,9 +129,9 @@ func TestUnitConditionalForceAloneIsNotASetting(t *testing.T) {
 		run(t, testutil.Case{Name: "force-only", Want: testutil.Expected{Error: config.ErrInput}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			var e error
 			if patch {
-				_, _, e = sdk.TeamsAdminAPI.TenantConfigurations.PatchByIdentity(ctx, "Global", config.PatchRequest{Controls: policy.Controls{Force: &flag}})
+				_, _, e = sdk.TeamsAdminAPI.TenantConfigurations.UpdateById(ctx, "Global", config.UpdateRequest{Controls: policy.Controls{Force: &flag}})
 			} else {
-				_, _, e = sdk.TeamsAdminAPI.TenantConfigurations.UpdateByIdentity(ctx, "Global", config.UpdateRequest{Controls: policy.Controls{Force: &flag}})
+				_, _, e = sdk.TeamsAdminAPI.TenantConfigurations.UpdateById(ctx, "Global", config.UpdateRequest{Controls: policy.Controls{Force: &flag}})
 			}
 			return testutil.Observation{Err: e}
 		}})

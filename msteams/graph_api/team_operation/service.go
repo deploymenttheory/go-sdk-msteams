@@ -55,10 +55,10 @@ func request(teamID, operationID string) (client.Request, error) {
 	return client.Request{Method: http.MethodGet, Path: []string{"beta", "teams", teamID, "operations", operationID}, Header: http.Header{"Accept": {"application/json"}}, Replay: client.ReplaySafe, MinimumRetryDelay: minimumPollInterval}, nil
 }
 
-// GetByID performs one status-resource read with bounded shared read retries.
+// GetById performs one status-resource read with bounded shared read retries.
 // Retries observe the Graph polling minimum. Operation IDs remain opaque single
 // segments; target URLs and response headers never redirect this request.
-func (s *Service) GetByID(ctx context.Context, teamID, operationID string) (*Operation, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, teamID, operationID string) (*Operation, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -77,53 +77,8 @@ func (s *Service) GetByID(ctx context.Context, teamID, operationID string) (*Ope
 	if json.Unmarshal(response.Body(), &value) != nil {
 		return nil, response, client.ErrDecode
 	}
+	if value.ID != operationID {
+		return nil, response, client.ErrOperationState
+	}
 	return &value, response, nil
-}
-
-func decodeStatus(data []byte) (client.OperationStatus, error) {
-	var value Operation
-	if json.Unmarshal(data, &value) != nil {
-		return client.OperationStatus{}, client.ErrDecode
-	}
-	state, err := value.State()
-	if err != nil {
-		return client.OperationStatus{}, err
-	}
-	status := client.OperationStatus{ID: value.ID, State: state}
-	if value.TargetResourceLocation != nil {
-		status.TargetLocation = *value.TargetResourceLocation
-	}
-	return status, nil
-}
-
-// ResumeByID constructs a local polling handle from explicit resource IDs in
-// this client's tenant/cloud. The first observation is immediate; subsequent
-// polls and transport retries wait at least 31 seconds. It never replays the
-// initiating mutation or follows an arbitrary saved/target URL.
-func (s *Service) ResumeByID(teamID, operationID string) (*client.Operation, error) {
-	if err := s.local(); err != nil {
-		return nil, err
-	}
-	req, err := request(teamID, operationID)
-	if err != nil {
-		return nil, err
-	}
-	return client.NewOperation(s.scope, req, operationID, decodeStatus, minimumPollInterval, nil)
-}
-
-// WaitByID explicitly composes a beta status handle and the shared bounded
-// waiter. A local cancellation/limit retains its snapshot for private recovery.
-// GetByID itself never waits for terminal completion.
-func (s *Service) WaitByID(ctx context.Context, teamID, operationID string, options client.WaitOptions) (client.OperationSnapshot, error) {
-	if err := s.ready(ctx); err != nil {
-		return client.OperationSnapshot{}, err
-	}
-	if err := options.Validate(); err != nil {
-		return client.OperationSnapshot{}, err
-	}
-	op, err := s.ResumeByID(teamID, operationID)
-	if err != nil {
-		return client.OperationSnapshot{}, err
-	}
-	return op.Wait(ctx, options)
 }

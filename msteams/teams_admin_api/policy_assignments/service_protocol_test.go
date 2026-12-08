@@ -86,7 +86,7 @@ func TestUnitBatchAuthoredAcceptedHandlePresence(t *testing.T) {
 			}
 			r, err := testutil.Run(t.Context(), testutil.Case{Name: "batch-handle-" + tc.name, Steps: []testutil.Exchange{discovery(t), wire("POST", origin+"/Skype.Policy/assignments/operations", "New-CsBatchPolicyAssignmentOperation", json.RawMessage(`{"identities":[]}`), 202, tc.reply)}, Want: want, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.CreateBatch(ctx, resource.BatchCreateRequest{Identities: []string{}})
-				if value == nil || !value.HTTPAccepted || (tc.id == nil && value.OperationID != nil) || (tc.id != nil && (value.OperationID == nil || *value.OperationID != *tc.id)) || (!tc.decode && value.RawFields == nil) {
+				if value == nil || (tc.id == nil && value.OperationID != nil) || (tc.id != nil && (value.OperationID == nil || *value.OperationID != *tc.id)) || (!tc.decode && value.RawFields == nil) {
 					t.Fatal("accepted batch conflated missing, null, empty or opaque handle")
 				}
 				return testutil.Observation{Value: value, Response: response, Err: err}

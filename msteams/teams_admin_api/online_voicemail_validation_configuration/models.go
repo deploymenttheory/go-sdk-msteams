@@ -9,7 +9,6 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 var ErrInput = policy.ErrInput
@@ -78,22 +77,7 @@ func (v Settings) Validate() error {
 	return nil
 }
 
-type PatchRequest struct {
-	Settings
-	policy.Controls
-	BodyIdentity policy.Field[string]
-}
 type UpdateRequest struct {
 	Settings
 	policy.Controls
 }
-type UpdateResult struct {
-	Before       *Configuration
-	After        *Configuration
-	ReadResponse *resty.Response
-	PatchInvoked bool
-	HTTPAccepted bool
-}
-
-func (UpdateResult) String() string     { return "voicemail validation update (redacted)" }
-func (v UpdateResult) GoString() string { return v.String() }

@@ -27,6 +27,14 @@ func TestUnitAppSetupTypedProviderRequests(t *testing.T) {
 			var body json.RawMessage
 			if x.Body != "" {
 				body = json.RawMessage(x.Body)
+				if x.Method == "PATCH" && strings.Contains(x.CmdletName, "Set-Cs") {
+					var fields map[string]json.RawMessage
+					if err := json.Unmarshal(body, &fields); err != nil {
+						t.Fatal(err)
+					}
+					fields["Identity"], _ = json.Marshal(scoped)
+					body, _ = json.Marshal(fields)
+				}
 			}
 
 			switch f.Operation {
@@ -57,13 +65,13 @@ func TestUnitAppSetupTypedProviderRequests(t *testing.T) {
 				}
 				switch f.Operation {
 				case "read":
-					v, r, e := s.GetByIdentity(ctx, scoped)
+					v, r, e := s.GetById(ctx, scoped)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "list":
 					v, r, e := s.List(ctx)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "delete":
-					v, r, e := s.DeleteByIdentity(ctx, scoped, controls)
+					v, r, e := s.DeleteById(ctx, scoped, controls)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "user":
 					v, r, e := s.AssignUser(ctx, "user/fixture", f.PolicyName)
@@ -76,11 +84,8 @@ func TestUnitAppSetupTypedProviderRequests(t *testing.T) {
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
 				settings := resource.Settings{}
-				input := resource.CreateRequest{Controls: controls}
 				if f.Fields == "all" || f.Fields == "scalars" {
-					scalars := resource.ScalarSettings{Description: policy.Set(""), AllowSideLoading: policy.Set(false), AllowUserPinning: policy.Null[bool]()}
-					settings.ScalarSettings = scalars
-					input.ScalarSettings = scalars
+					settings = resource.Settings{Description: policy.Set(""), AllowSideLoading: policy.Set(false), AllowUserPinning: policy.Null[bool]()}
 				}
 				if f.Fields == "all" || f.Fields == "empty-lists" {
 					var a, meeting, calling []*resource.App
@@ -100,18 +105,12 @@ func TestUnitAppSetupTypedProviderRequests(t *testing.T) {
 					settings.PinnedAppBarApps = policy.Set(bar)
 					settings.PinnedMessageBarApps = policy.Set(message)
 					settings.AdditionalCustomizationApps = policy.Set(custom)
-					input.AppPresetList = resource.ReplaceApps(a...)
-					input.AppPresetMeetingList = resource.ReplaceApps(meeting...)
-					input.PinnedCallingBarApps = resource.ReplaceApps(calling...)
-					input.PinnedAppBarApps = resource.ReplacePins(bar...)
-					input.PinnedMessageBarApps = resource.ReplacePins(message...)
-					input.AdditionalCustomizationApps = resource.ReplaceCustomizations(custom...)
 				}
 				if f.Operation == "create" {
-					v, r, e := s.CreateByIdentity(ctx, scoped, input)
+					v, r, e := s.Create(ctx, scoped, resource.CreateRequest{Settings: settings, Controls: controls})
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
-				v, r, e := s.PatchByIdentity(ctx, scoped, resource.PatchRequest{Settings: settings, Controls: controls, BodyIdentity: policy.Set("read-model-identity")})
+				v, r, e := s.UpdateById(ctx, scoped, resource.UpdateRequest{Settings: settings, Controls: controls})
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}
 			run(t, c)

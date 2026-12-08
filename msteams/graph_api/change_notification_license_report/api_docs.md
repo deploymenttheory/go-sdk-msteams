@@ -5,9 +5,9 @@ read-only; it does not create a subscription, assign licenses or change roles.
 
 | Method | Result |
 | --- | --- |
-| `ListActivity(ctx, period, options)` | Beta JSON activity rows and partial paging receipts |
-| `ListUsers(ctx, options)` | Directory ID/UPN/display-name projection |
-| `ListLicenseDetailsByUserID(ctx, directoryID, options)` | v1.0 license details for one directory ID |
+| `ListActivity(ctx, period)` | One beta JSON activity page and its next link |
+| `ListUsers(ctx)` | One directory ID/UPN/display-name page |
+| `ListLicenseDetailsByUserId(ctx, directoryID)` | One v1.0 license-details page |
 | `Get(ctx, period, options)` | Bounded cross-resource rows and per-user license outcomes |
 | `ProjectPinnedRows(activity, users, licenses)` | Pure, separate pinned PowerShell output projection |
 
@@ -37,9 +37,10 @@ fallback or permission denial is treated as successful qualification.
 Native `HasMatchingSourcePlan` is a nullable predicate for the pinned plan ID,
 not entitlement/billing/effective authorization. Missing, null, malformed or denied
 plan data stays unknown/error; only complete valid nonmatching data yields false.
-A known match alongside malformed data remains positive with an error and
-`PlanDataComplete=false`. Inspect `Complete`, stage flags and errors, rather than
-assuming outer HTTP 200 establishes every subrequest or row.
+A known match alongside malformed data remains positive with an error.
+`Get` returns source resource slices, derived rows, the latest HTTP response, and
+an error; each row and license outcome retains its own error. An outer HTTP 200
+does not establish every subrequest or row.
 
 Counters preserve JSON numeric precision and raw omission/null/unknown fields;
 native derived totals use `big.Int` with a bounded JSON-number computation.
@@ -58,10 +59,13 @@ Graph [user](https://learn.microsoft.com/en-us/graph/api/resources/user?view=gra
 and [directoryObject](https://learn.microsoft.com/en-us/graph/api/resources/directoryobject?view=graph-rest-1.0)
 primary schemas define ID as an opaque String; directoryObject explicitly permits
 non-GUID IDs. This resource therefore uses a dedicated minimal `DirectoryUser`
-snapshot, exact ID comparison and safely escaped ID path segments. A reported
+resource, exact ID comparison and safely escaped ID path segments. A reported
 nonempty ID is authoritative even when non-GUID, so a missing match cannot retarget
 through UPN. Missing/empty report IDs may use unique exact UPN resolution from a
 complete directory read. Continuations compare the decoded single subject segment
 exactly, including case, while retaining the fixed resource and trusted origin.
 The shared UUID-only directory resolver is unchanged. GUID format remains a
 validation rule for documented `servicePlanInfo.servicePlanId`, not user identity.
+
+`ListActivityAll`, `ListUsersAll`, and `ListLicenseDetailsByUserIdAll` explicitly
+aggregate pages using `ListOptions`. Native list methods make one request.

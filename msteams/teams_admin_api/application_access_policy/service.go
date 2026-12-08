@@ -65,8 +65,8 @@ func (s *Service) do(ctx context.Context, command string, request client.Request
 	return response, ErrResponse
 }
 
-// GetByIdentity reads one policy; Identity is escaped as one complete path segment.
-func (s *Service) GetByIdentity(ctx context.Context, identity string) (*Policy, *resty.Response, error) {
+// GetById reads one policy; Identity is escaped as one complete path segment.
+func (s *Service) GetById(ctx context.Context, identity string) (*Policy, *resty.Response, error) {
 	if !validIdentity(identity) {
 		return nil, nil, ErrInput
 	}
@@ -107,28 +107,7 @@ func (s *Service) List(ctx context.Context) ([]Policy, *resty.Response, error) {
 	return policies, response, nil
 }
 
-// ReadBackError means creation succeeded, but the separate policy read did not.
-// CreationResponse retains the successful POST metadata for reconciliation/cleanup.
-type ReadBackError struct {
-	CreationResponse *resty.Response
-	Err              error
-}
-
-func (e *ReadBackError) Error() string { return "policy created but read-back failed" }
-func (e *ReadBackError) Unwrap() error {
-	if e == nil {
-		return nil
-	}
-	return e.Err
-}
-func (e ReadBackError) GoString() string { return "policy created but read-back failed" }
-
-// String also protects copied error values from exposing response data in logs.
-func (e ReadBackError) String() string { return "policy created but read-back failed" }
-
-// Create posts a policy then reads it, mirroring New-CsApplicationAccessPolicy.
-// A failed read returns the requested identity and ReadBackError; it never deletes
-// or replays the successful mutation automatically.
+// Create submits one POST and returns the policy body when the service provides it.
 func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *resty.Response, error) {
 	if !validIdentity(input.Identity) {
 		return nil, nil, ErrInput
@@ -137,20 +116,20 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *re
 	if err != nil {
 		return nil, nil, err
 	}
-	created, err := s.do(ctx, "New-CsApplicationAccessPolicy", client.Request{Method: http.MethodPost, Path: path(""), Body: body}, nil, http.StatusCreated)
+	var value Policy
+	response, err := s.do(ctx, "New-CsApplicationAccessPolicy", client.Request{Method: http.MethodPost, Path: path(""), Body: body, Replay: client.ReplayNever}, &value, http.StatusCreated)
 	if err != nil {
-		return nil, created, err
+		return nil, response, err
 	}
-	policy, response, err := s.GetByIdentity(ctx, input.Identity)
-	if err != nil {
-		return &Policy{Identity: input.Identity}, response, &ReadBackError{CreationResponse: created, Err: err}
+	if value.RawFields == nil {
+		return nil, response, nil
 	}
-	return policy, response, nil
+	return &value, response, nil
 }
 
-// UpdateByIdentity sends the evidenced sparse PUT, not PATCH. Nil fields remain
+// UpdateById sends the evidenced sparse PUT, not PATCH. Nil fields remain
 // absent; empty Description and an explicit empty AppIDs replacement survive.
-func (s *Service) UpdateByIdentity(ctx context.Context, identity string, input UpdateRequest) (*resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, identity string, input UpdateRequest) (*resty.Response, error) {
 	if !validIdentity(identity) {
 		return nil, ErrInput
 	}
@@ -161,8 +140,8 @@ func (s *Service) UpdateByIdentity(ctx context.Context, identity string, input U
 	return s.do(ctx, "Set-CsApplicationAccessPolicy", client.Request{Method: http.MethodPut, Path: path(identity), Body: body}, nil, http.StatusNoContent)
 }
 
-// DeleteByIdentity removes one policy and returns its HTTP metadata.
-func (s *Service) DeleteByIdentity(ctx context.Context, identity string) (*resty.Response, error) {
+// DeleteById removes one policy and returns its HTTP metadata.
+func (s *Service) DeleteById(ctx context.Context, identity string) (*resty.Response, error) {
 	if !validIdentity(identity) {
 		return nil, ErrInput
 	}
@@ -182,7 +161,7 @@ func (s *Service) AssignTenantDefault(ctx context.Context, policyName string, fo
 	return s.do(ctx, "Grant-CsApplicationAccessPolicy", client.Request{Method: http.MethodPatch, Path: []string{"Skype.Policy", "tenants", "policies", "ApplicationAccessPolicy"}, Body: map[string]any{"policyName": policyName, "forceSwitchPresent": force}}, nil, http.StatusOK)
 }
 
-// AssignToGroup submits an assignment and retains 202 acceptance versus 204.
+// AssignToGroup returns the native operation receipt on 202 and nil on 204.
 // An explicit priority, including zero, is sent. The PowerShell composition omits
 // zero Rank; callers mirroring that adapter should pass nil for zero.
 func (s *Service) AssignToGroup(ctx context.Context, group, policyName string, priority *int) (*GroupAssignment, *resty.Response, error) {
@@ -198,9 +177,13 @@ func (s *Service) AssignToGroup(ctx context.Context, group, policyName string, p
 	if err != nil {
 		return nil, response, err
 	}
-	result := &GroupAssignment{Accepted: response.StatusCode() == http.StatusAccepted}
-	if result.Accepted && (len(raw) == 0 || json.Unmarshal(raw, result) != nil) {
-		return result, response, fmt.Errorf("assignment response: %w", client.ErrDecode)
+	if response.StatusCode() == http.StatusNoContent {
+		return nil, response, nil
+	}
+	var fields map[string]json.RawMessage
+	result := &GroupAssignment{}
+	if len(raw) == 0 || json.Unmarshal(raw, &fields) != nil || fields == nil || json.Unmarshal(raw, result) != nil {
+		return nil, response, fmt.Errorf("assignment response: %w", client.ErrDecode)
 	}
 	return result, response, nil
 }

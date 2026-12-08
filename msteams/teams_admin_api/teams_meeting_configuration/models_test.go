@@ -3,7 +3,6 @@ package teamsmeetingconfiguration_test
 import (
 	"bytes"
 	"encoding/json"
-
 	"reflect"
 	"strings"
 	"testing"
@@ -83,7 +82,7 @@ func TestUnitContextElementsKeepReceivedJSONAndNullListIsEmpty(t *testing.T) {
 func TestUnitRedactedFormatting(t *testing.T) {
 	t.Parallel()
 	text := "Sensitive"
-	for _, value := range []interface{ String() string }{resource.Configuration{CustomFooterText: &text}, resource.ScalarSettings{}, resource.Settings{}, resource.UpdateResult{}, resource.PublishedEntraAuthenticationContext{PublishedName: &text}, resource.AuthenticationContextEdit{}} {
+	for _, value := range []interface{ String() string }{resource.Configuration{CustomFooterText: &text}, resource.ScalarSettings{}, resource.Settings{}, resource.PublishedEntraAuthenticationContext{PublishedName: &text}} {
 		if strings.Contains(value.String(), text) || !strings.Contains(value.String(), "redacted") {
 			t.Fatal("formatting exposed configuration values")
 		}

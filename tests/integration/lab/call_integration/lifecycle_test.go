@@ -189,7 +189,7 @@ func TestAccScheduleAutoAttendantComposition(t *testing.T) {
 	labkit.WriteResponseFixture(t, "auto_attendants", "integration_create", response, replacements)
 	t.Log("integrated CALL create: passed")
 	check := func(expectedGreeting string) *aa.AutoAttendant {
-		value, response, err := sdk.TeamsAdminAPI.AutoAttendants.GetByID(ctx, *attendant.ID)
+		value, response, err := sdk.TeamsAdminAPI.AutoAttendants.GetById(ctx, *attendant.ID)
 		if err != nil || value == nil || value.Name == nil || *value.Name != attendantName || len(value.CallHandlingAssociations) != 2 || value.DefaultCallFlow == nil || len(value.DefaultCallFlow.Greetings) != 1 || value.DefaultCallFlow.Greetings[0].TextToSpeechPrompt == nil || *value.DefaultCallFlow.Greetings[0].TextToSpeechPrompt != expectedGreeting {
 			t.Fatal("integrated identity/read-back mismatch")
 		}
@@ -249,7 +249,7 @@ func TestAccScheduleAutoAttendantComposition(t *testing.T) {
 		qualifyOwnedHolidayCSV(t, exported, *holidays[0].Name)
 	})
 	t.Run("linked-holiday-schedule", func(t *testing.T) {
-		value, _, err := sdk.TeamsAdminAPI.Schedules.GetByID(ctx, *fixed.ID)
+		value, _, err := sdk.TeamsAdminAPI.Schedules.GetById(ctx, *fixed.ID)
 		if err != nil {
 			t.Fatal("holiday input qualification: linked schedule read unavailable")
 		}
@@ -267,7 +267,7 @@ func TestAccScheduleAutoAttendantComposition(t *testing.T) {
 	flow := *update.DefaultCallFlow
 	flow.Greetings = []aa.Prompt{{ActiveType: ptr(aa.PromptTextToSpeech), TextToSpeechPrompt: ptr("SDK integration updated greeting")}}
 	update.DefaultCallFlow = &flow
-	if _, _, err := sdk.TeamsAdminAPI.AutoAttendants.UpdateByID(ctx, *attendant.ID, update); err != nil {
+	if _, _, err := sdk.TeamsAdminAPI.AutoAttendants.UpdateById(ctx, *attendant.ID, update); err != nil {
 		t.Fatal("integrated attendant replacement failed")
 	}
 	check("SDK integration updated greeting")
@@ -278,7 +278,7 @@ func TestAccScheduleAutoAttendantComposition(t *testing.T) {
 		t.Fatal("holiday input qualification: owned attendant deletion or independent absence unavailable")
 	}
 	t.Run("unlinked-holiday-schedule", func(t *testing.T) {
-		value, _, err := sdk.TeamsAdminAPI.Schedules.GetByID(ctx, *fixed.ID)
+		value, _, err := sdk.TeamsAdminAPI.Schedules.GetById(ctx, *fixed.ID)
 		if err != nil {
 			t.Fatal("holiday input qualification: schedule read after attendant absence unavailable")
 		}

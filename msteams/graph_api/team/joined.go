@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	"github.com/go-resty/resty/v2"
 )
 
 // NewJoinedPager constructs a lazy traversal of one directory user's direct
@@ -27,10 +28,10 @@ func (s *Service) NewJoinedPager(userID string, limits client.PagingOptions) (*c
 	return client.NewPager(s.scope, req, decodePage, limits)
 }
 
-// ListJoined collects all direct joined-team pages within explicit bounds. A
+// ListJoinedAll collects all direct joined-team pages within explicit bounds. A
 // failure retains partial basic projections; it never reports a complete list.
-// Supporting UPN/current-user resolution is a separate operation/composition.
-func (s *Service) ListJoined(ctx context.Context, userID string, limits client.PagingOptions) (client.ListResult[Team], error) {
+// The caller supplies a directory UUID; no user lookup is performed.
+func (s *Service) ListJoinedAll(ctx context.Context, userID string, limits client.PagingOptions) (client.ListResult[Team], error) {
 	if err := s.ready(ctx); err != nil {
 		return client.ListResult[Team]{}, err
 	}
@@ -40,4 +41,17 @@ func (s *Service) ListJoined(ctx context.Context, userID string, limits client.P
 		return client.ListResult[Team]{}, err
 	}
 	return pager.Collect(ctx)
+}
+
+// ListJoined reads one page of a user's direct joined teams without hydration.
+func (s *Service) ListJoined(ctx context.Context, userID string) (*ListPage, *resty.Response, error) {
+	if err := s.ready(ctx); err != nil {
+		return nil, nil, err
+	}
+	if !directoryID.MatchString(userID) {
+		return nil, nil, client.ErrRequest
+	}
+	req := request(http.MethodGet, "users", userID, "joinedTeams")
+	req.Replay = client.ReplaySafe
+	return s.listPage(ctx, req)
 }

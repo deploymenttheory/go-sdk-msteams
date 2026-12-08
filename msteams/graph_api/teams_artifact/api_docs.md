@@ -7,7 +7,7 @@ metadata only: it never downloads content and writes no `artifacts.json`.
 
 | Resource method | PowerShell command | Wire operations |
 | --- | --- | --- |
-| `List(ctx, Options)` | `Get-TeamsArtifacts` | GET `/v1.0/sites?search=*`, `/v1.0/sites/{id}/drives`, `/v1.0/users[?$filter=mail eq '…']`, `/v1.0/{drive}/items/{item}/children`, each following `@odata.nextLink` |
+| `Enumerate(ctx, Options)` | `Get-TeamsArtifacts` | GET `/v1.0/sites?search=*`, `/v1.0/sites/{id}/drives`, `/v1.0/users[?$filter=mail eq 'Ã¢â‚¬Â¦']`, `/v1.0/{drive}/items/{item}/children`, each following `@odata.nextLink` |
 
 ## Scan
 
@@ -35,11 +35,16 @@ URLs are short-lived credentials: `Artifact` formats as `teams artifact
 ## Failures
 
 The module prints a failed search, drive listing or folder read and carries on;
-`List` records each one in `Result.Failures` (stage, ID and the typed error)
+`Enumerate` records each one in `Result.Failures` (stage, ID and the typed error)
 and carries on too, after scanning items from pages read before the failure.
-`List` returns an error only for invalid options, a closed client or a done
+`Enumerate` returns an error only for invalid options, a closed client or a done
 context. Searching sites needs `Sites.Read.All`; listing users needs a
 directory read permission; reading drives needs `Files.Read.All`.
 
 The module's `-Usage` switch only prints help, and its `EXPORT_TOOL.*`
 environment credentials are replaced by the client's Graph session.
+
+For direct folder access, `ListChildren` reads one children page for a caller-supplied
+drive/user and item ID. `ListChildrenAll` and `NewChildrenPager` explicitly traverse
+that folder�s pages without descending into child folders. `Enumerate` retains
+the named cross-drive recursive artifact workflow and its caller-supplied bounds.

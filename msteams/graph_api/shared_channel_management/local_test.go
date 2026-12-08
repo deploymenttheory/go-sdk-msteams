@@ -43,7 +43,7 @@ func TestUnitResourceBoundariesAreLocal(t *testing.T) {
 						if state == "wrong-backend" {
 							s = share.NewService(sdk.TeamsAdminAPI.Scope())
 						}
-						v, r, err := s.GetByID(ctx, hostID, channelID, targetID)
+						v, r, err := s.GetById(ctx, hostID, channelID, targetID)
 						return testutil.Observation{Value: v, Response: r, Err: err}
 					case "associated":
 						s := sdk.GraphAPI.AssociatedTeams
@@ -53,7 +53,7 @@ func TestUnitResourceBoundariesAreLocal(t *testing.T) {
 						if state == "wrong-backend" {
 							s = associated.NewService(sdk.TeamsAdminAPI.Scope())
 						}
-						v, err := s.ListForUser(ctx, userID, client.PagingOptions{})
+						v, err := s.ListForUserAll(ctx, userID, client.PagingOptions{})
 						return testutil.Observation{Response: v.Response, Err: err}
 					default:
 						s := sdk.GraphAPI.SharedChannelManagement

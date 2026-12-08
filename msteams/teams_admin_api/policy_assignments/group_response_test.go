@@ -83,7 +83,7 @@ func TestUnitGroupReadsUseAcceptanceResponses(t *testing.T) {
 						t.Fatal("invalid actual group response")
 					}
 					run(t, testutil.Case{Name: state, Steps: []testutil.Exchange{discovery(t), wire("GET", responseGroupPath+"/"+family.policyType, "Get-CsGroupPolicyAssignment", nil, 200, string(raw))}, Want: testutil.Expected{Body: raw, JSON: raw}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-						value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, responseGroupID, family.policyType)
+						value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, responseGroupID, family.policyType)
 						if err == nil {
 							verifyGroupRead(t, value, expected)
 						}
@@ -148,11 +148,11 @@ func TestUnitGroupWritesUseAcceptanceResponses(t *testing.T) {
 						case "PUT":
 							result, observation.Response, observation.Err = sdk.TeamsAdminAPI.PolicyAssignments.CreateGroup(ctx, responseGroupID, family.policyType, settings)
 						case "PATCH":
-							result, observation.Response, observation.Err = sdk.TeamsAdminAPI.PolicyAssignments.UpdateGroup(ctx, responseGroupID, family.policyType, settings)
+							result, observation.Response, observation.Err = sdk.TeamsAdminAPI.PolicyAssignments.UpdateGroupById(ctx, responseGroupID, family.policyType, settings)
 						case "DELETE":
-							result, observation.Response, observation.Err = sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroup(ctx, responseGroupID, family.policyType)
+							result, observation.Response, observation.Err = sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroupById(ctx, responseGroupID, family.policyType)
 						}
-						if observation.Err == nil && (result == nil || !result.HTTPAccepted || result.OperationID != nil || result.RawFields != nil) {
+						if observation.Err == nil && result != nil {
 							t.Fatal("actual HTTP204 result fabricated operation data")
 						}
 						return observation
@@ -171,7 +171,7 @@ func TestUnitGroupDeletedReadsUseAcceptanceResponses(t *testing.T) {
 				t.Run(name, func(t *testing.T) {
 					raw := groupResponseFixture(t, family.prefix, name+".json")
 					run(t, testutil.Case{Name: name, Steps: []testutil.Exchange{discovery(t), wire("GET", responseGroupPath+"/"+family.policyType, "Get-CsGroupPolicyAssignment", nil, 404, string(raw))}, Want: testutil.Expected{Body: raw, APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 404, Codes: []string{"ClientError"}, ServiceErrorCodes: []int{40404}}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-						value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, responseGroupID, family.policyType)
+						value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, responseGroupID, family.policyType)
 						if value != nil {
 							t.Fatal("deleted assignment fabricated a value")
 						}

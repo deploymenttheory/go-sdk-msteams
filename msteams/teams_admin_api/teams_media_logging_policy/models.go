@@ -55,7 +55,6 @@ func (v Policy) GoString() string { return v.String() }
 // GroupAssignment is the accepted group grant receipt. A 204 leaves it empty.
 type GroupAssignment struct {
 	OperationID string          `json:"OperationId"`
-	Accepted    bool            `json:"-"`
 	RawJSON     json.RawMessage `json:"-"`
 }
 

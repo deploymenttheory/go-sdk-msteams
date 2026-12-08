@@ -1,16 +1,24 @@
 # Teams network roaming policies
 
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+
+| Method | Behavior |
+| --- | --- |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `UpdateById` | One sparse PUT using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_network_roaming_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
 Use `sdk.TeamsAdminAPI.TeamsNetworkRoamingPolicies` for the public 8.1.0
 Get/New/Set/Remove functions. The public proxies select modern ConfigAPI helpers;
 older compiled classes in the same package are not this service's wire contract.
-
-| Method | Behavior |
-|---|---|
-| `GetByIdentity`, `List`, `ListFiltered` | Modern GET, bare array, case-insensitive Global first, local Identity/Tag wildcards |
-| `CreateByIdentity` | One POST requiring HTTP 201; returns the native submission receipt |
-| `Create` | Explicit POST + Get composition; ReadBackError retains accepted creation if Get fails |
-| `UpdateByIdentity`, `UpdateGlobal` | One sparse PUT requiring 204; explicit Global helper preserves omitted-Identity Set default |
-| `DeleteByIdentity` | Bodyless DELETE requiring 204 |
 
 The shared adapter discovers Teams tenant routing and sends X-MS-Target-Uri,
 Accept and X-MS-CmdletName. It does not send MPACmdlet. Whole identities remain

@@ -16,7 +16,7 @@ func TestAccMigrationConfigurationReadOnly(t *testing.T) {
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
 	service := sdk.TeamsAdminAPI.TeamsMigrationConfigurations
-	value, response, err := service.GetByIdentity(ctx, "Global")
+	value, response, err := service.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_migration_configuration", "get_global", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)

@@ -114,7 +114,7 @@ func TestAccAudioConferencingPolicyReadOnly(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, response, err := sdk.TeamsAdminAPI.TeamsAudioConferencingPolicies.GetByIdentity(ctx, "Global")
+	value, response, err := sdk.TeamsAdminAPI.TeamsAudioConferencingPolicies.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_audio_conferencing_policy", "get_global", response, nil)
 	if err != nil {
 		status := 0

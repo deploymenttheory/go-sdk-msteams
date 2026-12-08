@@ -28,19 +28,19 @@ func TestUnitNativeCountRequiresJSONGrammarAndBoundsOnlyComputation(t *testing.T
 func TestUnitNativePlanUnknownIsNeverNegative(t *testing.T) {
 	t.Parallel()
 	for _, items := range [][]LicenseDetail{{{ServicePlans: nil}}, {{ServicePlans: []*ServicePlan{nil}}}, {{ServicePlans: []*ServicePlan{{ID: nil}}}}, {{ServicePlans: []*ServicePlan{{ID: text("")}}}}} {
-		value, complete, e := matchingPlan(items)
-		if e == nil || complete || value != nil {
+		value, e := matchingPlan(items)
+		if e == nil || value != nil {
 			t.Fatal("absent or unparseable plan data became negative")
 		}
 	}
 	for _, items := range [][]LicenseDetail{{}, {{ServicePlans: []*ServicePlan{}}}, {{ServicePlans: []*ServicePlan{{ID: text("00000000-0000-4000-8000-000000000001")}}}}} {
-		value, complete, e := matchingPlan(items)
-		if e != nil || !complete || value == nil || *value {
+		value, e := matchingPlan(items)
+		if e != nil || value == nil || *value {
 			t.Fatal("complete empty/nonmatching data did not support false")
 		}
 	}
-	value, complete, e := matchingPlan([]LicenseDetail{{ServicePlans: []*ServicePlan{{ID: text(SourcePlanID), ProvisioningStatus: text("Disabled")}}}})
-	if e != nil || !complete || value == nil || !*value {
+	value, e := matchingPlan([]LicenseDetail{{ServicePlans: []*ServicePlan{{ID: text(SourcePlanID), ProvisioningStatus: text("Disabled")}}}})
+	if e != nil || value == nil || !*value {
 		t.Fatal("source presence predicate was replaced by effective entitlement")
 	}
 }

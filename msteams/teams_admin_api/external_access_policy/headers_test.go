@@ -38,25 +38,25 @@ func TestUnitCompiledCallsUseFreshCorrelationAndNoForestBootstrap(t *testing.T) 
 		t.Fatal(err)
 	}
 	defer func() { _ = sdk.Close() }()
-	if _, _, err := sdk.TeamsAdminAPI.ExternalAccessPolicies.GetByIdentity(t.Context(), "Global"); err != nil {
+	if _, _, err := sdk.TeamsAdminAPI.ExternalAccessPolicies.GetById(t.Context(), "Global"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := sdk.TeamsAdminAPI.ACSFederationConfigurations.GetByIdentity(t.Context(), "Global"); err != nil {
+	if _, _, err := sdk.TeamsAdminAPI.ACSFederationConfigurations.GetById(t.Context(), "Global"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := sdk.TeamsAdminAPI.TeamsExternalAccessConfigurations.GetByIdentity(t.Context(), "Global"); err != nil {
+	if _, _, err := sdk.TeamsAdminAPI.TeamsExternalAccessConfigurations.GetById(t.Context(), "Global"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := sdk.TeamsAdminAPI.AssignmentMigrations.GetByID(t.Context(), "fixture-job"); err != nil {
+	if _, _, err := sdk.TeamsAdminAPI.AssignmentMigrations.GetById(t.Context(), "fixture-job"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := sdk.TeamsAdminAPI.MeetingBrandingPolicies.GetByIdentity(t.Context(), "Global"); err != nil {
+	if _, _, err := sdk.TeamsAdminAPI.MeetingBrandingPolicies.GetById(t.Context(), "Global"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := sdk.TeamsAdminAPI.OnlineVoicemailPolicies.GetByIdentity(t.Context(), "Global"); err != nil {
+	if _, _, err := sdk.TeamsAdminAPI.OnlineVoicemailPolicies.GetById(t.Context(), "Global"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations.GetByIdentity(t.Context(), "Global"); err != nil {
+	if _, _, err := sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations.GetById(t.Context(), "Global"); err != nil {
 		t.Fatal(err)
 	}
 	if calls != 7 || len(seen) != 7 {

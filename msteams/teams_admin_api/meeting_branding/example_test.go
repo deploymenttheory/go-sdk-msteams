@@ -25,13 +25,13 @@ func ExampleService_Create() {
 	_ = create
 }
 
-func ExampleService_UpdateByIdentity() {
+func ExampleService_UpdateById() {
 	update := func(ctx context.Context, sdk *msteams.Client, name string) error {
-		clear, err := resource.ReplaceAssets[resource.BackgroundImage]()
+		clear, err := resource.Assets[resource.BackgroundImage]()
 		if err != nil {
 			return err
 		}
-		_, _, err = sdk.TeamsAdminAPI.MeetingBrandingPolicies.UpdateByIdentity(ctx, name, resource.UpdateRequest{MeetingBackgroundImages: clear})
+		_, _, err = sdk.TeamsAdminAPI.MeetingBrandingPolicies.UpdateById(ctx, name, resource.UpdateRequest{Settings: resource.Settings{MeetingBackgroundImages: clear}})
 		return err
 	}
 	_ = update

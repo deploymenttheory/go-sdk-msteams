@@ -52,6 +52,9 @@ func TestUnitExplicitClientIgnoresEnvironmentAndBorrowsTransport(t *testing.T) {
 	if c.GraphAPI.Scope().Session() != c.TeamsAdminAPI.Scope().Session() {
 		t.Fatal("one client must share its session across service collections")
 	}
+	if c.GraphAPI.DirectoryUsers == nil || c.GraphAPI.TeamManagement == nil || c.GraphAPI.TeamUserManagement == nil || c.GraphAPI.ChannelUserManagement == nil || c.GraphAPI.SharedChannelManagement == nil {
+		t.Fatal("directory and management workflows were not wired into the root client")
+	}
 	if httpClient.Timeout != time.Minute {
 		t.Fatal("constructor mutated the caller's HTTP client")
 	}

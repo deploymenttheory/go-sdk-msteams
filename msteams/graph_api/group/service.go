@@ -150,8 +150,8 @@ func (s *Service) Create(ctx context.Context, value CreateRequest) (*Group, *res
 // ReadOptions selects group fields, including extension fields not in defaults.
 type ReadOptions struct{ Select []string }
 
-// GetByID reads a native group, without hydrating its team or relationships.
-func (s *Service) GetByID(ctx context.Context, id string, options ReadOptions) (*Group, *resty.Response, error) {
+// GetById reads a native group, without hydrating its team or relationships.
+func (s *Service) GetById(ctx context.Context, id string, options ReadOptions) (*Group, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -167,10 +167,10 @@ func (s *Service) GetByID(ctx context.Context, id string, options ReadOptions) (
 	return s.resource(ctx, req, http.StatusOK)
 }
 
-// UpdateByID patches the five writable backing-group properties used by the
+// UpdateById patches the five writable backing-group properties used by the
 // pinned team command. Nil fields stay omitted; explicit empty strings survive.
 // Team settings are a separate request with an independent outcome.
-func (s *Service) UpdateByID(ctx context.Context, id string, value UpdateRequest) (*resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, id string, value UpdateRequest) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
@@ -182,9 +182,9 @@ func (s *Service) UpdateByID(ctx context.Context, id string, value UpdateRequest
 	return s.empty(ctx, req)
 }
 
-// DeleteByID deletes the group and associated resources, including a backing
+// DeleteById deletes the group and associated resources, including a backing
 // team when present. It never infers ownership or attempts automatic recovery.
-func (s *Service) DeleteByID(ctx context.Context, id string) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}

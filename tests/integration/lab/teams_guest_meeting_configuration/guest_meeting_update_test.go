@@ -47,7 +47,7 @@ func TestAccGuestMeetingConfigurationUpdateRestore(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, response, err := s.GetByIdentity(ctx, "Global")
+	before, response, err := s.GetById(ctx, "Global")
 	if err != nil || before == nil || before.AllowMeetNow == nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("supported original guest meeting setting unavailable; update refused")
@@ -72,7 +72,7 @@ func TestAccGuestMeetingConfigurationUpdateRestore(t *testing.T) {
 		t.Fatal("guest meeting restoration intent not journaled")
 	}
 	changed := !*before.AllowMeetNow
-	_, response, err = s.UpdateByIdentity(ctx, "Global", guestmeeting.UpdateRequest{Settings: guestmeeting.Settings{AllowMeetNow: policy.Set(changed)}})
+	_, response, err = s.UpdateById(ctx, "Global", guestmeeting.UpdateRequest{Settings: guestmeeting.Settings{AllowMeetNow: policy.Set(changed)}})
 	labkit.WriteResponseFixture(t, "teams_guest_meeting_configuration", "update", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -85,7 +85,7 @@ func TestAccGuestMeetingConfigurationUpdateRestore(t *testing.T) {
 	want["AllowMeetNow"] = &changed
 	var updated *guestmeeting.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global")
+		v, r, e := s.GetById(ctx, "Global")
 		matched := e == nil && v != nil && labkit.SameProjection(want, guestMeetingProjection(v))
 		if matched {
 			updated = v
@@ -100,7 +100,7 @@ func TestAccGuestMeetingConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("guest meeting original setting restoration failed")
 	}
-	restored, response, err := s.GetByIdentity(ctx, "Global")
+	restored, response, err := s.GetById(ctx, "Global")
 	if err != nil || restored == nil || !labkit.SameProjection(guestMeetingProjection(before), guestMeetingProjection(restored)) {
 		t.Fatal("guest meeting original state not independently restored")
 	}

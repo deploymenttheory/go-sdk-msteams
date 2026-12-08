@@ -1,75 +1,69 @@
 # Teams app setup policies
 
-`Client.TeamsAdminAPI.TeamsAppSetupPolicies` exposes native CRUD, explicit Set
-composition and scoped assignments without a PowerShell runtime dependency.
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
 
-| Method | Baseline command / parameter set |
-|---|---|
-| GetByIdentity, List | Get-CsTeamsAppSetupPolicy / Identity |
-| ListFiltered | Get / Filter; local Identity/Tag wildcard matching |
-| CreateByIdentity | New / Identity; edits on fresh lists then POST |
-| PatchByIdentity | Set / Identity; one sparse native PATCH |
-| UpdateByIdentity | Set / Identity; explicit read/edit/PATCH |
-| DeleteByIdentity | Remove / Identity |
-| AssignUser, AssignGroup, AssignTenantDefault | Grant / GrantToUser, GrantToGroup, GrantToTenant |
-| Assign with missing/mixed scopes | Grant / Identity; local input error |
+| Method | Behavior |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
 
-ScalarSettings uses policy.Set/Null for Description and nullable AllowSideLoading/
-AllowUserPinning. False and null are bound values; a zero Field is omitted. No
-description maximum or app-ID GUID/catalog-membership validation is invented.
-Set needs a setting; Force alone rejects locally. New permits empty settings and
-does not add the source's presentation-only Global comparison read. CRUD Force
-is the compiled True/False string body value; tenant assignment uses a Boolean.
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
 
-The six source list fields keep their own element types and comparison rules:
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_app_setup_policy/README.md) use the gitignored `examples/config.local.json`.
 
-| List | Go element / edit | Ordinal comparison key |
-|---|---|---|
-| AppPresetList | App / AppEdit | Id |
-| AppPresetMeetingList | App / AppEdit | Id |
-| PinnedCallingBarApps | App / AppEdit | Id |
-| PinnedAppBarApps | PinnedApp / PinEdit | Id and Order |
-| PinnedMessageBarApps | PinnedApp / PinEdit | Id and Order |
-| AdditionalCustomizationApps | CustomizationApp / CustomizationEdit | Id and AdditionalCustomizationId |
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
+`Client.TeamsAdminAPI.TeamsAppSetupPolicies` exposes the compiled TeamsAppSetupPolicy
+resource and scoped assignments.
 
-NewApp, NewPinnedApp and NewCustomizationApp are pure local constructors accepting
-empty/future string values. Calling pins do not acquire an invented Order field.
-Order is signed int64, including zero, negatives and Int64 maximum; no range is
-guessed. Response decoding also accepts the captured numeric-string Order form
-with checked decimal parsing. Null and overflowing Order setters fail. Source
-missing Id/customization setters may remain unset; explicit null setters fail,
-including an earlier invalid duplicate property.
+`Settings` uses `policy.Field`: an unset field is omitted, `policy.Set` sends its
+value, and `policy.Null` sends scalar null. Empty strings and false remain explicit.
+Update requires at least one setting; Force alone is invalid. Create permits empty
+settings. CRUD Force uses the compiled `True`/`False` string body convention.
 
-Replace/Change/Clear builders are typed for each element family. Nil request edits
-mean unbound; Clear represents a bound null/empty source modifier. Empty operators
-clear. Remove deletes the first match per entry; Add preserves order/duplicates.
-Identity and future received fields are not equality keys. Builders and Apply own
-their values/pointers/raw data. Null comparator operands fail locally. Settings
-uses full replacement arrays for native sparse writes: bound nil slices become
-[], while explicit null array fields reject the source DTO shape.
+Each selected list replaces that entire list. A selected nil or empty slice sends
+`[]`; an explicit null list is rejected because the compiled DTO emits arrays.
+Omit a list to preserve its server value. Order, duplicates and null elements are
+retained. There are no local add/remove/change list modifiers.
 
-Readonly list decoding ignores null properties and appends repeated arrays in
-wire order. RawJSON retains original duplicates, presence and future fields;
-RawFields offers last-occurrence inspection. Snapshots marshal their received
-representation. Requests are separate and project only known DTO fields. Int64
-values remain exact in model, request and lab comparisons without float conversion.
+Description, AllowSideLoading and AllowUserPinning are optional scalar settings.
+No description length or app-ID GUID/catalog-membership restriction is invented.
 
-UpdateResult retains Before, ReadResponse, PatchInvoked and HTTPAccepted on partial
-failure. Update uses the read model's body Identity with the caller's route;
-native Patch defaults to the caller identity with an explicit override available.
-204 has no fabricated Policy. Acceptance does not prove persisted/effective app
-layout. No implicit read-back, wait, rollback, mutation replay or ETag/atomicity
-guarantee is added. Assign requires one explicit scope; null and empty PolicyName
-remain distinct and group Rank is Int32 without an inferred backend range.
+`NewApp`, `NewPinnedApp` and `NewCustomizationApp` are pure local constructors.
+Order is signed int64 and remains exact without floating-point conversion.
+Response decoding accepts captured numeric-string Order values with checked decimal
+parsing; null and overflow reject decoding. Missing Id/customization properties may
+remain unset, while explicit null setters fail. Calling pins have no Order field.
 
-Direct compiled requests use the selected Teams audience/origin and fresh
-correlation, with no forest discovery or Graph lookup. List consumes a bare array
-with exact Global first; filtering is local and whitespace literal. Ordinary
-model/edit/result formatting is redacted; raw data remains caller-owned sensitive
-data. Application/delegated synthetic modes prove routing, not tenant roles,
-cloud/feature support, full shell/Newtonsoft coercion or effective layout.
-Qualification remains open under #105. See [unit tests](service_test.go)
-and the [lab plan](../../../docs/acceptance/teams-app-setup-policy-lab-acceptance.md).
+Read-only collection decoding ignores null properties and appends repeated arrays
+in wire order. `RawJSON` retains the original response, including duplicate and
+unknown fields; `RawFields` exposes the last occurrence of each exact key. Response
+models marshal their received representation. Mutation requests project only known
+DTO fields, so response-only fields are not replayed into writes.
+
+Assign requires exactly one user, group or tenant scope. Null and empty PolicyName
+have distinct wire values. Group rank is int32 without an inferred backend range;
+tenant assignment has a Boolean Force flag. Assignments return the direct response,
+including nil policy for an empty acknowledgement. Configured assignments and
+effective propagation require separate observation.
+
+Requests use the selected Teams audience/origin and compiled policy headers.
+List consumes a bare array. ListFiltered rejects empty patterns and treats whitespace
+literally. Ordinary model formatting is redacted; raw responses remain caller-owned.
+Synthetic routing tests do not establish tenant roles, feature or cloud availability.
+
+See [manual examples](../../../examples/teams_admin_api/teams_app_setup_policy/README.md),
+[unit tests](service_test.go), and the [lab plan](../../../docs/acceptance/teams-app-setup-policy-lab-acceptance.md).
+
+The recorded tenant runs below predate this refactor; the refactored request sequence
+is verified offline against their retained responses. No new live run is claimed.
 
 ### Executed owned policy CRUD
 
@@ -82,12 +76,10 @@ Description changes while the explicitly disabled `AllowUserPinning` setting
 remains unchanged.
 
 Actual HTTP201/204, created/updated, owned-list and deleted404 responses supply
-`TestUnitOwnedCRUDUsesAcceptanceResponses`. It checks exact requests, native Set
-preparation/acceptance, typed settings, complete raw snapshots and preservation
-of every omitted app collection. CI requires all CRUD assertions, both pinned
+`TestUnitOwnedCRUDUsesAcceptanceResponses`. It checks exact POST/PATCH/DELETE requests, separate caller-selected reads,
+typed settings, complete raw responses and preservation of omitted app collections. CI requires all CRUD assertions, both pinned
 comparisons and one cleaned journal entry. Global, policy assignments, installed
-apps, collection-edit variants and effective user behavior remain separate tests.
-
+apps, collection replacement variants and effective user behavior remain separate tests.
 
 ### Owned empty-group assignment qualification
 

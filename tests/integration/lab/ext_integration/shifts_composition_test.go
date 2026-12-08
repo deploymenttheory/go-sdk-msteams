@@ -66,7 +66,7 @@ func TestUnitShiftsConnectionInstanceAndAsyncOperationKeepDistinctIDs(t *testing
 		if response == nil || response.StatusCode() != 202 || accepted.OperationID == nil || *accepted.OperationID != mapOperationID || accepted.Status == nil || *accepted.Status != "NotStarted" {
 			t.Fatal("accepted async receipt lost its distinct operation ID")
 		}
-		operation, response, err := s.GetOperationByID(ctx, *accepted.OperationID)
+		operation, response, err := s.GetOperationById(ctx, *accepted.OperationID)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
@@ -112,18 +112,18 @@ func TestUnitShiftsSyncDenialPreservesReceiptsAndIndependentParentCleanup(t *tes
 		cleanup := context.WithoutCancel(canceled)
 		cleanup, stop := context.WithTimeout(cleanup, time.Minute)
 		defer stop()
-		if _, err := s.DeleteInstanceByID(cleanup, *instance.ID); err != nil {
+		if _, err := s.DeleteInstanceById(cleanup, *instance.ID); err != nil {
 			t.Fatal("independent instance deletion failed")
 		}
 		var absent *client.APIError
-		if _, response, err := s.GetInstanceByID(cleanup, *instance.ID); !errors.As(err, &absent) || absent.StatusCode != 404 || response == nil || response.StatusCode() != 404 {
+		if _, response, err := s.GetInstanceById(cleanup, *instance.ID); !errors.As(err, &absent) || absent.StatusCode != 404 || response == nil || response.StatusCode() != 404 {
 			t.Fatal("instance absence was not independently read")
 		}
-		if _, err := s.DeleteConnectionByID(cleanup, *connection.ID); err != nil {
+		if _, err := s.DeleteConnectionById(cleanup, *connection.ID); err != nil {
 			t.Fatal("independent connection deletion failed")
 		}
 		absent = nil
-		if _, response, err := s.GetConnectionByID(cleanup, *connection.ID); !errors.As(err, &absent) || absent.StatusCode != 404 || response == nil || response.StatusCode() != 404 {
+		if _, response, err := s.GetConnectionById(cleanup, *connection.ID); !errors.As(err, &absent) || absent.StatusCode != 404 || response == nil || response.StatusCode() != 404 {
 			t.Fatal("connection absence was not independently read")
 		}
 		return testutil.Observation{Err: operationErr}

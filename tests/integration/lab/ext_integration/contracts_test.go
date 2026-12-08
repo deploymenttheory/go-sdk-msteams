@@ -104,30 +104,30 @@ func TestUnitGenericAndTypedConfigurationShareIdentityAndPresence(t *testing.T) 
 		exchange(true, "GET", taggedPath, "Get-CsTeamsFeedbackPolicy", "", 200, replaced),
 	}, nil, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		generic, typed := sdk.TeamsAdminAPI.ConfigurationDiagnostics, sdk.TeamsAdminAPI.TeamsFeedbackPolicies
-		if _, err := generic.CreateConfiguration(ctx, configType, cd.ConfigurationRequest{Identity: fixture, Settings: map[string]any{"UserInitiatedMode": "Disabled", "AllowLogCollection": true}}, nil); err != nil {
+		if _, err := generic.Create(ctx, configType, cd.ConfigurationRequest{Identity: fixture, Settings: map[string]any{"UserInitiatedMode": "Disabled", "AllowLogCollection": true}}, nil); err != nil {
 			return testutil.Observation{Err: err}
 		}
-		value, _, err := typed.GetByIdentity(ctx, "Tag:"+fixture)
+		value, _, err := typed.GetById(ctx, "Tag:"+fixture)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
 		if value.Identity == nil || *value.Identity != "Tag:"+fixture || value.AllowLogCollection == nil || !*value.AllowLogCollection || value.EnableFeatureSuggestions == nil || *value.EnableFeatureSuggestions || value.RawFields["FutureField"] == nil || string(value.RawFields["ReceiveSurveysMode"]) != "null" {
 			t.Fatal("generic-to-typed identity/presence was lost")
 		}
-		if _, _, err := typed.PatchByIdentity(ctx, *value.Identity, feedback.PatchRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}}); err != nil {
+		if _, _, err := typed.UpdateById(ctx, *value.Identity, feedback.UpdateRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}}); err != nil {
 			return testutil.Observation{Err: err}
 		}
-		raw, _, err := generic.GetConfiguration(ctx, configType, *value.Identity, nil)
+		raw, _, err := generic.GetById(ctx, configType, *value.Identity, nil)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
 		if string(raw.RawFields["AllowLogCollection"]) != "false" || raw.RawFields["FutureField"] == nil {
 			t.Fatal("typed patch did not preserve generic omitted fields")
 		}
-		if _, err := generic.SetConfiguration(ctx, configType, *value.Identity, cd.ConfigurationRequest{Identity: *value.Identity, Settings: map[string]any{"UserInitiatedMode": "Enabled", "ReceiveSurveysMode": "", "AllowLogCollection": false}}, nil); err != nil {
+		if _, err := generic.UpdateById(ctx, configType, *value.Identity, cd.ConfigurationRequest{Identity: *value.Identity, Settings: map[string]any{"UserInitiatedMode": "Enabled", "ReceiveSurveysMode": "", "AllowLogCollection": false}}, nil); err != nil {
 			return testutil.Observation{Err: err}
 		}
-		last, _, err := typed.GetByIdentity(ctx, *value.Identity)
+		last, _, err := typed.GetById(ctx, *value.Identity)
 		if err == nil && (last.ReceiveSurveysMode == nil || *last.ReceiveSurveysMode != "" || last.AllowLogCollection == nil || *last.AllowLogCollection) {
 			t.Fatal("generic replacement lost explicit empty/false at typed read")
 		}
@@ -135,21 +135,21 @@ func TestUnitGenericAndTypedConfigurationShareIdentityAndPresence(t *testing.T) 
 	})
 }
 
-func TestUnitTypedPreparationDenialRetainsErrorAndGenericCleanup(t *testing.T) {
+func TestUnitTypedUpdateDenialRetainsErrorAndGenericCleanup(t *testing.T) {
 	t.Parallel()
 	run(t, "typed-denial-generic-recovery", []testutil.Exchange{
 		exchange(false, "POST", configPath, "New-CsConfiguration", `{"Identity":"`+fixture+`","UserInitiatedMode":"Disabled"}`, 201, ""),
-		exchange(true, "GET", taggedPath, "Set-CsTeamsFeedbackPolicy", "", 403, `{"code":"Forbidden"}`),
+		exchange(true, "PATCH", taggedPath, "Set-CsTeamsFeedbackPolicy", `{"Identity":"Tag:`+fixture+`","AllowLogCollection":false}`, 403, `{"code":"Forbidden"}`),
 		exchange(false, "DELETE", taggedPath, "Remove-CsConfiguration", "", 204, ""),
 		exchange(false, "GET", taggedPath, "Get-CsConfiguration", "", 404, `{"code":"NotFound"}`),
 		exchange(false, "GET", configPath, "Get-CsConfiguration", "", 200, `[]`),
 	}, auth.ErrForbidden, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		if _, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.CreateConfiguration(ctx, configType, cd.ConfigurationRequest{Identity: fixture, Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil); err != nil {
+		if _, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.Create(ctx, configType, cd.ConfigurationRequest{Identity: fixture, Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil); err != nil {
 			return testutil.Observation{Err: err}
 		}
-		result, response, operationErr := sdk.TeamsAdminAPI.TeamsFeedbackPolicies.UpdateByIdentity(ctx, "Tag:"+fixture, feedback.UpdateRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}})
-		if !errors.Is(operationErr, auth.ErrForbidden) || response == nil || response.StatusCode() != 403 || result == nil || result.PatchInvoked || result.HTTPAccepted {
-			t.Fatal("denied typed preparation lost error or sent a mutation")
+		result, response, operationErr := sdk.TeamsAdminAPI.TeamsFeedbackPolicies.UpdateById(ctx, "Tag:"+fixture, feedback.UpdateRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}})
+		if !errors.Is(operationErr, auth.ErrForbidden) || response == nil || response.StatusCode() != 403 || result != nil {
+			t.Fatal("denied typed PATCH lost its error or HTTP response")
 		}
 		handler := diagnosticsacc.RecoveryHandlers(sdk)["generic-configuration"]
 		if err := handler.Delete(context.WithoutCancel(ctx), lab.Entry{Fixture: fixture, ResourceID: "Tag:" + fixture}); err != nil {
@@ -186,14 +186,14 @@ func TestUnitAgentRetainsCreatedTagTemplateIdentity(t *testing.T) {
 			return testutil.Observation{Err: err}
 		}
 		template.Tags[0].TagName = ptr("billing")
-		if _, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.UpdateByID(ctx, templateID, template); err != nil {
+		if _, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.UpdateById(ctx, templateID, template); err != nil {
 			return testutil.Observation{Err: err}
 		}
 		currentAgent, _, err := readAgentByCreatedID(ctx, sdk.TeamsAdminAPI.AIAgents, agentID)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
-		currentTemplate, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetByID(ctx, templateID)
+		currentTemplate, _, err := sdk.TeamsAdminAPI.CallTemplates.Tags.GetById(ctx, templateID)
 		if err == nil && (currentAgent == nil || currentAgent.ConfigurationID == nil || *currentAgent.ConfigurationID != agentID || currentAgent.AgentTargetTagTemplateID == nil || *currentAgent.AgentTargetTagTemplateID != templateID || currentTemplate == nil || currentTemplate.ID == nil || *currentTemplate.ID != templateID || len(currentTemplate.Tags) != 1 || currentTemplate.Tags[0].TagName == nil || *currentTemplate.Tags[0].TagName != "billing" || currentTemplate.Tags[0].TagDetails == nil || currentTemplate.Tags[0].TagDetails.ID == nil || *currentTemplate.Tags[0].TagDetails.ID != "tel:+15550001111") {
 			t.Fatal("template replacement lost the agent link or original target")
 		}

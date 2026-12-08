@@ -22,7 +22,7 @@ const (
 )
 
 // TestAccMeetingConfigurationUpdateRestore changes only CustomFooterText and
-// HelpURL on Global through Set's read-then-PATCH composition, verifies the
+// HelpURL on Global with one sparse PATCH, verifies the
 // other 19 getters are preserved, and restores the journaled originals
 // (including an explicit null) with an independent read-back.
 func TestAccMeetingConfigurationUpdateRestore(t *testing.T) {
@@ -55,7 +55,7 @@ func TestAccMeetingConfigurationUpdateRestore(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, response, err := s.GetByIdentity(ctx, "Global")
+	before, response, err := s.GetById(ctx, "Global")
 	if err != nil || before == nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("original meeting configuration unavailable; update refused")
@@ -83,10 +83,10 @@ func TestAccMeetingConfigurationUpdateRestore(t *testing.T) {
 		t.Fatal("meeting configuration restoration intent not journaled")
 	}
 	footer, help := acceptanceFooter, acceptanceHelpURL
-	_, response, err = s.UpdateByIdentity(ctx, "Global", meeting.UpdateRequest{ScalarSettings: meeting.ScalarSettings{
+	_, response, err = s.UpdateById(ctx, "Global", meeting.UpdateRequest{Settings: meeting.Settings{ScalarSettings: meeting.ScalarSettings{
 		CustomFooterText: policy.Set(footer),
 		HelpURL:          policy.Set(help),
-	}})
+	}}})
 	labkit.WriteResponseFixture(t, "teams_meeting_configuration", "update", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -99,7 +99,7 @@ func TestAccMeetingConfigurationUpdateRestore(t *testing.T) {
 	want["CustomFooterText"], want["HelpURL"] = &footer, &help
 	var updated *meeting.Configuration
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global")
+		v, r, e := s.GetById(ctx, "Global")
 		matched := e == nil && v != nil && labkit.SameProjection(want, meetingProjection(v))
 		if matched {
 			updated = v
@@ -114,7 +114,7 @@ func TestAccMeetingConfigurationUpdateRestore(t *testing.T) {
 	if _, err := journal.Recover(ctx, handlers); err != nil {
 		t.Fatal("meeting configuration original settings restoration failed")
 	}
-	restored, response, err := s.GetByIdentity(ctx, "Global")
+	restored, response, err := s.GetById(ctx, "Global")
 	if err != nil || restored == nil || !labkit.SameProjection(meetingProjection(before), meetingProjection(restored)) {
 		t.Fatal("meeting configuration original state not independently restored")
 	}

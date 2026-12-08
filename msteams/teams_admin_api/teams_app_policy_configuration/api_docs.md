@@ -1,39 +1,26 @@
-# Conditional Teams app policy configuration
+# teams app policy configuration
 
-Use `sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations`. These Get/Set commands appear in the
-pinned OCE manifest; a default-session root import does not export them. Routing
-is not proof of tenant availability, entitlement or successful live operation.
+Use `sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations`.
 
-| Method | Compiled behavior |
+| Method | Result |
 | --- | --- |
-| `GetByIdentity(ctx, identity)` | GET one explicit configuration identity |
-| `List(ctx)` | GET the bare collection, ordering Global first |
-| `ListFiltered(ctx, pattern)` | Apply pinned local Identity/Tag wildcard filtering; explicit empty is invalid |
-| `PatchByIdentity(ctx, identity, PatchRequest)` | One sparse PATCH, no preparation read |
-| `UpdateByIdentity(ctx, identity, UpdateRequest)` | Set-metadata GET followed by sparse PATCH |
+| `GetById` | `*Configuration, *resty.Response, error` |
+| `List` | `[]*Configuration, *resty.Response, error` |
+| `ListFiltered` | `[]*Configuration, *resty.Response, error` |
+| `UpdateById` | `*Configuration, *resty.Response, error` |
 
-`AppCatalogURI` and `ResourceURI` retain the wire keys `AppCatalogUri` and `ResourceUri`. Explicit null is supported; empty or non-HTTPS-prefix values fail before credentials. Validation mirrors the pinned case-insensitive HTTPS-prefix expression, not full URL parsing. Its .NET end anchor admits one terminal LF; this is scalar data, never an HTTP destination.
+The service retains its existing typed fields and native endpoint validation. GetById requires an explicit backend identity; use Global where the endpoint manages tenant settings.
 
-Requests use the direct compiled PolicyRP protocol with `MPACmdlet` and
-`X-MS-CmdletName`, without generated-client forest discovery. The resource path
-is `/Skype.Policy/configurations/TeamsAppPolicyConfiguration`.
-The API exposes no unobserved create/delete/grant operation.
+Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 
-`Settings` uses `policy.Field` to distinguish omission, selected values and null.
-`policy.Controls.Force` preserves an explicitly bound false value; Force alone
-is not a setting. `UpdateByIdentity` retains the preparation snapshot/response,
-`PatchInvoked` and `HTTPAccepted` after later errors or cancellation. Acceptance
-does not prove persistence or effect; the caller must independently read back.
+Omitted settings are preserved by the sparse request. Selected false, zero, empty and null values follow the request field type and its validation. Selected lists replace their full contents; omit a list to leave it unchanged.
 
-`Configuration` keeps typed nullable fields plus owned `RawFields` and `RawJSON`
-for complete snapshot round trips. Known invalid model values fail decoding;
-unknown fields and their null/empty presence remain intact.
+Methods retain the HTTP response when the server rejects a request or its body cannot be decoded. Resource-returning mutations expose the actual server body, with nil for an empty acknowledgement. A successful HTTP response does not establish downstream propagation.
 
-See [unit tests](service_test.go)
-for exact assembly hashes, model-setter/serializer observations and the separate
-compiled declaration sets. No live tenant mutation is configured for this
-resource; Global settings require explicit caller authorization.
+List reads one native response. Where supported, ListFiltered filters the received collection locally, preserves literal whitespace and rejects an explicitly empty pattern. There is no implicit pagination loop.
 
-An omitted Filter corresponds to `List`. The actual compiled Filter property has
-`ValidateNotNullOrEmpty`; `ListFiltered("")` therefore fails locally. Whitespace
-is a literal pattern, not omission.
+Requests use the compiled PolicyRP transport and selected Teams audience; there is no forest-discovery read for these endpoints.
+
+See [manual examples](../../../examples/teams_admin_api/teams_app_policy_configuration/README.md) and the package tests. Examples load the existing ignored `examples/config.local.json` through `msteams.LoadAuthConfigFromFile`.
+
+The refactored sequence is verified offline. Historical response fixtures remain evidence of their recorded tenant runs; this refactor does not claim a new live qualification.

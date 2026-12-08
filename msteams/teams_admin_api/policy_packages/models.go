@@ -35,7 +35,6 @@ type UserErrors struct {
 // acceptance. OperationID is optional and opaque; no polling path is inferred.
 // Typed fields are also retained for decoded non-success operation responses.
 type AssignmentResult struct {
-	HTTPAccepted            bool                       `json:"-"`
 	ResponseMessage         *string                    `json:"ResponseMessage"`
 	FailedAssignPolicies    []*string                  `json:"FailedAssignPolicies"`
 	FailedCreatePolicies    []*string                  `json:"FailedCreatePolicies"`
@@ -45,10 +44,8 @@ type AssignmentResult struct {
 	RawFields               map[string]json.RawMessage `json:"-"`
 }
 
-// MessageResult retains custom-create/update business data and HTTP acceptance,
-// including when a recognized successful response cannot be decoded.
+// MessageResult retains the native custom-create/update response message.
 type MessageResult struct {
-	HTTPAccepted    bool                       `json:"-"`
 	ResponseMessage *string                    `json:"ResponseMessage"`
 	RawFields       map[string]json.RawMessage `json:"-"`
 }

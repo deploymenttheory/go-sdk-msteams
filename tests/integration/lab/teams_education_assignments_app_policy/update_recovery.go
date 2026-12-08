@@ -37,7 +37,7 @@ func (h educationAssignmentsPolicyCleanup) Restore(ctx context.Context, entry la
 	if entry.ResourceID != "Global" || d.Decode(&original) != nil || d.Decode(new(any)) != io.EOF || original.Value == nil || *original.Value != "Disabled" {
 		return lab.ErrUnresolved
 	}
-	current, _, err := h.service.GetByIdentity(ctx, "Global")
+	current, _, err := h.service.GetById(ctx, "Global")
 	if err != nil {
 		return err
 	}
@@ -51,11 +51,11 @@ func (h educationAssignmentsPolicyCleanup) Restore(ctx context.Context, entry la
 		return lab.ErrUnresolved
 	}
 	// A sparse PATCH preserves settings changed independently of this scenario.
-	if _, _, err := h.service.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{MakeCodeEnabledType: policy.Set(*original.Value)}}); err != nil {
+	if _, _, err := h.service.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{MakeCodeEnabledType: policy.Set(*original.Value)}}); err != nil {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, _, err := h.service.GetByIdentity(ctx, "Global")
+		v, _, err := h.service.GetById(ctx, "Global")
 		return err == nil && v != nil && v.Identity != nil && *v.Identity == "Global" && v.MakeCodeEnabledType != nil && *v.MakeCodeEnabledType == *original.Value, err
 	})
 }

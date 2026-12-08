@@ -28,11 +28,10 @@ must match returned tenantId. Creation with an explicit TenantID requires an
 explicit user UUID, avoiding a host-directory lookup for a foreign identity.
 Native bindings follow the selected Graph cloud.
 
-Write results retain channel/user/membership IDs, the native member when known,
-response metadata and succeeded/unconfirmed stages. A failed later step never
-causes automatic rollback or replay. Unconfirmed does not establish absence of
-a remote mutation. Stage/result formatting is redacted; inspect server data only
-explicitly. Caller deadlines and session cancellation span every composed step.
+Write results retain channel/user/membership IDs and the native member when known.
+The latest HTTP response is returned separately with the error. A failed later
+step never causes automatic rollback or replay. Caller deadlines and session
+cancellation span every composed step.
 
 Read projection preserves membership identity, user ID, tenant, raw membership,
 nullable name and initial UPN/email. Owner takes precedence over guest; absent,
@@ -43,7 +42,7 @@ ten, including users with an initial UPN. All user pages must complete. A return
 null UPN clears the initial projection; an absent directory user retains it.
 Unknown members with no user ID retain their available native/email fields.
 Duplicate/unrequested directory results, denied reads and invalid continuations
-fail the workflow. Complete is false on any failure; native partial members and
+fail the workflow; native partial members and
 the last response remain available for inspection. An empty selected set sends
 no directory query. It does not use Graph `$batch` for this enrichment.
 
@@ -66,3 +65,7 @@ consent. No permission is granted by the SDK or examples.
 See [unit tests](service_test.go),
 [unit tests](service_test.go)
 and [gated lab procedure](../../../docs/acceptance/channel-membership-lab-acceptance.md).
+
+Workflow results contain resource data and resolved identifiers. The latest HTTP
+response is returned separately with the error. These workflows do not
+poll, wait, replay uncertain mutations, or perform automatic rollback.

@@ -20,7 +20,7 @@ func TestUnitAppCatalogSourceReadStatusPresenceAndControls(t *testing.T) {
 	for _, status := range []int{200, 201, 202, 206, 299} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			run(t, testutil.Case{Name: fmt.Sprintf("source-read-%d", status), Steps: []testutil.Exchange{get(route, status, body)}, Want: testutil.Expected{Status: status}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				result, err := sdk.GraphAPI.AppCatalog.List(ctx, ac.ListOptions{})
+				result, err := sdk.GraphAPI.AppCatalog.ListAll(ctx, ac.ListOptions{})
 				if err != nil || len(result.Items) != 6 || result.Items[0] != nil || result.Items[1] == nil || result.Items[1].ID != nil || result.Items[2] == nil || result.Items[2].ID != nil || result.Items[3] == nil || result.Items[3].ID == nil || *result.Items[3].ID != "" || result.Items[4] == nil || result.Items[4].ID == nil || *result.Items[4].ID != "9007199254740993" || result.Items[5] != nil {
 					t.Fatal("source nullable output/receipt changed")
 				}
@@ -35,7 +35,7 @@ func TestUnitAppCatalogSourceReadStatusPresenceAndControls(t *testing.T) {
 				target = filtered("displayName eq 'a\nb'")
 			}
 			run(t, testutil.Case{Name: fmt.Sprintf("source-query-control-%d", index), Steps: []testutil.Exchange{get(target, 200, []byte(`{"value":[]}`))}, Want: testutil.Expected{Status: 200}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				result, err := sdk.GraphAPI.AppCatalog.List(ctx, ac.ListOptions{DisplayName: value})
+				result, err := sdk.GraphAPI.AppCatalog.ListAll(ctx, ac.ListOptions{DisplayName: value})
 				return testutil.Observation{Response: result.Response, Err: err}
 			}})
 		})
@@ -46,14 +46,14 @@ func TestUnitAppCatalogSourcePageAliasesAndPartialFailure(t *testing.T) {
 	next := route + "?$skiptoken=source"
 	first := []byte(`{"VALUE":[null,{}],"@ODATA.NEXTLINK":"` + next + `"}`)
 	run(t, testutil.Case{Name: "source-page-aliases", Steps: []testutil.Exchange{get(route, 201, first), get(next, 206, []byte(`{"value":[{"id":false}]}`))}, Want: testutil.Expected{Status: 206}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, err := sdk.GraphAPI.AppCatalog.List(ctx, ac.ListOptions{})
+		result, err := sdk.GraphAPI.AppCatalog.ListAll(ctx, ac.ListOptions{})
 		if err != nil || result.Pages != 2 || len(result.Items) != 3 || result.Items[0] != nil || result.Items[1] == nil || result.Items[1].ID != nil || result.Items[2] == nil || result.Items[2].ID == nil || *result.Items[2].ID != "false" {
 			t.Fatal("nullable page handoff changed")
 		}
 		return testutil.Observation{Response: result.Response, Err: err}
 	}})
 	run(t, testutil.Case{Name: "source-page-decode-partial-native-extension", Steps: []testutil.Exchange{get(route, 202, first), get(next, 200, []byte(`{"value":null}`))}, Want: testutil.Expected{Status: 200, Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		result, err := sdk.GraphAPI.AppCatalog.List(ctx, ac.ListOptions{})
+		result, err := sdk.GraphAPI.AppCatalog.ListAll(ctx, ac.ListOptions{})
 		if !errors.Is(err, client.ErrDecode) || len(result.Items) != 2 || result.Items[0] != nil || result.Items[1] == nil || result.Response == nil {
 			t.Fatal("partial native output or failed-page receipt lost")
 		}
@@ -98,7 +98,7 @@ func TestUnitAppCatalogAcceptedNullableCreateAndEmptyUploads(t *testing.T) {
 					}
 					return testutil.Observation{Response: response, Err: err}
 				}
-				response, err := sdk.GraphAPI.AppCatalog.UpdateByID(ctx, appID, []byte{})
+				response, err := sdk.GraphAPI.AppCatalog.UpdateById(ctx, appID, []byte{})
 				return testutil.Observation{Response: response, Err: err}
 			}})
 		})
@@ -106,7 +106,7 @@ func TestUnitAppCatalogAcceptedNullableCreateAndEmptyUploads(t *testing.T) {
 	for _, status := range []int{200, 202, 206, 299} {
 		t.Run(fmt.Sprintf("delete-%d", status), func(t *testing.T) {
 			run(t, testutil.Case{Name: fmt.Sprintf("source-delete-%d", status), Steps: []testutil.Exchange{{Request: testutil.WireRequest{Method: http.MethodDelete, URL: route + "/" + appID, Audience: auth.GraphAudience, Headers: http.Header{"Accept": {"application/json"}}}, Reply: reply(status, nil)}}, Want: testutil.Expected{Status: status}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				response, err := sdk.GraphAPI.AppCatalog.DeleteByID(ctx, appID)
+				response, err := sdk.GraphAPI.AppCatalog.DeleteById(ctx, appID)
 				return testutil.Observation{Response: response, Err: err}
 			}})
 		})
@@ -140,10 +140,10 @@ func TestUnitAppCatalogWriteDenialsRetainReceiptsWithoutReplay(t *testing.T) {
 					}
 					return testutil.Observation{Response: response, Err: err}
 				case "Set-TeamsApp":
-					response, err := sdk.GraphAPI.AppCatalog.UpdateByID(ctx, appID, pkg)
+					response, err := sdk.GraphAPI.AppCatalog.UpdateById(ctx, appID, pkg)
 					return testutil.Observation{Response: response, Err: err}
 				default:
-					response, err := sdk.GraphAPI.AppCatalog.DeleteByID(ctx, appID)
+					response, err := sdk.GraphAPI.AppCatalog.DeleteById(ctx, appID)
 					return testutil.Observation{Response: response, Err: err}
 				}
 			}})

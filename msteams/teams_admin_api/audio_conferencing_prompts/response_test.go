@@ -64,7 +64,7 @@ func TestUnitGetGlobalResponseFixtureError(t *testing.T) {
 		Steps: responseFixtureSteps(t, "/Skype.Policy/configurations/TeamsAudioConferencingCustomPromptsConfiguration/configuration/Global", 400, raw),
 		Want:  testutil.Expected{Status: 400, Body: raw, APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 400, Codes: codes, ServiceErrorCodes: []int{envelope.ErrorCode}}},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts.GetById(ctx, "Global")
 			var apiErr *client.APIError
 			if value != nil || !errors.As(err, &apiErr) || apiErr.StatusCode != 400 || !errors.Is(err, auth.ErrTenantCapabilityUnavailable) {
 				t.Fatal("actual error response did not remain a typed API failure")

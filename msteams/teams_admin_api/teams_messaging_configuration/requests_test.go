@@ -2,7 +2,6 @@ package teamsmessagingconfiguration_test
 
 import (
 	"encoding/json"
-
 	"testing"
 
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_messaging_configuration"

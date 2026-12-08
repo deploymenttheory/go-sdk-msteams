@@ -11,14 +11,14 @@ network I/O.
 | Resource method | PowerShell command | Wire operation | Declared successful statuses |
 | --- | --- | --- | --- |
 | `GetTenant(ctx)` | `Get-CsTenant` | GET `/Teams.Tenant/tenants?defaultpropertyset=Extended` | 200 |
-| `SearchGroups(ctx, request)` | `Find-CsGroup` | GET `/Teams.VoiceApps/groups?SearchQuery=…[&MaxResults=&ExactMatchOnly=&MailEnabledOnly=]` | 200 |
-| `GetOnlineDirectoryTenant(ctx)` | `Get-CsOnlineDirectoryTenant` | none: always `ErrOnlineDirectoryTenantDeprecated` | — |
+| `SearchGroups(ctx, request)` | `Find-CsGroup` | GET `/Teams.VoiceApps/groups?SearchQuery=â€¦[&MaxResults=&ExactMatchOnly=&MailEnabledOnly=]` | 200 |
+| `GetOnlineDirectoryTenant(ctx)` | `Get-CsOnlineDirectoryTenant` | none: always `ErrOnlineDirectoryTenantDeprecated` | â€” |
 | `ListHostingProviders(ctx)` | `Get-CsHostingProvider` | GET `/Skype.Policy/configurations/HostingProvider` | 200 |
 | `ListHostingProvidersFiltered(ctx, pattern)` | `Get-CsHostingProvider -Filter` | same list, filtered locally | 200 |
-| `GetHostingProviderByIdentity(ctx, identity)` | `Get-CsHostingProvider -Identity` | GET `/Skype.Policy/configurations/HostingProvider/configuration/{identity}` | 200 |
+| `GetHostingProviderById(ctx, identity)` | `Get-CsHostingProvider -Identity` | GET `/Skype.Policy/configurations/HostingProvider/configuration/{identity}` | 200 |
 | `ListTenantLicensingConfigurations(ctx)` | `Get-CsTenantLicensingConfiguration` | GET `/Skype.Policy/configurations/TenantLicensingConfiguration` | 200 |
 | `ListTenantLicensingConfigurationsFiltered(ctx, pattern)` | `Get-CsTenantLicensingConfiguration -Filter` | same list, filtered locally | 200 |
-| `GetTenantLicensingConfigurationByIdentity(ctx, identity)` | `Get-CsTenantLicensingConfiguration -Identity` | GET `/Skype.Policy/configurations/TenantLicensingConfiguration/configuration/{identity}` | 200 |
+| `GetTenantLicensingConfigurationById(ctx, identity)` | `Get-CsTenantLicensingConfiguration -Identity` | GET `/Skype.Policy/configurations/TenantLicensingConfiguration/configuration/{identity}` | 200 |
 | `GetAadTenant(ctx)` | `Get-CsAadTenant` | GET `/Teams.Tenant/AadTenant` | 200 |
 | `GetAadUser(ctx, identity)` | `Get-CsAadUser` | GET `/Teams.User/AadUser/{identity}` | 200 |
 | `GetCloudTenant(ctx)` | `Get-CsCloudTenant` | GET `/Teams.InternalSupport/GetAADTenantData` | 200 |
@@ -37,8 +37,8 @@ before discovery or credentials are used.
 including assigned and provisioned plans, verified and SIP domains, Teams
 upgrade state and the provisioning/publishing timestamps (keyed by processor
 name). Timestamps keep the service's text. `RawFields` keeps every property.
-PowerShell's projection renames some of them (`objectId` → `TenantId`,
-`sipDomains` → `SipDomain`, `assignedPlans` → `AssignedPlan`). The module's
+PowerShell's projection renames some of them (`objectId` â†’ `TenantId`,
+`sipDomains` â†’ `SipDomain`, `assignedPlans` â†’ `AssignedPlan`). The module's
 `Filter`, `Identity` and `ResultSize` parameters fail parameter binding in 8.1.0,
 so the SDK has no equivalent.
 
@@ -55,7 +55,7 @@ later group-projection failure. Missing, null or wrong-type
 root yields a nil slice with its receipt. A null/nonmodel row or failed public
 ID projection fails the buffered result and retains that receipt.
 
-The source path is public wrapper → internal proxy → private
+The source path is public wrapper â†’ internal proxy â†’ private
 `Find-CsGroup_Find`; the request header uses that private default name. `Force`
 is removed by the wrapper, with no native option. There is no WhatIf/Confirm
 surface for this read. Query whitespace/control characters are accepted and
@@ -84,7 +84,7 @@ and native context/replay/error handling remain explicit SDK boundaries.
 
 ## Configurations
 
-Lists are ordered Global first, as in the module. `…Filtered` applies the
+Lists are ordered Global first, as in the module. `â€¦Filtered` applies the
 module's local wildcard match on `Identity` or `Tag:Identity`. No filter is sent
 to the service, and blank input returns the full list. `Configuration` types
 `Identity` only; `RawFields` keeps every setting. Get-CsHostingProvider's

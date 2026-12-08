@@ -140,7 +140,7 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 			t.Fatal("group policy creation intent unavailable")
 		}
 		description := "SDK lab non-default initial description"
-		_, response, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.CreateByIdentity(ctx, name, channels.CreateRequest{Settings: channels.Settings{Description: policy.Set(description), AllowPrivateChannelCreation: policy.Set(false)}})
+		_, response, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.Create(ctx, name, channels.CreateRequest{Settings: channels.Settings{Description: policy.Set(description), AllowPrivateChannelCreation: policy.Set(false)}})
 		if err != nil {
 			labkit.LogAccessResponse(t, response, err)
 			t.Fatal("owned group policy creation failed")
@@ -148,7 +148,7 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 		// Compiled PolicyRP creation can acknowledge with an empty body. Only an
 		// independent persisted read establishes the owned policy's identity.
 		if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-			created, _, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.GetByIdentity(ctx, name)
+			created, _, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.GetById(ctx, name)
 			if labkit.IsHTTP(err, 404) {
 				return false, nil
 			}
@@ -177,7 +177,7 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 	}
 	result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.CreateGroup(ctx, fixture.GroupID, "TeamsChannelsPolicy", settings(names[0]))
 	labkit.WriteResponseFixture(t, "policy_assignments", "group_channels_create", response, replacements)
-	if err != nil || result == nil || !result.HTTPAccepted {
+	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group assignment create failed")
 	}
@@ -188,7 +188,7 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 		t.Helper()
 		var selected *assignments.GroupAssignment
 		if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-			value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, fixture.GroupID, "TeamsChannelsPolicy")
+			value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, fixture.GroupID, "TeamsChannelsPolicy")
 			if labkit.IsHTTP(err, 404) {
 				return false, nil
 			}
@@ -213,9 +213,9 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 	}
 	read(names[0], "group_channels_created")
 	t.Log("group policy create/read-back: passed")
-	result, response, err = sdk.TeamsAdminAPI.PolicyAssignments.UpdateGroup(ctx, fixture.GroupID, "TeamsChannelsPolicy", settings(names[1]))
+	result, response, err = sdk.TeamsAdminAPI.PolicyAssignments.UpdateGroupById(ctx, fixture.GroupID, "TeamsChannelsPolicy", settings(names[1]))
 	labkit.WriteResponseFixture(t, "policy_assignments", "group_channels_update", response, replacements)
-	if err != nil || result == nil || !result.HTTPAccepted {
+	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group assignment update failed")
 	}
@@ -223,16 +223,16 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 	t.Log("group policy update/read-back: passed")
 	remove := func(label string) {
 		t.Helper()
-		result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroup(ctx, fixture.GroupID, "TeamsChannelsPolicy")
+		result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroupById(ctx, fixture.GroupID, "TeamsChannelsPolicy")
 		labkit.WriteResponseFixture(t, "policy_assignments", label+"_delete", response, replacements)
-		if err != nil || result == nil || !result.HTTPAccepted {
+		if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
 			labkit.LogAccessResponse(t, response, err)
 			t.Fatal("owned group assignment delete failed")
 		}
 		if err := labkit.ObserveUntil(ctx, handler.Absent); err != nil {
 			t.Fatal("owned group assignment absence not verified")
 		}
-		_, response, err = sdk.TeamsAdminAPI.PolicyAssignments.GetGroup(ctx, fixture.GroupID, "TeamsChannelsPolicy")
+		_, response, err = sdk.TeamsAdminAPI.PolicyAssignments.GetGroupById(ctx, fixture.GroupID, "TeamsChannelsPolicy")
 		if !labkit.IsHTTP(err, 404) {
 			t.Fatal("deleted group assignment did not return HTTP404")
 		}
@@ -256,13 +256,13 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 	}
 	rank := int32(1)
 	grant, response, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.AssignToGroup(ctx, fixture.GroupID, names[0], &rank)
-	if err != nil || response == nil || response.Request == nil || response.Request.Method != "POST" || (response.StatusCode() != 202 && response.StatusCode() != 204) || grant == nil || grant.Accepted != (response.StatusCode() == 202) || (response.StatusCode() == 204 && len(response.Body()) != 0) {
+	if err != nil || response == nil || response.Request == nil || response.Request.Method != "POST" || (response.StatusCode() != 202 && response.StatusCode() != 204) || (grant != nil) != (response.StatusCode() == 202) || (response.StatusCode() == 204 && len(response.Body()) != 0) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group grant failed")
 	}
 	// Operation IDs are opaque, not necessarily GUIDs. Redact the exact received
 	// value only after validating the receipt, before capture.
-	if grant.OperationID != "" {
+	if grant != nil && grant.OperationID != "" {
 		replacements[grant.OperationID] = "00000000-0000-4000-8000-000000000030"
 	}
 	labkit.WriteResponseFixture(t, "teams_channels_policy", "assign_group", response, replacements)

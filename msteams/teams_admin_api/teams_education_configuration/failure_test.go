@@ -22,7 +22,7 @@ func TestUnitEducationConfigurationPatchDoesNotReplayOrExposeKey(t *testing.T) {
 	for _, mode := range []auth.Mode{auth.Application, auth.Delegated} {
 		for _, status := range []int{400, 401, 403, 429, 503} {
 			run(t, testutil.Case{Name: fmt.Sprintf("patch-%s-%d", mode, status), Mode: mode, Steps: []testutil.Exchange{compiledWire("PATCH", item, setCommand, json.RawMessage(`{"Identity":"Global","UpdateParentInformation":"fixture-private"}`), status, `{"Message":"fixture-private"}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				_, r, e := sdk.TeamsAdminAPI.TeamsEducationConfigurations.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{UpdateParentInformation: policy.Set("fixture-private")}})
+				_, r, e := sdk.TeamsAdminAPI.TeamsEducationConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{UpdateParentInformation: policy.Set("fixture-private")}})
 				if e == nil || strings.Contains(e.Error(), "fixture-private") {
 					return testutil.Observation{Err: errors.New("failed mutation or secret redaction lost")}
 				}
@@ -37,7 +37,7 @@ func TestUnitEducationConfigurationLocalGuardsBeforeCredentials(t *testing.T) {
 	run(t, testutil.Case{Name: "local-guards", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsEducationConfigurations
 		for _, identity := range []string{"", "/missing", "Global/", "bad\\identity", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, identity); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, identity); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid selector accepted")}
 			}
 		}
@@ -45,16 +45,16 @@ func TestUnitEducationConfigurationLocalGuardsBeforeCredentials(t *testing.T) {
 			return testutil.Observation{Err: errors.New("empty filter accepted")}
 		}
 		for _, input := range []resource.Settings{{}} {
-			if _, _, e := s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: input}); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: input}); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid sparse input accepted")}
 			}
-			if _, _, e := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{Settings: input}); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: input}); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid composed input reached read")}
 			}
 		}
 		canceled, stop := context.WithCancel(ctx)
 		stop()
-		if _, _, e := s.GetByIdentity(canceled, "Global"); !errors.Is(e, context.Canceled) {
+		if _, _, e := s.GetById(canceled, "Global"); !errors.Is(e, context.Canceled) {
 			return testutil.Observation{Err: errors.New("cancellation lost")}
 		}
 		var absent *resource.Service

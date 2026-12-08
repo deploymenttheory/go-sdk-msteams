@@ -60,15 +60,6 @@ func TestUnitEveryTypedGetterUsesAcceptanceResponses(t *testing.T) {
 	}
 }
 
-func TestUnitModelsRedactFormatting(t *testing.T) {
-	t.Parallel()
-	for _, v := range []any{resource.Configuration{}, resource.Template{}, resource.Option{}, resource.UpdateResult{}, resource.TemplateEdit{}} {
-		if s, ok := v.(interface{ GoString() string }); !ok || s.GoString() == "" {
-			t.Fatal("model formatting is not redacted")
-		}
-	}
-}
-
 func jsonEqual(a, b []byte) bool {
 	var x, y any
 	return json.Unmarshal(a, &x) == nil && json.Unmarshal(b, &y) == nil && reflect.DeepEqual(x, y)

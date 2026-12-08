@@ -69,7 +69,7 @@ func comparePowerShellTemplate(t *testing.T, ctx context.Context, reference, nam
 
 func templateReadBack(t *testing.T, ctx context.Context, service *template.Service, reference, name, short, description, fixtureLabel string, replacements map[string]string) *template.Template {
 	t.Helper()
-	value, response, err := service.GetByID(ctx, reference)
+	value, response, err := service.GetById(ctx, reference)
 	if err != nil {
 		t.Fatal("owned template read-back failed")
 	}
@@ -246,7 +246,7 @@ func runTemplateCRUD(t *testing.T, cfg lab.Config, body bool) {
 	if body {
 		update = labBodyDefinition(t, update)
 	}
-	_, response, err = service.UpdateByID(ctx, identity.ODataID, update)
+	_, response, err = service.UpdateById(ctx, identity.ODataID, update)
 	labkit.WriteResponseFixture(t, "team_template", prefix+"update", response, replacements)
 	if err != nil {
 		t.Fatal("live template update failed")
@@ -265,7 +265,7 @@ func runTemplateCRUD(t *testing.T, cfg lab.Config, body bool) {
 	if body {
 		clearDescription = labBodyDefinition(t, clearDescription)
 	}
-	_, response, err = service.UpdateByID(ctx, identity.ODataID, clearDescription)
+	_, response, err = service.UpdateById(ctx, identity.ODataID, clearDescription)
 	labkit.WriteResponseFixture(t, "team_template", prefix+"empty_description_update", response, replacements)
 	if err != nil {
 		t.Fatal("live template empty-description update failed")
@@ -286,7 +286,7 @@ func runTemplateCRUD(t *testing.T, cfg lab.Config, body bool) {
 		if body {
 			settings = labBodyDefinition(t, settings)
 		}
-		_, response, err = service.UpdateByID(ctx, identity.ODataID, settings)
+		_, response, err = service.UpdateById(ctx, identity.ODataID, settings)
 		labkit.WriteResponseFixture(t, "team_template", prefix+label+"_update", response, replacements)
 		if err != nil {
 			t.Fatal("live template boolean settings update failed")
@@ -318,7 +318,7 @@ func runTemplateCRUD(t *testing.T, cfg lab.Config, body bool) {
 	}
 	labkit.WriteResponseFixture(t, "team_template", prefix+"owned_list", response, replacements)
 	t.Log("template list: passed")
-	response, err = service.DeleteByID(ctx, reference)
+	response, err = service.DeleteById(ctx, reference)
 	labkit.WriteResponseFixture(t, "team_template", prefix+"delete", response, replacements)
 	if err != nil {
 		t.Fatal("live template delete failed")
@@ -336,7 +336,7 @@ func runTemplateCRUD(t *testing.T, cfg lab.Config, body bool) {
 		}
 	}
 	labkit.WriteResponseFixture(t, "team_template", prefix+"list_deleted", response, replacements)
-	_, response, err = service.GetByID(ctx, reference)
+	_, response, err = service.GetById(ctx, reference)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("deleted template absence was not verified")
 	}

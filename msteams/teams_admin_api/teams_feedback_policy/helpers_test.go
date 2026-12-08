@@ -108,7 +108,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsFeedbackPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"UserInitiatedMode\": \"Future-UserInitiatedMode\",\n  \"ReceiveSurveysMode\": \"Future-ReceiveSurveysMode\",\n  \"AllowScreenshotCollection\": false,\n  \"AllowEmailCollection\": false,\n  \"AllowLogCollection\": false,\n  \"EnableFeatureSuggestions\": false\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"UserInitiatedMode\": \"Future-UserInitiatedMode\",\n  \"ReceiveSurveysMode\": \"Future-ReceiveSurveysMode\",\n  \"AllowScreenshotCollection\": false,\n  \"AllowEmailCollection\": false,\n  \"AllowLogCollection\": false,\n  \"EnableFeatureSuggestions\": false\n}",
 
 					CmdletName: "Set-CsTeamsFeedbackPolicy",
 				},
@@ -125,7 +125,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsFeedbackPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"UserInitiatedMode\": null,\n  \"ReceiveSurveysMode\": null,\n  \"AllowScreenshotCollection\": null,\n  \"AllowEmailCollection\": null,\n  \"AllowLogCollection\": null,\n  \"EnableFeatureSuggestions\": null\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"UserInitiatedMode\": null,\n  \"ReceiveSurveysMode\": null,\n  \"AllowScreenshotCollection\": null,\n  \"AllowEmailCollection\": null,\n  \"AllowLogCollection\": null,\n  \"EnableFeatureSuggestions\": null\n}",
 
 					CmdletName: "Set-CsTeamsFeedbackPolicy",
 				},
@@ -142,7 +142,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsFeedbackPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"UserInitiatedMode\": \"\",\n  \"ReceiveSurveysMode\": \"\",\n  \"AllowScreenshotCollection\": true,\n  \"AllowEmailCollection\": true,\n  \"AllowLogCollection\": true,\n  \"EnableFeatureSuggestions\": true\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"UserInitiatedMode\": \"\",\n  \"ReceiveSurveysMode\": \"\",\n  \"AllowScreenshotCollection\": true,\n  \"AllowEmailCollection\": true,\n  \"AllowLogCollection\": true,\n  \"EnableFeatureSuggestions\": true\n}",
 
 					CmdletName: "Set-CsTeamsFeedbackPolicy",
 				},
@@ -159,7 +159,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsFeedbackPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"UserInitiatedMode\": \"\",\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"UserInitiatedMode\": \"\",\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsFeedbackPolicy",
 				},
@@ -176,7 +176,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsFeedbackPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"UserInitiatedMode\": \"\",\n  \"Force\": \"True\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"UserInitiatedMode\": \"\",\n  \"Force\": \"True\"\n}",
 
 					CmdletName: "Set-CsTeamsFeedbackPolicy",
 				},

@@ -17,7 +17,7 @@ func TestAccMediaConnectivityPolicyReadOnly(t *testing.T) {
 	service := sdk.TeamsAdminAPI.TeamsMediaConnectivityPolicies
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	global, response, err := service.GetByIdentity(ctx, "Global")
+	global, response, err := service.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_media_connectivity_policy", "get_global", response, nil)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)

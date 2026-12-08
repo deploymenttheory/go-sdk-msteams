@@ -32,12 +32,12 @@ func (h policyCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if entry.Fixture == "" || !strings.HasPrefix(entry.Fixture, "msteams-sdk-") || !labkit.SamePolicyName(entry.ResourceID, entry.Fixture) {
 		return lab.ErrUnresolved
 	}
-	_, err := h.service.DeleteByIdentity(ctx, entry.ResourceID)
+	_, err := h.service.DeleteById(ctx, entry.ResourceID)
 	if err != nil && !labkit.IsHTTP(err, 404) {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := h.service.GetByIdentity(ctx, entry.ResourceID)
+		_, _, err := h.service.GetById(ctx, entry.ResourceID)
 		if err == nil {
 			return false, nil
 		}

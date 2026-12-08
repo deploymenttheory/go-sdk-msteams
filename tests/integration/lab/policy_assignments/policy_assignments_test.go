@@ -36,7 +36,7 @@ func TestAccPolicyAssignmentsReadOnly(t *testing.T) {
 		if job == nil || job.OperationID == nil || *job.OperationID == "" {
 			t.Fatal("assignment list returned no stable operation identity")
 		}
-		value, _, err := sdk.TeamsAdminAPI.PolicyAssignments.GetBatch(ctx, *job.OperationID)
+		value, _, err := sdk.TeamsAdminAPI.PolicyAssignments.GetBatchById(ctx, *job.OperationID)
 		if err != nil || value == nil || value.OperationID == nil || *value.OperationID != *job.OperationID {
 			t.Fatal("selected batch assignment read did not preserve its identity")
 		}
@@ -57,19 +57,16 @@ func TestAccPolicyAssignmentsOCEReadOnly(t *testing.T) {
 	}
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.ListOCEBatchStatuses(ctx, policyassignments.OCEContext{TenantID: tenant}, nil)
+	value, response, err := sdk.TeamsAdminAPI.PolicyAssignments.ListOCEBatchStatusesAllRegions(ctx, policyassignments.OCEContext{TenantID: tenant})
 	if err != nil {
-		status, attempts := 0, 0
+		status := 0
 		if response != nil {
 			status = response.StatusCode()
 		}
-		if value != nil {
-			attempts = len(value.Attempts)
-		}
-		t.Fatalf("OCE regional status list unavailable (last HTTP %d, attempts %d); no payload retained", status, attempts)
+		t.Fatalf("OCE regional status list unavailable (last HTTP %d, partial statuses %d); no payload retained", status, len(value))
 	}
 	if value == nil {
 		t.Fatal("OCE regional status list returned no observation")
 	}
-	t.Logf("OCE status list observed across %d regional attempts; no actions or eligibility changes ran", len(value.Attempts))
+	t.Logf("OCE status list returned %d statuses; no actions or eligibility changes ran", len(value))
 }

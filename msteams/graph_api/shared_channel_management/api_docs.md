@@ -33,8 +33,7 @@ introduced. A returned null/absent UPN clears the initial projection; a missing
 directory record retains the original UPN/email. Foreign tenant IDs remain
 unchanged. Duplicate/unrequested directory results fail rather than inventing
 identity correspondence. On enrichment failure, native records, projected data
-and names from earlier fully validated groups remain available with
-`Complete=false`; partial data never claims complete parity.
+and names from earlier fully validated groups remain available with an error.
 
 Permissions are the union of each native endpoint and any directory lookup:
 associated-team Team.ReadBasic.All, sharing reads ChannelMember.Read.All (or
@@ -45,3 +44,8 @@ from a successful token. Detailed sources/restrictions are in
 [unit tests](service_test.go).
 Offline cases are source-informed synthetic traffic; tenant and pinned-command
 comparisons remain unrun. Relationship Create/Update contracts remain open.
+
+Workflow results contain resource data and resolved identifiers. The latest HTTP
+response is returned separately with the error. `ListSharedWithTeams` uses the
+standard explicit aggregation result where applicable. These workflows do not
+poll, wait, replay uncertain mutations, or perform automatic rollback.

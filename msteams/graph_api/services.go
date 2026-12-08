@@ -28,21 +28,21 @@ import (
 type Services struct {
 	scope                            *client.Scope
 	Teams                            *team.Service
+	TeamManagement                   *teammanagement.Service
+	TeamUserManagement               *teamusermanagement.Service
+	ChannelUserManagement            *channelusermanagement.Service
+	SharedChannelManagement          *sharedchannelmanagement.Service
 	Channels                         *channel.Service
 	Groups                           *group.Service
 	TeamMembers                      *teammember.Service
 	TeamOperations                   *teamoperation.Service
 	ChannelMembers                   *channelmember.Service
-	ChannelUserManagement            *channelusermanagement.Service
 	ChannelShares                    *sharedchannel.Service
 	AssociatedTeams                  *associatedteam.Service
-	SharedChannelManagement          *sharedchannelmanagement.Service
 	GroupMembers                     *grouprelationship.MemberService
 	GroupOwners                      *grouprelationship.OwnerService
-	UserResolver                     *directoryuser.Resolver
+	DirectoryUsers                   *directoryuser.Service
 	ChangeNotificationLicenseReports *licensereport.Service
-	TeamUserManagement               *teamusermanagement.Service
-	TeamManagement                   *teammanagement.Service
 	AppCatalog                       *appcatalog.Service
 	AppInstallations                 *appinstallation.Service
 	TeamsArtifacts                   *teamsartifact.Service
@@ -56,15 +56,13 @@ func NewServices(session *client.Session) (*Services, error) {
 	}
 	return &Services{
 		scope: scope, Teams: team.NewService(scope), Groups: group.NewService(scope),
+		TeamManagement: teammanagement.NewService(scope), TeamUserManagement: teamusermanagement.NewService(scope),
+		ChannelUserManagement: channelusermanagement.NewService(scope), SharedChannelManagement: sharedchannelmanagement.NewService(scope),
 		Channels: channel.NewService(scope), ChannelMembers: channelmember.NewService(scope),
-		TeamOperations:        teamoperation.NewService(scope),
-		ChannelUserManagement: channelusermanagement.NewService(scope),
-		ChannelShares:         sharedchannel.NewService(scope), AssociatedTeams: associatedteam.NewService(scope),
-		SharedChannelManagement: sharedchannelmanagement.NewService(scope),
-		TeamMembers:             teammember.NewService(scope), GroupMembers: grouprelationship.NewMemberService(scope),
-		GroupOwners: grouprelationship.NewOwnerService(scope), UserResolver: directoryuser.NewResolver(scope),
-		TeamUserManagement:               teamusermanagement.NewService(scope),
-		TeamManagement:                   teammanagement.NewService(scope),
+		TeamOperations: teamoperation.NewService(scope),
+		ChannelShares:  sharedchannel.NewService(scope), AssociatedTeams: associatedteam.NewService(scope),
+		TeamMembers: teammember.NewService(scope), GroupMembers: grouprelationship.NewMemberService(scope),
+		GroupOwners: grouprelationship.NewOwnerService(scope), DirectoryUsers: directoryuser.NewService(scope),
 		ChangeNotificationLicenseReports: licensereport.NewService(scope),
 		AppCatalog:                       appcatalog.NewService(scope),
 		AppInstallations:                 appinstallation.NewService(scope),

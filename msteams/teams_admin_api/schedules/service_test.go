@@ -121,20 +121,20 @@ func TestUnitScheduleLifecycleUsesAcceptanceResponses(t *testing.T) {
 			if err != nil || *fixed.ID != fixedID || *fixed.Type != sched.TypeFixed || fixed.WeeklyRecurrentSchedule != nil || len(fixed.AssociatedConfigurationIDs) != 0 {
 				t.Fatal("actual fixed create receipt was changed")
 			}
-			value, _, err = s.GetByID(ctx, weeklyID)
+			value, _, err = s.GetById(ctx, weeklyID)
 			if err != nil || !*value.WeeklyRecurrentSchedule.IsComplemented {
 				t.Fatal("actual read was changed")
 			}
 			value.WeeklyRecurrentSchedule.IsComplemented = ptr(false)
 			value.WeeklyRecurrentSchedule.FridayHours = []sched.TimeRange{{Start: "08:00:00", End: "12:00:00"}}
-			value, _, err = s.UpdateByID(ctx, weeklyID, value)
+			value, _, err = s.UpdateById(ctx, weeklyID, value)
 			if err != nil || len(value.WeeklyRecurrentSchedule.FridayHours) != 1 || *value.WeeklyRecurrentSchedule.IsComplemented {
 				t.Fatal("actual update reply was changed")
 			}
-			if response, err := s.DeleteByID(ctx, weeklyID); err != nil || response.StatusCode() != 200 {
+			if response, err := s.DeleteById(ctx, weeklyID); err != nil || response.StatusCode() != 200 {
 				t.Fatal("actual delete reply was changed")
 			}
-			response, err = s.DeleteByID(ctx, weeklyID)
+			response, err = s.DeleteById(ctx, weeklyID)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -267,7 +267,7 @@ func TestUnitScheduleListAndBodyOptions(t *testing.T) {
 			if _, _, err := s.Create(ctx, sched.CreateRequest{Name: "n", FixedSchedule: &sched.FixedSchedule{}}); err != nil {
 				t.Fatal("empty fixed schedule was not sent as an empty array")
 			}
-			value, response, err := s.UpdateByID(ctx, "a", &sched.Schedule{ID: ptr("ignored"), Name: ptr("n"), Type: ptr(sched.TypeWeeklyRecurrence),
+			value, response, err := s.UpdateById(ctx, "a", &sched.Schedule{ID: ptr("ignored"), Name: ptr("n"), Type: ptr(sched.TypeWeeklyRecurrence),
 				AssociatedConfigurationIDs: []string{"ignored"}, WeeklyRecurrentSchedule: &sched.WeeklyRecurrentSchedule{
 					SundayHours:     []sched.TimeRange{{Start: "00:00:00", End: "1.00:00:00"}},
 					RecurrenceRange: &sched.RecurrenceRange{Type: ptr("EndDate"), Start: ptr("2027-01-01T00:00:00"), End: ptr("2027-12-31T00:00:00")}}})
@@ -291,10 +291,10 @@ func TestUnitScheduleMalformedResponsesFailDecode(t *testing.T) {
 			return s.List(ctx, nil)
 		}},
 		"get-null": {collection + "/a", "Get-CsOnlineSchedule", `{"Schedule":null}`, func(ctx context.Context, s *sched.Service) (any, *resty.Response, error) {
-			return s.GetByID(ctx, "a")
+			return s.GetById(ctx, "a")
 		}},
 		"get-bad-type": {collection + "/a", "Get-CsOnlineSchedule", `{"Schedule":{"Id":1}}`, func(ctx context.Context, s *sched.Service) (any, *resty.Response, error) {
-			return s.GetByID(ctx, "a")
+			return s.GetById(ctx, "a")
 		}},
 		"holidays-missing": {holidays + "?ResponseType=0", "Get-CsAutoAttendantHolidays", `{}`, func(ctx context.Context, s *sched.Service) (any, *resty.Response, error) {
 			return s.ListHolidays(ctx, probe, nil)
@@ -316,7 +316,7 @@ func TestUnitScheduleMalformedResponsesFailDecode(t *testing.T) {
 	run(t, testutil.Case{Name: "undeclared-status", Steps: []testutil.Exchange{discovery(t), wire("DELETE", collection+"/a", "Remove-CsOnlineSchedule", nil, 202, nil)},
 		Want: testutil.Expected{Status: 202, Error: sched.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.Schedules.DeleteByID(ctx, "a")
+			response, err := sdk.TeamsAdminAPI.Schedules.DeleteById(ctx, "a")
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -325,9 +325,9 @@ func TestUnitScheduleInvalidInputFailsBeforeIO(t *testing.T) {
 	t.Parallel()
 	hours := []sched.TimeRange{{Start: "09:00", End: "17:00"}}
 	for name, call := range map[string]func(context.Context, *sched.Service) error{
-		"get-blank":     func(ctx context.Context, s *sched.Service) error { _, _, e := s.GetByID(ctx, " "); return e },
-		"get-traversal": func(ctx context.Context, s *sched.Service) error { _, _, e := s.GetByID(ctx, ".."); return e },
-		"delete-slash":  func(ctx context.Context, s *sched.Service) error { _, e := s.DeleteByID(ctx, "a/b"); return e },
+		"get-blank":     func(ctx context.Context, s *sched.Service) error { _, _, e := s.GetById(ctx, " "); return e },
+		"get-traversal": func(ctx context.Context, s *sched.Service) error { _, _, e := s.GetById(ctx, ".."); return e },
+		"delete-slash":  func(ctx context.Context, s *sched.Service) error { _, e := s.DeleteById(ctx, "a/b"); return e },
 		"create-no-name": func(ctx context.Context, s *sched.Service) error {
 			_, _, e := s.Create(ctx, sched.CreateRequest{FixedSchedule: &sched.FixedSchedule{}})
 			return e
@@ -348,9 +348,9 @@ func TestUnitScheduleInvalidInputFailsBeforeIO(t *testing.T) {
 			_, _, e := s.Create(ctx, sched.CreateRequest{Name: "n", WeeklyRecurrentSchedule: &sched.WeeklyRecurrentSchedule{SundayHours: []sched.TimeRange{{End: "x"}}}})
 			return e
 		},
-		"update-nil": func(ctx context.Context, s *sched.Service) error { _, _, e := s.UpdateByID(ctx, "a", nil); return e },
+		"update-nil": func(ctx context.Context, s *sched.Service) error { _, _, e := s.UpdateById(ctx, "a", nil); return e },
 		"update-no-name": func(ctx context.Context, s *sched.Service) error {
-			_, _, e := s.UpdateByID(ctx, "a", &sched.Schedule{})
+			_, _, e := s.UpdateById(ctx, "a", &sched.Schedule{})
 			return e
 		},
 		"time-blank-end": func(ctx context.Context, s *sched.Service) error {
@@ -389,7 +389,7 @@ func TestUnitScheduleNilContextAndServiceAreRejected(t *testing.T) {
 	if _, _, err := s.List(nil, nil); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
-	if _, err := s.DeleteByID(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
+	if _, err := s.DeleteById(t.Context(), "x"); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil service accepted")
 	}
 	ctx, cancel := context.WithCancel(t.Context())

@@ -14,7 +14,6 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_meeting_configuration"
 )
 
@@ -123,7 +122,7 @@ func TestUnitConfigurationCoercedReadUsesRootClient(t *testing.T) {
 	t.Parallel()
 	const body = `{"Identity":false,"ClientAudioPort":1.5,"EnableQoS":"true","LogoURL":true,"PublishedEntraAuthenticationContexts":[{"Id":"c1","PublishedName":37,"Published":"True","Future":1},null],"publishedentraauthenticationcontexts":[{}],"FutureRoot":1}`
 	run(t, testutil.Case{Name: "own-coerced-root-read", Steps: []testutil.Exchange{compiledWire("GET", collection+"/configuration/Global", "Get-CsTeamsMeetingConfiguration", nil, 200, body)}, Want: testutil.Expected{Status: 200, Body: []byte(body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		value, response, err := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.GetByIdentity(ctx, "Global")
+		value, response, err := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.GetById(ctx, "Global")
 		if err != nil || value == nil || response == nil || !bytes.Equal(response.Body(), []byte(body)) || !bytes.Equal(value.RawJSON, []byte(body)) {
 			t.Fatal("root read lost its model, receipt or raw snapshot")
 		}
@@ -136,22 +135,4 @@ func TestUnitConfigurationCoercedReadUsesRootClient(t *testing.T) {
 		}
 		return testutil.Observation{Response: response, Err: err}
 	}})
-}
-
-func TestUnitMeetingContextSetterFailureKeepsPreparationReceiptWithoutPatch(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct{ name, body string }{
-		{"explicit-null", `{"PublishedEntraAuthenticationContexts":[{"Id":null}]}`},
-		{"invalid-first-alias", `{"PublishedEntraAuthenticationContexts":[{"Id":"invalid","id":"c1"}]}`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			run(t, testutil.Case{Name: "context-setter-" + tc.name, Steps: []testutil.Exchange{compiledWire("GET", selected, set, nil, 200, tc.body)}, Want: testutil.Expected{Status: 200, Body: []byte(tc.body), Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				result, response, err := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{DisableAnonymousJoin: policy.Set(false)}})
-				if !errors.Is(err, client.ErrDecode) || response == nil || !bytes.Equal(response.Body(), []byte(tc.body)) || result == nil || result.Before != nil || result.ReadResponse != response || result.PatchInvoked || result.HTTPAccepted || result.After != nil {
-					t.Fatal("source setter failure lost receipt or sent a mutation")
-				}
-				return testutil.Observation{Response: response, Err: err}
-			}})
-		})
-	}
 }

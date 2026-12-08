@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -18,6 +19,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
 )
 
 const lifecycleTestID = "11111111-1111-4111-8111-111111111111"
@@ -44,13 +46,14 @@ func lifecycleOffline(t *testing.T, c testutil.Case) {
 func TestUnitLifecycleResolveRequiresCompleteUniquePositiveMatch(t *testing.T) {
 	t.Parallel()
 	row := `{"id":"` + lifecycleTestID + `","displayName":"` + lifecycleTestName + `","mailNickname":"` + lifecycleTestName + `"}`
-	query := url.Values{"$filter": {"displayName eq '" + lifecycleTestName + "'"}, "$select": {"id,displayName,mailNickname"}}.Encode()
 	for _, tc := range []struct {
-		name, body, id string
-		status         int
-		want           error
+		name, fixture, body, id string
+		status                  int
+		want                    error
 	}{
 		{name: "unique", status: 200, body: `{"value":[` + row + `]}`, id: lifecycleTestID},
+		{name: "native-server-assigned-alias", fixture: strings.TrimSuffix(lifecycleTestName, "team") + "native-team", status: 200,
+			body: `{"value":[{"id":"` + lifecycleTestID + `","displayName":"` + strings.TrimSuffix(lifecycleTestName, "team") + `native-team","mailNickname":"server-assigned"}]}`, id: lifecycleTestID},
 		{name: "absent-unresolved", status: 200, body: `{"value":[]}`, want: lab.ErrUnresolved},
 		{name: "ambiguous", status: 200, body: `{"value":[` + row + `,` + strings.ReplaceAll(row, lifecycleTestID, lifecycleOtherID) + `]}`, want: lab.ErrUnresolved},
 		{name: "wrong-alias", status: 200, body: `{"value":[{"id":"` + lifecycleTestID + `","displayName":"` + lifecycleTestName + `","mailNickname":"unowned"}]}`, want: lab.ErrUnresolved},
@@ -59,9 +62,14 @@ func TestUnitLifecycleResolveRequiresCompleteUniquePositiveMatch(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
+			fixture := tc.fixture
+			if fixture == "" {
+				fixture = lifecycleTestName
+			}
+			query := url.Values{"$filter": {"displayName eq '" + fixture + "'"}, "$select": {"id,displayName,mailNickname"}}.Encode()
 			lifecycleOffline(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{lifecycleWire("GET", "/v1.0/groups?"+query, tc.status, tc.body)},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					id, err := (lifecycleCleanup{sdk: sdk}).Resolve(ctx, lab.Entry{Fixture: lifecycleTestName})
+					id, err := (lifecycleCleanup{sdk: sdk}).Resolve(ctx, lab.Entry{Fixture: fixture})
 					return testutil.Observation{Value: id, Err: err}
 				}, Want: testutil.Expected{Error: tc.want, JSON: json.RawMessage(`"` + tc.id + `"`)}})
 		})
@@ -79,6 +87,8 @@ func TestUnitLifecycleDeletionRequiresOwnedPairAndNeverReplays(t *testing.T) {
 		want              error
 	}{
 		{name: "owned", group: groupBody, team: teamBody, status: 200, deleteStatus: 204},
+		{name: "wrong-group-id", group: strings.ReplaceAll(groupBody, lifecycleTestID, lifecycleOtherID), team: teamBody, status: 200, want: lab.ErrUnresolved},
+		{name: "wrong-team-id", group: groupBody, team: strings.ReplaceAll(teamBody, lifecycleTestID, lifecycleOtherID), status: 200, want: lab.ErrUnresolved},
 		{name: "wrong-group-name", group: strings.ReplaceAll(groupBody, `"displayName":"`+lifecycleTestName+`"`, `"displayName":"unowned"`), team: teamBody, status: 200, want: lab.ErrUnresolved},
 		{name: "wrong-team-name", group: groupBody, team: strings.ReplaceAll(teamBody, lifecycleTestName, "unowned"), status: 200, want: lab.ErrUnresolved},
 		{name: "not-unified", group: strings.ReplaceAll(groupBody, `"Unified"`, `"Security"`), team: teamBody, status: 200, want: lab.ErrUnresolved},
@@ -171,6 +181,61 @@ func TestUnitLifecycleDeletionObservationRequiresBoth404sAndRejectsDenial(t *tes
 				}, Want: testutil.Expected{Error: want}})
 				if time.Since(started) != 2*time.Second {
 					t.Fatal("observation did not use bounded read-only cadence")
+				}
+			})
+		})
+	}
+}
+
+func TestUnitTeamOperationObservationCadence(t *testing.T) {
+	for _, tc := range []struct {
+		name, retryAfter string
+		dateAfter        time.Duration
+		elapsed          time.Duration
+		timeout          time.Duration
+		want             error
+	}{
+		{name: "minimum", elapsed: 31 * time.Second},
+		{name: "short-retry-after", retryAfter: "1", elapsed: 31 * time.Second},
+		{name: "long-retry-after", retryAfter: "65", elapsed: 65 * time.Second},
+		{name: "date-retry-after", dateAfter: 75 * time.Second, elapsed: 75 * time.Second},
+		{name: "invalid-retry-after", retryAfter: "invalid", elapsed: 31 * time.Second},
+		{name: "deadline-stops-polling", retryAfter: "65", timeout: 10 * time.Second, elapsed: 10 * time.Second, want: context.DeadlineExceeded},
+		{name: "overflow-retry-after", retryAfter: "9999999999999999999999", timeout: 10 * time.Second, elapsed: 10 * time.Second, want: context.DeadlineExceeded},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				started := time.Now()
+				path := "/v1.0/teams/" + lifecycleTestID + "/operations/fixture-operation"
+				pending := lifecycleWire("GET", path, 200, `{"id":"fixture-operation","status":"inProgress"}`)
+				retryAfter := tc.retryAfter
+				if tc.dateAfter != 0 {
+					retryAfter = started.Add(tc.dateAfter).UTC().Format(http.TimeFormat)
+				}
+				pending.Reply.Headers.Set("Retry-After", retryAfter)
+				var reads []time.Duration
+				pending.Reply.OnBodyClose = func() { reads = append(reads, time.Since(started)) }
+				steps := []testutil.Exchange{pending}
+				wantReads := []time.Duration{0}
+				if tc.want == nil {
+					completed := lifecycleWire("GET", path, 200, `{"id":"fixture-operation","status":"succeeded"}`)
+					completed.Reply.OnBodyClose = func() { reads = append(reads, time.Since(started)) }
+					steps = append(steps, completed)
+					wantReads = append(wantReads, tc.elapsed)
+				}
+				timeout := tc.timeout
+				if timeout == 0 {
+					timeout = 2 * time.Minute
+				}
+				lifecycleOffline(t, testutil.Case{Name: tc.name, Steps: steps, Want: testutil.Expected{Error: tc.want},
+					Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+						ctx, cancel := context.WithTimeout(ctx, timeout)
+						defer cancel()
+						return testutil.Observation{Err: observeTeamOperation(ctx, sdk, &team.OperationReceipt{
+							TeamID: lifecycleTestID, OperationID: "fixture-operation"})}
+					}})
+				if !slices.Equal(reads, wantReads) || time.Since(started) != tc.elapsed {
+					t.Fatalf("operation cadence: reads=%v elapsed=%v; want reads=%v elapsed=%v", reads, time.Since(started), wantReads, tc.elapsed)
 				}
 			})
 		})

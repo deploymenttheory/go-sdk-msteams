@@ -19,7 +19,7 @@ func TestUnitSparseModernSetKeepsFalseZeroAndEmptyBindings(t *testing.T) {
 	run(t, testutil.Case{Name: "sparse-put", Steps: []testutil.Exchange{
 		compiledWire("PUT", collection+"/configuration/Global", "Set-CsTeamsIPPhonePolicy", json.RawMessage(`{"Identity":"Global","AllowHotDesking":false,"HotDeskingIdleTimeoutInMinutes":0,"SignInMode":""}`), 503, ""),
 	}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 503}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		r, e := sdk.TeamsAdminAPI.TeamsIPPhonePolicies.UpdateGlobal(ctx, resource.UpdateRequest{AllowHotDesking: new(false), HotDeskingIdleTimeoutInMinutes: new(int64(0)), SignInMode: new("")})
+		r, e := sdk.TeamsAdminAPI.TeamsIPPhonePolicies.UpdateById(ctx, "Global", resource.UpdateRequest{AllowHotDesking: new(false), HotDeskingIdleTimeoutInMinutes: new(int64(0)), SignInMode: new("")})
 		return testutil.Observation{Response: r, Err: e}
 	}})
 }
@@ -47,7 +47,7 @@ func TestUnitInvalidIPPhoneInputsAndContextStayLocal(t *testing.T) {
 	run(t, testutil.Case{Name: "local", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsIPPhonePolicies
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				t.Fatal("invalid identity acquired credentials")
 			}
 		}
@@ -59,7 +59,7 @@ func TestUnitInvalidIPPhoneInputsAndContextStayLocal(t *testing.T) {
 		}
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
-		if _, e := s.UpdateGlobal(canceled, resource.UpdateRequest{}); !errors.Is(e, context.Canceled) {
+		if _, e := s.UpdateById(canceled, "Global", resource.UpdateRequest{}); !errors.Is(e, context.Canceled) {
 			t.Fatal("canceled write reached HTTP")
 		}
 		for _, empty := range []*resource.Service{nil, {}, resource.NewService(nil)} {

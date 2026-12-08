@@ -47,12 +47,11 @@ func TestUnitPolicyCompositionKeepsRecordingAndBannerIdentitySeparate(t *testing
 	const message = `{"Identity":"` + identity + `","Id":"` + id + `","Description":null,"RecordingAndTranscriptionLocalizationCustomMessage":[{"Language":"en-US","ParticipantImplicit":"","InitiatorExplicit":null,"Future":false}],"Future":false}`
 	const text = `{"Identity":"` + identity + `","Id":"` + id + `","Text":"","Description":null,"Future":false}`
 	steps := []testutil.Exchange{
-		policyCompositionWire("POST", "TeamsRecordingAndTranscriptionCustomMessage", "", "New-CsTeamsRecordingAndTranscriptionCustomMessage", json.RawMessage(`{"Identity":"`+identity+`","Id":null,"Description":null,"RecordingAndTranscriptionLocalizationCustomMessage":[{"Identity":null,"Language":"en-US","InitiatorImplicit":null,"ParticipantImplicit":"","InitiatorExplicit":null,"ParticipantExplicitRequested":null,"ParticipantExplicitProvided":null,"AgreementDialogue":null}]}`), 200, []byte(message)),
+		policyCompositionWire("POST", "TeamsRecordingAndTranscriptionCustomMessage", "", "New-CsTeamsRecordingAndTranscriptionCustomMessage", json.RawMessage(`{"Identity":"`+identity+`","Id":"`+id+`","Description":null,"RecordingAndTranscriptionLocalizationCustomMessage":[{"Identity":null,"Language":"en-US","InitiatorImplicit":null,"ParticipantImplicit":"","InitiatorExplicit":null,"ParticipantExplicitRequested":null,"ParticipantExplicitProvided":null,"AgreementDialogue":null}]}`), 200, []byte(message)),
 		policyCompositionWire("GET", "CustomBannerText", identity, "Get-CsTeamsCustomBannerText", nil, 200, []byte(text)),
-		policyCompositionWire("GET", "TeamsRecordingAndTranscriptionCustomMessage", identity, "Set-CsTeamsRecordingAndTranscriptionCustomMessage", nil, 200, []byte(message)),
-		policyCompositionWire("PATCH", "TeamsRecordingAndTranscriptionCustomMessage", identity, "Set-CsTeamsRecordingAndTranscriptionCustomMessage", json.RawMessage(`{"Identity":"`+identity+`","Id":"`+id+`","RecordingAndTranscriptionLocalizationCustomMessage":[]}`), 204, nil),
-		policyCompositionWire("PATCH", "CustomBannerText", identity, "Set-CsTeamsCustomBannerText", json.RawMessage(`{"Id":"`+id+`","Text":"changed"}`), 403, nil),
-		policyCompositionWire("DELETE", "TeamsRecordingAndTranscriptionCustomMessage", identity, "Remove-CsTeamsRecordingAndTranscriptionCustomMessage", json.RawMessage(`{"Id":"`+id+`"}`), 204, nil),
+		policyCompositionWire("PATCH", "TeamsRecordingAndTranscriptionCustomMessage", identity, "Set-CsTeamsRecordingAndTranscriptionCustomMessage", json.RawMessage(`{"Identity":"`+identity+`","RecordingAndTranscriptionLocalizationCustomMessage":[]}`), 204, nil),
+		policyCompositionWire("PATCH", "CustomBannerText", identity, "Set-CsTeamsCustomBannerText", json.RawMessage(`{"Identity":"`+identity+`","Text":"changed"}`), 403, nil),
+		policyCompositionWire("DELETE", "TeamsRecordingAndTranscriptionCustomMessage", identity, "Remove-CsTeamsRecordingAndTranscriptionCustomMessage", json.RawMessage(`{"Identity":"`+identity+`"}`), 204, nil),
 		policyCompositionWire("GET", "TeamsRecordingAndTranscriptionCustomMessage", identity, "Get-CsTeamsRecordingAndTranscriptionCustomMessage", nil, 404, nil),
 		policyCompositionWire("GET", "CustomBannerText", identity, "Get-CsTeamsCustomBannerText", nil, 200, []byte(text)),
 	}
@@ -64,32 +63,32 @@ func TestUnitPolicyCompositionKeepsRecordingAndBannerIdentitySeparate(t *testing
 				t.Fatal(err)
 			}
 			s := sdk.TeamsAdminAPI.RecordingMessages
-			created, response, err := s.CreateByID(ctx, id, recording.CreateRequest{Description: policy.Null[string](), Localizations: recording.ReplaceLocalizations(localization)})
+			created, response, err := s.Create(ctx, identity, recording.CreateRequest{Settings: recording.Settings{Description: policy.Null[string](), Localizations: policy.Set([]*recording.Localization{localization})}})
 			if err != nil || response == nil || response.StatusCode() != 200 || created == nil || created.ID == nil || *created.ID != id || created.Identity == nil || *created.Identity != identity || created.Description != nil || string(created.RawFields["Description"]) != "null" || len(created.Localizations) != 1 || created.Localizations[0] == nil || created.Localizations[0].ParticipantImplicit == nil || *created.Localizations[0].ParticipantImplicit != "" || created.Localizations[0].InitiatorExplicit != nil || string(created.Localizations[0].RawFields["Future"]) != "false" {
 				t.Fatal("created localization lost typed identity, empty/null or raw extension")
 			}
-			other, _, err := sdk.TeamsAdminAPI.TeamsCustomBannerTexts.GetByID(ctx, id)
+			other, _, err := sdk.TeamsAdminAPI.TeamsCustomBannerTexts.GetById(ctx, identity)
 			if err != nil || other == nil || other.ID == nil || *other.ID != id || other.Text == nil || *other.Text != "" || other.Description != nil || string(other.RawFields["Description"]) != "null" {
 				t.Fatal("equal-ID banner lost its distinct model or explicit empty text")
 			}
-			changed, response, err := s.UpdateByID(ctx, id, recording.UpdateRequest{Localizations: recording.ClearLocalizations()})
-			if err != nil || response == nil || response.StatusCode() != 204 || changed == nil || !changed.HTTPAccepted || !changed.PatchInvoked || changed.After != nil || changed.Before == nil || len(changed.Before.Localizations) != 1 || len(created.Localizations) != 1 {
+			changed, response, err := s.UpdateById(ctx, identity, recording.UpdateRequest{Settings: recording.Settings{Localizations: policy.Set([]*recording.Localization{})}})
+			if err != nil || response == nil || response.StatusCode() != 204 || changed != nil || len(created.Localizations) != 1 {
 				t.Fatal("successful clear mutated preparation or fabricated a readback")
 			}
-			failed, response, err := sdk.TeamsAdminAPI.TeamsCustomBannerTexts.PatchByID(ctx, id, banner.PatchRequest{Settings: banner.Settings{Text: policy.Set("changed")}, BodyID: policy.Set(*other.ID)})
-			if failed != nil || response == nil || response.StatusCode() != 403 || !errors.Is(err, auth.ErrForbidden) || len(changed.Before.Localizations) != 1 || *other.Text != "" {
+			failed, response, err := sdk.TeamsAdminAPI.TeamsCustomBannerTexts.UpdateById(ctx, identity, banner.UpdateRequest{Settings: banner.Settings{Text: policy.Set("changed")}})
+			if failed != nil || response == nil || response.StatusCode() != 403 || !errors.Is(err, auth.ErrForbidden) || len(created.Localizations) != 1 || *other.Text != "" {
 				t.Fatal("later banner denial erased successful recording preparation or mutated prior read")
 			}
-			deleted, response, err := s.DeleteByID(ctx, id, policy.Controls{})
+			deleted, response, err := s.DeleteById(ctx, identity, policy.Controls{})
 			if err != nil || response == nil || response.StatusCode() != 204 || deleted != nil {
 				t.Fatal("explicit recording cleanup lost empty acceptance")
 			}
-			absent, response, err := s.GetByIdentity(ctx, identity)
+			absent, response, err := s.GetById(ctx, identity)
 			var api *client.APIError
 			if absent != nil || response == nil || !errors.As(err, &api) || api.StatusCode != 404 {
 				t.Fatal("recording cleanup was not independently confirmed")
 			}
-			last, response, err := sdk.TeamsAdminAPI.TeamsCustomBannerTexts.GetByIdentity(ctx, identity)
+			last, response, err := sdk.TeamsAdminAPI.TeamsCustomBannerTexts.GetById(ctx, identity)
 			if err == nil && (last == nil || !reflect.DeepEqual(last.RawFields, other.RawFields)) {
 				t.Fatal("same literal identity caused cross-family cleanup or mutation")
 			}
@@ -131,7 +130,6 @@ func TestUnitPolicyCompositionPreservesReceiptsAndIndependentRecovery(t *testing
 		policyCompositionWire("GET", "ExternalAccessPolicy", "fixture-policy", "Get-CsExternalAccessPolicy", nil, 200, external),
 		policyCompositionWire("POST", "TeamsMeetingBrandingPolicy", "", "New-CsTeamsMeetingBrandingPolicy", json.RawMessage(`{"Identity":"fixture-policy","EnableMeetingOptionsThemeOverride":false,"RequireBackgroundEffect":false}`), 201, created),
 		policyCompositionWire("GET", "TeamsMeetingBrandingPolicy", "fixture-policy", "Get-CsTeamsMeetingBrandingPolicy", nil, 200, before),
-		policyCompositionWire("GET", "TeamsMeetingBrandingPolicy", "Tag%3Afixture-policy", "Set-CsTeamsMeetingBrandingPolicy", nil, 200, before),
 		policyCompositionWire("PATCH", "TeamsMeetingBrandingPolicy", "Tag%3Afixture-policy", "Set-CsTeamsMeetingBrandingPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","EnableMeetingOptionsThemeOverride":true}`), 403, nil),
 		policyCompositionWire("DELETE", "TeamsMeetingBrandingPolicy", "Tag%3Afixture-policy", "Remove-CsTeamsMeetingBrandingPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy"}`), 204, deleted),
 		policyCompositionWire("GET", "TeamsMeetingBrandingPolicy", "Tag%3Afixture-policy", "Get-CsTeamsMeetingBrandingPolicy", nil, 404, missing),
@@ -142,7 +140,7 @@ func TestUnitPolicyCompositionPreservesReceiptsAndIndependentRecovery(t *testing
 		Steps: steps,
 		Want:  testutil.Expected{Status: 200, JSON: external, Body: external},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			first, response, err := sdk.TeamsAdminAPI.ExternalAccessPolicies.GetByIdentity(ctx, "fixture-policy")
+			first, response, err := sdk.TeamsAdminAPI.ExternalAccessPolicies.GetById(ctx, "fixture-policy")
 			if err != nil || response == nil || first == nil || first.Identity == nil || *first.Identity != "fixture-policy" || first.EnableFederationAccess == nil || *first.EnableFederationAccess || !reflect.DeepEqual(first.RawFields, externalRaw) {
 				t.Fatal("first family lost its typed false or raw snapshot")
 			}
@@ -151,33 +149,33 @@ func TestUnitPolicyCompositionPreservesReceiptsAndIndependentRecovery(t *testing
 			if err != nil || response == nil || response.StatusCode() != 201 || value != nil {
 				t.Fatal("empty create acceptance was mistaken for a readback")
 			}
-			read, _, err := s.GetByIdentity(ctx, "fixture-policy")
+			read, _, err := s.GetById(ctx, "fixture-policy")
 			if err != nil || read == nil || read.Identity == nil || *read.Identity != "Tag:fixture-policy" || read.DefaultTheme != nil || string(read.RawFields["DefaultTheme"]) != "null" || !reflect.DeepEqual(read.RawFields, brandingRaw) {
 				t.Fatal("second family lost its tagged identity or explicit null")
 			}
-			failed, response, denied := s.UpdateByIdentity(ctx, *read.Identity, branding.UpdateRequest{Fields: branding.Fields{EnableMeetingOptionsThemeOverride: policy.Set(true)}})
-			if !errors.Is(denied, auth.ErrForbidden) || response == nil || response.StatusCode() != 403 || failed == nil || !failed.PatchInvoked || failed.HTTPAccepted || failed.After != nil || failed.Before == nil || failed.Before.EnableMeetingOptionsThemeOverride == nil || *failed.Before.EnableMeetingOptionsThemeOverride || !reflect.DeepEqual(failed.Before.RawFields, brandingRaw) || !reflect.DeepEqual(first.RawFields, externalRaw) {
+			failed, response, denied := s.UpdateById(ctx, *read.Identity, branding.UpdateRequest{Settings: branding.Settings{Fields: branding.Fields{EnableMeetingOptionsThemeOverride: policy.Set(true)}}})
+			if !errors.Is(denied, auth.ErrForbidden) || response == nil || response.StatusCode() != 403 || failed != nil || !reflect.DeepEqual(read.RawFields, brandingRaw) || !reflect.DeepEqual(first.RawFields, externalRaw) {
 				t.Fatal("later denial lost preparation, prior evidence, or acceptance distinction")
 			}
 			canceled, cancel := context.WithCancel(ctx)
 			cancel()
-			if response, err := s.DeleteByIdentity(canceled, *read.Identity, policy.Controls{}); response != nil || !errors.Is(err, context.Canceled) {
+			if response, err := s.DeleteById(canceled, *read.Identity, policy.Controls{}); response != nil || !errors.Is(err, context.Canceled) {
 				t.Fatal("canceled cleanup unexpectedly made an attempt")
 			}
 			// Recovery is an explicit caller decision with an independent bound;
 			// neither denial nor cancellation automatically rolls back resources.
 			recovery, stop := context.WithTimeout(context.WithoutCancel(canceled), time.Second)
 			defer stop()
-			response, err = s.DeleteByIdentity(recovery, *read.Identity, policy.Controls{})
+			response, err = s.DeleteById(recovery, *read.Identity, policy.Controls{})
 			if err != nil || response == nil || response.StatusCode() != 204 {
 				t.Fatal("independent cleanup was blocked by the canceled caller")
 			}
-			absent, response, err := s.GetByIdentity(recovery, *read.Identity)
+			absent, response, err := s.GetById(recovery, *read.Identity)
 			var api *client.APIError
 			if absent != nil || response == nil || !errors.As(err, &api) || api.StatusCode != 404 {
 				t.Fatal("delete acceptance was not followed by confirmed absence")
 			}
-			last, response, err := sdk.TeamsAdminAPI.ExternalAccessPolicies.GetByIdentity(recovery, *first.Identity)
+			last, response, err := sdk.TeamsAdminAPI.ExternalAccessPolicies.GetById(recovery, *first.Identity)
 			if err == nil && (last == nil || !reflect.DeepEqual(last.RawFields, externalRaw)) {
 				t.Fatal("recovering one namespace changed the other")
 			}

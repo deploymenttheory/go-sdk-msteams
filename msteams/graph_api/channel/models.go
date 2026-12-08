@@ -126,7 +126,7 @@ type ListOptions struct {
 // ListPage is a single response. NextLink is untrusted opaque metadata and does
 // not imply a complete list. Use a bounded pager to traverse it safely.
 type ListPage struct {
-	Items     []Channel
-	NextLink  string
-	RawFields map[string]json.RawMessage
+	Items     []Channel                  `json:"value"`
+	NextLink  string                     `json:"@odata.nextLink,omitempty"`
+	RawFields map[string]json.RawMessage `json:"-"`
 }

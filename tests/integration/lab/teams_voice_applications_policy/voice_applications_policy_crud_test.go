@@ -53,7 +53,7 @@ func TestAccVoiceApplicationsPolicyCRUD(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	replacements := map[string]string{name: "fixture-policy"}
-	_, response, err := service.CreateByIdentity(ctx, name, voice.CreateRequest{Settings: voice.Settings{Description: policy.Set("SDK lab non-default initial description"), AllowAutoAttendantHolidaysChange: policy.Set(true), AllowCallQueueOptOutChange: policy.Set(true)}})
+	_, response, err := service.Create(ctx, name, voice.CreateRequest{Settings: voice.Settings{Description: policy.Set("SDK lab non-default initial description"), AllowAutoAttendantHolidaysChange: policy.Set(true), AllowCallQueueOptOutChange: policy.Set(true)}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("voice applications policy create failed; recovery journal retained")
@@ -61,7 +61,7 @@ func TestAccVoiceApplicationsPolicyCRUD(t *testing.T) {
 	labkit.WriteResponseFixture(t, "teams_voice_applications_policy", "create", response, replacements)
 	var value *voice.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -99,7 +99,7 @@ func TestAccVoiceApplicationsPolicyCRUD(t *testing.T) {
 	compare(value)
 	voiceApplicationsExpected := voiceApplicationsProjection(value)
 	voiceApplicationsExpected["Description"] = new("SDK lab non-default updated description")
-	_, response, err = service.UpdateByIdentity(ctx, identity, voice.UpdateRequest{Settings: voice.Settings{Description: policy.Set("SDK lab non-default updated description")}})
+	_, response, err = service.UpdateById(ctx, identity, voice.UpdateRequest{Settings: voice.Settings{Description: policy.Set("SDK lab non-default updated description")}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("voice applications sparse update failed")
@@ -114,7 +114,7 @@ func TestAccVoiceApplicationsPolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "teams_voice_applications_policy", "update", response, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, identity)
+		read, response, err := service.GetById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -144,7 +144,7 @@ func TestAccVoiceApplicationsPolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "teams_voice_applications_policy", "owned_list", listResponse, replacements)
 	t.Log("policy list: passed")
-	if _, deletedResponse, err := service.DeleteByIdentity(ctx, identity, policy.Controls{}); err != nil {
+	if _, deletedResponse, err := service.DeleteById(ctx, identity, policy.Controls{}); err != nil {
 		labkit.LogAccessResponse(t, deletedResponse, err)
 		t.Fatal("owned policy delete failed")
 	} else {
@@ -153,7 +153,7 @@ func TestAccVoiceApplicationsPolicyCRUD(t *testing.T) {
 	if err := (voiceApplicationsPolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("voice applications deletion and independent absence were not verified")
 	}
-	_, response, err = service.GetByIdentity(ctx, identity)
+	_, response, err = service.GetById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("voice applications deleted policy did not return typed404")
 	}

@@ -56,7 +56,7 @@ func main() {
 
     ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
     defer cancel()
-    policy, _, err := sdk.TeamsAdminAPI.TeamsMeetingPolicies.GetByIdentity(ctx, "Global")
+    policy, _, err := sdk.TeamsAdminAPI.TeamsMeetingPolicies.GetById(ctx, "Global")
     if err != nil {
         log.Print(err)
         return
@@ -82,11 +82,14 @@ go vet ./...
 go test -count=1 -shuffle=on -run '^(TestUnit|Example)' ./...
 go test -race -count=1 -shuffle=on -run '^(TestUnit|Example)' ./...
 go tool govulncheck -test ./...
+go build ./examples/...
 go test -count=1 -run '^ExampleNewClient$' -v ./msteams
 ```
 
 Unit tests use checked-in JSON fixtures and in-memory HTTP responses. They run
-without tenant credentials. The client-construction Go example is also credential-free.
+without tenant credentials. The [manual API examples](examples/README.md) compile
+without credentials and make live calls only when you run their individual commands.
+The client-construction Go example is also credential-free.
 Real-tenant tests use `TestAcc`, explicit lab configuration, dedicated fixtures
 and independently verified cleanup. See the [acceptance guide](tools/acceptance/README.md).
 

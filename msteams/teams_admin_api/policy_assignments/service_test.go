@@ -78,7 +78,7 @@ func invoke(name string, ctx context.Context, sdk *msteams.Client) testutil.Obse
 	case name == "batch-list-filter":
 		o.Value, o.Response, o.Err = s.ListBatches(ctx, "Future /?&:@")
 	case name == "batch-get":
-		o.Value, o.Response, o.Err = s.GetBatch(ctx, "fixture/operation:@")
+		o.Value, o.Response, o.Err = s.GetBatchById(ctx, "fixture/operation:@")
 	case name == "group-list":
 		o.Value, o.Response, o.Err = s.ListGroup(ctx, groupID)
 	case name == "group-list-type":
@@ -96,13 +96,13 @@ func invoke(name string, ctx context.Context, sdk *msteams.Client) testutil.Obse
 		if name == "group-update" {
 			settings.PolicyName, settings.Priority = policy.Set("UpdatedFixture"), policy.Set(int32(0))
 		}
-		o.Value, o.Response, o.Err = s.UpdateGroup(ctx, groupID, policyType, settings)
+		o.Value, o.Response, o.Err = s.UpdateGroupById(ctx, groupID, policyType, settings)
 	case strings.HasPrefix(name, "group-delete"):
-		o.Value, o.Response, o.Err = s.DeleteGroup(ctx, groupID, policyType)
+		o.Value, o.Response, o.Err = s.DeleteGroupById(ctx, groupID, policyType)
 	case strings.HasPrefix(name, "batch-create"):
 		o.Value, o.Response, o.Err = s.CreateBatch(ctx, batchInput(name))
 	default:
-		o.Value, o.Response, o.Err = s.GetGroup(ctx, groupID, policyType)
+		o.Value, o.Response, o.Err = s.GetGroupById(ctx, groupID, policyType)
 	}
 	return o
 }

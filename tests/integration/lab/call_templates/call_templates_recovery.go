@@ -52,7 +52,7 @@ func (h templateCleanup[T]) Delete(ctx context.Context, entry lab.Entry) error {
 	if !ownedFixture(entry.Fixture) || !labkit.DirectoryID.MatchString(entry.ResourceID) {
 		return lab.ErrUnresolved
 	}
-	value, _, err := h.service.GetByID(ctx, entry.ResourceID)
+	value, _, err := h.service.GetById(ctx, entry.ResourceID)
 	if labkit.IsHTTP(err, 404) {
 		return nil
 	}
@@ -62,7 +62,7 @@ func (h templateCleanup[T]) Delete(ctx context.Context, entry lab.Entry) error {
 	if !h.owned(value, entry.Fixture) {
 		return lab.ErrUnresolved
 	}
-	if _, err := h.service.DeleteByID(ctx, entry.ResourceID); err != nil && !labkit.IsHTTP(err, 404) {
+	if _, err := h.service.DeleteById(ctx, entry.ResourceID); err != nil && !labkit.IsHTTP(err, 404) {
 		return err
 	}
 	return h.absent(ctx, entry.ResourceID)
@@ -70,7 +70,7 @@ func (h templateCleanup[T]) Delete(ctx context.Context, entry lab.Entry) error {
 
 func (h templateCleanup[T]) absent(ctx context.Context, id string) error {
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := h.service.GetByID(ctx, id)
+		_, _, err := h.service.GetById(ctx, id)
 		if labkit.IsHTTP(err, 404) {
 			return true, nil
 		}

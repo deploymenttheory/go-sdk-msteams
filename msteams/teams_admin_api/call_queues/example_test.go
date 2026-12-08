@@ -48,14 +48,14 @@ func ExampleService_ListAll() {
 func ExampleCallQueue_Settings() {
 	update := func(ctx context.Context, sdk *msteams.Client, id string) error {
 		s := sdk.TeamsAdminAPI.CallQueues
-		queue, _, err := s.GetByID(ctx, id)
+		queue, _, err := s.GetById(ctx, id)
 		if err != nil {
 			return err
 		}
 		settings := queue.Settings()
 		optOut := true
 		settings.AllowOptOut = &optOut
-		_, _, err = s.UpdateByID(ctx, id, settings, nil)
+		_, _, err = s.UpdateById(ctx, id, settings, nil)
 		return err
 	}
 	_ = update

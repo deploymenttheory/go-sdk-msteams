@@ -8,17 +8,17 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 )
 
-func ExampleService_GetByIdentity() {
+func ExampleService_GetById() {
 	read := func(ctx context.Context, sdk *msteams.Client) (*resource.Configuration, error) {
-		value, _, err := sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations.GetByIdentity(ctx, "Global")
+		value, _, err := sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations.GetById(ctx, "Global")
 		return value, err
 	}
 	_ = read
 }
 
-func ExampleService_UpdateByIdentity() {
+func ExampleService_UpdateById() {
 	update := func(ctx context.Context, sdk *msteams.Client) error {
-		_, _, err := sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{AudioFileValidationEnabled: policy.Set(false)}})
+		_, _, err := sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{AudioFileValidationEnabled: policy.Set(false)}})
 
 		return err
 	}

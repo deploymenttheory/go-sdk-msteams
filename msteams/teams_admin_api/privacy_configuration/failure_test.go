@@ -20,16 +20,16 @@ func TestUnitPrivacyInputAndContextRejectBeforeTokens(t *testing.T) {
 	run(t, testutil.Case{Name: "invalid-input-before-tokens", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.PrivacyConfigurations
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity", "scope/..", "/empty-scope", "scope/"} {
-			if _, r, e := s.GetByIdentity(ctx, id); r != nil || !errors.Is(e, resource.ErrInput) {
+			if _, r, e := s.GetById(ctx, id); r != nil || !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid privacy identity accepted")}
 			}
 		}
 		for _, force := range []*bool{nil, new(false), new(true)} {
 			controls := policy.Controls{Force: force}
-			if _, r, e := s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Controls: controls}); r != nil || !errors.Is(e, resource.ErrInput) {
+			if _, r, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Controls: controls}); r != nil || !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("setting-free patch acquired tokens")}
 			}
-			if _, r, e := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{Controls: controls}); r != nil || !errors.Is(e, resource.ErrInput) {
+			if _, r, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Controls: controls}); r != nil || !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("setting-free update performed read")}
 			}
 		}
@@ -57,7 +57,7 @@ func TestUnitPrivacyInputAndContextRejectBeforeTokens(t *testing.T) {
 		}
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
-		if _, _, e := s.UpdateByIdentity(canceled, "Global", resource.UpdateRequest{Settings: resource.Settings{EnablePrivacyMode: policy.Set(false)}}); !errors.Is(e, context.Canceled) {
+		if _, _, e := s.UpdateById(canceled, "Global", resource.UpdateRequest{Settings: resource.Settings{EnablePrivacyMode: policy.Set(false)}}); !errors.Is(e, context.Canceled) {
 			return testutil.Observation{Err: errors.New("cancellation lost")}
 		}
 		return testutil.Observation{}
@@ -69,7 +69,7 @@ func TestUnitPrivacyPatchErrorsKeepStatusAndNeverReplay(t *testing.T) {
 
 	for _, status := range []int{400, 401, 403, 429, 503} {
 		run(t, testutil.Case{Name: fmt.Sprintf("patch-error-%d", status), Steps: []testutil.Exchange{wire("PATCH", item, "Set-CsPrivacyConfiguration", json.RawMessage(`{"Identity":"Global","PublishLocationDataDefault":null}`), status, `{"Message":"fixture-private"}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, r, e := sdk.TeamsAdminAPI.PrivacyConfigurations.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{PublishLocationDataDefault: policy.Null[bool]()}})
+			_, r, e := sdk.TeamsAdminAPI.PrivacyConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{PublishLocationDataDefault: policy.Null[bool]()}})
 			var api *client.APIError
 			if !errors.As(e, &api) || api.StatusCode != status || strings.Contains(fmt.Sprint(e), "fixture-private") {
 				return testutil.Observation{Err: errors.New("HTTP status or error redaction changed")}
@@ -98,7 +98,7 @@ func TestUnitPrivacyEmptyAndNullReadPresentation(t *testing.T) {
 				}
 				return testutil.Observation{Response: r, Err: e}
 			}
-			v, r, e := sdk.TeamsAdminAPI.PrivacyConfigurations.GetByIdentity(ctx, "Global")
+			v, r, e := sdk.TeamsAdminAPI.PrivacyConfigurations.GetById(ctx, "Global")
 			if e == nil && v != nil {
 				e = errors.New("null response fabricated a configuration")
 			}

@@ -20,16 +20,16 @@ func Example() {
 	var sdk *msteams.Client
 	ctx := context.Background()
 	banners := sdk.TeamsAdminAPI.TeamsCustomBannerTexts
-	created, _, err := banners.Create(ctx, resource.CreateRequest{Text: "Lab banner"})
+	_, _, err := banners.Create(ctx, "Global/00000000-0000-4000-8000-000000000031", resource.CreateRequest{Text: "Lab banner"})
 	if err != nil {
 
 		return
 	}
-	if _, _, err = banners.GetByID(ctx, created.ID); err != nil {
+	if _, _, err = banners.GetById(ctx, "Global/00000000-0000-4000-8000-000000000031"); err != nil {
 		return
 	}
-	if _, _, err = banners.UpdateByID(ctx, created.ID, resource.UpdateRequest{Settings: resource.Settings{Text: policy.Set("Updated lab banner")}}); err != nil {
+	if _, _, err = banners.UpdateById(ctx, "Global/00000000-0000-4000-8000-000000000031", resource.UpdateRequest{Settings: resource.Settings{Text: policy.Set("Updated lab banner")}}); err != nil {
 		return
 	}
-	_, _, _ = banners.DeleteByID(ctx, created.ID, policy.Controls{})
+	_, _, _ = banners.DeleteById(ctx, "Global/00000000-0000-4000-8000-000000000031", policy.Controls{})
 }

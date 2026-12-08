@@ -21,16 +21,16 @@ func TestUnitAssignmentInputAndContextBeforeCredentials(t *testing.T) {
 	run(t, testutil.Case{Name: "input-context-before-tokens", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.PolicyAssignments
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nid"} {
-			if _, _, e := s.GetGroup(ctx, id, "Fixture"); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetGroupById(ctx, id, "Fixture"); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid group identity accepted")}
 			}
 			if _, _, e := s.CreateGroup(ctx, "fixture-group", id, resource.GroupSettings{PolicyName: policy.Set("Fixture")}); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid policy type accepted")}
 			}
-			if _, _, e := s.GetBatch(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetBatchById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid operation identity accepted")}
 			}
-			if _, _, e := s.GetUserByIdentity(ctx, resource.UserIdentity{Identity: id}, ""); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetUser(ctx, id, ""); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid InputObject identity accepted")}
 			}
 		}
@@ -89,9 +89,9 @@ func TestUnitAssignmentWritesKeepDenialAndNeverReplay(t *testing.T) {
 				case "create":
 					o.Value, o.Response, o.Err = s.CreateGroup(ctx, "fixture-group", "Fixture", resource.GroupSettings{PolicyName: policy.Set("Fixture")})
 				case "update":
-					o.Value, o.Response, o.Err = s.UpdateGroup(ctx, "fixture-group", "Fixture", resource.GroupSettings{})
+					o.Value, o.Response, o.Err = s.UpdateGroupById(ctx, "fixture-group", "Fixture", resource.GroupSettings{})
 				case "delete":
-					o.Value, o.Response, o.Err = s.DeleteGroup(ctx, "fixture-group", "Fixture")
+					o.Value, o.Response, o.Err = s.DeleteGroupById(ctx, "fixture-group", "Fixture")
 				case "batch":
 					o.Value, o.Response, o.Err = s.CreateBatch(ctx, resource.BatchCreateRequest{Identities: []string{}})
 				}
@@ -134,7 +134,7 @@ func TestUnitAssignmentLocalOperationHandlePresence(t *testing.T) {
 func TestUnitAssignmentInputObjectSharesOpaqueUserRoute(t *testing.T) {
 	t.Parallel()
 	c := testutil.Case{Want: testutil.Expected{Error: auth.ErrForbidden}, Name: "user-input-object", Steps: []testutil.Exchange{discovery(t), wire("GET", origin+"/Skype.User/users/fixture%2Fuser%3A%40/policies", "Get-CsUserPolicyAssignment", nil, 403, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.GetUserByIdentity(ctx, resource.UserIdentity{Identity: "fixture/user:@"}, "")
+		v, r, e := sdk.TeamsAdminAPI.PolicyAssignments.GetUser(ctx, "fixture/user:@", "")
 		// This case proves the opaque InputObject route and denial only.
 		// Actual source provenance is asserted by TestUnitUserReadsUseAcceptanceResponses.
 		return testutil.Observation{Value: v, Response: r, Err: e}

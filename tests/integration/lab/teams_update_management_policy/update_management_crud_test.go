@@ -57,7 +57,7 @@ func TestAccUpdateManagementPolicyCRUD(t *testing.T) {
 	replacements := map[string]string{name: "fixture-policy"}
 	// These are Microsoft's documented campaign categories, not tenant phone/account fixtures.
 	first, second := "91382d07-8b89-444c-bbcb-cfe43133af33", "edf2633e-9827-44de-b34c-8b8b9717e84c"
-	_, r, e := service.CreateByIdentity(ctx, name, updatePolicy.CreateRequest{ScalarSettings: updatePolicy.ScalarSettings{Description: policy.Set("SDK lab non-default initial description"), AllowManagedUpdates: policy.Set(true), UpdateDayOfWeek: policy.Set(int64(3)), UpdateTime: policy.Set("19:30"), AllowPublicPreview: policy.Set("Enabled")}, DisabledInProductMessages: policy.ReplaceStrings(first)})
+	_, r, e := service.Create(ctx, name, updatePolicy.CreateRequest{Settings: updatePolicy.Settings{ScalarSettings: updatePolicy.ScalarSettings{Description: policy.Set("SDK lab non-default initial description"), AllowManagedUpdates: policy.Set(true), UpdateDayOfWeek: policy.Set(int64(3)), UpdateTime: policy.Set("19:30"), AllowPublicPreview: policy.Set("Enabled")}, DisabledInProductMessages: policy.Strings(first)}})
 	labkit.WriteResponseFixture(t, "teams_update_management_policy", "create", r, replacements)
 	if e != nil {
 		labkit.LogAccessResponse(t, r, e)
@@ -65,7 +65,7 @@ func TestAccUpdateManagementPolicyCRUD(t *testing.T) {
 	}
 	var current *updatePolicy.Policy
 	if e := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := service.GetByIdentity(ctx, name)
+		v, r, e := service.GetById(ctx, name)
 		if labkit.IsHTTP(e, 404) {
 			return false, nil
 		}
@@ -102,7 +102,7 @@ func TestAccUpdateManagementPolicyCRUD(t *testing.T) {
 	t.Log("policy create/read-back: passed")
 	compare(current)
 	original := updateManagementProjection(current)
-	_, r, e = service.UpdateByIdentity(ctx, identity, updatePolicy.UpdateRequest{ScalarSettings: updatePolicy.ScalarSettings{Description: policy.Set("SDK lab non-default updated description")}})
+	_, r, e = service.UpdateById(ctx, identity, updatePolicy.UpdateRequest{Settings: updatePolicy.Settings{ScalarSettings: updatePolicy.ScalarSettings{Description: policy.Set("SDK lab non-default updated description")}}})
 	labkit.WriteResponseFixture(t, "teams_update_management_policy", "update", r, replacements)
 	if e != nil {
 		labkit.LogAccessResponse(t, r, e)
@@ -110,7 +110,7 @@ func TestAccUpdateManagementPolicyCRUD(t *testing.T) {
 	}
 	original["Description"] = new("SDK lab non-default updated description")
 	if e := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := service.GetByIdentity(ctx, identity)
+		v, r, e := service.GetById(ctx, identity)
 		matched := e == nil && v != nil && labkit.SameProjection(original, updateManagementProjection(v))
 		if matched {
 			current = v
@@ -130,14 +130,14 @@ func TestAccUpdateManagementPolicyCRUD(t *testing.T) {
 	if e != nil {
 		t.Fatal("update-management DateTime construction failed")
 	}
-	_, r, e = service.UpdateByIdentity(ctx, identity, updatePolicy.UpdateRequest{ScalarSettings: updatePolicy.ScalarSettings{UpdateTimeOfDay: policy.Set(date)}})
+	_, r, e = service.UpdateById(ctx, identity, updatePolicy.UpdateRequest{Settings: updatePolicy.Settings{ScalarSettings: updatePolicy.ScalarSettings{UpdateTimeOfDay: policy.Set(date)}}})
 	labkit.WriteResponseFixture(t, "teams_update_management_policy", "datetime_update", r, replacements)
 	if e != nil {
 		labkit.LogAccessResponse(t, r, e)
 		t.Fatal("update-management DateTime update failed")
 	}
 	if e := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := service.GetByIdentity(ctx, identity)
+		v, r, e := service.GetById(ctx, identity)
 		matched := e == nil && v != nil && v.UpdateTimeOfDay != nil && v.UpdateTimeOfDay.Time().Hour() == clock.Hour() && v.UpdateTimeOfDay.Time().Minute() == clock.Minute()
 		if matched {
 			current = v
@@ -151,13 +151,13 @@ func TestAccUpdateManagementPolicyCRUD(t *testing.T) {
 	compare(current)
 	for _, stage := range []struct {
 		label, marker string
-		edit          *policy.ListEdit
+		edit          *policy.StringList
 		want          []string
 	}{
-		{"list_edit", "update-management list edit/read-back: passed", policy.ChangeStrings([]string{second}, []string{first}), []string{second}},
-		{"list_clear", "update-management list clear/read-back: passed", policy.ReplaceStrings(), []string{}},
+		{"list_edit", "update-management list edit/read-back: passed", policy.Strings([]string{second}...), []string{second}},
+		{"list_clear", "update-management list clear/read-back: passed", policy.Strings(), []string{}},
 	} {
-		_, r, e = service.UpdateByIdentity(ctx, identity, updatePolicy.UpdateRequest{DisabledInProductMessages: stage.edit})
+		_, r, e = service.UpdateById(ctx, identity, updatePolicy.UpdateRequest{Settings: updatePolicy.Settings{DisabledInProductMessages: stage.edit}})
 		labkit.WriteResponseFixture(t, "teams_update_management_policy", stage.label, r, replacements)
 		if e != nil {
 			labkit.LogAccessResponse(t, r, e)
@@ -166,7 +166,7 @@ func TestAccUpdateManagementPolicyCRUD(t *testing.T) {
 		want := updateManagementProjection(current)
 		want["DisabledInProductMessages"] = stage.want
 		if e := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-			v, r, e := service.GetByIdentity(ctx, identity)
+			v, r, e := service.GetById(ctx, identity)
 			matched := e == nil && v != nil && labkit.SameProjection(want, updateManagementProjection(v))
 			if matched {
 				current = v
@@ -194,7 +194,7 @@ func TestAccUpdateManagementPolicyCRUD(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, "teams_update_management_policy", "owned_list", r, replacements)
 	t.Log("policy list: passed")
-	_, r, e = service.DeleteByIdentity(ctx, identity, policy.Controls{})
+	_, r, e = service.DeleteById(ctx, identity, policy.Controls{})
 	labkit.WriteResponseFixture(t, "teams_update_management_policy", "delete", r, replacements)
 	if e != nil {
 		t.Fatal("update-management delete failed")
@@ -202,7 +202,7 @@ func TestAccUpdateManagementPolicyCRUD(t *testing.T) {
 	if e := (updateManagementPolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); e != nil {
 		t.Fatal("update-management independent absence not verified")
 	}
-	_, r, e = service.GetByIdentity(ctx, identity)
+	_, r, e = service.GetById(ctx, identity)
 	if !labkit.IsHTTP(e, 404) {
 		t.Fatal("update-management deleted read did not return404")
 	}

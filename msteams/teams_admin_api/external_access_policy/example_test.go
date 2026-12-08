@@ -8,16 +8,16 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 )
 
-func ExampleService_GetByIdentity() {
+func ExampleService_GetById() {
 	read := func(ctx context.Context, sdk *msteams.Client) (*resource.Policy, error) {
-		v, _, e := sdk.TeamsAdminAPI.ExternalAccessPolicies.GetByIdentity(ctx, "Global")
+		v, _, e := sdk.TeamsAdminAPI.ExternalAccessPolicies.GetById(ctx, "Global")
 		return v, e
 	}
 	_ = read
 }
-func ExampleService_UpdateByIdentity() {
+func ExampleService_UpdateById() {
 	update := func(ctx context.Context, sdk *msteams.Client) error {
-		_, _, e := sdk.TeamsAdminAPI.ExternalAccessPolicies.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{Fields: resource.Fields{EnableFederationAccess: policy.Set(false)}})
+		_, _, e := sdk.TeamsAdminAPI.ExternalAccessPolicies.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{Fields: resource.Fields{EnableFederationAccess: policy.Set(false)}}})
 		return e
 	}
 	_ = update

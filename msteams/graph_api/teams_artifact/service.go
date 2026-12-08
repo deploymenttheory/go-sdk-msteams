@@ -63,7 +63,7 @@ type scan struct {
 // skipped, as the module reports and continues; items from pages read before
 // the failure are still scanned. The returned error is non-nil
 // only for invalid options, a closed client or a done context.
-func (s *Service) List(ctx context.Context, options Options) (Result, error) {
+func (s *Service) Enumerate(ctx context.Context, options Options) (Result, error) {
 	if err := s.ready(ctx); err != nil {
 		return Result{}, err
 	}

@@ -76,7 +76,7 @@ func TestUnitScheduleIdentitySurvivesAttendantComposition(t *testing.T) {
 		exchange("POST", "/Teams.VoiceApps/auto-attendants", "New-CsAutoAttendant", settings, 201, read),
 		exchange("PUT", "/Teams.VoiceApps/auto-attendants/"+attendantID, "Set-CsAutoAttendant", `{"Id":"`+attendantID+`",`+settings[1:], 200, read),
 	}, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		schedule, _, err := sdk.TeamsAdminAPI.Schedules.GetByID(ctx, scheduleID)
+		schedule, _, err := sdk.TeamsAdminAPI.Schedules.GetById(ctx, scheduleID)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
@@ -95,7 +95,7 @@ func TestUnitScheduleIdentitySurvivesAttendantComposition(t *testing.T) {
 		if value.CallHandlingAssociations[0].ScheduleID == nil || *value.CallHandlingAssociations[0].ScheduleID != *schedule.ID {
 			t.Fatal("schedule identity changed between services")
 		}
-		_, _, err = sdk.TeamsAdminAPI.AutoAttendants.UpdateByID(ctx, *value.ID, value.Settings())
+		_, _, err = sdk.TeamsAdminAPI.AutoAttendants.UpdateById(ctx, *value.ID, value.Settings())
 		return testutil.Observation{Err: err}
 	})
 }
@@ -116,7 +116,7 @@ func TestUnitAudioIdentityFeedsAttendantAndQueue(t *testing.T) {
 		exchange("POST", "/Teams.VoiceApps/callqueues", "New-CsCallQueue", queue, 201, `{"CallQueue":{"Identity":"`+attendantID+`","Name":"owned-queue","WelcomeMusicResourceId":"`+queueMediaID+`"}}`),
 		exchange("PUT", "/Teams.VoiceApps/callqueues/"+attendantID, "Set-CsCallQueue", queue, 200, `{"Diagnostics":[]}`),
 	}, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		file, _, err := sdk.TeamsAdminAPI.AudioFiles.GetByID(ctx, audio.OrgAutoAttendant, mediaID, nil)
+		file, _, err := sdk.TeamsAdminAPI.AudioFiles.GetById(ctx, audio.OrgAutoAttendant, mediaID, nil)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
@@ -127,7 +127,7 @@ func TestUnitAudioIdentityFeedsAttendantAndQueue(t *testing.T) {
 		if prompt.AudioFilePrompt == nil || *prompt.AudioFilePrompt.ID != *file.ID {
 			t.Fatal("audio prompt lost uploaded file identity")
 		}
-		queueFile, _, err := sdk.TeamsAdminAPI.AudioFiles.GetByID(ctx, audio.HuntGroup, queueMediaID, nil)
+		queueFile, _, err := sdk.TeamsAdminAPI.AudioFiles.GetById(ctx, audio.HuntGroup, queueMediaID, nil)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
@@ -135,7 +135,7 @@ func TestUnitAudioIdentityFeedsAttendantAndQueue(t *testing.T) {
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
-		_, _, err = sdk.TeamsAdminAPI.CallQueues.UpdateByID(ctx, *queue.Identity, queue.Settings(), nil)
+		_, _, err = sdk.TeamsAdminAPI.CallQueues.UpdateById(ctx, *queue.Identity, queue.Settings(), nil)
 		return testutil.Observation{Err: err}
 	})
 }
@@ -150,7 +150,7 @@ func TestUnitQueueDenialDoesNotPreventIndependentAudioCleanup(t *testing.T) {
 		exchange("DELETE", "/Teams.MediaStorage/audiofile/TenantGlobal/"+mediaID, "Remove-CsOnlineAudioFile", "", 204, ""),
 		exchange("GET", "/Teams.MediaStorage/audiofile/TenantGlobal/"+mediaID, "Get-CsOnlineAudioFile", "", 200, deleted),
 	}, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, response, err := sdk.TeamsAdminAPI.CallQueues.GetByID(ctx, attendantID)
+		_, response, err := sdk.TeamsAdminAPI.CallQueues.GetById(ctx, attendantID)
 		if !errors.Is(err, auth.ErrForbidden) || response == nil || response.StatusCode() != 403 {
 			t.Fatal("queue authorization denial was hidden")
 		}
@@ -175,11 +175,11 @@ func TestUnitQueueAccountAssociationRetainsPerEndpointFailure(t *testing.T) {
 		exchange("GET", "/Teams.PlatformService/v2/Legacy/ApplicationInstances?identity="+scheduleID, "Get-CsOnlineApplicationInstance", "", 200, `{"objectId":"`+scheduleID+`","displayName":"owned-account"}`),
 		exchange("POST", "/Teams.VoiceApps/applicationinstanceassociations", "New-CsOnlineApplicationInstanceAssociation", `{"EndpointsIds":["`+scheduleID+`"],"ConfigurationId":"`+attendantID+`","ConfigurationType":"CallQueue"}`, 200, string(reply)),
 	}, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		queue, _, err := sdk.TeamsAdminAPI.CallQueues.GetByID(ctx, attendantID)
+		queue, _, err := sdk.TeamsAdminAPI.CallQueues.GetById(ctx, attendantID)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
-		account, _, err := sdk.TeamsAdminAPI.ResourceAccounts.GetByID(ctx, scheduleID)
+		account, _, err := sdk.TeamsAdminAPI.ResourceAccounts.GetById(ctx, scheduleID)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}

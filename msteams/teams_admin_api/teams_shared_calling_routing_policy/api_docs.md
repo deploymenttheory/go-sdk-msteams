@@ -1,25 +1,27 @@
 # Teams shared calling routing policies
 
-Use `sdk.TeamsAdminAPI.TeamsSharedCallingRoutingPolicies` for the public compiled
-8.1.0 Get/New/Set/Remove/Grant commands.
+Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
 
 | Method | Behavior |
-|---|---|
-| `GetByIdentity`, `List`, `ListFiltered` | Direct compiled GET, bare array, exact Global first, local wildcards |
-| `CreateByIdentity` | POST with scalar bindings and local list edits applied to a fresh empty list |
-| `PatchByIdentity` | One sparse PATCH with complete replacement arrays |
-| `UpdateByIdentity` | Set preparation GET, local list edits, sparse PATCH, independent receipts |
-| `DeleteByIdentity` | DELETE with Identity/optional Force body |
-| `Assign`, `AssignUser`, `AssignGroup`, `AssignTenantDefault` | Explicit compiled grant scopes |
+| --- | --- |
+| `Assign` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignUser` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignGroup` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `AssignTenantDefault` | Submits the selected native assignment request; returned acceptance does not establish propagation. |
+| `GetById` | One policy GET. |
+| `List` | One bare collection GET; this resource has no continuation contract. |
+| `ListFiltered` | One collection GET and local identity filtering. |
+| `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
+| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `DeleteById` | One DELETE using the supplied identity. |
 
-Description and ResourceAccount use nullable strings and policy.Field[string]
-requests. Settings.EmergencyNumbers is a *policy.StringList for native full-array
-writes. CreateRequest/UpdateRequest use *policy.ListEdit: nil omits, ReplaceStrings
-replaces/clears, and ChangeStrings removes first ordinal matches then appends.
-The API receives an array rather than Add/Remove operators. Read/modify/write has
-no atomicity or ETag guarantee. The source constructor creates an empty list;
-missing input stays empty, and the source setter rejects an explicit null list.
-Known/unknown fields and owned response bytes remain available in RawFields/RawJSON.
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+
+[Runnable examples for every method](../../../examples/teams_admin_api/teams_shared_calling_routing_policy/README.md) use the gitignored `examples/config.local.json`.
+
+Protocol and validation notes below retain source and recorded-tenant evidence. Any linked live runs predate this refactor; they do not claim live validation of these changes.
+Use `sdk.TeamsAdminAPI.TeamsSharedCallingRoutingPolicies` for the public compiled
+8.1.0 Get/New/Set/Remove/Grant commands.
 
 The compiled source initializes an emergency-number regex but the inspected setter
 does not execute it. The SDK introduces no extra local phone/GUID/enum restrictions.

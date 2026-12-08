@@ -31,10 +31,10 @@ func ExampleService_Create() {
 	_ = upload
 }
 
-// GetContentByID returns the stored (service-transcoded) audio bytes.
-func ExampleService_GetContentByID() {
+// GetContentById returns the stored (service-transcoded) audio bytes.
+func ExampleService_GetContentById() {
 	export := func(ctx context.Context, sdk *msteams.Client, id string) ([]byte, error) {
-		content, _, err := sdk.TeamsAdminAPI.AudioFiles.GetContentByID(ctx, audio.TenantGlobal, id)
+		content, _, err := sdk.TeamsAdminAPI.AudioFiles.GetContentById(ctx, audio.TenantGlobal, id)
 		return content, err
 	}
 	_ = export

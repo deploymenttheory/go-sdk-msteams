@@ -124,13 +124,13 @@ func TestUnitCancellationClosedBackendAndInvalidPagerAreLocal(t *testing.T) {
 				var err error
 				switch action {
 				case "get":
-					_, _, err = sdk.GraphAPI.TeamMembers.GetByID(cancelled, teamID, memberID)
+					_, _, err = sdk.GraphAPI.TeamMembers.GetById(cancelled, teamID, memberID)
 				case "create":
 					_, _, err = sdk.GraphAPI.TeamMembers.Create(cancelled, teamID, teammember.CreateRequest{UserID: userID})
 				case "update":
-					_, _, err = sdk.GraphAPI.TeamMembers.UpdateByID(cancelled, teamID, memberID, teammember.UpdateRequest{})
+					_, _, err = sdk.GraphAPI.TeamMembers.UpdateById(cancelled, teamID, memberID, teammember.UpdateRequest{})
 				case "delete":
-					_, err = sdk.GraphAPI.TeamMembers.DeleteByID(cancelled, teamID, memberID)
+					_, err = sdk.GraphAPI.TeamMembers.DeleteById(cancelled, teamID, memberID)
 				case "list":
 					_, _, err = sdk.GraphAPI.TeamMembers.List(cancelled, teamID, teammember.ListOptions{})
 				case "all":
@@ -141,9 +141,9 @@ func TestUnitCancellationClosedBackendAndInvalidPagerAreLocal(t *testing.T) {
 					}
 					_, err = sdk.GraphAPI.TeamMembers.NewPager(teamID, teammember.ListOptions{}, client.PagingOptions{})
 				case "wrong-backend":
-					_, _, err = teammember.NewService(sdk.TeamsAdminAPI.Scope()).GetByID(ctx, teamID, memberID)
+					_, _, err = teammember.NewService(sdk.TeamsAdminAPI.Scope()).GetById(ctx, teamID, memberID)
 				case "invalid-team":
-					_, _, err = sdk.GraphAPI.TeamMembers.GetByID(ctx, "../private", memberID)
+					_, _, err = sdk.GraphAPI.TeamMembers.GetById(ctx, "../private", memberID)
 				case "invalid-user":
 					_, _, err = sdk.GraphAPI.TeamMembers.Create(ctx, teamID, teammember.CreateRequest{UserID: "../private"})
 				case "invalid-projection":
@@ -156,7 +156,7 @@ func TestUnitCancellationClosedBackendAndInvalidPagerAreLocal(t *testing.T) {
 					_, err = sdk.GraphAPI.TeamMembers.NewPager(teamID, teammember.ListOptions{}, client.PagingOptions{MaxPages: -1})
 				case "nil-service":
 					var service *teammember.Service
-					_, _, err = service.GetByID(ctx, teamID, memberID)
+					_, _, err = service.GetById(ctx, teamID, memberID)
 				}
 				return testutil.Observation{Err: err}
 			}, Want: testutil.Expected{Error: want}})

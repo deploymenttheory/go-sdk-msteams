@@ -46,7 +46,7 @@ func TestUnitOCEHeadersShareOneCorrelationPerOperationWithoutDiscovery(t *testin
 	}
 	defer func() { _ = sdk.Close() }()
 	s := sdk.TeamsAdminAPI.PolicyAssignments
-	if _, _, err := s.GetOCEBatchStatus(t.Context(), resource.OCEContext{TenantID: oceTenant}, oceOperation, nil); err == nil {
+	if _, _, err := s.FindOCEBatchStatus(t.Context(), resource.OCEContext{TenantID: oceTenant}, oceOperation); err == nil {
 		t.Fatal(err)
 	}
 	if _, _, err := s.ListOCEGroup(t.Context(), resource.OCEContext{TenantID: oceTenant}, oceGroup); !errors.Is(err, auth.ErrForbidden) {
@@ -70,10 +70,10 @@ func TestUnitOCEContextValidationPreventsCredentialForwarding(t *testing.T) {
 			return testutil.Observation{Err: errors.New("OCE operation changed the configured cloud")}
 		}
 		input := resource.OCEContext{TenantID: oceTenant}
-		if _, _, e := s.GetOCEBatchStatus(ctx, input, "not-a-guid", nil); !errors.Is(e, resource.ErrInput) {
+		if _, _, e := s.FindOCEBatchStatus(ctx, input, "not-a-guid"); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("invalid regional operation ID accepted")}
 		}
-		if _, _, e := s.GetOCEBatchStatus(ctx, input, oceOperation, new(resource.Region("unknown"))); !errors.Is(e, resource.ErrInput) {
+		if _, _, e := s.GetOCEBatchStatusById(ctx, input, oceOperation, resource.Region("unknown")); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("invalid explicit region accepted")}
 		}
 		if _, _, e := s.RefreshOCEGroupUsers(ctx, input, oceGroup, resource.RegionNOAM, resource.OCERefreshOptions{UserID: new("invalid")}); !errors.Is(e, resource.ErrInput) {

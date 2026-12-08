@@ -71,27 +71,27 @@ func TestUnitTeamAndUserInstallationLifecycle(t *testing.T) {
 				exchange("DELETE", base+"/"+installedID, "", 204, ""),
 			}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				service := sdk.GraphAPI.AppInstallations
-				if _, err := service.Create(ctx, scope.target, ai.CreateRequest{CatalogID: catalogID, Consent: consent}); err != nil {
+				if _, _, err := service.Create(ctx, scope.target, ai.CreateRequest{CatalogID: catalogID, Consent: consent}); err != nil {
 					return testutil.Observation{Err: err}
 				}
-				listed, err := service.List(ctx, scope.target, ai.ListOptions{})
+				listed, err := service.ListAll(ctx, scope.target, ai.ListOptions{})
 				if err != nil {
 					return testutil.Observation{Err: err}
 				}
 				if len(listed.Items) != 1 || listed.Items[0].ID != installedID {
 					t.Fatal("installation identity replaced by catalog identity")
 				}
-				value, _, err := service.GetByID(ctx, scope.target, installedID)
+				value, _, err := service.GetById(ctx, scope.target, installedID)
 				if err != nil {
 					return testutil.Observation{Err: err}
 				}
 				if string(value.RawFields["future"]) != "false" || string(value.RawFields["nullable"]) != "null" || string(value.RawFields["empty"]) != "[]" || value.AppDefinition == nil || value.AppDefinition.TeamsAppID == nil || *value.AppDefinition.TeamsAppID != catalogID {
 					t.Fatal("expanded installation presence lost")
 				}
-				if _, err = service.UpgradeByID(ctx, scope.target, value.ID, nil); err != nil {
+				if _, err = service.UpgradeById(ctx, scope.target, value.ID, nil); err != nil {
 					return testutil.Observation{Err: err}
 				}
-				_, err = service.DeleteByID(ctx, scope.target, value.ID)
+				_, err = service.DeleteById(ctx, scope.target, value.ID)
 				return testutil.Observation{Err: err}
 			}})
 		})
@@ -143,11 +143,11 @@ func TestUnitCatalogResolutionRequiresCompleteUniqueInstallation(t *testing.T) {
 					service := sdk.GraphAPI.AppInstallations
 					if scenario == "unique-upgrade" {
 						empty := &ai.PermissionSet{ResourceSpecificPermissions: []ai.ResourcePermission{}}
-						_, err := service.UpgradeByCatalogID(ctx, scope.target, catalogID, empty)
+						_, _, err := service.UpgradeByCatalogId(ctx, scope.target, catalogID, empty)
 						return testutil.Observation{Err: err}
 					}
-					result, err := service.DeleteByCatalogID(ctx, scope.target, catalogID)
-					if scenario == "mismatch" && (result == nil || !result.LookupComplete || result.LookupResponse == nil || result.LookupResponse.StatusCode() != 200 || result.InstallationID != "" || result.ActionInvoked) {
+					result, response, err := service.DeleteByCatalogId(ctx, scope.target, catalogID)
+					if scenario == "mismatch" && (result == nil || response == nil || response.StatusCode() != 200 || result.InstallationID != "") {
 						t.Fatal("mismatched expanded catalog identity triggered or obscured a write")
 					}
 					return testutil.Observation{Err: err}
@@ -161,12 +161,12 @@ func TestUnitInstallationInvalidTargetAndIDsSendNothing(t *testing.T) {
 	t.Parallel()
 	for _, target := range []ai.Target{{}, {TeamID: "team", UserID: "user"}, {TeamID: "../escape"}} {
 		run(t, testutil.Case{Name: "invalid-target", Want: testutil.Expected{Error: ai.ErrInput}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, err := sdk.GraphAPI.AppInstallations.Create(ctx, target, ai.CreateRequest{CatalogID: catalogID})
+			_, _, err := sdk.GraphAPI.AppInstallations.Create(ctx, target, ai.CreateRequest{CatalogID: catalogID})
 			return testutil.Observation{Err: err}
 		}})
 	}
 	run(t, testutil.Case{Name: "invalid-id", Want: testutil.Expected{Error: ai.ErrInput}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, err := sdk.GraphAPI.AppInstallations.UpgradeByID(ctx, ai.Target{UserID: "owned-user"}, "../escape", nil)
+		_, err := sdk.GraphAPI.AppInstallations.UpgradeById(ctx, ai.Target{UserID: "owned-user"}, "../escape", nil)
 		return testutil.Observation{Err: err}
 	}})
 }
@@ -174,7 +174,7 @@ func TestUnitInstallationInvalidTargetAndIDsSendNothing(t *testing.T) {
 func TestUnitInstallationMutationDenialDoesNotReplay(t *testing.T) {
 	t.Parallel()
 	run(t, testutil.Case{Name: "install-denied", Steps: []testutil.Exchange{exchange("POST", "https://graph.microsoft.com/v1.0/teams/owned-team/installedApps", `{"teamsApp@odata.bind":"https://graph.microsoft.com/v1.0/appCatalogs/teamsApps/`+catalogID+`"}`, 403, `{"error":{"code":"Forbidden"}}`)}, Want: testutil.Expected{Error: auth.ErrForbidden}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{TeamID: "owned-team"}, ai.CreateRequest{CatalogID: catalogID})
+		_, _, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{TeamID: "owned-team"}, ai.CreateRequest{CatalogID: catalogID})
 		return testutil.Observation{Err: err}
 	}})
 }
@@ -191,7 +191,7 @@ func TestUnitInstallationBindingUsesSelectedGraphCloud(t *testing.T) {
 	step := exchange("POST", "https://graph.microsoft.us/v1.0/users/owned-user/teamwork/installedApps", `{"teamsApp@odata.bind":"https://graph.microsoft.us/v1.0/appCatalogs/teamsApps/`+catalogID+`"}`, 201, "")
 	step.Request.Audience = "https://graph.microsoft.us"
 	run(t, testutil.Case{Name: "selected-cloud-binding", Cloud: "gcch", Steps: []testutil.Exchange{step}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{UserID: "owned-user"}, ai.CreateRequest{CatalogID: catalogID})
+		_, _, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{UserID: "owned-user"}, ai.CreateRequest{CatalogID: catalogID})
 		return testutil.Observation{Err: err}
 	}})
 }
@@ -200,7 +200,7 @@ func TestUnitNativeConsentValidatesPermissionTypeBeforeIO(t *testing.T) {
 	t.Parallel()
 	for _, consent := range []*ai.PermissionSet{{}, {ResourceSpecificPermissions: []ai.ResourcePermission{{PermissionValue: "Channel.Read.Group", PermissionType: "invented"}}}} {
 		run(t, testutil.Case{Name: "invalid-native-consent", Want: testutil.Expected{Error: ai.ErrInput}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{TeamID: "owned-team"}, ai.CreateRequest{CatalogID: catalogID, Consent: consent})
+			_, _, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{TeamID: "owned-team"}, ai.CreateRequest{CatalogID: catalogID, Consent: consent})
 			return testutil.Observation{Err: err}
 		}})
 	}
@@ -209,7 +209,7 @@ func TestUnitNativeConsentValidatesPermissionTypeBeforeIO(t *testing.T) {
 func TestUnitNativeTeamCreateAcceptsDocumentedEmpty200(t *testing.T) {
 	t.Parallel()
 	run(t, testutil.Case{Name: "team-empty-200", Steps: []testutil.Exchange{exchange("POST", "https://graph.microsoft.com/v1.0/teams/owned-team/installedApps", `{"teamsApp@odata.bind":"https://graph.microsoft.com/v1.0/appCatalogs/teamsApps/`+catalogID+`"}`, 200, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{TeamID: "owned-team"}, ai.CreateRequest{CatalogID: catalogID})
+		_, _, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{TeamID: "owned-team"}, ai.CreateRequest{CatalogID: catalogID})
 		return testutil.Observation{Err: err}
 	}})
 }

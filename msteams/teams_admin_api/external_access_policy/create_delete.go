@@ -3,7 +3,6 @@ package externalaccesspolicy
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
@@ -26,30 +25,9 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *re
 	return s.resource.Write(ctx, input.Identity, "New-CsExternalAccessPolicy", http.MethodPost, body)
 }
 
-// CreateWithGlobalComparison provides the pinned New command's comparison
-// read explicitly. A failed comparison is retained as an observation and does
-// not prevent creation. The Global snapshot is never cloned into the new body.
-func (s *Service) CreateWithGlobalComparison(ctx context.Context, input CreateRequest) (*CreateResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
-		return nil, nil, err
-	}
-	if !policyrp.ValidIdentity(input.Identity) {
-		return nil, nil, ErrInput
-	}
-	result := &CreateResult{}
-	if !strings.EqualFold(input.Identity, "Global") {
-		result.Comparison, result.ComparisonResponse, result.ComparisonError = s.resource.Get(ctx, "Global", "New-CsExternalAccessPolicy")
-	}
-	result.CreateInvoked = true
-	value, response, err := s.Create(ctx, input)
-	result.Created = value
-	result.HTTPAccepted = response != nil && response.StatusCode() >= 200 && response.StatusCode() < 300
-	return result, response, err
-}
-
-// DeleteByIdentity sends one DELETE with bound Identity and optional string Force
+// DeleteById sends one DELETE with bound Identity and optional string Force
 // in its JSON body. It performs no GET or automatic mutation replay.
-func (s *Service) DeleteByIdentity(ctx context.Context, id string, controls policy.Controls) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, id string, controls policy.Controls) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}

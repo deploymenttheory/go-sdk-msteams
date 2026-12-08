@@ -22,34 +22,32 @@ func selectedRegions(call *oceCall, region *Region) ([]Region, error) {
 	return []Region{selected}, nil
 }
 
-func regionalLookup[T any](ctx context.Context, call *oceCall, id, kind string, region *Region, annotate func(*T, Region)) (*RegionalLookup[T], *resty.Response, error) {
+func regionalLookup[T any](ctx context.Context, call *oceCall, id, kind string, region *Region, annotate func(*T, Region)) (*T, *resty.Response, error) {
 	regions, err := selectedRegions(call, region)
 	if err != nil {
 		return nil, nil, err
 	}
-	result := &RegionalLookup[T]{}
+	var result *T
 	var last *resty.Response
 	var failures []error
 	for _, selected := range regions {
 		if err := ctx.Err(); err != nil {
-			return result, last, err
+			return result, last, errors.Join(errors.Join(failures...), err)
 		}
 		r, e := call.do(ctx, http.MethodGet, []string{"Skype.Policy", "assignments", "operations", kind, id}, url.Values{"region": {string(selected)}}, http.StatusOK)
-		last = r
-		attempt := RegionAttempt{Region: selected, Response: r, Err: e}
+		if r != nil {
+			last = r
+		}
 		if e != nil {
-			result.Attempts = append(result.Attempts, attempt)
 			failures = append(failures, e)
 			continue
 		}
 		value, e := object[T](r)
-		attempt.Err = e
-		result.Attempts = append(result.Attempts, attempt)
 		if e != nil {
-			return result, r, e
+			return result, last, errors.Join(errors.Join(failures...), e)
 		}
 		annotate(value, selected)
-		result.Value, result.Region = value, selected
+		result = value
 		return result, r, nil
 	}
 	return result, last, errors.Join(failures...)
@@ -57,9 +55,9 @@ func regionalLookup[T any](ctx context.Context, call *oceCall, id, kind string, 
 
 // GetOCEBatchStatus reads the separate regional LROS status protocol. A nil region
 // searches the environment's ordered regions and stops at the first HTTP 200.
-// Failed attempts remain available even if a later region succeeds. Decode errors
+// Decode errors
 // on a successful response stop the search; they do not become a different job.
-func (s *Service) GetOCEBatchStatus(ctx context.Context, input OCEContext, id string, region *Region) (*RegionalLookup[OCEBatchStatus], *resty.Response, error) {
+func (s *Service) getOCEBatchStatus(ctx context.Context, input OCEContext, id string, region *Region) (*OCEBatchStatus, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -74,7 +72,7 @@ func (s *Service) GetOCEBatchStatus(ctx context.Context, input OCEContext, id st
 	return regionalLookup(ctx, call, identity, "status", region, func(v *OCEBatchStatus, r Region) { v.Region = r })
 }
 
-func (s *Service) GetOCEBatchDefinition(ctx context.Context, input OCEContext, id string, region *Region) (*RegionalLookup[OCEBatchDefinition], *resty.Response, error) {
+func (s *Service) getOCEBatchDefinition(ctx context.Context, input OCEContext, id string, region *Region) (*OCEBatchDefinition, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -90,9 +88,9 @@ func (s *Service) GetOCEBatchDefinition(ctx context.Context, input OCEContext, i
 }
 
 // ListOCEBatchStatuses gathers all selected regions in order. Successful results
-// survive failures elsewhere; errors are returned both jointly and per attempt.
+// survive failures elsewhere; errors are joined.
 // Nil region selects the complete environment region list, not a single default.
-func (s *Service) ListOCEBatchStatuses(ctx context.Context, input OCEContext, region *Region) (*RegionalList[OCEBatchStatus], *resty.Response, error) {
+func (s *Service) listOCEBatchStatuses(ctx context.Context, input OCEContext, region *Region) ([]*OCEBatchStatus, *resty.Response, error) {
 	call, err := s.prepareOCE(ctx, input)
 	if err != nil {
 		return nil, nil, err
@@ -101,19 +99,19 @@ func (s *Service) ListOCEBatchStatuses(ctx context.Context, input OCEContext, re
 	if err != nil {
 		return nil, nil, err
 	}
-	result := &RegionalList[OCEBatchStatus]{Values: []*OCEBatchStatus{}}
+	result := []*OCEBatchStatus{}
 	var last *resty.Response
 	var failures []error
 	for _, selected := range regions {
 		if err := ctx.Err(); err != nil {
-			return result, last, err
+			return result, last, errors.Join(errors.Join(failures...), err)
 		}
 		r, e := call.do(ctx, http.MethodGet, []string{"Skype.Policy", "assignments", "operations", "status"}, url.Values{"region": {string(selected)}}, http.StatusOK)
-		last = r
-		attempt := RegionAttempt{Region: selected, Response: r, Err: e}
+		if r != nil {
+			last = r
+		}
 		if e != nil {
 			failures = append(failures, e)
-			result.Attempts = append(result.Attempts, attempt)
 			continue
 		}
 		values, e := array[OCEBatchStatus](r)
@@ -126,12 +124,10 @@ func (s *Service) ListOCEBatchStatuses(ctx context.Context, input OCEContext, re
 				value.Region = selected
 			}
 		}
-		attempt.Err = e
-		result.Attempts = append(result.Attempts, attempt)
 		if e != nil {
-			return result, r, e
+			return result, last, errors.Join(errors.Join(failures...), e)
 		}
-		result.Values = append(result.Values, values...)
+		result = append(result, values...)
 	}
 	return result, last, errors.Join(failures...)
 }
@@ -155,7 +151,7 @@ func (s *Service) ReprocessOCEBatch(ctx context.Context, input OCEContext, id st
 	if err != nil {
 		return nil, r, err
 	}
-	result := &OCEBatchReprocessResult{HTTPAccepted: true}
+	result := &OCEBatchReprocessResult{}
 	// The pinned command trims surrounding quotes before Guid construction,
 	// accepting a bare canonical Guid as well as the usual JSON string reply.
 	body := strings.Trim(string(r.Body()), `"`)
@@ -165,4 +161,34 @@ func (s *Service) ReprocessOCEBatch(ctx context.Context, input OCEContext, id st
 	}
 	result.OperationID = &value
 	return result, r, nil
+}
+
+// GetOCEBatchStatusById reads one batch in the caller-selected region.
+func (s *Service) GetOCEBatchStatusById(ctx context.Context, input OCEContext, id string, region Region) (*OCEBatchStatus, *resty.Response, error) {
+	return s.getOCEBatchStatus(ctx, input, id, &region)
+}
+
+// FindOCEBatchStatus searches the environment's regions, stopping at the first successful read.
+func (s *Service) FindOCEBatchStatus(ctx context.Context, input OCEContext, id string) (*OCEBatchStatus, *resty.Response, error) {
+	return s.getOCEBatchStatus(ctx, input, id, nil)
+}
+
+// GetOCEBatchDefinitionById reads one batch in the caller-selected region.
+func (s *Service) GetOCEBatchDefinitionById(ctx context.Context, input OCEContext, id string, region Region) (*OCEBatchDefinition, *resty.Response, error) {
+	return s.getOCEBatchDefinition(ctx, input, id, &region)
+}
+
+// FindOCEBatchDefinition searches the environment's regions, stopping at the first successful read.
+func (s *Service) FindOCEBatchDefinition(ctx context.Context, input OCEContext, id string) (*OCEBatchDefinition, *resty.Response, error) {
+	return s.getOCEBatchDefinition(ctx, input, id, nil)
+}
+
+// ListOCEBatchStatuses reads the batch statuses from one region.
+func (s *Service) ListOCEBatchStatuses(ctx context.Context, input OCEContext, region Region) ([]*OCEBatchStatus, *resty.Response, error) {
+	return s.listOCEBatchStatuses(ctx, input, &region)
+}
+
+// ListOCEBatchStatusesAllRegions explicitly aggregates the environment's regions.
+func (s *Service) ListOCEBatchStatusesAllRegions(ctx context.Context, input OCEContext) ([]*OCEBatchStatus, *resty.Response, error) {
+	return s.listOCEBatchStatuses(ctx, input, nil)
 }

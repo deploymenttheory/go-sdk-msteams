@@ -10,6 +10,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/application_meeting_configuration"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
@@ -52,7 +53,7 @@ func (h applicationMeetingCleanup) Restore(ctx context.Context, entry lab.Entry)
 	if entry.ResourceID != "Global" || d.Decode(&original) != nil || d.Decode(new(any)) != io.EOF || original.EmptyOriginal == nil || !*original.EmptyOriginal || !labkit.DirectoryID.MatchString(h.appID) || !strings.EqualFold(original.AppID, h.appID) {
 		return lab.ErrUnresolved
 	}
-	current, _, err := h.service.GetByIdentity(ctx, "Global")
+	current, _, err := h.service.GetById(ctx, "Global")
 	if err != nil {
 		return err
 	}
@@ -67,11 +68,11 @@ func (h applicationMeetingCleanup) Restore(ctx context.Context, entry lab.Entry)
 	if len(ids) != 1 || !strings.EqualFold(ids[0], h.appID) {
 		return lab.ErrUnresolved
 	}
-	if _, err := h.service.UpdateGlobal(ctx, resource.UpdateRequest{AppIDs: resource.ReplaceAppIDs([]string{})}); err != nil {
+	if _, err := h.service.UpdateById(ctx, "Global", resource.UpdateRequest{AppIDs: policy.Strings()}); err != nil {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, _, err := h.service.GetByIdentity(ctx, "Global")
+		v, _, err := h.service.GetById(ctx, "Global")
 		if err != nil {
 			return false, err
 		}

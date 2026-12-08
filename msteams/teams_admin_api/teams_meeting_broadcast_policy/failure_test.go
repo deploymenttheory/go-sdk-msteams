@@ -48,13 +48,13 @@ func TestUnitMeetingBroadcastPolicyMutationsKeepStatusAndNeverReplay(t *testing.
 				s := sdk.TeamsAdminAPI.TeamsMeetingBroadcastPolicies
 				switch operation {
 				case "create":
-					r, e := s.CreateByIdentity(ctx, "fixture-policy", resource.Settings{AllowBroadcastTranscription: new(true)})
+					_, r, e := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{AllowBroadcastTranscription: new(true)}})
 					return testutil.Observation{Response: r, Err: e}
 				case "update":
-					r, e := s.UpdateByIdentity(ctx, "fixture-policy", resource.UpdateRequest{BroadcastAttendeeVisibilityMode: new("EveryoneInCompany")})
+					r, e := s.UpdateById(ctx, "fixture-policy", resource.UpdateRequest{BroadcastAttendeeVisibilityMode: new("EveryoneInCompany")})
 					return testutil.Observation{Response: r, Err: e}
 				case "delete":
-					r, e := s.DeleteByIdentity(ctx, "fixture-policy")
+					r, e := s.DeleteById(ctx, "fixture-policy")
 					return testutil.Observation{Response: r, Err: e}
 				case "user":
 					v, r, e := s.Assign(ctx, resource.Assignment{User: &resource.UserAssignment{Identity: "user/fixture", PolicyName: "fixture-policy"}})
@@ -102,10 +102,10 @@ func TestUnitMeetingBroadcastPolicyGrantRequiresOneExplicitScope(t *testing.T) {
 		if _, _, e := s.AssignToGroup(ctx, "bad\nidentity", "fixture-policy", nil); !errors.Is(e, resource.ErrInput) {
 			t.Fatal("invalid group acquired credentials")
 		}
-		if _, e := s.CreateByIdentity(ctx, "..", resource.Settings{}); !errors.Is(e, resource.ErrInput) {
+		if _, _, e := s.Create(ctx, resource.CreateRequest{Identity: "..", Settings: resource.Settings{}}); !errors.Is(e, resource.ErrInput) {
 			t.Fatal("invalid create identity acquired credentials")
 		}
-		if _, e := s.DeleteByIdentity(ctx, " "); !errors.Is(e, resource.ErrInput) {
+		if _, e := s.DeleteById(ctx, " "); !errors.Is(e, resource.ErrInput) {
 			t.Fatal("invalid delete identity acquired credentials")
 		}
 		if _, _, e := s.Create(ctx, resource.CreateRequest{}); !errors.Is(e, resource.ErrInput) {
@@ -121,13 +121,12 @@ func TestUnitMeetingBroadcastPolicyGroupGrantReceipts(t *testing.T) {
 	for _, tc := range []struct {
 		name, reply string
 		status      int
-		accepted    bool
 		operation   string
 		decodeErr   bool
-	}{{"accepted", `{"OperationId":"00000000-0000-4000-8000-000000000001"}`, 202, true, "00000000-0000-4000-8000-000000000001", false}, {"accepted-malformed", `[`, 202, true, "", true}, {"no-content", ``, 204, false, "", false}} {
+	}{{"accepted", `{"OperationId":"00000000-0000-4000-8000-000000000001"}`, 202, "00000000-0000-4000-8000-000000000001", false}, {"accepted-malformed", `[`, 202, "", true}, {"no-content", ``, 204, "", false}} {
 		run(t, testutil.Case{Name: "group-" + tc.name, Steps: []testutil.Exchange{compiledWire("POST", path, grantCommand, json.RawMessage(`{"policyName":"fixture-policy","priority":0}`), tc.status, tc.reply)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			v, r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastPolicies.AssignToGroup(ctx, "group/fixture", "fixture-policy", new(int32(0)))
-			if v == nil || v.Accepted != tc.accepted || v.OperationID != tc.operation || errors.Is(e, client.ErrDecode) != tc.decodeErr {
+			if r == nil || r.StatusCode() != tc.status || (v != nil) != (tc.status == 202 && !tc.decodeErr) || (v != nil && v.OperationID != tc.operation) || errors.Is(e, client.ErrDecode) != tc.decodeErr {
 				t.Fatalf("group receipt %s differs", tc.name)
 			}
 			return testutil.Observation{Response: r}
@@ -143,7 +142,7 @@ func TestUnitMeetingBroadcastPolicyMalformedReadsAndPartialCreate(t *testing.T) 
 			var e error
 			var r *resty.Response
 			if tc.path == item {
-				v, response, err := s.GetByIdentity(ctx, "fixture-policy")
+				v, response, err := s.GetById(ctx, "fixture-policy")
 				if v != nil {
 					t.Fatal("malformed read produced a policy")
 				}
@@ -161,18 +160,15 @@ func TestUnitMeetingBroadcastPolicyMalformedReadsAndPartialCreate(t *testing.T) 
 			return testutil.Observation{Response: r}
 		}})
 	}
-	run(t, testutil.Case{Name: "create-readback-failure", Steps: []testutil.Exchange{
+	run(t, testutil.Case{Name: "create-and-explicit-read-failure", Steps: []testutil.Exchange{
 		compiledWire("POST", collection, newCommand, json.RawMessage(`{"Identity":"fixture-policy","Description":""}`), 201, ""),
 		compiledWire("GET", item, getCommand, nil, 404, `{"code":"ClientError","errorCode":40407}`),
 	}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 404, Codes: []string{"ClientError"}, ServiceErrorCodes: []int{40407}}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		v, r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastPolicies.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new("")}})
-		var partial *resource.ReadBackError
-		if !errors.As(e, &partial) || partial.CreationResponse == nil || partial.CreationResponse.StatusCode() != 201 || v == nil || v.Identity != "fixture-policy" {
-			t.Fatal("partial create lost its submission receipt")
+		if e != nil || r == nil || r.StatusCode() != 201 || v != nil {
+			t.Fatal("empty creation response was lost")
 		}
-		if partial.Error() != "meeting broadcast policy created but read-back failed" || fmt.Sprintf("%#v", *partial) != partial.String() {
-			t.Fatal("partial create diagnostic changed")
-		}
+		_, r, e = sdk.TeamsAdminAPI.TeamsMeetingBroadcastPolicies.GetById(ctx, "fixture-policy")
 		return testutil.Observation{Response: r, Err: e}
 	}})
 }

@@ -2,7 +2,6 @@ package teammanagement_test
 
 import (
 	"encoding/json"
-
 	"reflect"
 	"testing"
 

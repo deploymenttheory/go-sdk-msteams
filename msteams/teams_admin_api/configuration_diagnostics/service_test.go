@@ -119,14 +119,14 @@ func TestUnitConfigurationReadsUseAcceptanceResponses(t *testing.T) {
 		Want: testutil.Expected{Status: 200, Body: global},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.ConfigurationDiagnostics
-			values, _, err := s.ListConfigurations(ctx, "TeamsFeedbackPolicy", nil)
+			values, _, err := s.List(ctx, "TeamsFeedbackPolicy", nil)
 			if err != nil || len(values) != 4 || *values[0].Identity != "Global" || len(values[0].RawFields) != 10 {
 				t.Fatal("actual list was changed")
 			}
-			if _, _, err := s.GetConfiguration(ctx, "TeamsFeedbackPolicy", "Global", nil); err != nil {
+			if _, _, err := s.GetById(ctx, "TeamsFeedbackPolicy", "Global", nil); err != nil {
 				return testutil.Observation{Err: err}
 			}
-			value, response, err := s.GetConfiguration(ctx, "TeamsFeedbackPolicy", "Global", &cd.ReadOptions{APIVersion: ptr("2"), SchemaVersion: ptr("1")})
+			value, response, err := s.GetById(ctx, "TeamsFeedbackPolicy", "Global", &cd.ReadOptions{APIVersion: ptr("2"), SchemaVersion: ptr("1")})
 			if err == nil && (*value.Identity != "Global" || *value.ConfigID != "Global" || text(value, "UserInitiatedMode") == "") {
 				t.Fatal("actual Global instance was changed")
 			}
@@ -139,11 +139,11 @@ func TestUnitConfigurationReadsUseAcceptanceResponses(t *testing.T) {
 	}{
 		"unknown-type": {feedback[:len(feedback)-len("TeamsFeedbackPolicy")] + "MsTeamsSdkUnknownType", "testdata/list_unknown_type_400.json", 400,
 			func(ctx context.Context, s *cd.Service) (any, *resty.Response, error) {
-				return s.ListConfigurations(ctx, "MsTeamsSdkUnknownType", nil)
+				return s.List(ctx, "MsTeamsSdkUnknownType", nil)
 			}},
 		"missing-instance": {feedback + "/configuration/msteams-sdk-missing", "testdata/get_missing_404.json", 404,
 			func(ctx context.Context, s *cd.Service) (any, *resty.Response, error) {
-				return s.GetConfiguration(ctx, "TeamsFeedbackPolicy", "msteams-sdk-missing", nil)
+				return s.GetById(ctx, "TeamsFeedbackPolicy", "msteams-sdk-missing", nil)
 			}},
 	} {
 		body := readFile(t, c.fixture)
@@ -174,23 +174,23 @@ func TestUnitConfigurationLifecycleUsesAcceptanceResponses(t *testing.T) {
 		Want: testutil.Expected{Status: 204},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.ConfigurationDiagnostics
-			if response, err := s.CreateConfiguration(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: fixture,
+			if response, err := s.Create(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: fixture,
 				Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil); err != nil || response.StatusCode() != 201 {
 				t.Fatal("create was not accepted")
 			}
-			value, _, err := s.GetConfiguration(ctx, "TeamsFeedbackPolicy", fixture, nil)
+			value, _, err := s.GetById(ctx, "TeamsFeedbackPolicy", fixture, nil)
 			if err != nil || text(value, "UserInitiatedMode") != "Disabled" {
 				t.Fatal("created read-back changed")
 			}
-			if _, err := s.SetConfiguration(ctx, "TeamsFeedbackPolicy", fixture, cd.ConfigurationRequest{Identity: fixture,
+			if _, err := s.UpdateById(ctx, "TeamsFeedbackPolicy", fixture, cd.ConfigurationRequest{Identity: fixture,
 				Settings: map[string]any{"UserInitiatedMode": "Enabled", "ReceiveSurveysMode": "Disabled"}}, &cd.WriteOptions{APIVersion: ptr("2")}); err != nil {
 				t.Fatal("set was not accepted")
 			}
-			value, _, err = s.GetConfiguration(ctx, "TeamsFeedbackPolicy", fixture, nil)
+			value, _, err = s.GetById(ctx, "TeamsFeedbackPolicy", fixture, nil)
 			if err != nil || text(value, "UserInitiatedMode") != "Enabled" || text(value, "ReceiveSurveysMode") != "Disabled" {
 				t.Fatal("replaced read-back changed")
 			}
-			response, err := s.RemoveConfiguration(ctx, "TeamsFeedbackPolicy", fixture)
+			response, err := s.DeleteById(ctx, "TeamsFeedbackPolicy", fixture)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -265,7 +265,7 @@ func TestUnitConfigurationSuccessShapesPreserveFields(t *testing.T) {
 		Steps: []testutil.Exchange{discovery(t), wire("GET", feedback, "Get-CsConfiguration", nil, 200, empty)},
 		Want:  testutil.Expected{Status: 200, Body: empty},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			values, response, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.ListConfigurations(ctx, "TeamsFeedbackPolicy", nil)
+			values, response, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.List(ctx, "TeamsFeedbackPolicy", nil)
 			if err == nil && (values == nil || len(values) != 0) {
 				t.Fatal("empty list was not a non-nil empty slice")
 			}
@@ -276,10 +276,10 @@ func TestUnitConfigurationSuccessShapesPreserveFields(t *testing.T) {
 func TestUnitConfigurationMalformedResponsesFailDecode(t *testing.T) {
 	t.Parallel()
 	list := func(ctx context.Context, s *cd.Service) (any, *resty.Response, error) {
-		return s.ListConfigurations(ctx, "TeamsFeedbackPolicy", nil)
+		return s.List(ctx, "TeamsFeedbackPolicy", nil)
 	}
 	get := func(ctx context.Context, s *cd.Service) (any, *resty.Response, error) {
-		return s.GetConfiguration(ctx, "TeamsFeedbackPolicy", "Global", nil)
+		return s.GetById(ctx, "TeamsFeedbackPolicy", "Global", nil)
 	}
 	clearCache := func(ctx context.Context, s *cd.Service) (any, *resty.Response, error) {
 		return s.ClearCache(ctx, cd.ClearCacheRequest{})
@@ -310,14 +310,14 @@ func TestUnitConfigurationMalformedResponsesFailDecode(t *testing.T) {
 		wire("POST", feedback, "New-CsConfiguration", json.RawMessage(`{"Identity":"x"}`), 200, nil)},
 		Want: testutil.Expected{Status: 200, Error: cd.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.CreateConfiguration(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: "x"}, nil)
+			response, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.Create(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: "x"}, nil)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 	run(t, testutil.Case{Name: "undeclared-remove-status", Steps: []testutil.Exchange{discovery(t),
 		wire("DELETE", feedback+"/configuration/x", "Remove-CsConfiguration", nil, 200, nil)},
 		Want: testutil.Expected{Status: 200, Error: cd.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.RemoveConfiguration(ctx, "TeamsFeedbackPolicy", "x")
+			response, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.DeleteById(ctx, "TeamsFeedbackPolicy", "x")
 			return testutil.Observation{Response: response, Err: err}
 		}})
 }
@@ -327,47 +327,47 @@ func TestUnitConfigurationInvalidInputFailsBeforeIO(t *testing.T) {
 	valid := cd.ConfigurationRequest{Identity: "x"}
 	for name, call := range map[string]func(context.Context, *cd.Service) error{
 		"list-blank-type": func(ctx context.Context, s *cd.Service) error {
-			_, _, e := s.ListConfigurations(ctx, " ", nil)
+			_, _, e := s.List(ctx, " ", nil)
 			return e
 		},
 		"list-slash-type": func(ctx context.Context, s *cd.Service) error {
-			_, _, e := s.ListConfigurations(ctx, "a/b", nil)
+			_, _, e := s.List(ctx, "a/b", nil)
 			return e
 		},
 		"list-empty-version": func(ctx context.Context, s *cd.Service) error {
-			_, _, e := s.ListConfigurations(ctx, "T", &cd.ReadOptions{APIVersion: ptr("")})
+			_, _, e := s.List(ctx, "T", &cd.ReadOptions{APIVersion: ptr("")})
 			return e
 		},
 		"get-dot-name": func(ctx context.Context, s *cd.Service) error {
-			_, _, e := s.GetConfiguration(ctx, "T", "..", nil)
+			_, _, e := s.GetById(ctx, "T", "..", nil)
 			return e
 		},
 		"get-control-schema": func(ctx context.Context, s *cd.Service) error {
-			_, _, e := s.GetConfiguration(ctx, "T", "Global", &cd.ReadOptions{SchemaVersion: ptr("a\nb")})
+			_, _, e := s.GetById(ctx, "T", "Global", &cd.ReadOptions{SchemaVersion: ptr("a\nb")})
 			return e
 		},
 		"create-blank-identity": func(ctx context.Context, s *cd.Service) error {
-			_, e := s.CreateConfiguration(ctx, "T", cd.ConfigurationRequest{}, nil)
+			_, e := s.Create(ctx, "T", cd.ConfigurationRequest{}, nil)
 			return e
 		},
 		"create-duplicate-identity": func(ctx context.Context, s *cd.Service) error {
-			_, e := s.CreateConfiguration(ctx, "T", cd.ConfigurationRequest{Identity: "x", Settings: map[string]any{"Identity": "y"}}, nil)
+			_, e := s.Create(ctx, "T", cd.ConfigurationRequest{Identity: "x", Settings: map[string]any{"Identity": "y"}}, nil)
 			return e
 		},
 		"create-backslash-type": func(ctx context.Context, s *cd.Service) error {
-			_, e := s.CreateConfiguration(ctx, `a\b`, valid, nil)
+			_, e := s.Create(ctx, `a\b`, valid, nil)
 			return e
 		},
 		"set-blank-name": func(ctx context.Context, s *cd.Service) error {
-			_, e := s.SetConfiguration(ctx, "T", "", valid, nil)
+			_, e := s.UpdateById(ctx, "T", "", valid, nil)
 			return e
 		},
 		"set-slash-name": func(ctx context.Context, s *cd.Service) error {
-			_, e := s.SetConfiguration(ctx, "T", "a/b", valid, nil)
+			_, e := s.UpdateById(ctx, "T", "a/b", valid, nil)
 			return e
 		},
-		"remove-blank":    func(ctx context.Context, s *cd.Service) error { _, e := s.RemoveConfiguration(ctx, "T", ""); return e },
-		"remove-dot-type": func(ctx context.Context, s *cd.Service) error { _, e := s.RemoveConfiguration(ctx, ".", "x"); return e },
+		"remove-blank":    func(ctx context.Context, s *cd.Service) error { _, e := s.DeleteById(ctx, "T", ""); return e },
+		"remove-dot-type": func(ctx context.Context, s *cd.Service) error { _, e := s.DeleteById(ctx, ".", "x"); return e },
 		"cache-blank-key": func(ctx context.Context, s *cd.Service) error {
 			_, _, e := s.ClearCache(ctx, cd.ClearCacheRequest{KeysToDelete: []string{""}})
 			return e
@@ -396,7 +396,7 @@ func TestUnitConfigurationNilContextAndServiceAreRejected(t *testing.T) {
 	t.Parallel()
 	var s *cd.Service
 	//nolint:staticcheck // A nil context is the guarded input.
-	if _, _, err := s.ListConfigurations(nil, "T", nil); !errors.Is(err, client.ErrNilContext) {
+	if _, _, err := s.List(nil, "T", nil); !errors.Is(err, client.ErrNilContext) {
 		t.Fatal("nil context accepted")
 	}
 	if _, _, err := s.PublishPolicySchemaDefaults(t.Context(), "T"); !errors.Is(err, client.ErrClosed) {
@@ -404,7 +404,7 @@ func TestUnitConfigurationNilContextAndServiceAreRejected(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := cd.NewService(nil, nil).RemoveConfiguration(ctx, "T", "x"); !errors.Is(err, context.Canceled) {
+	if _, err := cd.NewService(nil, nil).DeleteById(ctx, "T", "x"); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled context accepted")
 	}
 }

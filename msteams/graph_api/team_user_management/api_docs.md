@@ -22,8 +22,8 @@ Denied, malformed or incomplete reads stop the next write. A successful empty
 list permits creation, explicitly correcting the module's status-only no-op.
 Duplicate-looking mutation errors remain errors.
 
-`ChangeResult` retains the resolved ID, resolution source, ordered stages and
-latest received response on failure. Completed writes remain completed. An
+`ChangeResult` retains the resolved ID and resolution source. The latest HTTP
+response is returned separately with the error, including on failure. Completed writes remain completed. An
 unconfirmed write might have taken effect remotely. The composition does not
 replay, roll back or wait for synchronization. Cancellation and client close
 apply to the entire workflow.
@@ -36,8 +36,8 @@ deletes always use the fixed `/$ref` suffix and cannot delete a directory user.
 List deduplicates IDs and gives owners precedence. Role Owner skips member
 reads; Guest skips owner reads. Nullable directory fields and full native
 objects remain available. The pinned projection categorizes missing `userType`
-as member without claiming a known directory type. `Complete` requires every
-selected read to succeed; partial projections survive failures.
+as member without claiming a known directory type. Every selected read must succeed before the workflow returns nil error;
+partial projections survive failures.
 
 Permissions must cover all selected endpoint operations. Limited-data responses,
 guest restrictions and v1.0 service-principal omissions still apply: complete

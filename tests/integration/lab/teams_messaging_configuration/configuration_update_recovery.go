@@ -13,13 +13,13 @@ import (
 func messagingSingleton(sdk *msteams.Client) labkit.SingletonConfiguration {
 	s := sdk.TeamsAdminAPI.TeamsMessagingConfigurations
 	return labkit.SingletonConfiguration{Kind: "messaging", Field: "EnableVideoMessageCaptions", Get: func(ctx context.Context) (map[string]any, *resty.Response, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global")
+		v, r, e := s.GetById(ctx, "Global")
 		if e != nil || v == nil {
 			return nil, r, e
 		}
 		return messagingConfigurationProjection(v), r, nil
 	}, Set: func(ctx context.Context, value bool) (*resty.Response, error) {
-		_, r, e := s.UpdateByIdentity(ctx, "Global", messaging.UpdateRequest{ScalarSettings: messaging.ScalarSettings{EnableVideoMessageCaptions: policy.Set(value)}})
+		_, r, e := s.UpdateById(ctx, "Global", messaging.UpdateRequest{Settings: messaging.Settings{ScalarSettings: messaging.ScalarSettings{EnableVideoMessageCaptions: policy.Set(value)}}})
 		return r, e
 	}}
 }

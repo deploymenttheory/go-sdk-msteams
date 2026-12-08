@@ -7,7 +7,6 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 var ErrInput = policy.ErrInput
@@ -61,30 +60,14 @@ type CreateRequest struct {
 	Settings
 	policy.Controls
 }
-type PatchRequest struct {
-	Settings
-	policy.Controls
-	BodyIdentity policy.Field[string]
-}
 type UpdateRequest struct {
 	Settings
 	policy.Controls
 }
 
-// UpdateResult retains preparation and HTTP acceptance independently on failure.
-type UpdateResult struct {
-	Before, After              *Policy
-	ReadResponse               *resty.Response
-	PatchInvoked, HTTPAccepted bool
-}
-
-func (UpdateResult) String() string     { return "feedback policy update result (redacted)" }
-func (p UpdateResult) GoString() string { return p.String() }
-
 // GroupAssignment retains HTTP acceptance and future operation payload fields.
 type GroupAssignment struct {
 	OperationID string          `json:"OperationId"`
-	Accepted    bool            `json:"-"`
 	RawJSON     json.RawMessage `json:"-"`
 }
 

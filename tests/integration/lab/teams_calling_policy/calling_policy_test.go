@@ -129,7 +129,7 @@ func TestAccCallingPolicyReadOnly(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, response, err := sdk.TeamsAdminAPI.TeamsCallingPolicies.GetByIdentity(ctx, "Global")
+	value, response, err := sdk.TeamsAdminAPI.TeamsCallingPolicies.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_calling_policy", "get_global", response, nil)
 	if err != nil {
 		status := 0

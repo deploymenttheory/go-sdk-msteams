@@ -20,12 +20,12 @@ type Service struct {
 	scope      *client.Scope
 	shares     *sharedchannel.Service
 	associated *associatedteam.Service
-	users      *directoryuser.Resolver
+	users      *directoryuser.Service
 }
 
 // NewService constructs same-scope dependencies without credential acquisition.
 func NewService(scope *client.Scope) *Service {
-	return &Service{scope: scope, shares: sharedchannel.NewService(scope), associated: associatedteam.NewService(scope), users: directoryuser.NewResolver(scope)}
+	return &Service{scope: scope, shares: sharedchannel.NewService(scope), associated: associatedteam.NewService(scope), users: directoryuser.NewService(scope)}
 }
 
 func (s *Service) begin(ctx context.Context) (context.Context, context.CancelFunc, error) {
@@ -62,7 +62,7 @@ func (s *Service) ListSharedWithTeams(ctx context.Context, hostTeamID, channelID
 	if options.SharedTeamID == "" {
 		return s.shares.ListAll(ctx, hostTeamID, channelID, options.Traversal)
 	}
-	value, response, err := s.shares.GetByID(ctx, hostTeamID, channelID, options.SharedTeamID)
+	value, response, err := s.shares.GetById(ctx, hostTeamID, channelID, options.SharedTeamID)
 	result := client.ListResult[sharedchannel.SharedWithTeam]{Response: response}
 	if value != nil {
 		result.Items = []sharedchannel.SharedWithTeam{*value}
@@ -79,7 +79,7 @@ func (s *Service) UnshareWithTeam(ctx context.Context, hostTeamID, channelID, sh
 		return nil, err
 	}
 	defer stop()
-	return s.shares.DeleteByID(ctx, hostTeamID, channelID, sharedTeamID)
+	return s.shares.DeleteById(ctx, hostTeamID, channelID, sharedTeamID)
 }
 
 type AssociatedOptions struct {
@@ -91,8 +91,6 @@ type AssociatedResult struct {
 	Items            []associatedteam.Team
 	UserID           string
 	ResolutionSource directoryuser.Source
-	Response         *resty.Response
-	Complete         bool
 }
 
 func (AssociatedResult) String() string     { return "associated-team result (redacted)" }
@@ -101,37 +99,37 @@ func (r AssociatedResult) GoString() string { return r.String() }
 // ListAssociatedTeams implements omitted/empty User as the explicit delegated
 // current-user view, or resolves an explicit UUID/UPN for the user route. The
 // shared resolver uses its complete unique canonical mail fallback after 404.
-func (s *Service) ListAssociatedTeams(ctx context.Context, user string, options AssociatedOptions) (AssociatedResult, error) {
+func (s *Service) ListAssociatedTeams(ctx context.Context, user string, options AssociatedOptions) (AssociatedResult, *resty.Response, error) {
 	var result AssociatedResult
+	var lastResponse *resty.Response
 	ctx, stop, err := s.begin(ctx)
 	if err != nil {
-		return result, err
+		return result, lastResponse, err
 	}
 	defer stop()
 	if options.ResolveMaxPages < 0 {
-		return result, client.ErrPagination
+		return result, lastResponse, client.ErrPagination
 	}
 	if !validTraversal(options.Traversal) {
-		return result, client.ErrPagination
+		return result, lastResponse, client.ErrPagination
 	}
 	var listed client.ListResult[associatedteam.Team]
 	if user == "" {
-		listed, err = s.associated.ListMine(ctx, options.Traversal)
+		listed, err = s.associated.ListMineAll(ctx, options.Traversal)
 	} else {
 		value, response, resolveErr := s.users.Resolve(ctx, user, directoryuser.ResolveOptions{MaxPages: options.ResolveMaxPages})
-		result.Response = response
+		lastResponse = response
 		if resolveErr != nil {
-			return result, resolveErr
+			return result, lastResponse, resolveErr
 		}
 		result.UserID, result.ResolutionSource = value.ID, value.Source
-		listed, err = s.associated.ListForUser(ctx, value.ID, options.Traversal)
+		listed, err = s.associated.ListForUserAll(ctx, value.ID, options.Traversal)
 	}
 	result.Items = listed.Items
 	if listed.Response != nil {
-		result.Response = listed.Response
+		lastResponse = listed.Response
 	}
-	result.Complete = err == nil
-	return result, err
+	return result, lastResponse, err
 }
 
 // Role is the projected allowed-user category, distinct from native qualifiers.
@@ -162,10 +160,8 @@ type UserSummary struct {
 }
 
 type AllowedUsersResult struct {
-	Items    []UserSummary
-	Members  []member.Member
-	Response *resty.Response
-	Complete bool
+	Items   []UserSummary
+	Members []member.Member
 }
 
 func (AllowedUsersResult) String() string     { return "shared-channel allowed-user result (redacted)" }
@@ -200,21 +196,22 @@ func roleOrder(role Role) int {
 // members, projects/filter roles and enriches selected UUIDs through bounded
 // directory reads. The pinned command allows only Owner/Member role filters;
 // unfiltered future read data remains preserved in native membership records.
-func (s *Service) ListAllowedUsers(ctx context.Context, hostTeamID, channelID, sharedTeamID string, options AllowedUsersOptions) (AllowedUsersResult, error) {
+func (s *Service) ListAllowedUsers(ctx context.Context, hostTeamID, channelID, sharedTeamID string, options AllowedUsersOptions) (AllowedUsersResult, *resty.Response, error) {
 	var result AllowedUsersResult
+	var lastResponse *resty.Response
 	ctx, stop, err := s.begin(ctx)
 	if err != nil {
-		return result, err
+		return result, lastResponse, err
 	}
 	defer stop()
 	role := Role(strings.ToLower(string(options.Role)))
 	if role != "" && role != Owner && role != Member || options.UserLookupMaxPages < 0 {
-		return result, client.ErrRequest
+		return result, lastResponse, client.ErrRequest
 	}
-	listed, err := s.shares.ListAllowedMembers(ctx, hostTeamID, channelID, sharedTeamID, options.Traversal)
-	result.Members, result.Response = listed.Items, listed.Response
+	listed, err := s.shares.ListAllowedMembersAll(ctx, hostTeamID, channelID, sharedTeamID, options.Traversal)
+	result.Members, lastResponse = listed.Items, listed.Response
 	if err != nil {
-		return result, err
+		return result, lastResponse, err
 	}
 	result.Items = []UserSummary{}
 	for _, value := range listed.Items {
@@ -244,7 +241,7 @@ func (s *Service) ListAllowedUsers(ctx context.Context, hostTeamID, channelID, s
 		err = client.ErrDecode
 	}
 	if response != nil {
-		result.Response = response
+		lastResponse = response
 	}
 	for i, value := range result.Items {
 		if value.UserID != nil {
@@ -253,8 +250,7 @@ func (s *Service) ListAllowedUsers(ctx context.Context, hostTeamID, channelID, s
 			}
 		}
 	}
-	result.Complete = err == nil
-	return result, err
+	return result, lastResponse, err
 }
 
 func validTraversal(value client.PagingOptions) bool {

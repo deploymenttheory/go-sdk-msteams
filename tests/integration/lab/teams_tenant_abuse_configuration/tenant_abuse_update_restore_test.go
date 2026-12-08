@@ -34,7 +34,7 @@ func TestAccTenantAbuseConfigurationUpdateRestore(t *testing.T) {
 	s := sdk.TeamsAdminAPI.TeamsTenantAbuseConfigurations
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
-	before, r, e := s.GetByIdentity(ctx, "Global")
+	before, r, e := s.GetById(ctx, "Global")
 	if e != nil || before == nil || before.LowSeatLimit == nil {
 		labkit.LogAccessResponse(t, r, e)
 		t.Fatal("tenant-abuse original UInt64 unavailable; mutation refused")
@@ -79,7 +79,7 @@ func TestAccTenantAbuseConfigurationUpdateRestore(t *testing.T) {
 	} else {
 		want++
 	}
-	_, r, e = s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{LowSeatLimit: policy.Set(want)}})
+	_, r, e = s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{LowSeatLimit: policy.Set(want)}}})
 	labkit.WriteResponseFixture(t, "teams_tenant_abuse_configuration", "update", r, nil)
 	if e != nil {
 		labkit.LogAccessResponse(t, r, e)
@@ -92,7 +92,7 @@ func TestAccTenantAbuseConfigurationUpdateRestore(t *testing.T) {
 	expected["LowSeatLimit"] = &want
 	var updated *resource.Configuration
 	if e := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, r, e := s.GetByIdentity(ctx, "Global")
+		v, r, e := s.GetById(ctx, "Global")
 		matched := e == nil && v != nil && labkit.SameProjection(expected, tenantAbuseProjection(v))
 		if matched {
 			updated = v
@@ -107,7 +107,7 @@ func TestAccTenantAbuseConfigurationUpdateRestore(t *testing.T) {
 	if _, e := journal.Recover(ctx, handlers); e != nil {
 		t.Fatal("tenant-abuse original restoration failed")
 	}
-	restored, r, e := s.GetByIdentity(ctx, "Global")
+	restored, r, e := s.GetById(ctx, "Global")
 	if e != nil || restored == nil || !labkit.SameProjection(tenantAbuseProjection(before), tenantAbuseProjection(restored)) {
 		t.Fatal("tenant-abuse original was not independently restored")
 	}

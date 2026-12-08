@@ -74,22 +74,22 @@ func (h meetingConfigurationCleanup) Restore(ctx context.Context, entry lab.Entr
 		return v != nil && sameText(v.CustomFooterText, snapshot.CustomFooterText) && sameText(v.HelpURL, snapshot.HelpURL)
 	}
 	// A previous restoration may have succeeded before its receipt was saved.
-	before, _, err := h.service.GetByIdentity(ctx, "Global")
+	before, _, err := h.service.GetById(ctx, "Global")
 	if err != nil {
 		return err
 	}
 	if restored(before) {
 		return nil
 	}
-	request := meeting.UpdateRequest{ScalarSettings: meeting.ScalarSettings{
+	request := meeting.UpdateRequest{Settings: meeting.Settings{ScalarSettings: meeting.ScalarSettings{
 		CustomFooterText: textField(snapshot.CustomFooterText),
 		HelpURL:          textField(snapshot.HelpURL),
-	}}
-	if _, _, err := h.service.UpdateByIdentity(ctx, "Global", request); err != nil {
+	}}}
+	if _, _, err := h.service.UpdateById(ctx, "Global", request); err != nil {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		v, _, e := h.service.GetByIdentity(ctx, "Global")
+		v, _, e := h.service.GetById(ctx, "Global")
 		return e == nil && restored(v), e
 	})
 }

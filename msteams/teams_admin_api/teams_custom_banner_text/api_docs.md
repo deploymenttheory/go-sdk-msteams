@@ -1,62 +1,21 @@
 # Teams custom banner text
 
-`Client.TeamsAdminAPI.TeamsCustomBannerTexts` exposes native Go CRUD/list.
-PowerShell is used only for development captures and separately enabled lab
-comparisons. The compiled 8.1.0 resource is CustomBannerText.
+`sdk.TeamsAdminAPI.TeamsCustomBannerTexts` manages the compiled `CustomBannerText` resource using full identifiers such as `Global/<uuid>`.
 
-| Go method | Baseline command / parameter set |
-|---|---|
-| GetByIdentity, List | Get-CsTeamsCustomBannerText / Identity |
-| GetByID | Get / ParentAndRelativeKey |
-| ListFiltered | Get / Filter |
-| CreateByIdentity | New / Identity |
-| CreateByID, Create | New / ParentAndRelativeKey; bound or generated Id |
-| UpdateByIdentity, PatchByIdentity | Set / Identity; composition or sparse operation |
-| UpdateByID, PatchByID | Set / ParentAndRelativeKey; composition or sparse operation |
-| DeleteByIdentity | Remove / Identity |
-| DeleteByID | Remove / ParentAndRelativeKey |
+| Method | Native operation |
+| --- | --- |
+| `GetById`, `List` | `Get-CsTeamsCustomBannerText` GET |
+| `ListFiltered` | GET then local Identity/Tag wildcard filtering |
+| `Create` | `New-CsTeamsCustomBannerText`, one collection POST |
+| `UpdateById` | `Set-CsTeamsCustomBannerText`, one sparse PATCH |
+| `DeleteById` | `Remove-CsTeamsCustomBannerText`, one DELETE |
 
-Relative-ID methods use Global/Id. Full identities preserve first-slash scope/name
-escaping with the remainder as one opaque component. Selected IDs are opaque;
-the GUID constraint applies to model Id values rather than route selectors.
-List consumes a bare array, puts exact Global first, and has no invented paging.
-ListFiltered matches local Identity/Tag wildcards, preserving literal whitespace.
-Use List for an omitted filter; an explicitly empty pattern rejects locally.
+The caller supplies the complete identifier to Create, GetById, UpdateById and DeleteById. Create takes `CreateRequest{Text, Description, Controls}` and sends Identity plus its extracted Id metadata. Update takes `UpdateRequest{Settings, Controls}` and sends Identity plus only supplied settings. Delete sends Identity. Each returns the actual `*Banner`, HTTP response and error; empty successful bodies return nil.
 
-Create requires nonempty Text, as the public New binder does. Description uses
-policy.Set/Null to preserve omission, empty and explicit null. Set permits empty
-Text but its model setter rejects explicit null. The source model does not apply
-the generated text/description length constants. Response models preserve nullable
-and omitted properties, owned original JSON and unknown fields. An earlier bad
-duplicate Id or explicit null Text fails decoding. Requests send known bound
-settings without forwarding received future fields.
+Create requires nonempty Text. Update permits empty Text but rejects explicit null Text. Description uses `policy.Set`/`policy.Null` for omission, empty and null. Update requires a setting; Force alone is insufficient. Bound Force uses native True/False strings.
 
-CreateByIdentity sends Identity and, when present, its second split component as
-Id metadata. CreateByID sends computed Identity and null Id from the new source
-DTO. Create generates one UUID, sends Identity/Text without Id, and returns the
-generated ID/Identity even if submission fails. It adds no implicit Get/read-back.
-All three POST the collection with command metadata. Bound Force serializes as
-the compiled string True or False.
+Models retain nullable/omitted properties, original JSON and unknown fields. Invalid non-null Id values and explicit null Text fail decoding. Writes contain known request fields only. The source's unused text/description length constants are not enforced.
 
-UpdateByIdentity/ID explicitly read with Set metadata and then PATCH once. The
-body retains the read model's Identity or Id, including null, while the route
-keeps the caller's selector. Relative-ID updates omit Identity. UpdateResult
-retains Before, ReadResponse, PatchInvoked and HTTPAccepted on failure. Direct
-PatchByID requires an explicit read-model BodyID value/null; use UpdateByID for
-automatic preparation. Direct PatchByIdentity defaults BodyIdentity to its route,
-with an explicit override available. Mixed body selector fields reject locally.
-DeleteByID sends Id; DeleteByIdentity sends Identity.
+List consumes one native bare array with exact Global first. ListFiltered performs local Identity/Tag wildcard matching; whitespace remains literal. Route selectors preserve first-slash scope/name escaping. Resource reads and verification are explicit; mutations perform no hidden GET, automatic retries, waits or recovery. Accepted malformed responses retain HTTP metadata and return `ErrDecode`.
 
-Sparse mutations never replay, read back, wait or roll back implicitly. A 204
-returns no fabricated Banner. An accepted malformed reply returns ErrDecode with
-its HTTP metadata retained; acceptance does not prove persistence or displayed
-behavior. Ordinary model/result formatting is redacted. Raw snapshots/responses
-are caller-owned sensitive data.
-
-Calls use the selected Teams audience/origin and compiled policy headers with a
-fresh correlation UUID; no Graph lookup or modern forest header is added.
-Synthetic application/delegated tests prove routing, not tenant authorization.
-Owned ID/full-identity CRUD tests cover persisted text updates, omitted descriptions
-and independent cleanup. Server/cloud availability and effective display remain
-environment-specific; see the lab guide for execution requirements and results. See [unit tests](service_test.go)
-and the [lab acceptance record](../../../docs/acceptance/banner-text-lab-acceptance.md).
+Calls use the selected Teams origin/audience and compiled headers with fresh correlations. See [manual examples](../../../examples/teams_admin_api/teams_custom_banner_text), [unit tests](service_test.go) and the [historical lab record](../../../docs/acceptance/banner-text-lab-acceptance.md). Earlier captured live results do not establish current effective client display.

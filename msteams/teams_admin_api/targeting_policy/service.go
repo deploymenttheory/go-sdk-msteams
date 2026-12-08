@@ -57,8 +57,8 @@ func (s *Service) do(ctx context.Context, command string, request client.Request
 	return response, err
 }
 
-// GetByIdentity reads one explicit configuration identity, escaped as one segment.
-func (s *Service) GetByIdentity(ctx context.Context, identity string) (*Policy, *resty.Response, error) {
+// GetById reads one explicit configuration identity, escaped as one segment.
+func (s *Service) GetById(ctx context.Context, identity string) (*Policy, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -101,9 +101,9 @@ func (s *Service) List(ctx context.Context) ([]Policy, *resty.Response, error) {
 	return values, response, nil
 }
 
-// UpdateByIdentity sends the evidenced sparse PUT and requires HTTP 204. It
+// UpdateById sends the evidenced sparse PUT and requires HTTP 204. It
 // never substitutes PATCH, retries a mutation or fabricates default properties.
-func (s *Service) UpdateByIdentity(ctx context.Context, identity string, input UpdateRequest) (*resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, identity string, input UpdateRequest) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
@@ -117,15 +117,9 @@ func (s *Service) UpdateByIdentity(ctx context.Context, identity string, input U
 	return s.do(ctx, "Set-CsTeamsTargetingPolicy", client.Request{Method: http.MethodPut, Path: path(identity), Body: body}, http.StatusNoContent, nil)
 }
 
-// UpdateGlobal names the pinned omitted-Identity default explicitly. Native
-// UpdateByIdentity requires an identity instead of silently selecting Global.
-func (s *Service) UpdateGlobal(ctx context.Context, input UpdateRequest) (*resty.Response, error) {
-	return s.UpdateByIdentity(ctx, "Global", input)
-}
-
-// DeleteByIdentity sends one native Delete. The documented Global reset and
+// DeleteById sends one native Delete. The documented Global reset and
 // assignment fallback are service behavior; no guessed reset body is constructed.
-func (s *Service) DeleteByIdentity(ctx context.Context, identity string) (*resty.Response, error) {
+func (s *Service) DeleteById(ctx context.Context, identity string) (*resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}

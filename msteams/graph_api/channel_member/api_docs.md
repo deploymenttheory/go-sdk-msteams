@@ -1,8 +1,8 @@
 # Channel members
 
 `sdk.GraphAPI.ChannelMembers` owns native conversationMember resources under
-`/beta/teams/{team}/channels/{channel}/members`, with `Create`, `GetByID`,
-`UpdateByID`, `DeleteByID`, one-page `List`, lazy `NewPager`, complete bounded
+`/beta/teams/{team}/channels/{channel}/members`, with `Create`, `GetById`,
+`UpdateById`, `DeleteById`, one-page `List`, lazy `NewPager`, complete bounded
 `ListAll`, `PromoteOwner`, `DemoteOwner` and explicit `ResolveByUser`.
 
 Construction acquires no credentials. Every request uses the selected Graph
@@ -42,10 +42,9 @@ These native contracts use documented empty/owner roles and configured-cloud
 bindings. Pinned PowerShell sent `["member"]`, retained supplied Owner casing,
 used commercial binding strings and synthesized private membership IDs. The
 native resource API does not claim byte-equivalence to those variants.
-`GraphAPI.ChannelUserManagement` composes the three channel-name/user operations
-with explicit add/promote/demote/delete selection and UPN enrichment. Its
-[API notes](../channel_user_management/api_docs.md) document the remaining
-PowerShell differences and qualification limits. CORE-20 remains open.
+Callers select channel and membership IDs explicitly, then call the native
+create, promote, demote or delete method. Directory reads for display names or
+principal names remain separate caller operations.
 No live acceptance or unsupported-feature claim is made.
 
 Sources reviewed 2026-11-21:

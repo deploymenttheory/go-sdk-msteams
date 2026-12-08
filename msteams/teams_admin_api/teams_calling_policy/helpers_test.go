@@ -110,7 +110,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsCallingPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"Future-Description\",\n  \"AllowPrivateCalling\": false,\n  \"AllowWebPSTNCalling\": false,\n  \"AllowSIPDevicesCalling\": false,\n  \"AllowVoicemail\": \"Future-AllowVoicemail\",\n  \"AllowCallGroups\": false,\n  \"AllowDelegation\": false,\n  \"AllowCallForwardingToUser\": false,\n  \"AllowCallForwardingToPhone\": false,\n  \"PreventTollBypass\": false,\n  \"BusyOnBusyEnabledType\": \"Future-BusyOnBusyEnabledType\",\n  \"MusicOnHoldEnabledType\": \"Future-MusicOnHoldEnabledType\",\n  \"AllowCloudRecordingForCalls\": false,\n  \"ExplicitRecordingConsent\": \"Future-ExplicitRecordingConsent\",\n  \"PreventComplianceRecording\": \"Future-PreventComplianceRecording\",\n  \"EnableRecordingAndTranscriptionCustomMessage\": false,\n  \"RecordingAndTranscriptionCustomMessageIdentifier\": \"01234567-89AB-CDEF-0123-456789abcdef\",\n  \"AllowMeetingKnowledgeGeneration\": false,\n  \"AllowTranscriptionForCalling\": false,\n  \"RecordingAndTranscriptionAudioNotification\": \"Future-RecordingAndTranscriptionAudioNotification\",\n  \"PopoutForIncomingPstnCalls\": \"Future-PopoutForIncomingPstnCalls\",\n  \"PopoutAppPathForIncomingPstnCalls\": \"Future-PopoutAppPathForIncomingPstnCalls\",\n  \"LiveCaptionsEnabledTypeForCalling\": \"Future-LiveCaptionsEnabledTypeForCalling\",\n  \"AutoAnswerEnabledType\": \"Future-AutoAnswerEnabledType\",\n  \"SpamFilteringEnabledType\": \"Future-SpamFilteringEnabledType\",\n  \"CallRecordingExpirationDays\": 9999,\n  \"AllowCallRedirect\": \"Future-AllowCallRedirect\",\n  \"InboundPstnCallRoutingTreatment\": \"Future-InboundPstnCallRoutingTreatment\",\n  \"InboundFederatedCallRoutingTreatment\": \"Future-InboundFederatedCallRoutingTreatment\",\n  \"EnableWebPstnMediaBypass\": false,\n  \"EnableSpendLimits\": false,\n  \"CallingSpendUserLimit\": 9007199254740993,\n  \"Copilot\": \"Future-Copilot\",\n  \"ShowTeamsCallsInCallLog\": false,\n  \"RealTimeText\": \"Future-RealTimeText\",\n  \"AIInterpreter\": \"Future-AIInterpreter\",\n  \"VoiceSimulationInInterpreter\": \"Future-VoiceSimulationInInterpreter\",\n  \"ReportCall\": \"Future-ReportCall\",\n  \"VoicePhishingDetection\": \"Future-VoicePhishingDetection\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"Future-Description\",\n  \"AllowPrivateCalling\": false,\n  \"AllowWebPSTNCalling\": false,\n  \"AllowSIPDevicesCalling\": false,\n  \"AllowVoicemail\": \"Future-AllowVoicemail\",\n  \"AllowCallGroups\": false,\n  \"AllowDelegation\": false,\n  \"AllowCallForwardingToUser\": false,\n  \"AllowCallForwardingToPhone\": false,\n  \"PreventTollBypass\": false,\n  \"BusyOnBusyEnabledType\": \"Future-BusyOnBusyEnabledType\",\n  \"MusicOnHoldEnabledType\": \"Future-MusicOnHoldEnabledType\",\n  \"AllowCloudRecordingForCalls\": false,\n  \"ExplicitRecordingConsent\": \"Future-ExplicitRecordingConsent\",\n  \"PreventComplianceRecording\": \"Future-PreventComplianceRecording\",\n  \"EnableRecordingAndTranscriptionCustomMessage\": false,\n  \"RecordingAndTranscriptionCustomMessageIdentifier\": \"01234567-89AB-CDEF-0123-456789abcdef\",\n  \"AllowMeetingKnowledgeGeneration\": false,\n  \"AllowTranscriptionForCalling\": false,\n  \"RecordingAndTranscriptionAudioNotification\": \"Future-RecordingAndTranscriptionAudioNotification\",\n  \"PopoutForIncomingPstnCalls\": \"Future-PopoutForIncomingPstnCalls\",\n  \"PopoutAppPathForIncomingPstnCalls\": \"Future-PopoutAppPathForIncomingPstnCalls\",\n  \"LiveCaptionsEnabledTypeForCalling\": \"Future-LiveCaptionsEnabledTypeForCalling\",\n  \"AutoAnswerEnabledType\": \"Future-AutoAnswerEnabledType\",\n  \"SpamFilteringEnabledType\": \"Future-SpamFilteringEnabledType\",\n  \"CallRecordingExpirationDays\": 9999,\n  \"AllowCallRedirect\": \"Future-AllowCallRedirect\",\n  \"InboundPstnCallRoutingTreatment\": \"Future-InboundPstnCallRoutingTreatment\",\n  \"InboundFederatedCallRoutingTreatment\": \"Future-InboundFederatedCallRoutingTreatment\",\n  \"EnableWebPstnMediaBypass\": false,\n  \"EnableSpendLimits\": false,\n  \"CallingSpendUserLimit\": 9007199254740993,\n  \"Copilot\": \"Future-Copilot\",\n  \"ShowTeamsCallsInCallLog\": false,\n  \"RealTimeText\": \"Future-RealTimeText\",\n  \"AIInterpreter\": \"Future-AIInterpreter\",\n  \"VoiceSimulationInInterpreter\": \"Future-VoiceSimulationInInterpreter\",\n  \"ReportCall\": \"Future-ReportCall\",\n  \"VoicePhishingDetection\": \"Future-VoicePhishingDetection\"\n}",
 
 					CmdletName: "Set-CsTeamsCallingPolicy",
 				},
@@ -127,7 +127,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsCallingPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": null,\n  \"AllowPrivateCalling\": null,\n  \"RecordingAndTranscriptionCustomMessageIdentifier\": null,\n  \"CallRecordingExpirationDays\": null,\n  \"CallingSpendUserLimit\": null\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": null,\n  \"AllowPrivateCalling\": null,\n  \"RecordingAndTranscriptionCustomMessageIdentifier\": null,\n  \"CallRecordingExpirationDays\": null,\n  \"CallingSpendUserLimit\": null\n}",
 
 					CmdletName: "Set-CsTeamsCallingPolicy",
 				},
@@ -145,7 +145,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsCallingPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\"\n}",
 
 					CmdletName: "Set-CsTeamsCallingPolicy",
 				},
@@ -162,7 +162,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsCallingPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsCallingPolicy",
 				},
@@ -179,7 +179,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsCallingPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"Force\": \"True\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"Force\": \"True\"\n}",
 
 					CmdletName: "Set-CsTeamsCallingPolicy",
 				},

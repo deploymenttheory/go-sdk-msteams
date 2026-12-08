@@ -45,12 +45,12 @@ func testMeetingTemplatePermissionCRUD(t *testing.T, populated bool) {
 		t.Fatal("permission tenant binding unavailable")
 	}
 	var templateIDs []string
-	initialEdit := permission.ClearHiddenTemplates()
+	initialEdit := policy.Set([]*permission.HiddenTemplate{})
 	var expectedIDs []string
 	if populated {
 		templateIDs = existingMeetingTemplateIDs(t, ctx, tenant)
 		expectedIDs = templateIDs[:1]
-		initialEdit = permission.ReplaceHiddenTemplates(permission.NewHiddenTemplate(templateIDs[0]))
+		initialEdit = policy.Set([]*permission.HiddenTemplate{permission.NewHiddenTemplate(templateIDs[0])})
 	}
 	journal, err := lab.NewJournal(cfg.JournalDirectory, binding)
 	if err != nil {
@@ -76,7 +76,7 @@ func testMeetingTemplatePermissionCRUD(t *testing.T, populated bool) {
 	}
 	replacements := map[string]string{name: "fixture-policy"}
 	initial := "SDK lab non-default initial description"
-	_, response, err := service.CreateByIdentity(ctx, name, permission.CreateRequest{ScalarSettings: permission.ScalarSettings{Description: policy.Set(initial)}, HiddenMeetingTemplates: initialEdit})
+	_, response, err := service.Create(ctx, name, permission.CreateRequest{Settings: permission.Settings{ScalarSettings: permission.ScalarSettings{Description: policy.Set(initial)}, HiddenMeetingTemplates: initialEdit}})
 	labkit.WriteResponseFixture(t, "teams_meeting_template_permission_policy", "create", response, replacements)
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
@@ -84,7 +84,7 @@ func testMeetingTemplatePermissionCRUD(t *testing.T, populated bool) {
 	}
 	var value *permission.Policy
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, name)
+		read, response, err := service.GetById(ctx, name)
 		if labkit.IsHTTP(err, 404) {
 			return false, nil
 		}
@@ -121,7 +121,7 @@ func testMeetingTemplatePermissionCRUD(t *testing.T, populated bool) {
 	t.Log("policy create/read-back: passed")
 	compare(value)
 	updated := "SDK lab non-default updated description"
-	_, response, err = service.UpdateByIdentity(ctx, identity, permission.UpdateRequest{ScalarSettings: permission.ScalarSettings{Description: policy.Set(updated)}})
+	_, response, err = service.UpdateById(ctx, identity, permission.UpdateRequest{Settings: permission.Settings{ScalarSettings: permission.ScalarSettings{Description: policy.Set(updated)}}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("permission sparse update failed")
@@ -136,7 +136,7 @@ func testMeetingTemplatePermissionCRUD(t *testing.T, populated bool) {
 	}
 	labkit.WriteResponseFixture(t, "teams_meeting_template_permission_policy", "update", response, replacements)
 	if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		read, response, err := service.GetByIdentity(ctx, identity)
+		read, response, err := service.GetById(ctx, identity)
 		if err != nil {
 			return false, err
 		}
@@ -153,21 +153,21 @@ func testMeetingTemplatePermissionCRUD(t *testing.T, populated bool) {
 	compare(value)
 	if populated {
 		for _, stage := range []struct {
-			edit          *permission.HiddenTemplateEdit
+			edit          policy.Field[[]*permission.HiddenTemplate]
 			ids           []string
 			label, marker string
 		}{
-			{permission.ChangeHiddenTemplates([]*permission.HiddenTemplate{permission.NewHiddenTemplate(templateIDs[1])}, []*permission.HiddenTemplate{permission.NewHiddenTemplate(templateIDs[0])}), []string{templateIDs[1]}, "list_edit", "policy hidden-list edit/read-back: passed"},
-			{permission.ClearHiddenTemplates(), []string{}, "list_clear", "policy hidden-list clear/read-back: passed"},
+			{policy.Set([]*permission.HiddenTemplate{permission.NewHiddenTemplate(templateIDs[1])}), []string{templateIDs[1]}, "list_edit", "policy hidden-list edit/read-back: passed"},
+			{policy.Set([]*permission.HiddenTemplate{}), []string{}, "list_clear", "policy hidden-list clear/read-back: passed"},
 		} {
-			_, response, err = service.UpdateByIdentity(ctx, identity, permission.UpdateRequest{HiddenMeetingTemplates: stage.edit})
+			_, response, err = service.UpdateById(ctx, identity, permission.UpdateRequest{Settings: permission.Settings{HiddenMeetingTemplates: stage.edit}})
 			if err != nil {
 				labkit.LogAccessResponse(t, response, err)
 				t.Fatal("permission hidden-list update failed")
 			}
 			labkit.WriteResponseFixture(t, "teams_meeting_template_permission_policy", stage.label, response, replacements)
 			if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-				read, response, err := service.GetByIdentity(ctx, identity)
+				read, response, err := service.GetById(ctx, identity)
 				if err != nil {
 					return false, err
 				}
@@ -200,7 +200,7 @@ func testMeetingTemplatePermissionCRUD(t *testing.T, populated bool) {
 	}
 	labkit.WriteResponseFixture(t, "teams_meeting_template_permission_policy", "owned_list", listResponse, replacements)
 	t.Log("policy list: passed")
-	if _, deletedResponse, err := service.DeleteByIdentity(ctx, identity, policy.Controls{}); err != nil {
+	if _, deletedResponse, err := service.DeleteById(ctx, identity, policy.Controls{}); err != nil {
 		labkit.LogAccessResponse(t, deletedResponse, err)
 		t.Fatal("owned policy delete failed")
 	} else {
@@ -209,7 +209,7 @@ func testMeetingTemplatePermissionCRUD(t *testing.T, populated bool) {
 	if err := (meetingTemplatePolicyCleanup{service}).Delete(ctx, lab.Entry{Fixture: name, ResourceID: identity}); err != nil {
 		t.Fatal("permission deletion and independent absence were not verified")
 	}
-	_, response, err = service.GetByIdentity(ctx, identity)
+	_, response, err = service.GetById(ctx, identity)
 	if !labkit.IsHTTP(err, 404) {
 		t.Fatal("permission deleted policy did not return typed404")
 	}

@@ -9,6 +9,7 @@ supported functionality.
 - [Quick start](../README.md)
 - [Client configuration](guides/client-configuration.md)
 - [Authentication and permissions](guides/authentication.md)
+- [Runnable manual API examples](../examples/README.md)
 - [Errors, paging and asynchronous operations](guides/operations.md)
 - [Supported behavior, known limitations and upgrades](guides/support.md)
 - [Certificate and federation recipes for Linux CI](guides/ci-authentication.md)

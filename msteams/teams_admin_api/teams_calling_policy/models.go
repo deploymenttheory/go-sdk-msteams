@@ -9,7 +9,6 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 var ErrInput = policy.ErrInput
@@ -131,25 +130,10 @@ type CreateRequest struct {
 	Settings
 	policy.Controls
 }
-type PatchRequest struct {
-	Settings
-	policy.Controls
-	BodyIdentity policy.Field[string]
-}
 type UpdateRequest struct {
 	Settings
 	policy.Controls
 }
-
-// UpdateResult retains preparation and HTTP acceptance on partial failure.
-type UpdateResult struct {
-	Before, After              *Policy
-	ReadResponse               *resty.Response
-	PatchInvoked, HTTPAccepted bool
-}
-
-func (UpdateResult) String() string     { return "calling policy update result (redacted)" }
-func (p UpdateResult) GoString() string { return p.String() }
 
 var messageID = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$`)
 

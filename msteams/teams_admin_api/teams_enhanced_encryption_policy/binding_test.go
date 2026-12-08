@@ -294,10 +294,10 @@ func TestUnitEnhancedEncryptionRequestsMatchLayeredBinding(t *testing.T) {
 		c.Invoke = func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsEnhancedEncryptionPolicies
 			if f.Command == newCommand {
-				r, e := s.CreateByIdentity(ctx, bound.Identity, input)
+				_, r, e := s.Create(ctx, resource.CreateRequest{Identity: bound.Identity, Settings: input})
 				return testutil.Observation{Response: r, Err: e}
 			}
-			r, e := s.UpdateByIdentity(ctx, bound.Identity, input)
+			r, e := s.UpdateById(ctx, bound.Identity, input)
 			return testutil.Observation{Response: r, Err: e}
 		}
 		run(t, c)

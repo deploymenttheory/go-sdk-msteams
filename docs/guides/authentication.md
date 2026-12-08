@@ -2,6 +2,12 @@
 
 Select one `auth.Config.Method` when constructing the client. Each provider is lazy
 and acquires Graph and Teams tokens separately under the operation's context.
+
+For local client-secret credentials, `msteams.LoadAuthConfigFromFile(path)` reads
+JSON keys `auth_method` (`client-secret`), `tenant_id`, `client_id`, `client_secret`
+and optional `cloud`. Pass the returned configuration to `msteams.NewClient`.
+Loading performs local validation only and does not read environment variables.
+See the [manual examples](../../examples/README.md) for the ignored local file.
 There is no automatic fallback between users and applications.
 
 | Method | Mode | Portable inputs and limits | Tests |

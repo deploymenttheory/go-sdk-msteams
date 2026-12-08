@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
@@ -39,7 +38,6 @@ func TestUnitComplianceRecordingPolicyCRUDUsesAcceptanceResponses(t *testing.T) 
 	steps := []testutil.Exchange{
 		compiledWire("POST", policies, "New-CsTeamsComplianceRecordingPolicy", json.RawMessage(`{"Identity":"fixture-policy","Enabled":false,"WarnUserOnRemoval":false,"RecordReroutedCalls":true,"Description":"`+initial+`"}`), 201, string(readResponseFixture(t, "create_201.body"))),
 		compiledWire("GET", policies+"/configuration/fixture-policy", "Get-CsTeamsComplianceRecordingPolicy", nil, 200, string(before)),
-		compiledWire("GET", tagged, "Set-CsTeamsComplianceRecordingPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", tagged, "Set-CsTeamsComplianceRecordingPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"`+updated+`"}`), 204, string(readResponseFixture(t, "update_204.body"))),
 		compiledWire("GET", tagged, "Get-CsTeamsComplianceRecordingPolicy", nil, 200, string(after)),
 		compiledWire("GET", policies, "Get-CsTeamsComplianceRecordingPolicy", nil, 200, string(list)),
@@ -49,20 +47,20 @@ func TestUnitComplianceRecordingPolicyCRUDUsesAcceptanceResponses(t *testing.T) 
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.ComplianceRecording
-			_, response, err := s.CreatePolicyByIdentity(ctx, "fixture-policy", cr.PolicySettings{Enabled: policy.Set(false), WarnUserOnRemoval: policy.Set(false), RecordReroutedCalls: policy.Set(true), Description: policy.Set(initial)}, policy.Controls{})
+			_, response, err := s.CreatePolicy(ctx, "fixture-policy", cr.PolicySettings{Enabled: policy.Set(false), WarnUserOnRemoval: policy.Set(false), RecordReroutedCalls: policy.Set(true), Description: policy.Set(initial)}, policy.Controls{})
 			if err != nil || response.StatusCode() != 201 {
 				return testutil.Observation{Err: errors.New("create request or acceptance changed")}
 			}
-			value, _, err := s.GetPolicyByIdentity(ctx, "fixture-policy")
+			value, _, err := s.GetPolicyById(ctx, "fixture-policy")
 			if err != nil || value == nil || value.Identity == nil || *value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial ||
 				value.WarnUserOnRemoval == nil || *value.WarnUserOnRemoval || value.RecordReroutedCalls == nil || !*value.RecordReroutedCalls || value.ComplianceRecordingApplications == nil || value.RawFields["ConfigMetadata"] == nil {
 				return testutil.Observation{Err: errors.New("actual create response was decoded incorrectly")}
 			}
-			changed, response, err := s.UpdatePolicyByIdentity(ctx, "Tag:fixture-policy", cr.PolicyUpdate{PolicySettings: cr.PolicySettings{Description: policy.Set(updated)}})
-			if err != nil || response.StatusCode() != 204 || changed == nil || !changed.PatchInvoked || !changed.HTTPAccepted || changed.Before == nil || *changed.Before.Description != initial {
-				return testutil.Observation{Err: errors.New("sparse update lost preparation or acceptance")}
+			changed, response, err := s.UpdatePolicyById(ctx, "Tag:fixture-policy", cr.PolicySettings{Description: policy.Set(updated)}, policy.Controls{})
+			if err != nil || response.StatusCode() != 204 || changed != nil {
+				return testutil.Observation{Err: errors.New("sparse update lost its response")}
 			}
-			value, _, err = s.GetPolicyByIdentity(ctx, "Tag:fixture-policy")
+			value, _, err = s.GetPolicyById(ctx, "Tag:fixture-policy")
 			if err != nil || value == nil || value.Description == nil || *value.Description != updated || value.RecordReroutedCalls == nil || !*value.RecordReroutedCalls {
 				return testutil.Observation{Err: errors.New("update read-back lost the changed or omitted setting")}
 			}
@@ -70,10 +68,10 @@ func TestUnitComplianceRecordingPolicyCRUDUsesAcceptanceResponses(t *testing.T) 
 			if err != nil || len(values) != 2 || values[0].Identity == nil || *values[0].Identity != "Global" || values[1].Identity == nil || *values[1].Identity != "Tag:fixture-policy" {
 				return testutil.Observation{Err: errors.New("owned list decoded incorrectly")}
 			}
-			if _, response, err := s.DeletePolicyByIdentity(ctx, "Tag:fixture-policy", policy.Controls{Force: new(true)}); err != nil || response.StatusCode() != 204 {
+			if _, response, err := s.DeletePolicyById(ctx, "Tag:fixture-policy", policy.Controls{Force: new(true)}); err != nil || response.StatusCode() != 204 {
 				return testutil.Observation{Err: errors.New("delete acceptance changed")}
 			}
-			_, response, err = s.GetPolicyByIdentity(ctx, "Tag:fixture-policy")
+			_, response, err = s.GetPolicyById(ctx, "Tag:fixture-policy")
 			return testutil.Observation{Response: response, Err: err}
 		}, Want: testutil.Expected{Body: missing, APIError: apiError(t, 404, missing)}})
 }
@@ -87,7 +85,7 @@ func TestUnitComplianceRecordingPolicyReadsAndFilters(t *testing.T) {
 		compiledWire("GET", policies, "Get-CsTeamsComplianceRecordingPolicy", nil, 200, string(list)),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.ComplianceRecording
-		value, _, err := s.GetPolicyByIdentity(ctx, "Global")
+		value, _, err := s.GetPolicyById(ctx, "Global")
 		if err != nil || value == nil || value.Identity == nil || *value.Identity != "Global" || value.Enabled == nil || *value.Enabled || value.WarnUserOnRemoval == nil || !*value.WarnUserOnRemoval ||
 			value.Description != nil || value.CustomBanner != nil || value.CustomPromptsPackageID != nil || len(value.ComplianceRecordingApplications) != 0 || len(value.RawJSON) == 0 {
 			return testutil.Observation{Err: errors.New("Global decoded incorrectly")}
@@ -114,7 +112,7 @@ func TestUnitComplianceRecordingApplicationRejections(t *testing.T) {
 	run(t, testutil.Case{Name: "application-create-rejected", Steps: []testutil.Exchange{
 		compiledWire("POST", applications, "New-CsTeamsComplianceRecordingApplication", json.RawMessage(`{"Identity":"Tag:fixture-policy/`+appID+`","Id":"`+appID+`","RequiredDuringCall":true,"ConcurrentInvitationCount":1}`), 400, string(invalid)),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, response, err := sdk.TeamsAdminAPI.ComplianceRecording.CreateApplicationByID(ctx, "Tag:fixture-policy", appID, cr.ApplicationSettings{RequiredDuringCall: policy.Set(true), ConcurrentInvitationCount: policy.Set[uint32](1)}, policy.Controls{})
+		_, response, err := sdk.TeamsAdminAPI.ComplianceRecording.CreateApplication(ctx, "Tag:fixture-policy"+"/"+appID, cr.ApplicationSettings{RequiredDuringCall: policy.Set(true), ConcurrentInvitationCount: policy.Set[uint32](1)}, policy.Controls{})
 		return testutil.Observation{Response: response, Err: err}
 	}, Want: testutil.Expected{Body: invalid, APIError: apiError(t, 400, invalid)}})
 
@@ -125,14 +123,14 @@ func TestUnitComplianceRecordingApplicationRejections(t *testing.T) {
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
-		_, response, err := sdk.TeamsAdminAPI.ComplianceRecording.CreateApplicationByIdentity(ctx, "Tag:fixture-policy/"+appID, cr.ApplicationSettings{ComplianceRecordingPairedApplications: policy.Set([]*cr.PairedApplication{paired})}, policy.Controls{Force: new(false)})
+		_, response, err := sdk.TeamsAdminAPI.ComplianceRecording.CreateApplication(ctx, "Tag:fixture-policy/"+appID, cr.ApplicationSettings{ComplianceRecordingPairedApplications: policy.Set([]*cr.PairedApplication{paired})}, policy.Controls{Force: new(false)})
 		return testutil.Observation{Response: response, Err: err}
 	}, Want: testutil.Expected{Body: invalid, APIError: apiError(t, 400, invalid)}})
 
 	run(t, testutil.Case{Name: "application-absent", Steps: []testutil.Exchange{
 		compiledWire("GET", applications, "Get-CsTeamsComplianceRecordingApplication", nil, 200, string(empty)),
 		compiledWire("GET", appPath, "Get-CsTeamsComplianceRecordingApplication", nil, 404, string(missing)),
-		compiledWire("GET", appPath, "Set-CsTeamsComplianceRecordingApplication", nil, 404, string(missing)),
+		compiledWire("PATCH", appPath, "Set-CsTeamsComplianceRecordingApplication", json.RawMessage(`{"Identity":"Tag:fixture-policy/`+appID+`","RequiredDuringCall":false}`), 404, string(missing)),
 		compiledWire("DELETE", appPath, "Remove-CsTeamsComplianceRecordingApplication", json.RawMessage(`{"Identity":"Tag:fixture-policy/`+appID+`"}`), 404, string(missing)),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.ComplianceRecording
@@ -140,54 +138,37 @@ func TestUnitComplianceRecordingApplicationRejections(t *testing.T) {
 			return testutil.Observation{Err: errors.New("empty application list decoded incorrectly")}
 		}
 		var api *client.APIError
-		if _, _, err := s.GetApplicationByID(ctx, "Tag:fixture-policy", appID); !errors.As(err, &api) || api.StatusCode != 404 {
+		if _, _, err := s.GetApplicationById(ctx, "Tag:fixture-policy"+"/"+appID); !errors.As(err, &api) || api.StatusCode != 404 {
 			return testutil.Observation{Err: errors.New("missing application read lost its typed error")}
 		}
-		result, _, err := s.UpdateApplicationByID(ctx, "Tag:fixture-policy", appID, cr.ApplicationUpdate{ApplicationSettings: cr.ApplicationSettings{RequiredDuringCall: policy.Set(false)}})
-		if !errors.As(err, &api) || api.StatusCode != 404 || result == nil || result.PatchInvoked {
-			return testutil.Observation{Err: errors.New("failed preparation read sent a PATCH")}
+		result, _, err := s.UpdateApplicationById(ctx, "Tag:fixture-policy"+"/"+appID, cr.ApplicationSettings{RequiredDuringCall: policy.Set(false)}, policy.Controls{})
+		if !errors.As(err, &api) || api.StatusCode != 404 || result != nil {
+			return testutil.Observation{Err: errors.New("direct PATCH lost its response")}
 		}
-		_, response, err := s.DeleteApplicationByID(ctx, "Tag:fixture-policy", appID, policy.Controls{})
+		_, response, err := s.DeleteApplicationById(ctx, "Tag:fixture-policy"+"/"+appID, policy.Controls{})
 		return testutil.Observation{Response: response, Err: err}
 	}, Want: testutil.Expected{Body: missing, APIError: apiError(t, 404, missing)}})
 }
 
-// TestUnitComplianceRecordingListEditsApplyToReadValue checks the
-// PSListModifier composition for both list parameters.
-func TestUnitComplianceRecordingListEditsApplyToReadValue(t *testing.T) {
+// Full arrays are sent directly, including an explicit empty replacement.
+func TestUnitComplianceRecordingListReplacement(t *testing.T) {
 	t.Parallel()
-	before := readResponseFixture(t, "create_readback.json")
-	run(t, testutil.Case{Name: "policy-application-add", Steps: []testutil.Exchange{
-		compiledWire("GET", tagged, "Set-CsTeamsComplianceRecordingPolicy", nil, 200, string(before)),
+	run(t, testutil.Case{Name: "full-list-replacement", Steps: []testutil.Exchange{
 		compiledWire("PATCH", tagged, "Set-CsTeamsComplianceRecordingPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Enabled":true,"ComplianceRecordingApplications":[{"Id":"`+appID+`","RequiredDuringCall":true}]}`), 204, ""),
-	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		id := appID
-		result, response, err := sdk.TeamsAdminAPI.ComplianceRecording.UpdatePolicyByIdentity(ctx, "Tag:fixture-policy", cr.PolicyUpdate{PolicySettings: cr.PolicySettings{Enabled: policy.Set(true)},
-			Applications: &cr.ListEdit[cr.Application]{Add: []*cr.Application{{ID: &id, RequiredDuringCall: new(true)}}}})
-		if err == nil && (result == nil || !result.HTTPAccepted) {
-			err = errors.New("list edit acceptance lost")
-		}
-		return testutil.Observation{Response: response, Err: err}
-	}})
-
-	const third = "00000000-0000-4000-8000-000000000003"
-	read := `{"Identity":"Tag:fixture-policy/` + appID + `","Id":"` + appID + `","ComplianceRecordingPairedApplications":[{"Id":"` + strings.ToUpper(pairedID) + `"}],"RequiredDuringCall":true,"ConcurrentInvitationCount":1}`
-	run(t, testutil.Case{Name: "application-paired-replace", Steps: []testutil.Exchange{
-		compiledWire("GET", appPath, "Set-CsTeamsComplianceRecordingApplication", nil, 200, read),
-		compiledWire("PATCH", appPath, "Set-CsTeamsComplianceRecordingApplication", json.RawMessage(`{"Identity":"Tag:fixture-policy/`+appID+`","ComplianceRecordingPairedApplications":[{"Id":"`+third+`"}]}`), 204, ""),
-		compiledWire("GET", appPath, "Set-CsTeamsComplianceRecordingApplication", nil, 200, read),
+		compiledWire("PATCH", appPath, "Set-CsTeamsComplianceRecordingApplication", json.RawMessage(`{"Identity":"Tag:fixture-policy/`+appID+`","ComplianceRecordingPairedApplications":[{"Id":"`+pairedID+`"}]}`), 204, ""),
 		compiledWire("PATCH", appPath, "Set-CsTeamsComplianceRecordingApplication", json.RawMessage(`{"Identity":"Tag:fixture-policy/`+appID+`","ComplianceRecordingPairedApplications":[]}`), 204, ""),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.ComplianceRecording
-		paired, _ := cr.NewPairedApplication(third)
-		result, _, err := s.UpdateApplicationByID(ctx, "Tag:fixture-policy", appID, cr.ApplicationUpdate{PairedApplications: &cr.ListEdit[cr.PairedApplication]{Add: []*cr.PairedApplication{paired}, Remove: []string{pairedID}}})
-		if err != nil || result == nil || result.Before == nil || result.Before.ConcurrentInvitationCount == nil || *result.Before.ConcurrentInvitationCount != 1 || len(result.Before.ComplianceRecordingPairedApplications) != 1 {
-			return testutil.Observation{Err: errors.New("application read or paired edit changed")}
+		_, response, err := s.UpdatePolicyById(ctx, "Tag:fixture-policy", cr.PolicySettings{Enabled: policy.Set(true), ComplianceRecordingApplications: policy.Set([]*cr.Application{{ID: new(appID), RequiredDuringCall: new(true)}})}, policy.Controls{})
+		if err != nil {
+			return testutil.Observation{Response: response, Err: err}
 		}
-		if fmt.Sprint(*result.Before) != "compliance recording application (redacted)" || fmt.Sprint(*result) != "compliance recording update result (redacted)" {
-			return testutil.Observation{Err: errors.New("application formatting leaked fields")}
+		paired, _ := cr.NewPairedApplication(pairedID)
+		_, response, err = s.UpdateApplicationById(ctx, "Tag:fixture-policy/"+appID, cr.ApplicationSettings{ComplianceRecordingPairedApplications: policy.Set([]*cr.PairedApplication{paired})}, policy.Controls{})
+		if err != nil {
+			return testutil.Observation{Response: response, Err: err}
 		}
-		_, response, err := s.UpdateApplicationByIdentity(ctx, "Tag:fixture-policy/"+appID, cr.ApplicationUpdate{PairedApplications: &cr.ListEdit[cr.PairedApplication]{Replace: []*cr.PairedApplication{}}})
+		_, response, err = s.UpdateApplicationById(ctx, "Tag:fixture-policy/"+appID, cr.ApplicationSettings{ComplianceRecordingPairedApplications: policy.Set([]*cr.PairedApplication{})}, policy.Controls{})
 		return testutil.Observation{Response: response, Err: err}
 	}})
 }
@@ -211,7 +192,7 @@ func TestUnitComplianceRecordingModernGrant(t *testing.T) {
 		}},
 		{"group", "POST", "/Skype.Policy/groupPolicyAssignments/fixture%2Fgroup/policyTypes/TeamsComplianceRecordingPolicy", "GrantToGroup", json.RawMessage(`{"policyName":"Fixture","priority":2}`), 202, accepted, func(ctx context.Context, s *cr.Service) (*resty.Response, error) {
 			v, r, err := s.Assign(ctx, cr.Assignment{Group: &cr.GroupGrant{ID: "fixture/group", PolicyName: "Fixture", Rank: new(int32(2))}})
-			if err == nil && (v == nil || !v.Accepted || v.OperationID != "fixture-operation" || fmt.Sprint(*v) != "compliance recording group assignment (redacted)") {
+			if err == nil && (v == nil || v.OperationID != "fixture-operation" || fmt.Sprint(*v) != "compliance recording group assignment (redacted)") {
 				err = errors.New("group acceptance changed")
 			}
 			return r, err
@@ -242,33 +223,30 @@ func TestUnitComplianceRecordingInvalidInputHasNoHTTP(t *testing.T) {
 			return fail("paired application builder changed")
 		}
 		for _, parent := range []string{"", "Tag:a/b", "bad\\parent"} {
-			if _, _, err := s.GetApplicationByID(ctx, parent, appID); !errors.Is(err, cr.ErrInput) {
+			if _, _, err := s.CreateApplication(ctx, parent+"/"+appID, cr.ApplicationSettings{}, policy.Controls{}); !errors.Is(err, cr.ErrInput) {
 				return fail("invalid parent accepted")
 			}
 		}
-		if _, _, err := s.CreateApplicationByID(ctx, "Global", "bad", cr.ApplicationSettings{}, policy.Controls{}); !errors.Is(err, cr.ErrInput) {
+		if _, _, err := s.CreateApplication(ctx, "Global"+"/"+"bad", cr.ApplicationSettings{}, policy.Controls{}); !errors.Is(err, cr.ErrInput) {
 			return fail("non-GUID application Id accepted")
 		}
-		if _, _, err := s.CreateApplicationByIdentity(ctx, "Global", cr.ApplicationSettings{}, policy.Controls{}); !errors.Is(err, cr.ErrInput) {
+		if _, _, err := s.CreateApplication(ctx, "Global", cr.ApplicationSettings{}, policy.Controls{}); !errors.Is(err, cr.ErrInput) {
 			return fail("application identity without Id accepted")
 		}
 		bad := "bad"
-		if _, _, err := s.CreatePolicyByIdentity(ctx, "fixture", cr.PolicySettings{ComplianceRecordingApplications: policy.Set([]*cr.Application{{ID: &bad}})}, policy.Controls{}); !errors.Is(err, cr.ErrInput) {
+		if _, _, err := s.CreatePolicy(ctx, "fixture", cr.PolicySettings{ComplianceRecordingApplications: policy.Set([]*cr.Application{{ID: &bad}})}, policy.Controls{}); !errors.Is(err, cr.ErrInput) {
 			return fail("invalid nested application accepted")
 		}
-		if _, _, err := s.PatchApplicationByIdentity(ctx, "Global/"+appID, cr.ApplicationSettings{ComplianceRecordingPairedApplications: policy.Set([]*cr.PairedApplication{nil})}, policy.Controls{}); !errors.Is(err, cr.ErrInput) {
+		if _, _, err := s.UpdateApplicationById(ctx, "Global/"+appID, cr.ApplicationSettings{ComplianceRecordingPairedApplications: policy.Set([]*cr.PairedApplication{nil})}, policy.Controls{}); !errors.Is(err, cr.ErrInput) {
 			return fail("nil paired application accepted")
 		}
-		if _, _, err := s.PatchPolicyByIdentity(ctx, "Global", cr.PolicySettings{}, policy.Controls{Force: new(true)}); !errors.Is(err, cr.ErrInput) {
+		if _, _, err := s.UpdatePolicyById(ctx, "Global", cr.PolicySettings{}, policy.Controls{Force: new(true)}); !errors.Is(err, cr.ErrInput) {
 			return fail("empty policy patch accepted")
 		}
-		if _, _, err := s.UpdatePolicyByIdentity(ctx, "Global", cr.PolicyUpdate{}); !errors.Is(err, cr.ErrInput) {
+		if _, _, err := s.UpdatePolicyById(ctx, "Global", cr.PolicySettings{}, policy.Controls{}); !errors.Is(err, cr.ErrInput) {
 			return fail("empty policy update accepted")
 		}
-		if _, _, err := s.UpdatePolicyByIdentity(ctx, "Global", cr.PolicyUpdate{PolicySettings: cr.PolicySettings{ComplianceRecordingApplications: policy.Set([]*cr.Application{})}, Applications: &cr.ListEdit[cr.Application]{}}); !errors.Is(err, cr.ErrInput) {
-			return fail("conflicting application list inputs accepted")
-		}
-		if _, _, err := s.UpdateApplicationByIdentity(ctx, "Global/"+appID, cr.ApplicationUpdate{}); !errors.Is(err, cr.ErrInput) {
+		if _, _, err := s.UpdateApplicationById(ctx, "Global/"+appID, cr.ApplicationSettings{}, policy.Controls{}); !errors.Is(err, cr.ErrInput) {
 			return fail("empty application update accepted")
 		}
 		for _, pattern := range []string{"", "[broken"} {

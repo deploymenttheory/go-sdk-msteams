@@ -22,22 +22,22 @@ func TestUnitConfigurationSixOwnScalarReadsKeepTypedAndRawViewsSeparate(t *testi
 		read                 read
 	}{
 		{"validation", "OnlineVoicemailValidationConfiguration", `{"Identity":37,"AudioFileValidationEnabled":1,"AudioFileValidationUri":null,"Future":false}`, map[string]string{"Identity": `"37"`, "AudioFileValidationEnabled": "true"}, func(ctx context.Context, s *msteams.Client) (any, *resty.Response, error) {
-			return s.TeamsAdminAPI.OnlineVoicemailValidationConfigurations.GetByIdentity(ctx, "Global")
+			return s.TeamsAdminAPI.OnlineVoicemailValidationConfigurations.GetById(ctx, "Global")
 		}},
 		{"upgrade", "TeamsUpgradeConfiguration", `{"Identity":false,"DownloadTeams":"True","BlockLegacyAuthorization":0,"SfBMeetingJoinUx":37,"Future":false}`, map[string]string{"Identity": `"false"`, "DownloadTeams": "true", "BlockLegacyAuthorization": "false", "SfBMeetingJoinUx": `"37"`}, func(ctx context.Context, s *msteams.Client) (any, *resty.Response, error) {
-			return s.TeamsAdminAPI.TeamsUpgradeConfigurations.GetByIdentity(ctx, "Global")
+			return s.TeamsAdminAPI.TeamsUpgradeConfigurations.GetById(ctx, "Global")
 		}},
 		{"sip", "TeamsSipDevicesConfiguration", `{"Identity":1,"BulkSignIn":false,"Future":false}`, map[string]string{"Identity": `"1"`, "BulkSignIn": `"false"`}, func(ctx context.Context, s *msteams.Client) (any, *resty.Response, error) {
-			return s.TeamsAdminAPI.TeamsSipDevicesConfigurations.GetByIdentity(ctx, "Global")
+			return s.TeamsAdminAPI.TeamsSipDevicesConfigurations.GetById(ctx, "Global")
 		}},
 		{"mto", "TeamsMultiTenantOrganizationConfiguration", `{"Identity":37,"CopilotFromHomeTenant":1e+03,"Future":false}`, map[string]string{"Identity": `"37"`, "CopilotFromHomeTenant": `"1e+03"`}, func(ctx context.Context, s *msteams.Client) (any, *resty.Response, error) {
-			return s.TeamsAdminAPI.TeamsMultiTenantOrganizationConfigurations.GetByIdentity(ctx, "Global")
+			return s.TeamsAdminAPI.TeamsMultiTenantOrganizationConfigurations.GetById(ctx, "Global")
 		}},
 		{"tenant-abuse", "TeamsTenantAbuseConfiguration", `{"Identity":37,"LowSeatLimit":2.5,"SkipValidation":false,"BlockedTenants":[null,1,false],"Future":false}`, map[string]string{"Identity": `"37"`, "LowSeatLimit": "2", "SkipValidation": `"false"`, "BlockedTenants": `[null,"1","false"]`}, func(ctx context.Context, s *msteams.Client) (any, *resty.Response, error) {
-			return s.TeamsAdminAPI.TeamsTenantAbuseConfigurations.GetByIdentity(ctx, "Global")
+			return s.TeamsAdminAPI.TeamsTenantAbuseConfigurations.GetById(ctx, "Global")
 		}},
 		{"messaging", "TeamsMessagingConfiguration", `{"Identity":37,"CustomEmojis":"False","Storyline":2147483648,"FileTypeBlockList":[null,1,false],"Future":false}`, map[string]string{"Identity": `"37"`, "CustomEmojis": "false", "Storyline": "-2147483648", "FileTypeBlockList": `[null,"1","false"]`}, func(ctx context.Context, s *msteams.Client) (any, *resty.Response, error) {
-			return s.TeamsAdminAPI.TeamsMessagingConfigurations.GetByIdentity(ctx, "Global")
+			return s.TeamsAdminAPI.TeamsMessagingConfigurations.GetById(ctx, "Global")
 		}},
 	}
 	for _, tc := range cases {

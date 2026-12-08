@@ -79,12 +79,12 @@ func TestUnitPackageAuthoredTypedResponses(t *testing.T) {
 					verifyAuthoredPackage(t, value)
 				case "message", "delete":
 					value, ok := observed.Value.(*resource.MessageResult)
-					if !ok || value == nil || !value.HTTPAccepted || (kind == "message" && (value.ResponseMessage == nil || *value.ResponseMessage != "received" || string(value.RawFields["Future"]) != "false")) || (kind == "delete" && (value.ResponseMessage != nil || value.RawFields != nil)) {
+					if !ok || (kind == "message" && (value == nil || value.ResponseMessage == nil || *value.ResponseMessage != "received" || string(value.RawFields["Future"]) != "false")) || (kind == "delete" && value != nil) {
 						t.Fatal("custom package HTTP receipt was lost or fabricated from empty204")
 					}
 				default:
 					value, ok := observed.Value.(*resource.AssignmentResult)
-					if !ok || value == nil || !value.HTTPAccepted || value.ResponseMessage == nil || *value.ResponseMessage != "received" {
+					if !ok || value == nil || value.ResponseMessage == nil || *value.ResponseMessage != "received" {
 						t.Fatal("assignment did not retain a typed HTTP receipt")
 					}
 					if kind == "user" && (len(value.FailedUserIDs) != 1 || value.FailedUserIDs[0] == nil || *value.FailedUserIDs[0] != "fixture/b" || value.FailedUserErrorMessages == nil || len(value.FailedUserErrorMessages.LegacyUser) != 1 || string(value.FailedUserErrorMessages.RawFields["Future"]) != `["fixture-future"]`) {
@@ -142,12 +142,12 @@ func TestUnitPackageAuthoredDomainFailureAndMalformedReceipt(t *testing.T) {
 				}
 				if tc.request == "create" {
 					value, ok := observed.Value.(*resource.MessageResult)
-					if !ok || value == nil || !value.HTTPAccepted {
+					if !ok || value == nil {
 						t.Fatal("malformed accepted create lost its HTTP receipt")
 					}
 				} else {
 					value, ok := observed.Value.(*resource.AssignmentResult)
-					if !ok || value == nil || value.HTTPAccepted != tc.decode || (!tc.decode && value.RawFields == nil) || (tc.name == "user-domain-error" && len(value.FailedUserIDs) != 1) || (tc.name == "group-domain-error" && len(value.FailedAssignPolicies) != 1) || (tc.name == "batch-error" && len(value.FailedCreatePolicies) != 1) {
+					if !ok || value == nil || (!tc.decode && value.RawFields == nil) || (tc.name == "user-domain-error" && len(value.FailedUserIDs) != 1) || (tc.name == "group-domain-error" && len(value.FailedAssignPolicies) != 1) || (tc.name == "batch-error" && len(value.FailedCreatePolicies) != 1) {
 						t.Fatal("typed failure data or HTTP acceptance distinction lost")
 					}
 				}
@@ -183,15 +183,15 @@ func TestUnitPackageInputObjectAuthoredSuccessfulGetAndRemove(t *testing.T) {
 				want = testutil.Expected{Body: []byte{}}
 			}
 			run(t, testutil.Case{Name: vector.Name, Steps: []testutil.Exchange{discovery(t), wire(vector, command)}, Want: want, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				input := resource.Identity{PackageName: "Fixture/Package:@"}
+				input := "Fixture/Package:@"
 				if tc.remove {
-					value, response, err := sdk.TeamsAdminAPI.PolicyPackages.DeleteByIdentity(ctx, input)
-					if err == nil && (value == nil || !value.HTTPAccepted || value.ResponseMessage != nil || value.RawFields != nil) {
+					value, response, err := sdk.TeamsAdminAPI.PolicyPackages.DeleteById(ctx, input)
+					if err == nil && value != nil {
 						t.Fatal("InputObject removal lost its empty receipt or fabricated business data")
 					}
 					return testutil.Observation{Response: response, Err: err}
 				}
-				value, response, err := sdk.TeamsAdminAPI.PolicyPackages.GetByIdentity(ctx, input)
+				value, response, err := sdk.TeamsAdminAPI.PolicyPackages.GetById(ctx, input)
 				if err == nil {
 					verifyAuthoredPackage(t, value)
 				}
@@ -221,7 +221,7 @@ func TestUnitPackageBatchUnusableHandlesDoNotInventOperationID(t *testing.T) {
 			run(t, testutil.Case{Name: "unusable-handle-" + tc.name, Steps: []testutil.Exchange{discovery(t), wire(vector, "New-CsBatchPolicyPackageAssignmentOperation")}, Want: testutil.Expected{JSON: json.RawMessage(tc.reply), Body: []byte(tc.reply)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				value, response, err := sdk.TeamsAdminAPI.PolicyPackages.SubmitBatch(ctx, userInput())
 				if err == nil {
-					if value == nil || !value.HTTPAccepted || (tc.id == nil && value.OperationID != nil) || (tc.id != nil && (value.OperationID == nil || *value.OperationID != *tc.id)) {
+					if value == nil || (tc.id == nil && value.OperationID != nil) || (tc.id != nil && (value.OperationID == nil || *value.OperationID != *tc.id)) {
 						t.Fatal("unusable batch handle was invented or conflated with HTTP acceptance")
 					}
 					_, present := value.RawFields["OperationId"]
@@ -304,7 +304,7 @@ func TestUnitPackagePublicPolicyListBuilderAndTypedEmptyExtension(t *testing.T) 
 				input := resource.CustomPackageRequest{Name: new("FixturePackage"), Policies: policies}
 				var observed testutil.Observation
 				if update {
-					observed.Value, observed.Response, observed.Err = sdk.TeamsAdminAPI.PolicyPackages.Update(ctx, input)
+					observed.Value, observed.Response, observed.Err = sdk.TeamsAdminAPI.PolicyPackages.UpdateById(ctx, packageName(input), input)
 				} else {
 					observed.Value, observed.Response, observed.Err = sdk.TeamsAdminAPI.PolicyPackages.Create(ctx, input)
 				}
@@ -342,7 +342,7 @@ func TestUnitPackageCustomBodyNameBinding(t *testing.T) {
 				input.Name = missing
 				var observed testutil.Observation
 				if update {
-					observed.Value, observed.Response, observed.Err = sdk.TeamsAdminAPI.PolicyPackages.Update(ctx, input)
+					observed.Value, observed.Response, observed.Err = sdk.TeamsAdminAPI.PolicyPackages.UpdateById(ctx, packageName(input), input)
 				} else {
 					observed.Value, observed.Response, observed.Err = sdk.TeamsAdminAPI.PolicyPackages.Create(ctx, input)
 				}
@@ -355,7 +355,7 @@ func TestUnitPackageCustomBodyNameBinding(t *testing.T) {
 			input.Name, input.Description = new(" "), nil
 			var observed testutil.Observation
 			if update {
-				observed.Value, observed.Response, observed.Err = sdk.TeamsAdminAPI.PolicyPackages.Update(ctx, input)
+				observed.Value, observed.Response, observed.Err = sdk.TeamsAdminAPI.PolicyPackages.UpdateById(ctx, packageName(input), input)
 			} else {
 				observed.Value, observed.Response, observed.Err = sdk.TeamsAdminAPI.PolicyPackages.Create(ctx, input)
 			}

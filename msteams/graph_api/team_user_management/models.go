@@ -18,56 +18,18 @@ const (
 	Guest  Role = "guest"
 )
 
-type Action string
-
-const (
-	ResolveUser           Action = "resolve-user"
-	ReadMembers           Action = "read-members"
-	ReadOwners            Action = "read-owners"
-	AddMemberReference    Action = "add-member-reference"
-	AddOwnerReference     Action = "add-owner-reference"
-	CheckLastOwner        Action = "check-last-owner"
-	RemoveOwnerReference  Action = "remove-owner-reference"
-	RemoveMemberReference Action = "remove-member-reference"
-)
-
-// State records observed stages. Unconfirmed never means a mutation was absent
-// or rolled back; retain identities and reconcile ambiguous remote outcomes.
-type State string
-
-const (
-	Succeeded   State = "succeeded"
-	Skipped     State = "skipped"
-	Unconfirmed State = "unconfirmed"
-	Blocked     State = "blocked"
-)
-
-type Stage struct {
-	Action   Action
-	State    State
-	Response *resty.Response
-}
-
-func (Stage) String() string     { return "team-user stage (redacted)" }
-func (s Stage) GoString() string { return s.String() }
-
-// ChangeResult survives a failed later stage. Succeeded mutation stages are
-// confirmed writes; skipped stages mean the prerequisite/read selected no write.
-// A non-nil error prevents treating the whole workflow as successful.
+// ChangeResult retains the resolved user identity and its lookup source.
 type ChangeResult struct {
 	UserID           relation.DirectoryObjectID
 	ResolutionSource directoryuser.Source
-	Stages           []Stage
-	Response         *resty.Response
 }
 
 func (ChangeResult) String() string     { return "team-user change result (redacted)" }
 func (r ChangeResult) GoString() string { return r.String() }
 
-func (r *ChangeResult) record(action Action, state State, response *resty.Response) {
-	r.Stages = append(r.Stages, Stage{Action: action, State: state, Response: response})
+func (r *changeResult) setResponse(response *resty.Response) {
 	if response != nil {
-		r.Response = response
+		r.response = response
 	}
 }
 
@@ -96,14 +58,15 @@ type ListOptions struct {
 	Traversal client.PagingOptions
 }
 
-// ListResult preserves a partial projection on a read failure. Complete is true
-// only after every required relationship has traversed successfully.
+// ListResult preserves returned resources and a partial projection on read failure.
 type ListResult struct {
-	Items    []UserSummary
-	Stages   []Stage
-	Response *resty.Response
-	Complete bool
+	Items []UserSummary
 }
 
 func (ListResult) String() string     { return "team-user list result (redacted)" }
 func (r ListResult) GoString() string { return r.String() }
+
+type changeResult struct {
+	ChangeResult
+	response *resty.Response
+}

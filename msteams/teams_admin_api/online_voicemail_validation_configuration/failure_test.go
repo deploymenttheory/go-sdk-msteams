@@ -20,15 +20,15 @@ func TestUnitValidationInputAndContextRejectBeforeTokens(t *testing.T) {
 	run(t, testutil.Case{Name: "invalid-input-before-tokens", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations
 		for _, id := range []string{"", " ", ".", "..", "bad\\id", "bad\nidentity", "scope/..", "/empty-scope", "scope/"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid configuration identity accepted")}
 			}
 		}
 		for _, settings := range []resource.Settings{{}, {AudioFileValidationURI: policy.Set("")}, {AudioFileValidationURI: policy.Set("http://example.invalid/a")}} {
-			if _, _, e := s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: settings}); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: settings}); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("empty/invalid native patch acquired tokens")}
 			}
-			if _, _, e := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{Settings: settings}); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: settings}); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid composition performed a read")}
 			}
 		}
@@ -49,7 +49,7 @@ func TestUnitValidationInputAndContextRejectBeforeTokens(t *testing.T) {
 		}
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
-		if _, _, e := s.UpdateByIdentity(canceled, "Global", resource.UpdateRequest{Settings: resource.Settings{AudioFileValidationEnabled: policy.Set(false)}}); !errors.Is(e, context.Canceled) {
+		if _, _, e := s.UpdateById(canceled, "Global", resource.UpdateRequest{Settings: resource.Settings{AudioFileValidationEnabled: policy.Set(false)}}); !errors.Is(e, context.Canceled) {
 			return testutil.Observation{Err: errors.New("cancellation lost")}
 		}
 		return testutil.Observation{}
@@ -61,7 +61,7 @@ func TestUnitValidationPatchErrorsKeepStatusAndNeverReplay(t *testing.T) {
 
 	for _, status := range []int{400, 401, 403, 429, 503} {
 		run(t, testutil.Case{Name: fmt.Sprintf("patch-error-%d", status), Steps: []testutil.Exchange{wire("PATCH", item, "Set-CsOnlineVoicemailValidationConfiguration", json.RawMessage(`{"Identity":"Global","AudioFileValidationUri":null}`), status, `{"Message":"fixture-private"}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, r, e := sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{AudioFileValidationURI: policy.Null[string]()}})
+			_, r, e := sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{AudioFileValidationURI: policy.Null[string]()}})
 			var api *client.APIError
 			if !errors.As(e, &api) || api.StatusCode != status || strings.Contains(fmt.Sprint(e), "fixture-private") {
 				return testutil.Observation{Err: errors.New("HTTP status or error redaction changed")}

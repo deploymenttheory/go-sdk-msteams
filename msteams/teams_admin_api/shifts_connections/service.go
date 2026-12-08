@@ -137,9 +137,9 @@ func (s *Service) ListConnections(ctx context.Context) ([]*Connection, *resty.Re
 	return values, response, nil
 }
 
-// GetConnectionByID reads one WFM connection
+// GetConnectionById reads one WFM connection
 // (Get-CsTeamsShiftsConnection -ConnectionId).
-func (s *Service) GetConnectionByID(ctx context.Context, id string) (*Connection, *resty.Response, error) {
+func (s *Service) GetConnectionById(ctx context.Context, id string) (*Connection, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -211,14 +211,14 @@ func (s *Service) writeConnection(ctx context.Context, method, command, id strin
 	return value, response, nil
 }
 
-// ReplaceConnectionByID replaces a WFM connection (Set-CsTeamsShiftsConnection, PUT).
-func (s *Service) ReplaceConnectionByID(ctx context.Context, id string, update ConnectionUpdate) (*Connection, *resty.Response, error) {
+// ReplaceConnectionById replaces a WFM connection (Set-CsTeamsShiftsConnection, PUT).
+func (s *Service) ReplaceConnectionById(ctx context.Context, id string, update ConnectionUpdate) (*Connection, *resty.Response, error) {
 	return s.writeConnection(ctx, http.MethodPut, "Set-CsTeamsShiftsConnection", id, update)
 }
 
-// UpdateConnectionByID changes fields of a WFM connection
+// UpdateConnectionById changes fields of a WFM connection
 // (Update-CsTeamsShiftsConnection, PATCH).
-func (s *Service) UpdateConnectionByID(ctx context.Context, id string, update ConnectionUpdate) (*Connection, *resty.Response, error) {
+func (s *Service) UpdateConnectionById(ctx context.Context, id string, update ConnectionUpdate) (*Connection, *resty.Response, error) {
 	return s.writeConnection(ctx, http.MethodPatch, "Update-CsTeamsShiftsConnection", id, update)
 }
 
@@ -232,8 +232,8 @@ func (s *Service) remove(ctx context.Context, command, collection, id string) (*
 	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: path(collection, id), Header: headers(command, nil)}, http.StatusOK, http.StatusNoContent)
 }
 
-// DeleteConnectionByID removes a WFM connection (Remove-CsTeamsShiftsConnection).
-func (s *Service) DeleteConnectionByID(ctx context.Context, id string) (*resty.Response, error) {
+// DeleteConnectionById removes a WFM connection (Remove-CsTeamsShiftsConnection).
+func (s *Service) DeleteConnectionById(ctx context.Context, id string) (*resty.Response, error) {
 	return s.remove(ctx, "Remove-CsTeamsShiftsConnection", connections, id)
 }
 
@@ -253,9 +253,9 @@ func (s *Service) ListInstances(ctx context.Context) ([]*Instance, *resty.Respon
 	return values, response, nil
 }
 
-// GetInstanceByID reads one connector instance
+// GetInstanceById reads one connector instance
 // (Get-CsTeamsShiftsConnectionInstance -ConnectorInstanceId).
-func (s *Service) GetInstanceByID(ctx context.Context, id string) (*Instance, *resty.Response, error) {
+func (s *Service) GetInstanceById(ctx context.Context, id string) (*Instance, *resty.Response, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -341,21 +341,21 @@ func (s *Service) writeInstance(ctx context.Context, method, command, id string,
 	return value, response, nil
 }
 
-// ReplaceInstanceByID replaces a connector instance
+// ReplaceInstanceById replaces a connector instance
 // (Set-CsTeamsShiftsConnectionInstance, PUT). IfMatch is required.
-func (s *Service) ReplaceInstanceByID(ctx context.Context, id string, update InstanceUpdate) (*Instance, *resty.Response, error) {
+func (s *Service) ReplaceInstanceById(ctx context.Context, id string, update InstanceUpdate) (*Instance, *resty.Response, error) {
 	return s.writeInstance(ctx, http.MethodPut, "Set-CsTeamsShiftsConnectionInstance", id, update)
 }
 
-// UpdateInstanceByID changes fields of a connector instance
+// UpdateInstanceById changes fields of a connector instance
 // (Update-CsTeamsShiftsConnectionInstance, PATCH). IfMatch is required.
-func (s *Service) UpdateInstanceByID(ctx context.Context, id string, update InstanceUpdate) (*Instance, *resty.Response, error) {
+func (s *Service) UpdateInstanceById(ctx context.Context, id string, update InstanceUpdate) (*Instance, *resty.Response, error) {
 	return s.writeInstance(ctx, http.MethodPatch, "Update-CsTeamsShiftsConnectionInstance", id, update)
 }
 
-// DeleteInstanceByID removes a connector instance
+// DeleteInstanceById removes a connector instance
 // (Remove-CsTeamsShiftsConnectionInstance).
-func (s *Service) DeleteInstanceByID(ctx context.Context, id string) (*resty.Response, error) {
+func (s *Service) DeleteInstanceById(ctx context.Context, id string) (*resty.Response, error) {
 	return s.remove(ctx, "Remove-CsTeamsShiftsConnectionInstance", instances, id)
 }
 

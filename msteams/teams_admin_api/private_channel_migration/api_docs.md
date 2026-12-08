@@ -33,3 +33,5 @@ use that mode to acquire the separate Templates resource. See the
 [unit tests](service_test.go)
 for exact assembly provenance, live evidence and remaining qualification gaps.
 No migration mutation is performed.
+
+[Manual examples](../../../examples/teams_admin_api/private_channel_migration/README.md) provide one program per public remote method. Run from the repository root; authentication is loaded from the ignored `examples/config.local.json`. The examples supply typed inputs and call the selected method once.

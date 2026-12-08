@@ -42,8 +42,8 @@ or retain the operation identity before deciding on another write. See
 
 ## Collect complete inventories
 
-Resource `List` methods differ: consult the package API docs to determine whether
-they return one page, a pager, or an already aggregated collection. Do not infer
+Native `List` methods return one page or one non-paged collection. `ListAll` and
+pager methods perform explicit traversal; named workflows document aggregation. Do not infer
 completeness from a short response or copy a continuation URL to another backend.
 
 For call queues and auto attendants, `ListAll` traverses evidenced `First`/`Skip`
@@ -61,26 +61,45 @@ See the compiled [queue](../../msteams/teams_admin_api/call_queues/example_test.
 and [attendant](../../msteams/teams_admin_api/auto_attendants/example_test.go)
 examples. Other resources retain their own documented paging protocols.
 
-## Wait for remote completion
+## Read remote operation status
 
-HTTP 202 means acceptance, not terminal success. For Graph team creation, retain
-the returned team identity and `Operation.Snapshot().Handle` privately before
-waiting. `Operation.Wait(ctx, client.WaitOptions{})` polls the resource's validated
-status route. It preserves the last snapshot and response on failure. Check the
-returned error and terminal state; a successful submission is not a successful
-workflow.
+HTTP 202 records submission. A typed receipt carries the IDs and location returned
+by the server. Keep that receipt and call the resource's operation GET explicitly:
 
-Zero wait options use a five-minute timeout, five-second interval and 1,000-poll
-limit. Backend minimum intervals and `Retry-After` can lengthen the interval.
-Caller cancellation stops the local wait and does not cancel the remote job.
-Retain the handle and use the resource's documented status/resumption method with
-a fresh context; never resubmit creation merely because waiting timed out.
-Calls on the same operation handle must not overlap.
+```go
+receipt, response, err := sdk.GraphAPI.Teams.Create(ctx, team.CreateRequest{
+    DisplayName: "Manual example",
+    Members: []team.InitialMember{{UserID: ownerID, Owner: true}},
+})
+if err != nil {
+    // response may still describe a submitted write; retain it for recovery.
+    return err
+}
+operation, response, err := sdk.GraphAPI.Teams.GetOperationById(
+    ctx, receipt.TeamID, receipt.OperationID,
+)
+```
 
-The [compiled team example](../../msteams/graph_api/team/example_test.go) shows
-submission and waiting, and [team operation docs](../../msteams/graph_api/team_operation/api_docs.md)
-describe the independent status read. Not every administration receipt has a
-polling route. For example, policy-package batch submission retains an operation
-ID without fabricating a poller; see [its API docs](../../msteams/teams_admin_api/policy_packages/api_docs.md).
-Batch callers must inspect individual outcomes even when the outer HTTP request
-succeeds.
+The second call returns the actual server operation. Read its native status and
+errors; decide whether and when to read again. The SDK has no Operation.Snapshot,
+Wait or synthetic lifecycle state. Cancellation stops the local request and does
+not cancel a submitted remote job. A subsequent read uses a fresh caller context.
+
+The [Create example](../../examples/graph_api/team/Create/main.go) and
+[operation read example](../../examples/graph_api/team/GetOperationById/main.go)
+are separate commands. Some receipts have no supported status endpoint; their
+API docs describe the available fields. Batch callers inspect native per-item
+outcomes even when the outer HTTP request succeeds.
+
+## Use explicit workflows
+
+Graph management services remain available for workflows that combine groups,
+teams, membership and directory calls. For example, TeamManagement.Create resolves
+the owner, creates a group and submits team creation; it returns the created group
+on a later team-creation failure. It does not poll, read back a created team or
+automatically delete the group. Native Groups.Create and Teams.CreateFromGroup
+remain independently callable.
+
+Other named workflows include hierarchy UploadCSV and cross-region batch searches.
+Consult each service's API docs for its call sequence. Workflows return resource
+data or small receipts and the last HTTP response. Recovery remains caller-owned.

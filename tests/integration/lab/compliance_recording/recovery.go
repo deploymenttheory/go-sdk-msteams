@@ -40,7 +40,7 @@ func (h policyCleanup) Resolve(ctx context.Context, entry lab.Entry) (string, er
 	}
 	if found == "" {
 		// An empty list match alone cannot establish absence after a lost POST.
-		_, _, err := h.service.GetPolicyByIdentity(ctx, entry.Fixture)
+		_, _, err := h.service.GetPolicyById(ctx, entry.Fixture)
 		if labkit.IsHTTP(err, 404) {
 			return "", nil
 		}
@@ -56,12 +56,12 @@ func (h policyCleanup) Delete(ctx context.Context, entry lab.Entry) error {
 	if !strings.HasPrefix(entry.Fixture, "msteams-sdk-") || !labkit.SamePolicyName(entry.ResourceID, entry.Fixture) {
 		return lab.ErrUnresolved
 	}
-	_, _, err := h.service.DeletePolicyByIdentity(ctx, entry.ResourceID, policy.Controls{})
+	_, _, err := h.service.DeletePolicyById(ctx, entry.ResourceID, policy.Controls{})
 	if err != nil && !labkit.IsHTTP(err, 404) {
 		return err
 	}
 	return labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-		_, _, err := h.service.GetPolicyByIdentity(ctx, entry.ResourceID)
+		_, _, err := h.service.GetPolicyById(ctx, entry.ResourceID)
 		if err == nil {
 			return false, nil
 		}

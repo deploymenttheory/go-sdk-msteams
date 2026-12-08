@@ -9,13 +9,13 @@ import (
 )
 
 func ExampleNewCatalogApp() { app := resource.NewCatalogApp("future-catalog-id"); _ = app }
-func ExampleService_UpdateByIdentity() {
+func ExampleService_UpdateById() {
 	var sdk *msteams.Client
 	if sdk == nil {
 		return
 	}
-	// Explicit read/edit/PATCH retains the read snapshot on submission failure.
-	_, _, _ = sdk.TeamsAdminAPI.TeamsAppPermissionPolicies.UpdateByIdentity(context.Background(), "Tag:Fixture", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{Description: policy.Set("")}, DefaultCatalogApps: resource.ChangeCatalogApps([]*resource.CatalogApp{resource.NewCatalogApp("future-catalog-id")}, nil)})
+	// Supply a complete replacement for the selected list.
+	_, _, _ = sdk.TeamsAdminAPI.TeamsAppPermissionPolicies.UpdateById(context.Background(), "Tag:Fixture", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Set(""), DefaultCatalogApps: policy.Set([]*resource.CatalogApp{resource.NewCatalogApp("future-catalog-id")})}})
 }
 func ExampleService_AssignUser() {
 	var sdk *msteams.Client
