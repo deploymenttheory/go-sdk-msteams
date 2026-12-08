@@ -5,6 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0](https://github.com/deploymenttheory/go-sdk-msteams/compare/v0.0.1...v0.1.0) (2026-12-08)
+
+
+### Features
+
+* add bounded call queue inventory traversal ([#367](https://github.com/deploymenttheory/go-sdk-msteams/issues/367)) ([0c38960](https://github.com/deploymenttheory/go-sdk-msteams/commit/0c38960648188034a81c39fce5cfd351cf9ddc1c))
+* **calling:** add bounded auto-attendant inventory traversal ([#376](https://github.com/deploymenttheory/go-sdk-msteams/issues/376)) ([24995ea](https://github.com/deploymenttheory/go-sdk-msteams/commit/24995ea4ffd8a4f8614f28515fd9369c6cc5e62f))
+* expose typed unified app manifest metadata ([#373](https://github.com/deploymenttheory/go-sdk-msteams/issues/373)) ([10ccc4d](https://github.com/deploymenttheory/go-sdk-msteams/commit/10ccc4d1aba4d97ce12ce20ffc5697f7f5b7665d))
+* **extensions:** support explicit app-version submissions ([#379](https://github.com/deploymenttheory/go-sdk-msteams/issues/379)) ([c99e7bd](https://github.com/deploymenttheory/go-sdk-msteams/commit/c99e7bda092b3239be09f1c0c32af573ad7e3c49))
+* **pol:** implement BYOD and desks policy management parity ([#336](https://github.com/deploymenttheory/go-sdk-msteams/issues/336)) ([e0929fa](https://github.com/deploymenttheory/go-sdk-msteams/commit/e0929fab21223937769755dee980b99e8f536fb4)), closes [#158](https://github.com/deploymenttheory/go-sdk-msteams/issues/158)
+* **pol:** implement first party meeting template configuration management parity ([#327](https://github.com/deploymenttheory/go-sdk-msteams/issues/327)) ([fb04fe2](https://github.com/deploymenttheory/go-sdk-msteams/commit/fb04fe2b841c55ff41fcd728d37ec608031629c1)), closes [#121](https://github.com/deploymenttheory/go-sdk-msteams/issues/121)
+* **pol:** implement guest calling configuration management parity ([#325](https://github.com/deploymenttheory/go-sdk-msteams/issues/325)) ([68fc812](https://github.com/deploymenttheory/go-sdk-msteams/commit/68fc812b0def0556c4cd63c6d988d44df283b843)), closes [#122](https://github.com/deploymenttheory/go-sdk-msteams/issues/122)
+* **pol:** implement guest meeting configuration management parity ([#328](https://github.com/deploymenttheory/go-sdk-msteams/issues/328)) ([bb56e7b](https://github.com/deploymenttheory/go-sdk-msteams/commit/bb56e7ba2d00715027a5db4f489f9f7ef6e2a9da)), closes [#123](https://github.com/deploymenttheory/go-sdk-msteams/issues/123)
+* **pol:** implement guest messaging configuration management parity ([#329](https://github.com/deploymenttheory/go-sdk-msteams/issues/329)) ([27e3d3c](https://github.com/deploymenttheory/go-sdk-msteams/commit/27e3d3c49800d442aad564be665dc30343611d41))
+* **pol:** implement IP phone policy management parity ([#337](https://github.com/deploymenttheory/go-sdk-msteams/issues/337)) ([098f8c2](https://github.com/deploymenttheory/go-sdk-msteams/commit/098f8c269fa507fa2424d3f78305c9cd8e7ad730)), closes [#159](https://github.com/deploymenttheory/go-sdk-msteams/issues/159)
+* **pol:** implement media connectivity policy management parity ([#333](https://github.com/deploymenttheory/go-sdk-msteams/issues/333)) ([d76b7d2](https://github.com/deploymenttheory/go-sdk-msteams/commit/d76b7d228e85bb6e6cc83e390897de99abca8852)), closes [#125](https://github.com/deploymenttheory/go-sdk-msteams/issues/125)
+* **pol:** implement media logging policy management parity ([#334](https://github.com/deploymenttheory/go-sdk-msteams/issues/334)) ([af84f00](https://github.com/deploymenttheory/go-sdk-msteams/commit/af84f00a22fc088c343deb0c6b53ffbe61c810c4))
+* **pol:** implement meeting broadcast configuration management parity ([#330](https://github.com/deploymenttheory/go-sdk-msteams/issues/330)) ([3148cc9](https://github.com/deploymenttheory/go-sdk-msteams/commit/3148cc9cd669618042f732188f3c1a79de365f20)), closes [#127](https://github.com/deploymenttheory/go-sdk-msteams/issues/127)
+* **pol:** implement meeting broadcast policy management parity ([#335](https://github.com/deploymenttheory/go-sdk-msteams/issues/335)) ([7c050d8](https://github.com/deploymenttheory/go-sdk-msteams/commit/7c050d877b9919e2512fb0bbeab9479d25697f49)), closes [#128](https://github.com/deploymenttheory/go-sdk-msteams/issues/128)
+* **pol:** implement meeting configuration management parity ([#332](https://github.com/deploymenttheory/go-sdk-msteams/issues/332)) ([f6568a7](https://github.com/deploymenttheory/go-sdk-msteams/commit/f6568a76e0ffda65d45e56584a8440edac6127c5))
+* **pol:** implement Teams AI policy management parity ([#338](https://github.com/deploymenttheory/go-sdk-msteams/issues/338)) ([2f15ca8](https://github.com/deploymenttheory/go-sdk-msteams/commit/2f15ca8ca89ae019890071dd8e5e1984bb19bf1b)), closes [#157](https://github.com/deploymenttheory/go-sdk-msteams/issues/157)
+* **pol:** implement tenant migration configuration management parity ([#331](https://github.com/deploymenttheory/go-sdk-msteams/issues/331)) ([03197b9](https://github.com/deploymenttheory/go-sdk-msteams/commit/03197b9b98815476f000d8d81da450b4d70cc8d0)), closes [#160](https://github.com/deploymenttheory/go-sdk-msteams/issues/160)
+* **pol:** implement work location detection policy management parity ([#339](https://github.com/deploymenttheory/go-sdk-msteams/issues/339)) ([c482e41](https://github.com/deploymenttheory/go-sdk-msteams/commit/c482e416e0cc6d23e644eb942383fcf0b77f2d3e))
+* progress policy, calling, extension and acceptance workflows ([#366](https://github.com/deploymenttheory/go-sdk-msteams/issues/366)) ([e4c3121](https://github.com/deploymenttheory/go-sdk-msteams/commit/e4c3121259a72d62fb17a03b16c1d72aa8d34cb0))
+
+
+### Bug Fixes
+
+* **calling:** report failed workflow outcomes in examples ([#374](https://github.com/deploymenttheory/go-sdk-msteams/issues/374)) ([58b5a35](https://github.com/deploymenttheory/go-sdk-msteams/commit/58b5a3537db5546a2fc795d5c501aea9ecaedfb8))
+* **ci:** enable release-please publishing and manual recovery ([#382](https://github.com/deploymenttheory/go-sdk-msteams/issues/382)) ([d6c6776](https://github.com/deploymenttheory/go-sdk-msteams/commit/d6c67768ab6b9a6f48be26296316afd1a0a26a28))
+* **ci:** load package exports before lint analysis ([#359](https://github.com/deploymenttheory/go-sdk-msteams/issues/359)) ([39bdb6a](https://github.com/deploymenttheory/go-sdk-msteams/commit/39bdb6a22da8e700050c9e53715807697c405cbc))
+* **core:** preserve directory reads and staged operation receipts ([#341](https://github.com/deploymenttheory/go-sdk-msteams/issues/341)) ([c4008db](https://github.com/deploymenttheory/go-sdk-msteams/commit/c4008db26e727b3fdfbdea2d6323b71c474b5263))
+* do not replay ambiguous call template updates ([#368](https://github.com/deploymenttheory/go-sdk-msteams/issues/368)) ([ea8d672](https://github.com/deploymenttheory/go-sdk-msteams/commit/ea8d6727ecf4b906469900f12025474d888be7af))
+* **ext90:** preserve tenant wire fields and Modern request identity ([#360](https://github.com/deploymenttheory/go-sdk-msteams/issues/360)) ([185ad5c](https://github.com/deploymenttheory/go-sdk-msteams/commit/185ad5c7db97360613ccd52f395e771be204ad7b))
+* **ext90:** qualify AI and group search offline contracts ([#357](https://github.com/deploymenttheory/go-sdk-msteams/issues/357)) ([a83db24](https://github.com/deploymenttheory/go-sdk-msteams/commit/a83db240ab8b05b04f7b1eecaf1a30804e8a131f))
+* **pol:** complete compiled configuration read conversions ([#356](https://github.com/deploymenttheory/go-sdk-msteams/issues/356)) ([daf5bd0](https://github.com/deploymenttheory/go-sdk-msteams/commit/daf5bd01160d2faa0d8804748fa738941ca77e93))
+* **pol:** enforce configuration binding and qualify compiled contracts ([#355](https://github.com/deploymenttheory/go-sdk-msteams/issues/355)) ([d8e8aa0](https://github.com/deploymenttheory/go-sdk-msteams/commit/d8e8aa06d94f517d0e66514d25d35e7b10743b89))
+* **pol:** validate filters and qualify integrated policy contracts ([#347](https://github.com/deploymenttheory/go-sdk-msteams/issues/347)) ([09af6f8](https://github.com/deploymenttheory/go-sdk-msteams/commit/09af6f86d59d7af0564c31811b7923b6ba693dc0))
+* reject null voicemail assignment operation success ([#369](https://github.com/deploymenttheory/go-sdk-msteams/issues/369)) ([4f5670e](https://github.com/deploymenttheory/go-sdk-msteams/commit/4f5670e24384e49e131e38295c6c22dba23ff2fb))
+* tidy up ([1bf712f](https://github.com/deploymenttheory/go-sdk-msteams/commit/1bf712f31d69d0b294b848f1bbb9c47172d49359))
+
 ## 1.0.0 (2026-11-23)
 
 
