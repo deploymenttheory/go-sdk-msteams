@@ -24,14 +24,15 @@ and [golangci-lint release](https://github.com/golangci/golangci-lint/releases/t
 provide upstream provenance. Resty v2 provides the public response metadata type.
 
 `internal/dependencycheck/dependencies_test.go` references the portable dependency types
-so they compile on all supported platforms before production adapters exist. These are
-compile gates, not authentication behaviour tests. They do not construct credentials,
+so they compile on all supported platforms alongside the production adapters. These are
+compile gates; provider tests verify authentication behavior. They do not construct credentials,
 start browser sign-in, read tenant environment variables or contact Microsoft services.
-As adapters are implemented, their meaningful tests replace this temporary compile gate.
+Provider tests cover acquisition, caching, cancellation and audience isolation independently of this dependency check.
 
-Do not interpret a pinned dependency as an implemented provider. The root provides local client construction and session lifecycle. AUTH and HTTP
-tickets own provider and transport behaviour. Resource packages are created with their
-implementations, without placeholder methods that pretend to support operations.
+The root provides local client construction and session lifecycle. Authentication
+providers and shared transport are implemented under `msteams/auth` and `msteams/client`.
+Resource packages contain concrete operations; consult their API docs for supported behavior
+and the [support guide](support.md) for qualification boundaries.
 
 ## Local checks and CI
 
@@ -46,7 +47,7 @@ go test -race -count=1 -shuffle=on -run '^(TestUnit|Example)' ./...
 golangci-lint run ./...
 golangci-lint fmt --diff
 go tool govulncheck -test ./...
-go run ./examples/client-construction
+go test -count=1 -run '^ExampleNewClient$' -v ./msteams
 ```
 
 Use golangci-lint 2.15.0 locally. The lint workflow runs analysis, applies configured

@@ -45,8 +45,9 @@ configuration, but no pre-provisioned call-hold audio ID:
 go test -count=1 -run '^TestAccAudioCallHoldComposition$' -v ./tests/integration/lab/call_integration
 ```
 
-The nonexecuting typed example runs locally with `go run ./examples/audio-call-hold`.
-The safe writer is the journaled lab scenario above. The TenantGlobal-to-CallHold
+The journaled lab scenario above exercises the typed composition and verifies
+restoration. Its offline regression runs with
+`go test -run '^TestUnit' ./tests/integration/lab/call_integration`. The TenantGlobal-to-CallHold
 scope follows [Import-CsOnlineAudioFile Example3](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/import-csonlineaudiofile?view=teams-ps#example-3).
 Auto attendant and call queue imports use their separate application scopes.
 Assignments, playback, explicit null updates and cloud/flight availability remain

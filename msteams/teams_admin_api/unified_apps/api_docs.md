@@ -68,12 +68,12 @@ Supplied-token callers must provide the scope-keyed token,
 - **Query encoding.** Query keys and values are percent-encoded, so `$expand`
   goes out as `%24expand`. The module sends it literally.
 
-The [metadata example](../../../examples/unified-app-metadata/main.go) reads a
-JSON app array from standard input and prints each available manifest name:
+The [compiled metadata example](example_test.go) decodes an authored app array
+and reads its typed manifest fields without credentials:
 
 ```sh
-go run ./examples/unified-app-metadata < apps.json
+go test -count=1 -run '^ExampleMetadata$' -v ./msteams/teams_admin_api/unified_apps
 ```
 
-`List` and `Get` populate the same `App.Metadata` field. The example only decodes
-local JSON; live reads use the delegated authentication profile above.
+`List` and `Get` populate the same `App.Metadata` field. This local example
+provides no live access evidence; reads use the delegated profile above.

@@ -11,6 +11,8 @@ for supported functionality and remaining work.
 - [Documentation index](docs/README.md)
 - [Authentication and permissions](docs/guides/authentication.md)
 - [Client configuration](docs/guides/client-configuration.md)
+- [Errors, paging and asynchronous operations](docs/guides/operations.md)
+- [Supported behavior and known limitations](docs/guides/support.md)
 - [Service development](docs/guides/service-development.md)
 - [Unit and real-tenant acceptance testing](docs/guides/testing.md)
 
@@ -80,11 +82,11 @@ go vet ./...
 go test -count=1 -shuffle=on -run '^(TestUnit|Example)' ./...
 go test -race -count=1 -shuffle=on -run '^(TestUnit|Example)' ./...
 go tool govulncheck -test ./...
-go run ./examples/client-construction
+go test -count=1 -run '^ExampleNewClient$' -v ./msteams
 ```
 
 Unit tests use checked-in JSON fixtures and in-memory HTTP responses. They run
-without tenant credentials. The client-construction example is also credential-free.
+without tenant credentials. The client-construction Go example is also credential-free.
 Real-tenant tests use `TestAcc`, explicit lab configuration, dedicated fixtures
 and independently verified cleanup. See the [acceptance guide](tools/acceptance/README.md).
 
@@ -94,7 +96,6 @@ msteams/                 SDK entry point and resource services
   graph_api/             typed Microsoft Graph resources
   teams_admin_api/       typed administration services and local builders
 tests/integration/lab/   real-tenant acceptance and recovery
-examples/               compiled usage examples
 ```
 
 Current delivery work covers CALL, CORE, EXT, POL and LAB. Voice administration
