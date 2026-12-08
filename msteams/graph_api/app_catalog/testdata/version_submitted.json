@@ -1,0 +1,9 @@
+{
+  "id": "fixture-definition-1",
+  "teamsAppId": "00000000-0000-4000-8000-000000000001",
+  "displayName": "Fixture App",
+  "version": "1.0.1",
+  "publishingState": "submitted",
+  "requiredResourceSpecificApplicationPermissions": ["ChannelMessage.Read.Group"],
+  "futureFlag": false
+}

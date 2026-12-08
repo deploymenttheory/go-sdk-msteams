@@ -37,3 +37,23 @@ func ExampleService_Create() {
 	}
 	_ = publish
 }
+
+// Submit a version for review with a delegated organizational client. An HTTP
+// receipt is retained even if decoding fails; do not blindly resubmit the ZIP.
+func ExampleService_SubmitVersion() {
+	submit := func(ctx context.Context, sdk *msteams.Client, catalogAppID string, pkg []byte) (*appcatalog.AppDefinition, *resty.Response, error) {
+		review := true
+		return sdk.GraphAPI.AppCatalog.SubmitVersion(ctx, catalogAppID, appcatalog.VersionRequest{Package: pkg, RequiresReview: &review})
+	}
+	_ = submit
+}
+
+// Withdraw only the submitted definition whose ownership the application has
+// independently established; this does not delete its parent catalog app.
+func ExampleService_WithdrawVersion() {
+	withdraw := func(ctx context.Context, sdk *msteams.Client, ownedCatalogID, ownedDefinitionID string) error {
+		_, err := sdk.GraphAPI.AppCatalog.WithdrawVersion(ctx, ownedCatalogID, ownedDefinitionID)
+		return err
+	}
+	_ = withdraw
+}
