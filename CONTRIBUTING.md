@@ -3,7 +3,7 @@
 Select concrete functionality or test work from the [GitHub backlog](https://github.com/deploymenttheory/go-sdk-msteams/issues/6).
 Read the affected service implementation, API docs and existing JSON-backed tests.
 
-Keep SDK source and package tests under `msteams/`, examples under `examples/`,
+Keep SDK source and package tests under `msteams/`, compiled examples alongside the affected package tests,
 and real-tenant tests under `tests/integration/lab/`. The repository root holds
 metadata and configuration, not Go packages.
 

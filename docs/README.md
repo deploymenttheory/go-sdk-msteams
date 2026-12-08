@@ -9,6 +9,9 @@ supported functionality.
 - [Quick start](../README.md)
 - [Client configuration](guides/client-configuration.md)
 - [Authentication and permissions](guides/authentication.md)
+- [Errors, paging and asynchronous operations](guides/operations.md)
+- [Supported behavior, known limitations and upgrades](guides/support.md)
+- [Certificate and federation recipes for Linux CI](guides/ci-authentication.md)
 - [Graph services](../msteams/graph_api/services.go)
 - [Teams administration services](../msteams/teams_admin_api/services.go)
 

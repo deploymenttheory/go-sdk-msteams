@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: go test -race -count=1 -shuffle=on -run '^(TestUnit|Example)' ./...
       - name: Run credential-free example
-        run: go run ./examples/client-construction
+        run: go test -count=1 -run '^ExampleNewClient$' -v ./msteams
   vulnerabilities:
     runs-on: ubuntu-latest
     timeout-minutes: 10
