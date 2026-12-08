@@ -46,7 +46,8 @@ func TestUnitAppVersionSubmissionPreservesReviewAndReceipts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			want := testutil.Expected{Status: tc.status, Error: tc.want}
 			// API errors compare diagnostics rather than pointer identity.
-			if api, ok := tc.want.(*client.APIError); ok {
+			var api *client.APIError
+			if errors.As(tc.want, &api) {
 				want.Error = nil
 				want.APIError = api
 				if tc.status == 429 {
