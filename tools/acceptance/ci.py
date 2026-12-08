@@ -153,6 +153,7 @@ AUTO_ATTENDANT_MARKERS = [
     'auto attendant create: passed',
     'auto attendant get/status: passed',
     'auto attendant list: passed',
+    'auto attendant bounded inventory traversal: passed',
     'auto attendant update/read-back: passed',
     'auto attendant refresh: passed',
     'auto attendant delete: passed',

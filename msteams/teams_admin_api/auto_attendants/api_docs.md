@@ -8,6 +8,7 @@ performs no network I/O.
 | Resource method | PowerShell command | Wire operation | Declared successful statuses |
 | --- | --- | --- | --- |
 | `List(ctx, options)` | `Get-CsAutoAttendant` | GET `/Teams.VoiceApps/auto-attendants[?First=&Skip=&ExcludeContent=&NameFilter=&SortBy=&Descending=&IncludeStatus=]` | 200 |
+| `ListAll(ctx, options, limits)` | Explicit SDK traversal | Repeated list GETs using `First` and advancing `Skip` by returned item count | 200 per page |
 | `GetByID(ctx, identity)` | `Get-CsAutoAttendant -Identity` | GET `/Teams.VoiceApps/auto-attendants/{identity}` | 200 |
 | `GetStatusByID(ctx, identity, options)` | `Get-CsAutoAttendantStatus` | GET `/Teams.VoiceApps/auto-attendants/status/{identity}[?includeResources=]` | 200 |
 | `Create(ctx, settings)` | `New-CsAutoAttendant` | POST `/Teams.VoiceApps/auto-attendants` | 200, 201 |
@@ -32,6 +33,26 @@ its value/error. Reads and drafts are replay-safe; create, update, refresh
 and delete are never replayed automatically. Any other HTTP status is an
 `*client.APIError`; an undeclared success status is `ErrResponse`. Invalid
 input fails with `ErrInput` before discovery or credentials are used.
+
+## Complete inventory traversal
+
+`List` returns one page. `ListAll` explicitly collects offset pages through the
+same ConfigAPI discovery/authentication path, retaining filters, sort order, `IncludeStatus` and
+the initial `Skip`. A nil `First` selects 25; a bound `First` must be positive.
+Short pages continue because the server may cap a requested page; an empty page
+ends traversal. The caller's options are copied and never advanced in place.
+
+Pass `client.PagingOptions` to bound collection. Only `MaxPages` and `MaxItems`
+configure traversal: zero selects 1,000 pages and 100,000 items. Style must be
+zero or `OffsetPaging`, Parameter empty and ExpectedStatus zero or 200. The
+`client.ListResult[*AutoAttendant]` retains complete preceding pages and the last
+HTTP response when a later request, decode or limit check fails. Never treat a
+non-nil error as complete success. A page that exceeds `MaxItems` is not appended.
+
+Missing attendant IDs fail decoding; repeated identities within or across
+pages fail with `client.ErrContinuationLoop` rather than duplicating inventory.
+Traversal is not a transactional snapshot: concurrent attendant changes can make an
+offset list inconsistent. Use an appropriate change window and caller context.
 
 ## Missing identities and validation
 
