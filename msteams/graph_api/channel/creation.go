@@ -7,30 +7,25 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
 	"github.com/go-resty/resty/v2"
 )
 
-// CreateResult distinguishes a completed standard/private channel from an
-// accepted shared-channel operation. Response survives extraction failures and
-// retains the last preparation response if creation produces no HTTP response.
+// CreateResult contains the resource returned by a synchronous create or the
+// receipt returned by an asynchronous shared-channel submission.
 type CreateResult struct {
-	Channel   *Channel
-	Operation *client.Operation
-	Response  *resty.Response
-
-	// CreateWithOwner retains the resolver result and its last HTTP response
-	// independently of the POST result. Primitive Create leaves these nil.
-	OwnerResolution *directoryuser.Resolution
-	OwnerResponse   *resty.Response
+	Channel *Channel          `json:"channel,omitempty"`
+	Receipt *OperationReceipt `json:"receipt,omitempty"`
 }
 
-func (CreateResult) String() string     { return "channel creation result (redacted)" }
-func (r CreateResult) GoString() string { return r.String() }
+// OperationReceipt contains server identifiers only. Read progress separately
+// with TeamOperations.GetById using TeamID and OperationID.
+type OperationReceipt struct {
+	TeamID      string `json:"team_id"`
+	OperationID string `json:"operation_id"`
+	Location    string `json:"location"`
+}
 
 type ownerPayload struct {
 	Type  string   `json:"@odata.type"`
@@ -70,16 +65,16 @@ func validateCreate(value CreateRequest) error {
 // Create sends one native POST. It uses documented lowercase membership types;
 // the pinned PowerShell serializer's uppercase values remain separate evidence.
 // A missing owner is left to server validation. It does not poll or replay.
-func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest) (CreateResult, error) {
+func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest) (*CreateResult, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
-		return CreateResult{}, err
+		return nil, nil, err
 	}
 	req, err := request(http.MethodPost, teamID, "", Hosted)
 	if err != nil {
-		return CreateResult{}, err
+		return nil, nil, err
 	}
 	if err := validateCreate(value); err != nil {
-		return CreateResult{}, err
+		return nil, nil, err
 	}
 	if value.MembershipType == "" {
 		value.MembershipType = Standard
@@ -88,7 +83,7 @@ func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest
 	if value.OwnerUserID != nil {
 		env, err := s.scope.Session().Environment()
 		if err != nil {
-			return CreateResult{}, err
+			return nil, nil, err
 		}
 		body.Members = []ownerPayload{{Type: "#microsoft.graph.aadUserConversationMember", Roles: []string{"owner"},
 			User: env.Endpoints.Graph + "/beta/users('" + *value.OwnerUserID + "')"}}
@@ -99,9 +94,8 @@ func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest
 		expected = http.StatusAccepted
 	}
 	response, err := s.do(ctx, req, expected)
-	result := CreateResult{Response: response}
 	if err != nil {
-		return result, err
+		return nil, response, err
 	}
 	if value.MembershipType == Shared {
 		location := response.Header().Get("Location")
@@ -110,44 +104,17 @@ func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest
 			// Both headers still pass the same team/origin operation validation.
 			location = response.Header().Get("Content-Location")
 		}
-		result.Operation, err = s.operation(teamID, location, response)
-		return result, err
+		receipt, err := s.operationReceipt(teamID, location)
+		if err != nil {
+			return nil, response, err
+		}
+		return &CreateResult{Receipt: receipt}, response, nil
 	}
 	var created Channel
 	if json.Unmarshal(response.Body(), &created) != nil {
-		return result, client.ErrDecode
+		return nil, response, client.ErrDecode
 	}
-	result.Channel = &created
-	return result, nil
-}
-
-// CreateWithOwner explicitly composes directory resolution and channel creation.
-// UUID selectors remain local; UPN lookup and a unique complete mail fallback
-// use the shared resolver. Conflicting owner inputs fail before either lookup.
-// This uses the canonical /users fallback, not the pinned historical alias.
-func (s *Service) CreateWithOwner(ctx context.Context, teamID string, value CreateRequest, owner string, options directoryuser.ResolveOptions) (CreateResult, error) {
-	ctx, stop, err := s.begin(ctx)
-	if err != nil {
-		return CreateResult{}, err
-	}
-	defer stop()
-	if !directoryID.MatchString(teamID) || value.OwnerUserID != nil || value.MembershipType != Private && value.MembershipType != Shared {
-		return CreateResult{}, client.ErrRequest
-	}
-	if err := validateCreate(value); err != nil {
-		return CreateResult{}, err
-	}
-	resolved, response, err := directoryuser.NewResolver(s.scope).Resolve(ctx, owner, options)
-	if err != nil {
-		return CreateResult{Response: response, OwnerResolution: &resolved, OwnerResponse: response}, err
-	}
-	value.OwnerUserID = &resolved.ID
-	result, err := s.Create(ctx, teamID, value)
-	result.OwnerResolution, result.OwnerResponse = &resolved, response
-	if result.Response == nil {
-		result.Response = response
-	}
-	return result, err
+	return &CreateResult{Channel: &created}, response, nil
 }
 
 var (
@@ -155,16 +122,7 @@ var (
 	odataOperationPath = regexp.MustCompile(`^/beta/teams\('([^']+)'\)/operations\('([a-zA-Z0-9_-]+)'\)$`)
 )
 
-// ResumeOperation reopens only this team's Graph beta operation route. It is
-// local, retains an accepted state and never replays the initiating POST.
-func (s *Service) ResumeOperation(teamID, location string) (*client.Operation, error) {
-	if err := s.local(); err != nil {
-		return nil, err
-	}
-	return s.operation(teamID, location, nil)
-}
-
-func (s *Service) operation(teamID, location string, response *resty.Response) (*client.Operation, error) {
+func (s *Service) operationReceipt(teamID, location string) (*OperationReceipt, error) {
 	if !directoryID.MatchString(teamID) {
 		return nil, client.ErrOperation
 	}
@@ -197,6 +155,5 @@ func (s *Service) operation(teamID, location string, response *resty.Response) (
 	if match == nil || !strings.EqualFold(match[1], teamID) {
 		return nil, client.ErrOperation
 	}
-	req := client.Request{Method: http.MethodGet, URL: u.String(), Header: http.Header{"Accept": {"application/json"}}, Replay: client.ReplaySafe}
-	return client.NewOperation(s.scope, req, match[2], team.DecodeOperation, 31*time.Second, response)
+	return &OperationReceipt{TeamID: match[1], OperationID: match[2], Location: u.String()}, nil
 }

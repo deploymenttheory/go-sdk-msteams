@@ -21,20 +21,17 @@ func TestUnitWriteInputRejectsBeforeHTTP(t *testing.T) {
 	}
 	run(t, testutil.Case{Name: "local-write-input", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		service := sdk.TeamsAdminAPI.TeamsMeetingConfigurations
-		if _, _, err := service.PatchByIdentity(ctx, "Global", resource.PatchRequest{}); !errors.Is(err, resource.ErrInput) {
+		if _, _, err := service.UpdateById(ctx, "Global", resource.UpdateRequest{}); !errors.Is(err, resource.ErrInput) {
 			t.Fatal("unbound patch accepted")
 		}
-		if _, _, err := service.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{}); !errors.Is(err, resource.ErrInput) {
+		if _, _, err := service.UpdateById(ctx, "Global", resource.UpdateRequest{}); !errors.Is(err, resource.ErrInput) {
 			t.Fatal("unbound update accepted")
 		}
-		if _, _, err := service.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{PublishedEntraAuthenticationContexts: &resource.AuthenticationContextEdit{}}); !errors.Is(err, resource.ErrInput) {
-			t.Fatal("zero list edit accepted")
-		}
 		for _, id := range []string{"", "c0", "c100", "C1", "c01", " c1", "x", "c1\r\n", "c1\n\n"} {
-			if _, _, err := service.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{PublishedEntraAuthenticationContexts: resource.AddAuthenticationContexts(bad(id))}); !errors.Is(err, resource.ErrInput) {
+			if _, _, err := service.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{PublishedEntraAuthenticationContexts: policy.Set([]*resource.PublishedEntraAuthenticationContext{bad(id)})}}); !errors.Is(err, resource.ErrInput) {
 				t.Fatal("invalid context Id accepted for update")
 			}
-			if _, _, err := service.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{PublishedEntraAuthenticationContexts: policy.Set([]*resource.PublishedEntraAuthenticationContext{bad(id)})}}); !errors.Is(err, resource.ErrInput) {
+			if _, _, err := service.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{PublishedEntraAuthenticationContexts: policy.Set([]*resource.PublishedEntraAuthenticationContext{bad(id)})}}); !errors.Is(err, resource.ErrInput) {
 				t.Fatal("invalid context Id accepted for patch")
 			}
 		}
@@ -42,7 +39,7 @@ func TestUnitWriteInputRejectsBeforeHTTP(t *testing.T) {
 		if !errors.Is(missing.Validate(), resource.ErrInput) {
 			t.Fatal("standalone nil context accepted")
 		}
-		if _, _, err := service.PatchByIdentity(ctx, "", resource.PatchRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{EnableQoS: policy.Set(true)}}}); !errors.Is(err, resource.ErrInput) {
+		if _, _, err := service.UpdateById(ctx, "", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{EnableQoS: policy.Set(true)}}}); !errors.Is(err, resource.ErrInput) {
 			t.Fatal("empty Set identity accepted")
 		}
 		return testutil.Observation{}
@@ -75,7 +72,7 @@ func TestUnitContextIdFinalLFIsPreservedInRequest(t *testing.T) {
 	run(t, testutil.Case{Name: "context-id-final-lf", Steps: []testutil.Exchange{
 		compiledWire("PATCH", selected, set, body, 204, ""),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, response, err := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{
+		_, response, err := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{
 			PublishedEntraAuthenticationContexts: policy.Set([]*resource.PublishedEntraAuthenticationContext{item}),
 		}})
 		if item.ID == nil || *item.ID != "c1\n" {

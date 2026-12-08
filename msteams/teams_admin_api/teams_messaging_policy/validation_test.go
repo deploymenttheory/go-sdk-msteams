@@ -17,8 +17,11 @@ func TestUnitMessagingPolicyInputAndContextRejectBeforeHTTP(t *testing.T) {
 	run(t, testutil.Case{Name: "local-input-context-backend", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsMessagingPolicies
 		for _, id := range []string{"", " ", ".", "..", "scope/", "/empty", "scope/..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid policy identity accepted")}
+			}
+			if _, _, e := s.UpdateById(ctx, id, resource.UpdateRequest{Settings: resource.Settings{AllowGiphy: policy.Set(false)}}); !errors.Is(e, resource.ErrInput) {
+				return testutil.Observation{Err: errors.New("invalid update identity accepted")}
 			}
 		}
 		for _, pattern := range []string{"", "[broken"} {
@@ -26,13 +29,10 @@ func TestUnitMessagingPolicyInputAndContextRejectBeforeHTTP(t *testing.T) {
 				return testutil.Observation{Err: errors.New("invalid policy filter accepted")}
 			}
 		}
-		for _, input := range []resource.PatchRequest{{}, {Controls: policy.Controls{Force: new(true)}}} {
-			if _, _, err := s.PatchByIdentity(ctx, "Global", input); !errors.Is(err, resource.ErrInput) {
-				return testutil.Observation{Err: errors.New("empty patch acquired credentials")}
+		for _, input := range []resource.UpdateRequest{{}, {Controls: policy.Controls{Force: new(true)}}} {
+			if _, _, err := s.UpdateById(ctx, "Global", input); !errors.Is(err, resource.ErrInput) {
+				return testutil.Observation{Err: errors.New("empty update acquired credentials")}
 			}
-		}
-		if _, _, err := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{}); !errors.Is(err, resource.ErrInput) {
-			return testutil.Observation{Err: errors.New("empty Set acquired credentials")}
 		}
 		if _, e := s.AssignToUser(ctx, "", ""); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty user accepted")}

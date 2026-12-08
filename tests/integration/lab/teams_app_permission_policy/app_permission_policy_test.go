@@ -166,7 +166,7 @@ func TestAccAppPermissionPolicyReadOnly(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, response, e := sdk.TeamsAdminAPI.TeamsAppPermissionPolicies.GetByIdentity(ctx, "Global")
+	value, response, e := sdk.TeamsAdminAPI.TeamsAppPermissionPolicies.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_app_permission_policy", "get_global", response, nil)
 	if e != nil {
 		status := 0

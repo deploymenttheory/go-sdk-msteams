@@ -138,7 +138,7 @@ func TestAccAppSetupPolicyGroupAssignment(t *testing.T) {
 			t.Fatal("group policy creation intent unavailable")
 		}
 		description := "SDK lab non-default initial description"
-		_, response, err := sdk.TeamsAdminAPI.TeamsAppSetupPolicies.CreateByIdentity(ctx, name, appSetup.CreateRequest{ScalarSettings: appSetup.ScalarSettings{Description: policy.Set(description), AllowUserPinning: policy.Set(false)}})
+		_, response, err := sdk.TeamsAdminAPI.TeamsAppSetupPolicies.Create(ctx, name, appSetup.CreateRequest{Settings: appSetup.Settings{Description: policy.Set(description), AllowUserPinning: policy.Set(false)}})
 		if err != nil {
 			labkit.LogAccessResponse(t, response, err)
 			t.Fatal("owned group policy creation failed")
@@ -146,7 +146,7 @@ func TestAccAppSetupPolicyGroupAssignment(t *testing.T) {
 		// Compiled PolicyRP creation can acknowledge with an empty body. Only an
 		// independent persisted read establishes the owned policy's identity.
 		if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-			created, _, err := sdk.TeamsAdminAPI.TeamsAppSetupPolicies.GetByIdentity(ctx, name)
+			created, _, err := sdk.TeamsAdminAPI.TeamsAppSetupPolicies.GetById(ctx, name)
 			if labkit.IsHTTP(err, 404) {
 				return false, nil
 			}

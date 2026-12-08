@@ -63,7 +63,7 @@ func TestUnitGetGlobalResponseFixture(t *testing.T) {
 		Steps: responseFixtureSteps(t, "/Skype.Policy/configurations/TeamsCallHoldPolicy/configuration/Global", 200, raw),
 		Want:  testutil.Expected{Status: http.StatusOK, Body: raw, JSON: raw},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, response, err := sdk.TeamsAdminAPI.TeamsCallHoldPolicies.GetByIdentity(ctx, "Global")
+			value, response, err := sdk.TeamsAdminAPI.TeamsCallHoldPolicies.GetById(ctx, "Global")
 			if err == nil {
 				if value == nil || value.Identity == nil || *value.Identity != "Global" || !reflect.DeepEqual(value.StreamingSourceAuthType, expected.Field) {
 					t.Fatal("typed identity or StreamingSourceAuthType differs from the real response")

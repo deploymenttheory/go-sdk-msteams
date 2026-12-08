@@ -109,7 +109,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsChannelsPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"Future-Description\",\n  \"AllowOrgWideTeamCreation\": false,\n  \"EnablePrivateTeamDiscovery\": false,\n  \"AllowPrivateChannelCreation\": false,\n  \"AllowSharedChannelCreation\": false,\n  \"AllowChannelSharingToExternalUser\": false,\n  \"AllowUserToParticipateInExternalSharedChannel\": false,\n  \"ThreadedChannelCreation\": \"Future-ThreadedChannelCreation\",\n  \"AllowCreateChannel\": \"Future-AllowCreateChannel\",\n  \"AllowCreateClassicChannel\": \"Future-AllowCreateClassicChannel\",\n  \"AllowCreatePrivateChannel\": \"Future-AllowCreatePrivateChannel\",\n  \"AllowCreateSharedChannel\": \"Future-AllowCreateSharedChannel\",\n  \"CreateSharedChannelsByDefault\": \"Future-CreateSharedChannelsByDefault\",\n  \"AllowUsersFromOutsideTeam\": \"Future-AllowUsersFromOutsideTeam\",\n  \"AllowGuestsFromOutsideTeam\": \"Future-AllowGuestsFromOutsideTeam\",\n  \"AllowUsersFromOutsideTeamInPrivateChannel\": \"Future-AllowUsersFromOutsideTeamInPrivateChannel\",\n  \"AllowGuestsFromOutsideTeamInPrivateChannel\": \"Future-AllowGuestsFromOutsideTeamInPrivateChannel\",\n  \"AllowSharingWithTeamInOrg\": \"Future-AllowSharingWithTeamInOrg\",\n  \"AllowSharingPrivateChannelWithTeamInOrg\": \"Future-AllowSharingPrivateChannelWithTeamInOrg\",\n  \"DefaultChannelTypeOnCreation\": \"Future-DefaultChannelTypeOnCreation\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"Future-Description\",\n  \"AllowOrgWideTeamCreation\": false,\n  \"EnablePrivateTeamDiscovery\": false,\n  \"AllowPrivateChannelCreation\": false,\n  \"AllowSharedChannelCreation\": false,\n  \"AllowChannelSharingToExternalUser\": false,\n  \"AllowUserToParticipateInExternalSharedChannel\": false,\n  \"ThreadedChannelCreation\": \"Future-ThreadedChannelCreation\",\n  \"AllowCreateChannel\": \"Future-AllowCreateChannel\",\n  \"AllowCreateClassicChannel\": \"Future-AllowCreateClassicChannel\",\n  \"AllowCreatePrivateChannel\": \"Future-AllowCreatePrivateChannel\",\n  \"AllowCreateSharedChannel\": \"Future-AllowCreateSharedChannel\",\n  \"CreateSharedChannelsByDefault\": \"Future-CreateSharedChannelsByDefault\",\n  \"AllowUsersFromOutsideTeam\": \"Future-AllowUsersFromOutsideTeam\",\n  \"AllowGuestsFromOutsideTeam\": \"Future-AllowGuestsFromOutsideTeam\",\n  \"AllowUsersFromOutsideTeamInPrivateChannel\": \"Future-AllowUsersFromOutsideTeamInPrivateChannel\",\n  \"AllowGuestsFromOutsideTeamInPrivateChannel\": \"Future-AllowGuestsFromOutsideTeamInPrivateChannel\",\n  \"AllowSharingWithTeamInOrg\": \"Future-AllowSharingWithTeamInOrg\",\n  \"AllowSharingPrivateChannelWithTeamInOrg\": \"Future-AllowSharingPrivateChannelWithTeamInOrg\",\n  \"DefaultChannelTypeOnCreation\": \"Future-DefaultChannelTypeOnCreation\"\n}",
 
 					CmdletName: "Set-CsTeamsChannelsPolicy",
 				},
@@ -126,7 +126,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsChannelsPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": null,\n  \"AllowPrivateChannelCreation\": null,\n  \"AllowCreatePrivateChannel\": null\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": null,\n  \"AllowPrivateChannelCreation\": null,\n  \"AllowCreatePrivateChannel\": null\n}",
 
 					CmdletName: "Set-CsTeamsChannelsPolicy",
 				},
@@ -143,7 +143,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsChannelsPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"AllowCreatePrivateChannel\": \"\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"AllowCreatePrivateChannel\": \"\"\n}",
 
 					CmdletName: "Set-CsTeamsChannelsPolicy",
 				},
@@ -160,7 +160,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsChannelsPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsChannelsPolicy",
 				},
@@ -177,7 +177,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsChannelsPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"Force\": \"True\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"Force\": \"True\"\n}",
 
 					CmdletName: "Set-CsTeamsChannelsPolicy",
 				},

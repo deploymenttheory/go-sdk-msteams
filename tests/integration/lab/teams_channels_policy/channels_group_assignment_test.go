@@ -140,7 +140,7 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 			t.Fatal("group policy creation intent unavailable")
 		}
 		description := "SDK lab non-default initial description"
-		_, response, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.CreateByIdentity(ctx, name, channels.CreateRequest{Settings: channels.Settings{Description: policy.Set(description), AllowPrivateChannelCreation: policy.Set(false)}})
+		_, response, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.Create(ctx, name, channels.CreateRequest{Settings: channels.Settings{Description: policy.Set(description), AllowPrivateChannelCreation: policy.Set(false)}})
 		if err != nil {
 			labkit.LogAccessResponse(t, response, err)
 			t.Fatal("owned group policy creation failed")
@@ -148,7 +148,7 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 		// Compiled PolicyRP creation can acknowledge with an empty body. Only an
 		// independent persisted read establishes the owned policy's identity.
 		if err := labkit.ObserveUntil(ctx, func(ctx context.Context) (bool, error) {
-			created, _, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.GetByIdentity(ctx, name)
+			created, _, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.GetById(ctx, name)
 			if labkit.IsHTTP(err, 404) {
 				return false, nil
 			}

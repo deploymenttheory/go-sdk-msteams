@@ -13,7 +13,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
-	teamuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
+	relationship "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
 )
 
 func TestUnitDirectoryReadReplaysOwnAadUserStringProperties(t *testing.T) {
@@ -129,18 +129,23 @@ func TestUnitDirectoryUnusableSnapshotsNeverResolveOrFallback(t *testing.T) {
 	}
 }
 
-func TestUnitDirectoryOpaqueResolutionRetainsReceiptWhenReferenceGuardRejects(t *testing.T) {
+func TestUnitDirectoryOpaqueResolutionAndExplicitReferenceGuard(t *testing.T) {
 	body := `{"id":"opaque-user"}`
-	members := `{"value":[]}`
 	sourceReadCase(t, testutil.Case{Name: "opaque-reference-guard", Steps: []testutil.Exchange{
 		wire(auth.GraphAudience, directPath("fixture@example.invalid"), 200, body),
-		wire(auth.GraphAudience, "/v1.0/groups/"+userID+"/members?$select=id", 200, members),
-	}, Want: testutil.Expected{Status: 200, Body: []byte(members), Error: client.ErrRequest}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, e := sdk.GraphAPI.TeamUserManagement.Add(ctx, userID, "fixture@example.invalid", teamuser.ChangeOptions{})
-		if string(v.UserID) != "opaque-user" || len(v.Stages) != 3 || v.Stages[0].Response == nil || string(v.Stages[0].Response.Body()) != body || v.Stages[2].Response != nil {
-			t.Fatal("resolution or local rejection receipts changed")
+	}, Want: testutil.Expected{Status: 200, Body: []byte(body), Error: client.ErrRequest}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+		value, response, err := sdk.GraphAPI.UserResolver.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
+		if err != nil {
+			return testutil.Observation{Response: response, Err: err}
 		}
-		return testutil.Observation{Response: v.Response, Err: e}
+		if value.ID != "opaque-user" || value.User == nil {
+			t.Fatal("resolution lost its server identity")
+		}
+		write, err := sdk.GraphAPI.GroupMembers.AddReference(ctx, userID, relationship.Reference{ID: relationship.DirectoryObjectID(value.ID)})
+		if write != nil {
+			t.Fatal("invalid reference identity sent a request")
+		}
+		return testutil.Observation{Response: response, Err: err}
 	}})
 }
 

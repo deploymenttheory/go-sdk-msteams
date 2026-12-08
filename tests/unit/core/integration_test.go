@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
-	"testing/synctest"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
@@ -15,10 +14,10 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel"
 	channelmember "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group"
 	relationship "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
-	teammanagement "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_management"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
 	teammember "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_member"
-	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
 )
 
 const (
@@ -47,9 +46,7 @@ func coreExchange(method, path, body string, status int, reply string) testutil.
 func ownerExchanges(status int) []testutil.Exchange {
 	base := "/v1.0/groups/" + integratedGroup
 	return []testutil.Exchange{
-		coreExchange("GET", base+"/members?$select=id", "", 200, `{"value":[]}`),
 		coreExchange("POST", base+"/members/$ref", `{"@odata.id":"`+auth.GraphAudience+`/v1.0/directoryObjects/`+integratedUser+`"}`, 204, ""),
-		coreExchange("GET", base+"/owners?$select=id", "", 200, `{"value":[]}`),
 		coreExchange("POST", base+"/owners/$ref", `{"@odata.id":"`+auth.GraphAudience+`/v1.0/users/`+integratedUser+`"}`, status, ""),
 	}
 }
@@ -76,12 +73,12 @@ func TestUnitIntegratedCoreOwnerAndNativeMembershipIdentity(t *testing.T) {
 	)
 	runIntegratedCore(t, testutil.Case{Name: "owner-and-native-member", Steps: steps, Want: testutil.Expected{Status: 204},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			added, err := sdk.GraphAPI.TeamUserManagement.Add(ctx, integratedGroup, integratedUser, management.ChangeOptions{Role: management.Owner})
-			if err != nil {
-				return testutil.Observation{Err: err}
+			// Each reference write is explicit and sends no preparation reads.
+			if response, err := sdk.GraphAPI.GroupMembers.AddReference(ctx, integratedGroup, relationship.Reference{ID: relationship.DirectoryObjectID(integratedUser)}); err != nil {
+				return testutil.Observation{Response: response, Err: err}
 			}
-			if string(added.UserID) != integratedUser || len(added.Stages) != 5 || added.Stages[2].State != management.Succeeded || added.Stages[4].State != management.Succeeded {
-				t.Error("owner composition lost its directory identity or successful writes")
+			if response, err := sdk.GraphAPI.GroupOwners.AddReference(ctx, integratedGroup, relationship.Reference{ID: relationship.DirectoryObjectID(integratedUser)}); err != nil {
+				return testutil.Observation{Response: response, Err: err}
 			}
 			value, response, err := sdk.GraphAPI.TeamMembers.GetByID(ctx, integratedGroup, teammember.MembershipID(integratedMembership))
 			if err != nil {
@@ -201,8 +198,8 @@ func TestUnitIntegratedCorePartialOwnerFailureAndExplicitRecovery(t *testing.T) 
 		{name: "denied-recovery-is-not-completion", cleanupStatus: 403},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			steps := ownerExchanges(403)
 			base := "/v1.0/groups/" + integratedGroup + "/members"
+			steps := append([]testutil.Exchange{coreExchange("GET", base+"?$select=id", "", 200, `{"value":[]}`)}, ownerExchanges(403)...)
 			steps = append(steps, coreExchange("DELETE", base+"/"+integratedUser+"/$ref", "", tc.cleanupStatus, ""))
 			want := testutil.Expected{Status: 403, Error: auth.ErrForbidden}
 			if tc.cleanupStatus == 204 {
@@ -211,17 +208,26 @@ func TestUnitIntegratedCorePartialOwnerFailureAndExplicitRecovery(t *testing.T) 
 			}
 			runIntegratedCore(t, testutil.Case{Name: tc.name, Steps: steps, Want: want,
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					partial, err := sdk.GraphAPI.TeamUserManagement.Add(ctx, integratedGroup, integratedUser, management.ChangeOptions{Role: management.Owner})
-					if !errors.Is(err, auth.ErrForbidden) || string(partial.UserID) != integratedUser || len(partial.Stages) != 5 {
-						t.Error("failed owner grant lost its primary failure, identity or stages")
-						return testutil.Observation{Err: err}
+					// The caller establishes absence before claiming recovery ownership.
+					before, response, err := sdk.GraphAPI.GroupMembers.List(ctx, integratedGroup, relationship.ListOptions{Select: []string{"id"}})
+					if err != nil {
+						return testutil.Observation{Response: response, Err: err}
 					}
-					if partial.Stages[2].Action != management.AddMemberReference || partial.Stages[2].State != management.Succeeded || partial.Stages[4].State != management.Unconfirmed {
-						t.Error("partial write was silently rolled back or reported complete")
+					if before == nil || len(before.Items) != 0 || before.NextLink != "" {
+						t.Error("preflight did not establish ownership of a new reference")
+						return testutil.Observation{Response: response, Err: client.ErrRequest}
 					}
-					// This fixture's empty preflight and confirmed204 establish ownership
-					// of this relationship only. Never delete the user or backing group.
-					response, err := sdk.GraphAPI.GroupMembers.RemoveReference(ctx, integratedGroup, partial.UserID)
+					response, err = sdk.GraphAPI.GroupMembers.AddReference(ctx, integratedGroup, relationship.Reference{ID: relationship.DirectoryObjectID(integratedUser)})
+					if err != nil {
+						return testutil.Observation{Response: response, Err: err}
+					}
+					response, err = sdk.GraphAPI.GroupOwners.AddReference(ctx, integratedGroup, relationship.Reference{ID: relationship.DirectoryObjectID(integratedUser)})
+					if !errors.Is(err, auth.ErrForbidden) || response == nil {
+						t.Error("failed owner grant lost its received response and error")
+						return testutil.Observation{Response: response, Err: err}
+					}
+					// The confirmed 204 owns this membership only; recovery is explicit.
+					response, err = sdk.GraphAPI.GroupMembers.RemoveReference(ctx, integratedGroup, relationship.DirectoryObjectID(integratedUser))
 					if err != nil {
 						return testutil.Observation{Response: response, Err: err}
 					}
@@ -236,43 +242,41 @@ func TestUnitIntegratedCorePartialOwnerFailureAndExplicitRecovery(t *testing.T) 
 	}
 }
 
-func TestUnitIntegratedCoreCreationOwnershipControlsCompensation(t *testing.T) {
+func TestUnitIntegratedCoreTeamificationFailureRetainsGroup(t *testing.T) {
 	t.Parallel()
 	for _, owned := range []bool{true, false} {
 		name := "supplied-group-retained"
 		steps := []testutil.Exchange{}
 		if owned {
-			name = "created-group-compensated"
-			body := `{"displayName":"Offline fixture","mailNickname":"offline-fixture","groupTypes":["Unified"],"mailEnabled":true,"securityEnabled":false,"visibility":"Private","creationOptions":["ExchangeProvisioningFlags:3552"],"owners@odata.bind":["` + auth.GraphAudience + `/v1.0/users/` + integratedUser + `"],"members@odata.bind":["` + auth.GraphAudience + `/v1.0/users/` + integratedUser + `"]}`
+			name = "created-group-retained"
+			body := `{"displayName":"Offline fixture","mailNickname":"offline-fixture","groupTypes":["Unified"],"mailEnabled":true,"securityEnabled":false,"owners@odata.bind":["` + auth.GraphAudience + `/v1.0/users/` + integratedUser + `"],"members@odata.bind":["` + auth.GraphAudience + `/v1.0/users/` + integratedUser + `"]}`
 			steps = append(steps, coreExchange("POST", "/v1.0/groups", body, 201, `{"id":"`+integratedGroup+`"}`))
 		}
-		steps = append(steps, coreExchange("GET", "/v1.0/groups/"+integratedGroup, "", 403, ""))
-		if owned {
-			steps = append(steps, coreExchange("DELETE", "/v1.0/groups/"+integratedGroup, "", 204, ""))
-		}
+		steps = append(steps, coreExchange("PUT", "/v1.0/groups/"+integratedGroup+"/team", `{}`, 403, ""))
 		t.Run(name, func(t *testing.T) {
 			runIntegratedCore(t, testutil.Case{Name: name, Steps: steps,
 				Want: testutil.Expected{Status: 403, Error: auth.ErrForbidden},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					var result teammanagement.CreationResult
-					var err error
 					if owned {
-						alias := "offline-fixture"
-						result, err = sdk.GraphAPI.TeamManagement.Create(ctx, teammanagement.CreateRequest{DisplayName: "Offline fixture", MailNickname: &alias, Owner: integratedUser})
-					} else {
-						result, err = sdk.GraphAPI.TeamManagement.MigrateGroup(ctx, integratedGroup, teammanagement.CreationOptions{})
-					}
-					if result.ID != integratedGroup || result.CreatedGroupOwned != owned || result.Value != nil || !errors.Is(result.PrimaryError, auth.ErrForbidden) {
-						t.Error("creation failure lost resource ownership, primary failure or partial identity")
-					}
-					if owned {
-						if result.CreatedGroup == nil || result.CreatedGroup.ID != integratedGroup || result.Cleanup.Disposition != teammanagement.CleanupDeleted || result.Cleanup.Error != nil || result.Cleanup.Response == nil || result.Cleanup.Response.StatusCode() != 204 {
-							t.Error("confirmed owned-group compensation was not preserved")
+						request, err := group.NewMicrosoft365Group("Offline fixture", "offline-fixture")
+						if err != nil {
+							return testutil.Observation{Err: err}
 						}
-					} else if result.Cleanup.Disposition != teammanagement.CleanupSuppliedGroup || result.Cleanup.Response != nil {
-						t.Error("caller-supplied group was selected for cleanup")
+						request.OwnerIDs, request.MemberIDs = []string{integratedUser}, []string{integratedUser}
+						created, response, err := sdk.GraphAPI.Groups.Create(ctx, request)
+						if err != nil {
+							return testutil.Observation{Response: response, Err: err}
+						}
+						if created == nil || created.ID != integratedGroup {
+							t.Error("group creation lost the returned identity")
+						}
 					}
-					return testutil.Observation{Response: result.PrimaryResponse, Err: err}
+					created, response, err := sdk.GraphAPI.Teams.CreateFromGroup(ctx, integratedGroup, team.Settings{})
+					if created != nil || !errors.Is(err, auth.ErrForbidden) {
+						t.Error("failed teamification did not return the original API error")
+					}
+					// The wire fixture rejects any implicit group read or delete.
+					return testutil.Observation{Response: response, Err: err}
 				},
 			})
 		})
@@ -291,53 +295,39 @@ func TestUnitIntegratedCoreSharedChannelOperationAndRead(t *testing.T) {
 		{name: "content-location-host-share", header: "Content-Location", shareWire: `,"sharedWithTeams":[{"id":"` + integratedGroup + `"}]`, shares: new([]channel.InitialSharedTeam{{ID: integratedGroup}})},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				operationPath := "/beta/teams/" + integratedGroup + "/operations/offline-operation"
-				createBody := `{"displayName":"Offline shared","membershipType":"shared","members":[{"@odata.type":"#microsoft.graph.aadUserConversationMember","user@odata.bind":"` + auth.GraphAudience + `/beta/users('` + integratedUser + `')","roles":["owner"]}]}`
-				accepted := coreExchange("POST", "/beta/teams/"+integratedGroup+"/channels", createBody[:len(createBody)-1]+tc.shareWire+"}", 202, "")
-				accepted.Reply.Headers.Set(tc.header, "/teams/"+integratedGroup+"/operations/offline-operation")
-				status := `{"id":"offline-operation","status":"succeeded","targetResourceId":"offline-channel"}`
-				steps := []testutil.Exchange{
-					accepted,
-					coreExchange("GET", operationPath, "", 200, status),
-					coreExchange("GET", operationPath, "", 200, status),
-					coreExchange("GET", "/beta/teams/"+integratedGroup+"/channels/offline-channel", "", 200, `{"id":"offline-channel","displayName":"Offline shared","membershipType":"shared"}`),
-				}
-				runIntegratedCore(t, testutil.Case{Name: tc.name,
-
-					Steps: steps, Want: testutil.Expected{Status: 200},
-					Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-						owner := integratedUser
-						accepted, err := sdk.GraphAPI.Channels.Create(ctx, integratedGroup, channel.CreateRequest{DisplayName: "Offline shared", MembershipType: channel.Shared, OwnerUserID: &owner, SharedWithTeams: tc.shares})
-						if err != nil {
-							return testutil.Observation{Response: accepted.Response, Err: err}
-						}
-						if accepted.Channel != nil || accepted.Operation == nil || accepted.Operation.Snapshot().Status.State != client.OperationAccepted {
-							t.Error("shared-channel acceptance was reported as completed channel creation")
-							return testutil.Observation{Response: accepted.Response, Err: client.ErrOperation}
-						}
-						completed, err := accepted.Operation.Wait(ctx, client.WaitOptions{MaxPolls: 1})
-						if err != nil {
-							return testutil.Observation{Response: completed.Response, Err: err}
-						}
-						if completed.Status.State != client.OperationSucceeded || completed.Handle.ID != "offline-operation" {
-							t.Error("shared-channel operation lost its state or operation identity")
-						}
-						operation, response, err := sdk.GraphAPI.TeamOperations.GetByID(ctx, integratedGroup, completed.Handle.ID)
-						if err != nil {
-							return testutil.Observation{Response: response, Err: err}
-						}
-						if operation.TargetResourceID == nil || *operation.TargetResourceID != "offline-channel" {
-							t.Error("operation target identity was replaced with the operation identity")
-							return testutil.Observation{Response: response, Err: client.ErrOperation}
-						}
-						value, response, err := sdk.GraphAPI.Channels.GetByID(ctx, integratedGroup, *operation.TargetResourceID, channel.ReadOptions{})
-						if err == nil && (value.ID != "offline-channel" || value.MembershipType == nil || *value.MembershipType != channel.Shared) {
-							t.Error("completed shared-channel identity or resource type was lost")
-						}
+			createBody := `{"displayName":"Offline shared","membershipType":"shared","members":[{"@odata.type":"#microsoft.graph.aadUserConversationMember","user@odata.bind":"` + auth.GraphAudience + `/beta/users('` + integratedUser + `')","roles":["owner"]}]}`
+			accepted := coreExchange("POST", "/beta/teams/"+integratedGroup+"/channels", createBody[:len(createBody)-1]+tc.shareWire+"}", 202, "")
+			accepted.Reply.Headers.Set(tc.header, "/teams/"+integratedGroup+"/operations/offline-operation")
+			steps := []testutil.Exchange{
+				accepted,
+				coreExchange("GET", "/beta/teams/"+integratedGroup+"/operations/offline-operation", "", 200, `{"id":"offline-operation","status":"succeeded","targetResourceId":"offline-channel"}`),
+				coreExchange("GET", "/beta/teams/"+integratedGroup+"/channels/offline-channel", "", 200, `{"id":"offline-channel","displayName":"Offline shared","membershipType":"shared"}`),
+			}
+			runIntegratedCore(t, testutil.Case{Name: tc.name, Steps: steps, Want: testutil.Expected{Status: 200},
+				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+					owner := integratedUser
+					created, response, err := sdk.GraphAPI.Channels.Create(ctx, integratedGroup, channel.CreateRequest{DisplayName: "Offline shared", MembershipType: channel.Shared, OwnerUserID: &owner, SharedWithTeams: tc.shares})
+					if err != nil {
 						return testutil.Observation{Response: response, Err: err}
-					},
-				})
+					}
+					if created == nil || created.Channel != nil || created.Receipt == nil || created.Receipt.TeamID != integratedGroup || created.Receipt.OperationID != "offline-operation" {
+						t.Error("shared-channel submission lost its receipt or fabricated a channel")
+						return testutil.Observation{Response: response, Err: client.ErrOperation}
+					}
+					operation, response, err := sdk.GraphAPI.TeamOperations.GetById(ctx, created.Receipt.TeamID, created.Receipt.OperationID)
+					if err != nil {
+						return testutil.Observation{Response: response, Err: err}
+					}
+					if operation.Status == nil || string(*operation.Status) != "succeeded" || operation.TargetResourceID == nil || *operation.TargetResourceID != "offline-channel" {
+						t.Error("native operation lost server status or target identity")
+						return testutil.Observation{Response: response, Err: client.ErrOperation}
+					}
+					value, response, err := sdk.GraphAPI.Channels.GetById(ctx, integratedGroup, *operation.TargetResourceID, channel.ReadOptions{})
+					if err == nil && (value.ID != "offline-channel" || value.MembershipType == nil || *value.MembershipType != channel.Shared) {
+						t.Error("completed shared-channel identity or resource type was lost")
+					}
+					return testutil.Observation{Response: response, Err: err}
+				},
 			})
 		})
 	}
@@ -358,35 +348,34 @@ func TestUnitIntegratedCoreSharedChannelContentLocationTrustBoundary(t *testing.
 			runIntegratedCore(t, testutil.Case{Name: tc.name,
 				Steps: []testutil.Exchange{accepted}, Want: testutil.Expected{Status: 202, Error: client.ErrOperation},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					value, err := sdk.GraphAPI.Channels.Create(ctx, integratedGroup, channel.CreateRequest{DisplayName: "Offline shared", MembershipType: channel.Shared})
-					if value.Operation != nil || value.Channel != nil {
+					value, response, err := sdk.GraphAPI.Channels.Create(ctx, integratedGroup, channel.CreateRequest{DisplayName: "Offline shared", MembershipType: channel.Shared})
+					if value != nil && (value.Receipt != nil || value.Channel != nil) {
 						t.Error("invalid operation location produced a usable handle")
 					}
-					return testutil.Observation{Response: value.Response, Err: err}
+					return testutil.Observation{Response: response, Err: err}
 				},
 			})
 		})
 	}
 }
 
-func TestUnitIntegratedCoreSharedChannelCancellationRetainsOperation(t *testing.T) {
+func TestUnitIntegratedCoreCancelledStatusReadRetainsReceipt(t *testing.T) {
 	t.Parallel()
 	accepted := coreExchange("POST", "/beta/teams/"+integratedGroup+"/channels", `{"displayName":"Offline shared","membershipType":"shared"}`, 202, "")
 	accepted.Reply.Headers.Set("Content-Location", "/teams/"+integratedGroup+"/operations/offline-operation")
-	runIntegratedCore(t, testutil.Case{Name: "cancelled-channel-wait",
-		Steps: []testutil.Exchange{accepted}, Want: testutil.Expected{Status: 202, Error: context.Canceled},
+	runIntegratedCore(t, testutil.Case{Name: "cancelled-status-read", Steps: []testutil.Exchange{accepted}, Want: testutil.Expected{Error: context.Canceled},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, err := sdk.GraphAPI.Channels.Create(ctx, integratedGroup, channel.CreateRequest{DisplayName: "Offline shared", MembershipType: channel.Shared})
+			value, response, err := sdk.GraphAPI.Channels.Create(ctx, integratedGroup, channel.CreateRequest{DisplayName: "Offline shared", MembershipType: channel.Shared})
 			if err != nil {
-				return testutil.Observation{Response: value.Response, Err: err}
+				return testutil.Observation{Response: response, Err: err}
 			}
-			waiting, cancel := context.WithCancel(ctx)
+			cancelled, cancel := context.WithCancel(ctx)
 			cancel()
-			snapshot, err := value.Operation.Wait(waiting, client.WaitOptions{MaxPolls: 1})
-			if snapshot.Handle.ID != "offline-operation" || snapshot.Status.State != client.OperationAccepted {
-				t.Error("cancelled local wait discarded accepted remote identity")
+			_, response, err = sdk.GraphAPI.TeamOperations.GetById(cancelled, value.Receipt.TeamID, value.Receipt.OperationID)
+			if value.Receipt.OperationID != "offline-operation" || value.Receipt.TeamID != integratedGroup {
+				t.Error("cancelled read changed the original receipt")
 			}
-			return testutil.Observation{Response: snapshot.Response, Err: err}
+			return testutil.Observation{Response: response, Err: err}
 		},
 	})
 }
@@ -404,8 +393,8 @@ func TestUnitIntegratedCoreInitialSharesValidateBeforeHTTP(t *testing.T) {
 			c := testutil.Case{Name: tc.name,
 				Want: testutil.Expected{Error: client.ErrRequest},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					value, err := sdk.GraphAPI.Channels.Create(ctx, integratedGroup, channel.CreateRequest{DisplayName: "Offline shared", MembershipType: tc.kind, SharedWithTeams: tc.shares})
-					return testutil.Observation{Response: value.Response, Err: err}
+					_, response, err := sdk.GraphAPI.Channels.Create(ctx, integratedGroup, channel.CreateRequest{DisplayName: "Offline shared", MembershipType: tc.kind, SharedWithTeams: tc.shares})
+					return testutil.Observation{Response: response, Err: err}
 				},
 			}
 			result, err := testutil.Run(t.Context(), c)
@@ -433,8 +422,8 @@ func TestUnitIntegratedCoreInitialShareShapesRemainServerValidated(t *testing.T)
 			runIntegratedCore(t, testutil.Case{Name: tc.name,
 				Steps: []testutil.Exchange{coreExchange("POST", "/beta/teams/"+integratedGroup+"/channels", tc.wire, 403, "")}, Want: testutil.Expected{Status: 403, Error: auth.ErrForbidden},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					value, err := sdk.GraphAPI.Channels.Create(ctx, integratedGroup, channel.CreateRequest{DisplayName: "Offline shared", MembershipType: tc.kind, SharedWithTeams: tc.shares})
-					return testutil.Observation{Response: value.Response, Err: err}
+					_, response, err := sdk.GraphAPI.Channels.Create(ctx, integratedGroup, channel.CreateRequest{DisplayName: "Offline shared", MembershipType: tc.kind, SharedWithTeams: tc.shares})
+					return testutil.Observation{Response: response, Err: err}
 				},
 			})
 		})

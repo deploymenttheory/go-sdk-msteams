@@ -84,7 +84,7 @@ func TestUnitCapturedTypedFeedbackPreservesFullResponseSnapshots(t *testing.T) {
 			}
 			// Direct compiled PolicyRP needs no generated-client discovery.
 			result, err := testutil.Run(t.Context(), testutil.Case{Name: "captured-feedback-" + strings.ToLower(fixture.mode), Steps: []testutil.Exchange{exchange(true, "GET", configPath+"/configuration/"+body.Identity, "Get-CsTeamsFeedbackPolicy", "", 200, string(raw))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				value, _, err := sdk.TeamsAdminAPI.TeamsFeedbackPolicies.GetByIdentity(ctx, body.Identity)
+				value, _, err := sdk.TeamsAdminAPI.TeamsFeedbackPolicies.GetById(ctx, body.Identity)
 				if err != nil {
 					return testutil.Observation{Err: err}
 				}

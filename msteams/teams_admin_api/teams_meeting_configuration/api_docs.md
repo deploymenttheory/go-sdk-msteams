@@ -6,11 +6,10 @@ Set-CsTeamsMeetingConfiguration cmdlets.
 
 | Native operation | PowerShell behavior |
 |---|---|
-| `GetByIdentity` | Get Identity; explicit Global or full scoped identity |
+| `GetById` | Get Identity; explicit Global or full scoped identity |
 | `List` | Get with omitted Identity; bare collection, exact Global first |
 | `ListFiltered` | Get Filter; local Identity/Tag wildcard matching |
-| `PatchByIdentity` | One sparse PATCH with at least one bound setting |
-| `UpdateByIdentity` | Set's preparation GET and sparse PATCH, retaining both receipts |
+| `UpdateById` | One sparse PATCH with at least one bound setting |
 
 Both commands are compiled Core cmdlets (`BaseTpmGetCmdlet` /
 `BaseTpmSetCmdlet` over `TeamsMeetingConfiguration`) that use the direct PolicyRP
@@ -40,29 +39,22 @@ six port/range DTO setters accept null or 1 through UInt32 max and reject zero;
 there is no invented 65535 ceiling. Other setters impose no URL, enum or length
 rule; strings such as `Enabled`/`Disabled` are sent verbatim.
 
-`PublishedEntraAuthenticationContexts` is a PSListModifier in the module. In
-`UpdateByIdentity` it is an `AuthenticationContextEdit` applied to the list read
-during preparation, and the complete resulting list is sent:
+`UpdateRequest.Settings.PublishedEntraAuthenticationContexts` is the caller's
+complete replacement list. Omission leaves it unchanged; bound null or a nil
+replacement normalizes to `[]`. The SDK does not read or merge the current list.
+Call `GetById` separately when the application needs to construct a replacement
+from current values. The write model emits the seven known context properties
+and does not resend unknown read fields.
 
-- `ReplaceAuthenticationContexts(values...)` replaces the list; no values clears it.
-- `AddAuthenticationContexts(values...)` appends without deduplication; no values
-  is the module's empty modifier and clears the list.
-- `ChangeAuthenticationContexts(add, remove)` removes before appending. Nonnull
-  Remove entries succeed on an empty list; a populated-list comparison or null
-  Remove fails after preparation, retaining its read receipt without a PATCH.
+An assigned element `Id` must match the retained setter pattern
+`^c([1-9]|[1-9][0-9])$` (`c1` to `c99`, including the optional final LF).
+Validation preserves the supplied Id exactly; CRLF and repeated final LF fail.
+Null list members are allowed; an unassigned Id retains its constructor default.
 
-An assigned element `Id` must match the pinned setter pattern
-`^c([1-9]|[1-9][0-9])$` (`c1` to `c99`, including the .NET anchor's optional final LF). Validation preserves the assigned Id exactly; it does not trim the request value. CRLF and repeated final LF fail. Null container members are allowed; an unassigned
-Id remains the constructor default. Edit constructors/results own their pointers
-and raw bytes as a native Go ownership guarantee.
-`PatchByIdentity` takes a full replacement list directly. A bound null or nil
-replacement now normalizes to `[]`, matching the actual source clear behavior;
-this corrects the earlier primitive wire value `null`. It is not a claim that
-the backend accepts a JSON-null array.
-
-Set requires an Identity and has no Global default. Bound Force keeps the
-compiled string form. `UpdateResult` keeps the preparation read, mutation
-invocation and HTTP acceptance separate. A 204 receipt does not show that a
+`UpdateById` requires an explicit identity and sends it directly in the route
+and body. Bound Force keeps the compiled string form. The method returns the
+server configuration, or nil for an empty response, and retains the HTTP response
+on decoding or remote errors. Reads and verification are separate caller operations. A 204 receipt does not show that a
 setting persisted or took effect. Mutations never replay automatically. The
 assigned baseline has no public create or delete command for this singleton.
 
@@ -80,7 +72,8 @@ meeting behavior, delegated authentication or other clouds.
 
 See [qualification](../../../docs/acceptance/meeting-configuration-lab-acceptance.md).
 
-The public port parameter setters store zero, so prepared Update retains its
-GET result before returning ErrInput without a PATCH for zero. Direct Patch
-rejects zero before HTTP. This corrects the previous source-incompatible zero
-wire acceptance; explicit null remains distinct from omission.
+Zero port/range values fail validation before HTTP. Explicit null remains
+distinct from omission.
+
+The direct-update refactor was verified offline. Historical tenant results above
+predate this change; no live acceptance run was performed for the refactor.

@@ -16,16 +16,28 @@ import (
 	"github.com/go-resty/resty/v2"
 )
 
-func TestUnitTeamsBatchDetailsSurviveAggregateFailure(t *testing.T) {
+func TestUnitTeamsBatchReturnsServerFailureDetails(t *testing.T) {
 	t.Parallel()
 	body := []byte(`{"operationId":"fixture","overallStatus":"Complete","errorCount":1,"completedCount":2,"notStartedCount":0,"inProgressCount":0,"userState":[{"id":"one","state":"Completed","result":"Success"},{"id":"two","state":"Completed","result":"FutureFailureValue"}]}`)
 	result, err := teamsadminapi.DecodeBatchPolicyResult(body)
-	if !errors.Is(err, client.ErrOperationFailed) || len(result.Users) != 2 || result.Users[0].Result != "Success" || result.Users[1].Result != "FutureFailureValue" {
+	if err != nil || result.OverallStatus != "Complete" || result.ErrorCount == nil || *result.ErrorCount != 1 || len(result.Users) != 2 || result.Users[0].Result != "Success" || result.Users[1].Result != "FutureFailureValue" {
 		t.Fatalf("partial Teams outcomes lost: %v", err)
 	}
 	result, err = teamsadminapi.DecodeBatchPolicyResult([]byte(`{"operationId":"fixture","overallStatus":"Complete","errorCount":0,"userState":[{"id":"one","state":"Completed","result":"Success"},{"id":"ONE","state":"Completed","result":"Success"}]}`))
 	if !errors.Is(err, client.ErrDecode) || len(result.Users) != 2 {
 		t.Fatal("duplicate user result falsely established success")
+	}
+}
+
+func TestUnitTeamsBatchPreservesFutureStatusAndRejectsMissingIdentity(t *testing.T) {
+	result, err := teamsadminapi.DecodeBatchPolicyResult([]byte(`{"operationId":"fixture","overallStatus":"futureStatus","userState":[{"id":"one","state":"futureState","result":"futureResult"}]}`))
+	if err != nil || result.OverallStatus != "futureStatus" || len(result.Users) != 1 || result.Users[0].State != "futureState" || result.Users[0].Result != "futureResult" {
+		t.Fatalf("server status was interpreted or lost: %v", err)
+	}
+	for _, body := range []string{`null`, `{}`, `{"overallStatus":"Complete"}`} {
+		if _, err := teamsadminapi.DecodeBatchPolicyResult([]byte(body)); !errors.Is(err, client.ErrDecode) {
+			t.Fatalf("missing operation identity accepted: %v", err)
+		}
 	}
 }
 

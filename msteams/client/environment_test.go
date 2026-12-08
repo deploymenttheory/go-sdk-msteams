@@ -9,8 +9,6 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	graphapi "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api"
-	"github.com/go-resty/resty/v2"
 )
 
 func TestUnitEnvironmentRoutesAndContinuationsStayBound(t *testing.T) {
@@ -72,14 +70,10 @@ func TestUnitEnvironmentRoutesAndContinuationsStayBound(t *testing.T) {
 					if _, err := scope.Do(t.Context(), client.Request{Method: http.MethodGet, URL: origin + "/unversioned"}, nil); !errors.Is(err, client.ErrDestination) {
 						t.Fatal("custom Graph route lost version guard")
 					}
-					accepted := &resty.Response{RawResponse: &http.Response{StatusCode: http.StatusAccepted, Header: http.Header{"Location": {"/teams('fixture')/operations('fixture')"}}}}
-					operation, err := graphapi.NewTeamOperation(scope, accepted)
-					if err != nil || operation == nil {
-						t.Fatalf("relative operation location failed in selected profile: %v", err)
-					}
+
 				}
 				if len(provider.requests) != before {
-					t.Fatal("rejected destination or operation construction acquired tokens")
+					t.Fatal("rejected destination acquired tokens")
 				}
 			}
 			session.Close()

@@ -28,10 +28,12 @@ local builders -> local model and validation types
 
 ## Public interface conventions
 
-This is a **resource CRUD SDK**. Resource services expose `Create`, `GetByID`, `UpdateByID`, `DeleteByID` and `List` where
-those operations are supported by the evidenced service. Identity-based resources
-use `GetByIdentity`, `UpdateByIdentity` and `DeleteByIdentity`; singleton resources
-use `Get` and `Update`. A list returns a collection/page and remains distinct from
+This is a **resource CRUD SDK**. Resource services expose `Create`, `GetById`,
+`UpdateById`, `DeleteById` and `List` where those operations are supported by the
+evidenced service. These method names also apply when the backend calls its
+identifier an Identity; wire field names and identifier formats remain unchanged.
+Use the exact `Id` spelling in method names without duplicate `ID` or `Identity`
+aliases. Singleton resources use `Get` and `Update`. A list returns a collection/page and remains distinct from
 reading one identified resource. Methods take typed inputs and return typed results,
 Resty response metadata and errors under the conventions below.
 
@@ -41,19 +43,37 @@ as a resource with its own supported create/read/update/delete/list operations.
 An action is not automatically a CRUD update merely because it uses POST or PATCH.
 Local builders remain pure constructors rather than remote create operations.
 
-SDK operations follow the actual resource lifecycle. A workflow can compose
-several operations: team creation may create a group and then a team; updates
-may touch more than one backend resource. These sequences are not atomic.
-Preserve partial results and affected identities so callers can recover, and
-never compensate by deleting an existing caller-owned resource.
+SDK methods expose the underlying resource operations. Creation and mutation
+must not embed resource GETs, identifier searches, hydration or cleanup. Callers
+compose separate group creation, teamification and subsequent reads when needed.
+Those sequences are not atomic; callers retain returned identities and decide
+how to recover. Authentication and required cached route discovery remain shared
+transport responsibilities.
+
+The 2026-12-08 pilot applies this decision to Graph `team`, removal of
+`team_management`, and Teams Admin `teams_messaging_policy`. The composition
+service is deleted without a replacement workflow package. The next batch applies
+the same pattern to Graph `channel` and `team_operation`, removes
+`team_user_management`, `channel_user_management` and `shared_channel_management`,
+and simplifies Teams Admin `teams_meeting_policy`, `teams_client_configuration`,
+`teams_guest_meeting_configuration`, `teams_meeting_configuration` and
+`teams_byod_and_desks_policy`. Method naming is aligned across both batches.
+The following ten-service batch applies direct updates and the same naming to
+`teams_app_permission_policy`, `teams_app_setup_policy`,
+`teams_app_policy_configuration`, `teams_calling_policy`, `teams_call_hold_policy`,
+`teams_channels_policy`, `teams_files_policy`, `teams_feedback_policy`,
+`teams_recording_roll_out_policy` and `teams_notification_and_feeds_policy`.
+App lists are caller-supplied replacements; SDK list-edit objects and preparation
+reads are removed. Other services retain their existing behavior until their
+subsequent rollout.
 
 Document the supported CRUD/list/actions, typed models, identifiers and error
 handling in the resource API docs. Do not invent routes or unsupported stubs to
 fill every CRUD cell. Local builders are pure constructors.
 
-Ordinary unit tests cover individual operations and composed workflows, including
-partial failure, omission/null/false/empty values, paging, cancellation and retry
-safety. Service JSON fixtures and real-tenant acceptance tests provide regression
+Ordinary unit tests cover individual operations and their exact request sequences,
+including omission/null/false/empty values, paging, cancellation and retry safety.
+Caller-owned sequences are exercised in acceptance tests. Service JSON fixtures and real-tenant acceptance tests provide regression
 coverage. No command/parameter-set ledger or separate contract framework is needed.
 PowerShell method names and pipeline shapes do not determine the Go service API.
 
@@ -65,26 +85,35 @@ func NewClient(authConfig *AuthConfig, options ...ClientOption) (*Client, error)
 func NewClientFromEnv(options ...ClientOption) (*Client, error)
 
 // A Graph resource service.
-func (s *Teams) GetByID(ctx context.Context, id string) (*ResourceTeam, *resty.Response, error)
-func (s *Teams) Create(ctx context.Context, request *RequestTeam) (*Operation, *resty.Response, error)
-func (s *Teams) UpdateByID(ctx context.Context, id string, request *RequestTeamUpdate) (*resty.Response, error)
-func (s *Teams) DeleteByID(ctx context.Context, id string) (*resty.Response, error)
+func (s *Teams) GetById(ctx context.Context, id string) (*ResourceTeam, *resty.Response, error)
+func (s *Teams) Create(ctx context.Context, request *RequestTeam) (*OperationReceipt, *resty.Response, error)
+func (s *Teams) UpdateById(ctx context.Context, id string, request *RequestTeamUpdate) (*resty.Response, error)
+func (s *Teams) DeleteById(ctx context.Context, id string) (*resty.Response, error)
 func (s *Teams) List(ctx context.Context, request *RequestTeamList) (*ResourceTeamPage, *resty.Response, error)
-func (s *Teams) Archive(ctx context.Context, id string, request *RequestTeamArchive) (*Operation, *resty.Response, error)
+func (s *Teams) Archive(ctx context.Context, id string, request *RequestTeamArchive) (*OperationReceipt, *resty.Response, error)
+func (s *Teams) GetOperationById(ctx context.Context, teamID, operationID string) (*OperationResource, *resty.Response, error)
 
 // A Teams administration resource service.
-func (s *MessagingPolicies) GetByIdentity(ctx context.Context, identity string) (*ResourcePolicy, *resty.Response, error)
-func (s *MessagingPolicies) UpdateByIdentity(ctx context.Context, identity string, request *RequestPolicy) (*ResourcePolicy, *resty.Response, error)
+func (s *MessagingPolicies) GetById(ctx context.Context, id string) (*ResourcePolicy, *resty.Response, error)
+func (s *MessagingPolicies) UpdateById(ctx context.Context, id string, request *RequestPolicy) (*ResourcePolicy, *resty.Response, error)
 ```
 
-The actual API response determines whether creation is synchronous or returns an operation and whether a mutation returns a resource or only response metadata. Do not force an invented response into every method. Deletes with no resource return `(*resty.Response, error)`. Lists expose typed page retrieval and explicit aggregate traversal, preserving partial failures. All remote calls take `context.Context` first; local validation returns errors rather than panicking.
+The actual API response determines whether creation returns a resource or a typed
+submission receipt and whether a mutation returns a resource or only response
+metadata. Receipts contain server identities and locations without synthetic
+status or polling methods. Explicit operation GETs return the actual server
+resource. Preserve Resty responses when decoding a body or receipt fails. Deletes
+with no resource return `(*resty.Response, error)`. `List` reads one page; explicit
+`ListAll` methods and pagers traverse pages and preserve partial failures. All
+remote calls take `context.Context` first; local validation returns errors rather
+than panicking.
 
 Root type aliases can expose configuration conveniences without moving ownership into the root. Request and response models are distinct. Where PATCH semantics distinguish missing from null, use a field representation with explicit presence and null state; a lone `*T` cannot represent all three states. False, zero and empty collections must survive when explicitly supplied. Unknown response fields should not break ordinary decoding, while tests retain meaningful known-field and raw-response checks.
 
 ## Three representative call paths
 
-1. **Graph team read:** `Client.GraphAPI.Teams.GetByID` validates identity, builds a Graph backend request, then shared transport selects the Graph audience, sends HTTP and decodes the typed result/error. It never requests a Teams token simply because both services share a root client.
-2. **Teams policy update:** `Client.TeamsAdminAPI.MessagingPolicies.UpdateByIdentity` encodes the supported policy request. The Teams backend adapter resolves its approved route/envelope and the transport obtains the Teams audience token. Policy grant/assignment remains a separate operation where the baseline exposes it.
+1. **Graph team read:** `Client.GraphAPI.Teams.GetById` validates identity, builds a Graph backend request, then shared transport selects the Graph audience, sends HTTP and decodes the typed result/error. It never requests a Teams token simply because both services share a root client.
+2. **Teams policy update:** `Client.TeamsAdminAPI.TeamsMessagingPolicies.UpdateById` encodes the supported policy request. The Teams backend adapter resolves its approved route/envelope and the transport obtains the Teams audience token. Policy grant/assignment remains a separate operation where the baseline exposes it.
 3. **Local attendant builder:** a resource-package constructor such as `NewPrompt(...)` returns a validated typed value for use in a later request. It does not accept a client, require authentication, allocate a background worker or send HTTP. Runtime SDK consumers never invoke PowerShell.
 
 ## Consequences and verification

@@ -38,5 +38,6 @@ The documented `sharedWithTeams` input on [channel creation](https://learn.micro
 is a separate operation and does not establish updates to an existing sharing
 relationship. Additional relationship mutations require evidence before exposure.
 See the [unit tests](service_test.go).
-The four pinned commands compose these native services through
-`GraphAPI.SharedChannelManagement`. Live qualification has not run.
+Callers use `ChannelShares` for sharing relationships and allowed membership
+records, and `AssociatedTeams` for the user view. Any directory enrichment is an
+explicit separate read. Live qualification has not run.

@@ -25,7 +25,7 @@ func TestUnitClientConfigurationRejectedCompiledRequests(t *testing.T) {
 			x := f.Request
 			var body json.RawMessage
 			if x.Body != "" {
-				body = json.RawMessage(x.Body)
+				body = json.RawMessage(strings.ReplaceAll(x.Body, "read-model-identity", scoped))
 			}
 			c := testutil.Case{Name: f.Name + "-" + string(mode), Mode: mode, Steps: []testutil.Exchange{compiledWire(x.Method, strings.TrimPrefix(x.Url, origin), x.CmdletName, body, f.Status, f.Response)}}
 			if f.Status != 400 {
@@ -40,7 +40,7 @@ func TestUnitClientConfigurationRejectedCompiledRequests(t *testing.T) {
 				}
 				switch f.Operation {
 				case "read":
-					v, r, e := s.GetByIdentity(ctx, scoped)
+					v, r, e := s.GetById(ctx, scoped)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "list":
 					v, r, e := s.List(ctx)
@@ -52,7 +52,7 @@ func TestUnitClientConfigurationRejectedCompiledRequests(t *testing.T) {
 					return testutil.Observation{Err: e}
 				}
 
-				v, r, e := s.PatchByIdentity(ctx, scoped, resource.PatchRequest{Settings: settings, Controls: controls, BodyIdentity: policy.Set("read-model-identity")})
+				v, r, e := s.UpdateById(ctx, scoped, resource.UpdateRequest{Settings: settings, Controls: controls})
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}
 			run(t, c)

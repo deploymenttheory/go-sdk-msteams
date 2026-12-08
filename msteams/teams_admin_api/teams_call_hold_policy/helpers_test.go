@@ -109,7 +109,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsCallHoldPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"AudioFileId\": \"future-file\",\n  \"StreamingSourceUrl\": \"future://fixture\",\n  \"StreamingSourceAuthType\": null\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"AudioFileId\": \"future-file\",\n  \"StreamingSourceUrl\": \"future://fixture\",\n  \"StreamingSourceAuthType\": null\n}",
 
 					CmdletName: "Set-CsTeamsCallHoldPolicy",
 				},
@@ -126,7 +126,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsCallHoldPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": null\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": null\n}",
 
 					CmdletName: "Set-CsTeamsCallHoldPolicy",
 				},
@@ -143,7 +143,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsCallHoldPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\"\n}",
 
 					CmdletName: "Set-CsTeamsCallHoldPolicy",
 				},
@@ -160,7 +160,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsCallHoldPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"AudioFileId\": \"future-file\",\n  \"StreamingSourceUrl\": \"future://fixture\",\n  \"StreamingSourceAuthType\": null,\n  \"Force\": \"False\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"AudioFileId\": \"future-file\",\n  \"StreamingSourceUrl\": \"future://fixture\",\n  \"StreamingSourceAuthType\": null,\n  \"Force\": \"False\"\n}",
 
 					CmdletName: "Set-CsTeamsCallHoldPolicy",
 				},
@@ -177,7 +177,7 @@ func requestInputs(t *testing.T) []inputVectors {
 				}{
 					Method: "PATCH",
 					Url:    "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/configurations/TeamsCallHoldPolicy/configuration/scope%20/Fixture%20%2F%20Child",
-					Body:   "{\n  \"Identity\": \"read-model-identity\",\n  \"Description\": \"\",\n  \"AudioFileId\": \"future-file\",\n  \"StreamingSourceUrl\": \"future://fixture\",\n  \"StreamingSourceAuthType\": null,\n  \"Force\": \"True\"\n}",
+					Body:   "{\n  \"Identity\": \"scope /Fixture / Child\",\n  \"Description\": \"\",\n  \"AudioFileId\": \"future-file\",\n  \"StreamingSourceUrl\": \"future://fixture\",\n  \"StreamingSourceAuthType\": null,\n  \"Force\": \"True\"\n}",
 
 					CmdletName: "Set-CsTeamsCallHoldPolicy",
 				},

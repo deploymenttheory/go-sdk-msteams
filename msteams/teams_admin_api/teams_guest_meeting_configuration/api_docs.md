@@ -6,11 +6,10 @@ Set-CsTeamsGuestMeetingConfiguration cmdlets.
 
 | Native operation | PowerShell behavior |
 |---|---|
-| `GetByIdentity` | Get Identity; explicit Global or full scoped identity |
+| `GetById` | Get Identity; explicit Global or full scoped identity |
 | `List` | Get with omitted Identity; bare collection, exact Global first |
 | `ListFiltered` | Get Filter; local Identity/Tag wildcard matching |
-| `PatchByIdentity` | One sparse PATCH with at least one bound setting |
-| `UpdateByIdentity` | Set's preparation GET and sparse PATCH, retaining both receipts |
+| `UpdateById` | One sparse PATCH with at least one bound setting |
 
 The exported commands are compiled Core cmdlets that use the direct PolicyRP
 provider. The module's unexported ConfigAPI proxy entries for the same type are
@@ -29,9 +28,10 @@ explicit null and false or empty values stay distinct. The two string settings
 have no invented enum restriction. The documented values, such as `EntireScreen`
 and `DisabledUserOverride`, are service values and are not checked locally.
 
-Set requires an Identity and has no Global default. Bound Force keeps the
-compiled string form. `UpdateResult` keeps the preparation read, mutation
-invocation and HTTP acceptance separate. A 204 receipt does not show that a
+`UpdateById` requires an explicit identity and sends it directly in the route
+and body. Bound Force keeps the compiled string form. The method returns the
+server configuration, or nil for an empty response, and retains the HTTP response
+on decoding or remote errors. Reads and verification are separate caller operations. A 204 receipt does not show that a
 setting persisted or took effect. Mutations never replay automatically. The
 assigned baseline has no public create or delete command for this singleton.
 
@@ -48,3 +48,6 @@ null/empty persistence, effective guest meeting behavior, delegated
 authentication or other clouds.
 
 See [qualification](../../../docs/acceptance/guest-meeting-configuration-lab-acceptance.md).
+
+The direct-update refactor was verified offline. Historical tenant results above
+predate this change; no live acceptance run was performed for the refactor.

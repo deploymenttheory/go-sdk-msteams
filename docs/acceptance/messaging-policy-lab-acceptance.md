@@ -26,6 +26,12 @@ requires create/read-back, update/read-back plus omission, list and deletion
 milestones, two pinned comparisons and a resolved cleanup entry for every test.
 This is selected-operation proof; current remaining delivery is tracked in #186.
 
+The current `UpdateById` sends one sparse PATCH. The acceptance test owns
+its separate reads before and after mutation; the SDK no longer reads the policy
+inside Update. The historical lab runs above predate this simplification. Offline
+request-sequence tests cover the direct PATCH contract; the refactor has not been
+run against the tenant.
+
 Still unqualified: live user/tenant grant and clear, assignment propagation,
 effective meeting/chat behavior, the remaining bound/null/Force scenarios,
 delegated flows, national clouds and flight/licensing differences. Unit tests

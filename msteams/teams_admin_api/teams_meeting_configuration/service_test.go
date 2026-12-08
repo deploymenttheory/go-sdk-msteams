@@ -11,21 +11,19 @@ import (
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_meeting_configuration"
 )
 
-// The live acceptance update: a preparation GET, then one sparse PATCH of
+// Replays the retained update response for one sparse PATCH of
 // only the two bound strings, answered by the actual empty 204.
-func TestUnitUpdateUsesActualPreparationAndSparsePatch(t *testing.T) {
+func TestUnitUpdateSendsOneSparsePatch(t *testing.T) {
 	t.Parallel()
-	before := readResponseFixture(t, "get_global.json")
 	run(t, testutil.Case{Name: "update", Steps: []testutil.Exchange{
-		compiledWire("GET", selected, set, nil, 200, string(before)),
 		compiledWire("PATCH", selected, set, json.RawMessage(`{"Identity":"Global","CustomFooterText":"msteams-sdk acceptance footer","HelpURL":"https://example.invalid/msteams-sdk-help"}`), 204, string(readResponseFixture(t, "update_204.body"))),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{
+		v, r, e := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{
 			CustomFooterText: policy.Set("msteams-sdk acceptance footer"),
 			HelpURL:          policy.Set("https://example.invalid/msteams-sdk-help"),
-		}})
-		if e == nil && (v == nil || v.Before == nil || v.Before.CustomFooterText == nil || *v.Before.CustomFooterText != "" || v.ReadResponse == nil || v.ReadResponse.StatusCode() != 200 || !v.PatchInvoked || !v.HTTPAccepted || v.After != nil) {
-			t.Fatal("preparation or mutation acceptance receipt lost")
+		}}})
+		if e == nil && (v != nil || r == nil || r.StatusCode() != 204) {
+			t.Fatal("update lost its response or fabricated a resource")
 		}
 		return testutil.Observation{Response: r, Err: e}
 	}})
@@ -36,12 +34,11 @@ func TestUnitUpdateUsesActualPreparationAndSparsePatch(t *testing.T) {
 func TestUnitRestoreSendsExplicitNullAndEmptyString(t *testing.T) {
 	t.Parallel()
 	run(t, testutil.Case{Name: "restore", Steps: []testutil.Exchange{
-		compiledWire("GET", selected, set, nil, 200, string(readResponseFixture(t, "update_readback.json"))),
 		compiledWire("PATCH", selected, set, json.RawMessage(`{"Identity":"Global","CustomFooterText":"","HelpURL":null}`), 204, string(readResponseFixture(t, "update_204.body"))),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, r, e := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{
+		_, r, e := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{
 			CustomFooterText: policy.Set(""), HelpURL: policy.Null[string](),
-		}})
+		}}})
 		return testutil.Observation{Response: r, Err: e}
 	}})
 }
@@ -80,43 +77,7 @@ func TestUnitEverySettingNullFalsePositiveEmptyAndForceRemainExplicit(t *testing
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{compiledWire("PATCH", selected, set, json.RawMessage(tc.body), 204, string(readResponseFixture(t, "update_204.body")))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				_, r, e := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: tc.settings, Controls: policy.Controls{Force: new(false)}})
-				return testutil.Observation{Response: r, Err: e}
-			}})
-		})
-	}
-}
-
-// The compiled cmdlet applies its PSListModifier to the preparation read and
-// sends the complete list. Existing elements use the typed known-field projection;
-// Add appends without deduplication; Replace wins; an empty modifier clears.
-func TestUnitContextListEditsApplyToPreparationRead(t *testing.T) {
-	t.Parallel()
-	const existing = `[{"Identity":"c1","Id":"c1","PublishedName":"Existing","PublishedDescription":"kept","EntraName":"Entra","EntraDescription":null,"Published":true,"Unknown":1}]`
-	const projected = `[{"Identity":"c1","Id":"c1","PublishedName":"Existing","PublishedDescription":"kept","EntraName":"Entra","EntraDescription":null,"Published":true}]`
-	c1, c2 := "c1", "c2"
-	added := &resource.PublishedEntraAuthenticationContext{ID: &c2}
-	duplicate := &resource.PublishedEntraAuthenticationContext{ID: &c1}
-	const addedJSON = `{"Identity":null,"Id":"c2","PublishedName":null,"PublishedDescription":null,"EntraName":null,"EntraDescription":null,"Published":null}`
-	const duplicateJSON = `{"Identity":null,"Id":"c1","PublishedName":null,"PublishedDescription":null,"EntraName":null,"EntraDescription":null,"Published":null}`
-	for _, tc := range []struct {
-		name, current, sent string
-		edit                *resource.AuthenticationContextEdit
-	}{
-		{"add-to-existing", existing, `[` + projected[1:len(projected)-1] + `,` + addedJSON + `]`, resource.AddAuthenticationContexts(added)},
-		{"add-duplicate-id", existing, `[` + projected[1:len(projected)-1] + `,` + duplicateJSON + `]`, resource.AddAuthenticationContexts(duplicate)},
-		{"add-to-actual-empty", "[]", `[` + addedJSON + `]`, resource.AddAuthenticationContexts(added)},
-		{"add-to-null", "null", `[` + addedJSON + `]`, resource.AddAuthenticationContexts(added)},
-		{"replace", existing, `[` + addedJSON + `]`, resource.ReplaceAuthenticationContexts(added)},
-		{"replace-empty-clears", existing, `[]`, resource.ReplaceAuthenticationContexts()},
-		{"empty-add-clears", existing, `[]`, resource.AddAuthenticationContexts()},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{
-				compiledWire("GET", selected, set, nil, 200, withContexts(t, tc.current)),
-				compiledWire("PATCH", selected, set, json.RawMessage(`{"Identity":"Global","PublishedEntraAuthenticationContexts":`+tc.sent+`}`), 204, string(readResponseFixture(t, "update_204.body"))),
-			}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				_, r, e := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{PublishedEntraAuthenticationContexts: tc.edit})
+				_, r, e := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: tc.settings, Controls: policy.Controls{Force: new(false)}})
 				return testutil.Observation{Response: r, Err: e}
 			}})
 		})

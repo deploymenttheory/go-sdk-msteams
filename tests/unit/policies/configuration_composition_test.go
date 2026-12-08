@@ -57,7 +57,7 @@ func TestUnitConfigurationGlobalIdentitiesKeepPartialFailureAndExplicitRecoveryS
 	validationRead := pol91ResponseFixture(t, "msteams/teams_admin_api/online_voicemail_validation_configuration/testdata/get_global.json")
 	privacyRead := []byte(`{"Identity":"Global","EnablePrivacyMode":false,"PublishLocationDataDefault":true,"AutoInitiateContacts":null,"Future":false}`)
 	steps := []testutil.Exchange{
-		pol91ConfigurationWire("TeamsClientConfiguration", "GET", "Set-CsTeamsClientConfiguration", nil, 200, clientRead),
+		pol91ConfigurationWire("TeamsClientConfiguration", "GET", "Get-CsTeamsClientConfiguration", nil, 200, clientRead),
 		pol91ConfigurationWire("TeamsClientConfiguration", "PATCH", "Set-CsTeamsClientConfiguration", json.RawMessage(`{"Identity":"Global","AllowEmailIntoChannel":true}`), 204, nil),
 		pol91ConfigurationWire("PrivacyConfiguration", "GET", "Set-CsPrivacyConfiguration", nil, 200, privacyRead),
 		pol91ConfigurationWire("PrivacyConfiguration", "PATCH", "Set-CsPrivacyConfiguration", json.RawMessage(`{"Identity":"Global","EnablePrivacyMode":null,"PublishLocationDataDefault":false}`), 204, nil),
@@ -73,8 +73,12 @@ func TestUnitConfigurationGlobalIdentitiesKeepPartialFailureAndExplicitRecoveryS
 
 		Steps: steps, Want: testutil.Expected{Status: 200, Body: clientRead}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			clients, privacies, validations := sdk.TeamsAdminAPI.TeamsClientConfigurations, sdk.TeamsAdminAPI.PrivacyConfigurations, sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations
-			first, response, err := clients.UpdateByIdentity(ctx, "Global", clientconfig.UpdateRequest{Settings: clientconfig.Settings{AllowEmailIntoChannel: policy.Set(true)}})
-			if err != nil || response == nil || response.StatusCode() != 204 || first == nil || !first.PatchInvoked || !first.HTTPAccepted || first.After != nil || first.ReadResponse == nil || first.ReadResponse.StatusCode() != 200 || first.Before == nil || first.Before.Identity == nil || *first.Before.Identity != "Global" || first.Before.AllowEmailIntoChannel == nil || *first.Before.AllowEmailIntoChannel {
+			clientBefore, _, err := clients.GetById(ctx, "Global")
+			if err != nil || clientBefore == nil || clientBefore.AllowEmailIntoChannel == nil {
+				t.Fatal("explicit original client configuration read failed")
+			}
+			first, response, err := clients.UpdateById(ctx, "Global", clientconfig.UpdateRequest{Settings: clientconfig.Settings{AllowEmailIntoChannel: policy.Set(true)}})
+			if err != nil || response == nil || response.StatusCode() != 204 || first != nil || clientBefore == nil || clientBefore.Identity == nil || *clientBefore.Identity != "Global" || clientBefore.AllowEmailIntoChannel == nil || *clientBefore.AllowEmailIntoChannel {
 				t.Fatal("client update lost typed preparation or confused its receipt with persistence")
 			}
 			second, response, err := privacies.UpdateByIdentity(ctx, "Global", privacy.UpdateRequest{Settings: privacy.Settings{EnablePrivacyMode: policy.Null[bool](), PublishLocationDataDefault: policy.Set(false)}})
@@ -96,11 +100,11 @@ func TestUnitConfigurationGlobalIdentitiesKeepPartialFailureAndExplicitRecoveryS
 			if err != nil || response == nil || restoredPrivacy == nil || restoredPrivacy.EnablePrivacyMode == nil || *restoredPrivacy.EnablePrivacyMode || restoredPrivacy.PublishLocationDataDefault == nil || !*restoredPrivacy.PublishLocationDataDefault || string(restoredPrivacy.RawFields["AutoInitiateContacts"]) != "null" {
 				t.Fatal("authored privacy restoration read lost its separate model state")
 			}
-			if _, response, err = clients.PatchByIdentity(ctx, "Global", clientconfig.PatchRequest{Settings: clientconfig.Settings{AllowEmailIntoChannel: policy.Set(*first.Before.AllowEmailIntoChannel)}}); err != nil || response == nil || response.StatusCode() != 204 {
+			if _, response, err = clients.UpdateById(ctx, "Global", clientconfig.UpdateRequest{Settings: clientconfig.Settings{AllowEmailIntoChannel: policy.Set(*clientBefore.AllowEmailIntoChannel)}}); err != nil || response == nil || response.StatusCode() != 204 {
 				t.Fatal("caller-selected client restoration failed")
 			}
-			restoredClient, response, err := clients.GetByIdentity(ctx, "Global")
-			if err == nil && (restoredClient == nil || restoredClient.AllowEmailIntoChannel == nil || *restoredClient.AllowEmailIntoChannel || first.Before.AllowEmailIntoChannel == nil || *first.Before.AllowEmailIntoChannel || second.Before.EnablePrivacyMode == nil || *second.Before.EnablePrivacyMode || string(second.Before.RawFields["Future"]) != "false" || !first.HTTPAccepted || !second.HTTPAccepted || failed.HTTPAccepted) {
+			restoredClient, response, err := clients.GetById(ctx, "Global")
+			if err == nil && (restoredClient == nil || restoredClient.AllowEmailIntoChannel == nil || *restoredClient.AllowEmailIntoChannel || clientBefore.AllowEmailIntoChannel == nil || *clientBefore.AllowEmailIntoChannel || second.Before.EnablePrivacyMode == nil || *second.Before.EnablePrivacyMode || string(second.Before.RawFields["Future"]) != "false" || !second.HTTPAccepted || failed.HTTPAccepted) {
 				t.Fatal("explicit restoration mutated prior snapshots or erased independent acceptance/error states")
 			}
 			return testutil.Observation{Response: response, Err: err}

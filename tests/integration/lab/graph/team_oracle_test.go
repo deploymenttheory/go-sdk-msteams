@@ -6,26 +6,27 @@ import (
 	"strings"
 	"testing"
 
-	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_management"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
-func comparePowerShellTeam(t *testing.T, ctx context.Context, value *management.ManagedTeam, fixture, owner string) {
+func comparePowerShellTeam(t *testing.T, ctx context.Context, backing *group.Group, value *team.Team, fixture, owner string) {
 	t.Helper()
 	if !labkit.OracleEnabled(t) {
 		return
 	}
-	if value == nil || value.TeamSnapshot == nil {
-		t.Fatal("complete Go snapshot required before PowerShell comparison")
+	if backing == nil || value == nil || backing.ID != value.ID {
+		t.Fatal("matching native group and team resources required before PowerShell comparison")
 	}
-	want := labkit.TeamOracleProjection{ID: value.ID, DisplayName: value.DisplayName, Description: value.Description, Alias: value.MailNickname,
-		Classification: value.Classification, Archived: value.IsArchived}
-	if value.Visibility != nil {
-		text := strings.ToLower(string(*value.Visibility))
+	want := labkit.TeamOracleProjection{ID: value.ID, DisplayName: backing.DisplayName, Description: backing.Description, Alias: backing.MailNickname,
+		Classification: backing.Classification, Archived: value.IsArchived}
+	if backing.Visibility != nil {
+		text := strings.ToLower(string(*backing.Visibility))
 		want.Visibility = &text
 	}
-	if value.TeamSnapshot.FunSettings != nil {
-		want.AllowGiphy = value.TeamSnapshot.FunSettings.AllowGiphy
+	if value.FunSettings != nil {
+		want.AllowGiphy = value.FunSettings.AllowGiphy
 	}
 	observed := labkit.RunTeamOracle(t, ctx, labkit.TeamOracleRequest{Kind: "team", ID: value.ID, Fixture: fixture, Owner: owner})
 	for _, actual := range []*labkit.TeamOracleProjection{observed.Team, observed.Tenant, observed.User} {

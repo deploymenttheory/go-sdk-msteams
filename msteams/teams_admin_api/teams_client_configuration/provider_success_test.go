@@ -33,12 +33,11 @@ func TestUnitClientConfigurationPatchRetainsTypedSuccessAndMalformedReceipt(t *t
 				Name: tc.name,
 
 				Steps: []testutil.Exchange{compiledWire("PATCH", item, setCommand,
-					json.RawMessage(`{"Identity":"request-body-identity","AllowEmailIntoChannel":false,"RestrictedSenderList":null}`), 200, string(tc.body))},
+					json.RawMessage(`{"Identity":"Global","AllowEmailIntoChannel":false,"RestrictedSenderList":null}`), 200, string(tc.body))},
 				Want: testutil.Expected{Status: 200, Body: tc.body, Error: tc.want},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					value, response, err := sdk.TeamsAdminAPI.TeamsClientConfigurations.PatchByIdentity(ctx, "Global", resource.PatchRequest{
-						Settings:     resource.Settings{AllowEmailIntoChannel: policy.Set(false), RestrictedSenderList: policy.Null[string]()},
-						BodyIdentity: policy.Set("request-body-identity"),
+					value, response, err := sdk.TeamsAdminAPI.TeamsClientConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{
+						Settings: resource.Settings{AllowEmailIntoChannel: policy.Set(false), RestrictedSenderList: policy.Null[string]()},
 					})
 					if response == nil || response.StatusCode() != 200 || !bytes.Equal(response.Body(), tc.body) {
 						t.Fatal("PATCH lost the received response")

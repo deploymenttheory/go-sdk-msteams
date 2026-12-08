@@ -25,6 +25,14 @@ func TestUnitAppPermissionTypedProviderRequests(t *testing.T) {
 			var body json.RawMessage
 			if x.Body != "" {
 				body = json.RawMessage(x.Body)
+				if x.Method == "PATCH" && strings.Contains(x.CmdletName, "Set-Cs") {
+					var fields map[string]json.RawMessage
+					if err := json.Unmarshal(body, &fields); err != nil {
+						t.Fatal(err)
+					}
+					fields["Identity"], _ = json.Marshal(scoped)
+					body, _ = json.Marshal(fields)
+				}
 			}
 
 			switch f.Operation {
@@ -55,13 +63,13 @@ func TestUnitAppPermissionTypedProviderRequests(t *testing.T) {
 				}
 				switch f.Operation {
 				case "read":
-					v, r, e := s.GetByIdentity(ctx, scoped)
+					v, r, e := s.GetById(ctx, scoped)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "list":
 					v, r, e := s.List(ctx)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "delete":
-					v, r, e := s.DeleteByIdentity(ctx, scoped, controls)
+					v, r, e := s.DeleteById(ctx, scoped, controls)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "user":
 					v, r, e := s.AssignUser(ctx, "user/fixture", f.PolicyName)
@@ -74,11 +82,8 @@ func TestUnitAppPermissionTypedProviderRequests(t *testing.T) {
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
 				settings := resource.Settings{}
-				input := resource.CreateRequest{Controls: controls}
 				if f.Fields == "all" || f.Fields == "description" {
-					scalars := resource.ScalarSettings{Description: policy.Set(""), DefaultCatalogAppsType: policy.Set("FutureDefaultMode"), GlobalCatalogAppsType: policy.Set(""), PrivateCatalogAppsType: policy.Null[string]()}
-					settings.ScalarSettings = scalars
-					input.ScalarSettings = scalars
+					settings = resource.Settings{Description: policy.Set(""), DefaultCatalogAppsType: policy.Set("FutureDefaultMode"), GlobalCatalogAppsType: policy.Set(""), PrivateCatalogAppsType: policy.Null[string]()}
 				}
 				if f.Fields == "all" || f.Fields == "empty-lists" {
 					var a, b, c []*resource.CatalogApp
@@ -90,15 +95,12 @@ func TestUnitAppPermissionTypedProviderRequests(t *testing.T) {
 					settings.DefaultCatalogApps = policy.Set(a)
 					settings.GlobalCatalogApps = policy.Set(b)
 					settings.PrivateCatalogApps = policy.Set(c)
-					input.DefaultCatalogApps = resource.ReplaceCatalogApps(a...)
-					input.GlobalCatalogApps = resource.ReplaceCatalogApps(b...)
-					input.PrivateCatalogApps = resource.ReplaceCatalogApps(c...)
 				}
 				if f.Operation == "create" {
-					v, r, e := s.CreateByIdentity(ctx, scoped, input)
+					v, r, e := s.Create(ctx, scoped, resource.CreateRequest{Settings: settings, Controls: controls})
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
-				v, r, e := s.PatchByIdentity(ctx, scoped, resource.PatchRequest{Settings: settings, Controls: controls, BodyIdentity: policy.Set("read-model-identity")})
+				v, r, e := s.UpdateById(ctx, scoped, resource.UpdateRequest{Settings: settings, Controls: controls})
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}
 			run(t, c)

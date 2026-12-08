@@ -3,8 +3,6 @@ package teamoperation_test
 import (
 	"context"
 	"testing"
-	"testing/synctest"
-	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
@@ -26,7 +24,7 @@ func TestUnitConfiguredGraphCloudAndModeOwnTheBetaRequest(t *testing.T) {
 				step.Request.URL = env.Endpoints.Graph + path()
 				step.Request.Audience = env.Endpoints.Graph
 				run(t, testutil.Case{Name: "configured-cloud", Cloud: cloud, Mode: mode, Steps: []testutil.Exchange{step}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					v, r, e := sdk.GraphAPI.TeamOperations.GetByID(ctx, teamID, operationID)
+					v, r, e := sdk.GraphAPI.TeamOperations.GetById(ctx, teamID, operationID)
 
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}, Want: testutil.Expected{Status: 200}})
@@ -61,33 +59,9 @@ func TestUnitClosedWrongBackendAndInvalidTeamAreLocal(t *testing.T) {
 				case "invalid-team":
 					id = "../team"
 				}
-				v, r, e := s.GetByID(ctx, id, operationID)
+				v, r, e := s.GetById(ctx, id, operationID)
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}, Want: testutil.Expected{Error: expected}})
-		})
-	}
-}
-
-func TestUnitPollingRejectsIdentityChangeAndContradictoryAcceptance(t *testing.T) {
-	for _, tc := range []struct {
-		name, body string
-		status     int
-	}{
-		{"different-id", `{"id":"other","status":"succeeded"}`, 200},
-		{"accepted-success", body("succeeded"), 202},
-		{"missing-status", `{"id":"` + operationID + `"}`, 200},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{wire(tc.status, tc.body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					v, e := sdk.GraphAPI.TeamOperations.WaitByID(ctx, teamID, operationID, client.WaitOptions{MaxPolls: 1, Timeout: time.Minute})
-
-					if v.Status.State == client.OperationSucceeded {
-						t.Error("invalid response established success")
-					}
-					return testutil.Observation{Response: v.Response, Err: e}
-				}, Want: testutil.Expected{Status: tc.status, Error: client.ErrOperationState}})
-			})
 		})
 	}
 }

@@ -59,7 +59,6 @@ func TestUnitAudioCallHoldReplaysVerifiedTenantResponses(t *testing.T) {
 		exchange("GET", audioPath, "Get-CsOnlineAudioFile", "", 200, string(got)),
 		holdExchange("POST", holdPath, "New-CsTeamsCallHoldPolicy", string(createBody), 201, string(createReceipt)),
 		holdExchange("GET", item, "Get-CsTeamsCallHoldPolicy", "", 200, string(created)),
-		holdExchange("GET", item, "Set-CsTeamsCallHoldPolicy", "", 200, string(created)),
 		holdExchange("PATCH", item, "Set-CsTeamsCallHoldPolicy", string(updateBody), 204, string(updateReceipt)),
 		holdExchange("GET", item, "Get-CsTeamsCallHoldPolicy", "", 200, string(updated)),
 		holdExchange("GET", item, "Get-CsTeamsCallHoldPolicy", "", 404, string(absent)),
@@ -80,35 +79,35 @@ func TestUnitAudioCallHoldReplaysVerifiedTenantResponses(t *testing.T) {
 		if reread.ID == nil || *reread.ID != *upload.ID || reread.MarkedForDeletion() {
 			t.Fatal("actual independent audio read lost ID")
 		}
-		receipt, response, err := policies.CreateByIdentity(ctx, identity, hold.CreateRequest{Settings: hold.Settings{Description: policy.Set(*original.Description), AudioFileID: policy.Set(*reread.ID)}})
+		receipt, response, err := policies.Create(ctx, identity, hold.CreateRequest{Settings: hold.Settings{Description: policy.Set(*original.Description), AudioFileID: policy.Set(*reread.ID)}})
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
 		if receipt != nil || response == nil || response.StatusCode() != 201 || len(response.Body()) != 0 {
 			t.Fatal("actual empty create receipt changed")
 		}
-		before, _, err := policies.GetByIdentity(ctx, identity)
+		before, _, err := policies.GetById(ctx, identity)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
 		if before.AudioFileID == nil || *before.AudioFileID != *upload.ID || !reflect.DeepEqual(before.Description, original.Description) {
 			t.Fatal("actual policy create/read lost audio or description")
 		}
-		result, response, err := policies.UpdateByIdentity(ctx, identity, hold.UpdateRequest{Settings: hold.Settings{Description: policy.Set(*changed.Description)}})
+		result, response, err := policies.UpdateById(ctx, identity, hold.UpdateRequest{Settings: hold.Settings{Description: policy.Set(*changed.Description)}})
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
-		if result == nil || !result.PatchInvoked || !result.HTTPAccepted || response == nil || response.StatusCode() != 204 || len(response.Body()) != 0 {
+		if result != nil || response == nil || response.StatusCode() != 204 || len(response.Body()) != 0 {
 			t.Fatal("actual empty update receipt changed")
 		}
-		after, _, err := policies.GetByIdentity(ctx, identity)
+		after, _, err := policies.GetById(ctx, identity)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
 		if !reflect.DeepEqual(after.AudioFileID, before.AudioFileID) || !reflect.DeepEqual(after.StreamingSourceURL, before.StreamingSourceURL) || !reflect.DeepEqual(after.StreamingSourceAuthType, before.StreamingSourceAuthType) || !reflect.DeepEqual(after.Description, changed.Description) || reflect.DeepEqual(after.Description, before.Description) {
 			t.Fatal("actual sparse update lost field preservation or description transition")
 		}
-		_, response, err = policies.GetByIdentity(ctx, identity)
+		_, response, err = policies.GetById(ctx, identity)
 		if !labkit.IsHTTP(err, 404) || response == nil || response.StatusCode() != 404 {
 			t.Fatal("actual policy absence receipt lost")
 		}

@@ -117,7 +117,7 @@ func TestUnitConfigurationCoercedReadUsesRootClient(t *testing.T) {
 	t.Parallel()
 	const body = `{"Identity":37,"AllowIPVideo":"False","ScreenSharingMode":9007199254740993,"AllowMeetNow":1,"Future":{"keep":true}}`
 	run(t, testutil.Case{Name: "own-coerced-root-read", Steps: []testutil.Exchange{compiledWire("GET", collection+"/configuration/Global", "Get-CsTeamsGuestMeetingConfiguration", nil, 200, body)}, Want: testutil.Expected{Status: 200, Body: []byte(body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		value, response, err := sdk.TeamsAdminAPI.TeamsGuestMeetingConfigurations.GetByIdentity(ctx, "Global")
+		value, response, err := sdk.TeamsAdminAPI.TeamsGuestMeetingConfigurations.GetById(ctx, "Global")
 		if err != nil || value == nil || response == nil || !bytes.Equal(response.Body(), []byte(body)) || !bytes.Equal(value.RawJSON, []byte(body)) {
 			t.Fatal("root read lost its model, receipt or raw snapshot")
 		}

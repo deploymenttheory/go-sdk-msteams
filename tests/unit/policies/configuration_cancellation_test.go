@@ -27,9 +27,9 @@ type configurationCancelBody struct {
 func (b configurationCancelBody) Close() error { b.cancel(); return nil }
 
 // Cancel at response-body close, without sleeps or a concurrent timing race.
-// The HTTP read receipt exists, but cancellation prevents typed preparation and
-// PATCH. A fresh caller context can still use another service on the same client.
-func TestUnitConfigurationCanceledReadRetainsReceiptAndAllowsIndependentRead(t *testing.T) {
+// The PATCH response remains available after cancellation. A fresh caller
+// context can still use another service on the same client.
+func TestUnitConfigurationCanceledPatchRetainsResponseAndAllowsIndependentRead(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -38,23 +38,23 @@ func TestUnitConfigurationCanceledReadRetainsReceiptAndAllowsIndependentRead(t *
 	calls := 0
 	transport := configurationRoundTrip(func(r *http.Request) (*http.Response, error) {
 		calls++
-		if r.Method != http.MethodGet || r.URL.Host != "api.interfaces.records.teams.microsoft.com" {
+		if r.URL.Host != "api.interfaces.records.teams.microsoft.com" {
 			t.Fatal("cancellation allowed a mutation or unexpected destination")
 		}
 		var body io.ReadCloser
 		switch calls {
 		case 1:
-			if r.URL.Path != "/Skype.Policy/configurations/TeamsClientConfiguration/configuration/Global" || r.Header.Get("X-MS-CmdletName") != "Set-CsTeamsClientConfiguration" {
-				t.Fatal("update did not start with its own preparation read")
+			if r.Method != http.MethodPatch || r.URL.Path != "/Skype.Policy/configurations/TeamsClientConfiguration/configuration/Global" || r.Header.Get("X-MS-CmdletName") != "Set-CsTeamsClientConfiguration" {
+				t.Fatal("update did not send its single PATCH")
 			}
 			body = configurationCancelBody{Reader: strings.NewReader(string(before)), cancel: cancel}
 		case 2:
-			if r.URL.Path != "/Skype.Policy/configurations/PrivacyConfiguration/configuration/Global" || r.Header.Get("X-MS-CmdletName") != "Get-CsPrivacyConfiguration" {
+			if r.Method != http.MethodGet || r.URL.Path != "/Skype.Policy/configurations/PrivacyConfiguration/configuration/Global" || r.Header.Get("X-MS-CmdletName") != "Get-CsPrivacyConfiguration" {
 				t.Fatal("fresh context did not reach the independent resource")
 			}
 			body = io.NopCloser(strings.NewReader(independent))
 		default:
-			t.Fatal("canceled read was replayed or triggered an extra request")
+			t.Fatal("canceled mutation was replayed or triggered an extra request")
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}}, Body: body, Request: r}, nil
 	})
@@ -70,18 +70,15 @@ func TestUnitConfigurationCanceledReadRetainsReceiptAndAllowsIndependentRead(t *
 			t.Error("synthetic root client close failed")
 		}
 	})
-	result, response, err := sdk.TeamsAdminAPI.TeamsClientConfigurations.UpdateByIdentity(ctx, "Global", clientconfig.UpdateRequest{Settings: clientconfig.Settings{AllowEmailIntoChannel: policy.Set(true)}})
-	if !errors.Is(err, context.Canceled) || calls != 1 || result == nil || response == nil || result.ReadResponse != response {
+	result, response, err := sdk.TeamsAdminAPI.TeamsClientConfigurations.UpdateById(ctx, "Global", clientconfig.UpdateRequest{Settings: clientconfig.Settings{AllowEmailIntoChannel: policy.Set(true)}})
+	if !errors.Is(err, context.Canceled) || calls != 1 || result != nil || response == nil {
 		t.Fatal("canceled update lost the read receipt or sent another request")
 	}
-	if response.StatusCode() != http.StatusOK || string(response.Body()) != string(before) || result.Before != nil || result.After != nil || result.PatchInvoked || result.HTTPAccepted {
-		t.Fatal("canceled preparation invented a typed snapshot, write or acceptance")
+	if response.StatusCode() != http.StatusOK || string(response.Body()) != string(before) {
+		t.Fatal("canceled mutation lost its HTTP response")
 	}
 	value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.GetByIdentity(t.Context(), "Global")
 	if err != nil || response == nil || value == nil || value.Identity == nil || *value.Identity != "Global" || value.EnablePrivacyMode == nil || *value.EnablePrivacyMode || calls != 2 {
 		t.Fatal("canceled operation poisoned an independent context or resource")
-	}
-	if result.ReadResponse == nil || string(result.ReadResponse.Body()) != string(before) || result.PatchInvoked || result.HTTPAccepted {
-		t.Fatal("later read changed the earlier cancellation outcome")
 	}
 }

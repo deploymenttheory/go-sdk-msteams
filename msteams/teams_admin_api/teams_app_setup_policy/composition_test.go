@@ -4,138 +4,112 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_app_setup_policy"
 )
 
-func TestUnitAppSetupUpdatePreparationFailures(t *testing.T) {
+// Authored responses exercise one PATCH and its result; they are not tenant fixtures.
+func TestUnitAppSetupUpdateReturnsOnlyItsResponse(t *testing.T) {
 	t.Parallel()
-	before := readResponseFixture(t, "get_global.json")
-	var expectedBefore map[string]json.RawMessage
-	if json.Unmarshal(before, &expectedBefore) != nil {
-		t.Fatal("invalid real preparation fixture")
-	}
-	cases := []struct {
-		name        string
-		read, patch int
-		body        string
+	for _, tc := range []struct {
+		name   string
+		status int
+		reply  string
+		want   error
 	}{
-		{"read-denied", 403, 0, ""},
-		{"read-empty", 204, 0, ""},
-		{"read-malformed", 200, 0, "not-json"},
-	}
-	cases = append(cases,
-		struct {
-			name        string
-			read, patch int
-			body        string
-		}{"patch-denied", 200, 403, string(before)},
-		struct {
-			name        string
-			read, patch int
-			body        string
-		}{"patch-throttled", 200, 429, string(before)},
-		struct {
-			name        string
-			read, patch int
-			body        string
-		}{"patch-unavailable", 200, 503, string(before)},
-	)
-	for _, tc := range cases {
+		{"resource", 200, `{"Identity":"Global","Description":null,"Future":{"value":false}}`, nil},
+		{"empty", 204, "", nil},
+		{"decode", 200, `[]`, client.ErrDecode},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
-			steps := []testutil.Exchange{wire("GET", item, "Set-CsTeamsAppSetupPolicy", nil, tc.read, tc.body)}
-			if tc.patch != 0 {
-				steps = append(steps, wire("PATCH", item, "Set-CsTeamsAppSetupPolicy", json.RawMessage(`{"Identity":"Global","AllowSideLoading":false}`), tc.patch, ""))
-			}
-			run(t, testutil.Case{Name: tc.name, Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				v, r, e := sdk.TeamsAdminAPI.TeamsAppSetupPolicies.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{AllowSideLoading: policy.Set(false)}})
-				if e == nil || v == nil || v.ReadResponse == nil || v.PatchInvoked != (tc.patch != 0) || v.HTTPAccepted {
-					t.Error("failed update lost preparation state or invented acceptance")
+			step := wire("PATCH", item, "Set-CsTeamsAppSetupPolicy", json.RawMessage(`{"Identity":"Global","Description":null,"AllowSideLoading":false}`), tc.status, tc.reply)
+			step.Reply.Headers.Set("Content-Type", "application/json")
+			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{step}, Want: testutil.Expected{Error: tc.want, Body: []byte(tc.reply)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+				value, response, err := sdk.TeamsAdminAPI.TeamsAppSetupPolicies.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Null[string](), AllowSideLoading: policy.Set(false)}})
+				if !errors.Is(err, tc.want) || response == nil {
+					t.Fatal("update lost response or error")
 				}
-				if tc.patch != 0 && (v.Before == nil || !reflect.DeepEqual(v.Before.RawFields, expectedBefore)) {
-					t.Error("failed update changed or lost the actual preparation snapshot")
-				}
-				if tc.read == 403 || tc.patch != 0 {
-					var apiError *client.APIError
-					expected := tc.read
-					if tc.patch != 0 {
-						expected = tc.patch
+				if tc.name == "resource" {
+					if value == nil || value.Identity == nil || *value.Identity != "Global" || string(value.RawFields["Description"]) != "null" || string(value.RawFields["Future"]) != `{"value":false}` {
+						t.Fatal("update lost returned resource fields")
 					}
-					if !errors.As(e, &apiError) || apiError.StatusCode != expected {
-						t.Error("failure lost its HTTP status")
-					}
+				} else if value != nil {
+					t.Fatal("update invented a resource")
 				}
-				return testutil.Observation{Response: r}
+				return testutil.Observation{Response: response, Err: err}
 			}})
 		})
 	}
 }
 
-func TestUnitAppSetupListReplacementsUseRealPreparationOnDeniedPatch(t *testing.T) {
+func TestUnitAppSetupUpdateReplacesSelectedListsWithoutRead(t *testing.T) {
 	t.Parallel()
-	before := readResponseFixture(t, "get_global.json")
-	var expected map[string]json.RawMessage
-	if json.Unmarshal(before, &expected) != nil {
-		t.Fatal("invalid real setup preparation")
-	}
 	for _, field := range []string{"AppPresetList", "PinnedAppBarApps", "PinnedMessageBarApps", "AppPresetMeetingList", "AdditionalCustomizationApps", "PinnedCallingBarApps"} {
-		t.Run(field, func(t *testing.T) {
-			rows := `[{"Identity":null,"Id":"unit-app"}]`
-			if field == "PinnedAppBarApps" || field == "PinnedMessageBarApps" {
-				rows = `[{"Identity":null,"Id":"unit-app","Order":9007199254740993}]`
-			}
-			if field == "AdditionalCustomizationApps" {
-				rows = `[{"Identity":null,"Id":"unit-app","AdditionalCustomizationId":"unit-custom"}]`
-			}
-			body := json.RawMessage(`{"Identity":"Global","` + field + `":` + rows + `}`)
-			run(t, testutil.Case{Name: "list-replacement", Steps: []testutil.Exchange{wire("GET", item, "Set-CsTeamsAppSetupPolicy", nil, 200, string(before)), wire("PATCH", item, "Set-CsTeamsAppSetupPolicy", body, 403, "")}, Want: testutil.Expected{Error: auth.ErrForbidden}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				input := resource.UpdateRequest{}
+		for _, empty := range []bool{false, true} {
+			t.Run(field+map[bool]string{true: "-empty", false: "-items"}[empty], func(t *testing.T) {
+				rows := `[{"Identity":null,"Id":"unit-app"},{"Identity":null,"Id":"unit-app"},null]`
+				if field == "PinnedAppBarApps" || field == "PinnedMessageBarApps" {
+					rows = `[{"Identity":null,"Id":"unit-app","Order":9007199254740993},{"Identity":null,"Id":"unit-app","Order":9007199254740993},null]`
+				}
+				if field == "AdditionalCustomizationApps" {
+					rows = `[{"Identity":null,"Id":"unit-app","AdditionalCustomizationId":"unit-custom"},{"Identity":null,"Id":"unit-app","AdditionalCustomizationId":"unit-custom"},null]`
+				}
+				if empty {
+					rows = `[]`
+				}
+				request := resource.UpdateRequest{}
 				switch field {
 				case "AppPresetList":
-					input.AppPresetList = resource.ReplaceApps(resource.NewApp("unit-app"))
-				case "AppPresetMeetingList":
-					input.AppPresetMeetingList = resource.ReplaceApps(resource.NewApp("unit-app"))
-				case "PinnedCallingBarApps":
-					input.PinnedCallingBarApps = resource.ReplaceApps(resource.NewApp("unit-app"))
+					var items []*resource.App
+					if !empty {
+						items = []*resource.App{resource.NewApp("unit-app"), resource.NewApp("unit-app"), nil}
+					}
+					request.AppPresetList = policy.Set(items)
 				case "PinnedAppBarApps":
-					input.PinnedAppBarApps = resource.ReplacePins(resource.NewPinnedApp("unit-app", largeOrder))
+					var items []*resource.PinnedApp
+					if !empty {
+						items = []*resource.PinnedApp{resource.NewPinnedApp("unit-app", 9007199254740993), resource.NewPinnedApp("unit-app", 9007199254740993), nil}
+					}
+					request.PinnedAppBarApps = policy.Set(items)
 				case "PinnedMessageBarApps":
-					input.PinnedMessageBarApps = resource.ReplacePins(resource.NewPinnedApp("unit-app", largeOrder))
+					var items []*resource.PinnedApp
+					if !empty {
+						items = []*resource.PinnedApp{resource.NewPinnedApp("unit-app", 9007199254740993), resource.NewPinnedApp("unit-app", 9007199254740993), nil}
+					}
+					request.PinnedMessageBarApps = policy.Set(items)
+				case "AppPresetMeetingList":
+					var items []*resource.App
+					if !empty {
+						items = []*resource.App{resource.NewApp("unit-app"), resource.NewApp("unit-app"), nil}
+					}
+					request.AppPresetMeetingList = policy.Set(items)
 				case "AdditionalCustomizationApps":
-					input.AdditionalCustomizationApps = resource.ReplaceCustomizations(resource.NewCustomizationApp("unit-app", "unit-custom"))
+					var items []*resource.CustomizationApp
+					if !empty {
+						items = []*resource.CustomizationApp{resource.NewCustomizationApp("unit-app", "unit-custom"), resource.NewCustomizationApp("unit-app", "unit-custom"), nil}
+					}
+					request.AdditionalCustomizationApps = policy.Set(items)
+				case "PinnedCallingBarApps":
+					var items []*resource.App
+					if !empty {
+						items = []*resource.App{resource.NewApp("unit-app"), resource.NewApp("unit-app"), nil}
+					}
+					request.PinnedCallingBarApps = policy.Set(items)
 				}
-				v, r, e := sdk.TeamsAdminAPI.TeamsAppSetupPolicies.UpdateByIdentity(ctx, "Global", input)
-				if v == nil || v.Before == nil || !v.PatchInvoked || v.HTTPAccepted || !reflect.DeepEqual(v.Before.RawFields, expected) {
-					t.Error("denied setup update lost or modified actual preparation")
-				}
-				return testutil.Observation{Response: r, Err: e}
-			}})
-		})
+				body := json.RawMessage(`{"Identity":"Global","` + field + `":` + rows + `}`)
+				run(t, testutil.Case{Name: field, Steps: []testutil.Exchange{wire("PATCH", item, "Set-CsTeamsAppSetupPolicy", body, 204, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+					value, response, err := sdk.TeamsAdminAPI.TeamsAppSetupPolicies.UpdateById(ctx, "Global", request)
+					if value != nil {
+						t.Fatal("empty response invented a resource")
+					}
+					return testutil.Observation{Response: response, Err: err}
+				}})
+			})
+		}
 	}
-}
-
-func TestUnitAppSetupBuildersNeverAcquireCredentialsOrHTTP(t *testing.T) {
-	t.Parallel()
-	run(t, testutil.Case{Name: "local-setup-builders", Invoke: func(_ context.Context, _ *msteams.Client) testutil.Observation {
-		apps, e := resource.ReplaceApps(resource.NewApp("")).Apply(nil)
-		if e != nil || len(apps) != 1 || *apps[0].ID != "" {
-			return testutil.Observation{Err: errors.New("local app builder changed")}
-		}
-		pins, e := resource.ReplacePins(resource.NewPinnedApp("future-app", largeOrder)).Apply(nil)
-		if e != nil || len(pins) != 1 || pins[0].Order != largeOrder {
-			return testutil.Observation{Err: errors.New("local pin builder changed")}
-		}
-		customs, e := resource.ReplaceCustomizations(resource.NewCustomizationApp("future-app", "")).Apply(nil)
-		if e != nil || len(customs) != 1 || *customs[0].AdditionalCustomizationID != "" {
-			return testutil.Observation{Err: errors.New("local customization builder changed")}
-		}
-		return testutil.Observation{}
-	}})
 }

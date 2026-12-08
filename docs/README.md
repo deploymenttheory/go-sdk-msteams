@@ -9,6 +9,7 @@ supported functionality.
 - [Quick start](../README.md)
 - [Client configuration](guides/client-configuration.md)
 - [Authentication and permissions](guides/authentication.md)
+- [Runnable manual API examples](../examples/README.md)
 - [Graph services](../msteams/graph_api/services.go)
 - [Teams administration services](../msteams/teams_admin_api/services.go)
 

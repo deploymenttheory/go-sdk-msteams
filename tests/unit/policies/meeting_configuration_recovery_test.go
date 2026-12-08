@@ -56,9 +56,7 @@ func TestUnitMeetingAndGuestConfigurationFailuresKeepCallerRecoveryIndependent(t
 			c := testutil.Case{Name: "meeting-guest-" + tc.name + "-recovery",
 
 				Steps: []testutil.Exchange{
-					pol91ConfigurationWire("TeamsMeetingConfiguration", "GET", "Set-CsTeamsMeetingConfiguration", nil, 200, mb),
 					pol91ConfigurationWire("TeamsMeetingConfiguration", "PATCH", "Set-CsTeamsMeetingConfiguration", body(map[string]any{"Identity": "Global", "CustomFooterText": updated.CustomFooterText, "HelpURL": updated.HelpURL}), 204, nil),
-					pol91ConfigurationWire("TeamsGuestMeetingConfiguration", "GET", "Set-CsTeamsGuestMeetingConfiguration", nil, 200, gb),
 					pol91ConfigurationWire("TeamsGuestMeetingConfiguration", "PATCH", "Set-CsTeamsGuestMeetingConfiguration", json.RawMessage(`{"Identity":"Global","AllowMeetNow":false}`), tc.status, tc.reply),
 					pol91ConfigurationWire("TeamsGuestMeetingConfiguration", "GET", "Get-CsTeamsGuestMeetingConfiguration", nil, 200, tc.observed),
 					pol91ConfigurationWire("TeamsGuestMeetingConfiguration", "PATCH", "Set-CsTeamsGuestMeetingConfiguration", json.RawMessage(`{"Identity":"Global","AllowMeetNow":true}`), 204, nil),
@@ -67,32 +65,32 @@ func TestUnitMeetingAndGuestConfigurationFailuresKeepCallerRecoveryIndependent(t
 					pol91ConfigurationWire("TeamsMeetingConfiguration", "GET", "Get-CsTeamsMeetingConfiguration", nil, 200, mr),
 				}, Want: testutil.Expected{Status: 200, Body: mr}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 					meetings, guests := sdk.TeamsAdminAPI.TeamsMeetingConfigurations, sdk.TeamsAdminAPI.TeamsGuestMeetingConfigurations
-					first, response, err := meetings.UpdateByIdentity(ctx, "Global", meeting.UpdateRequest{ScalarSettings: meeting.ScalarSettings{CustomFooterText: policy.Set(*updated.CustomFooterText), HelpURL: policy.Set(*updated.HelpURL)}})
-					if err != nil || response == nil || response.StatusCode() != 204 || first == nil || first.Before == nil || first.Before.Identity == nil || *first.Before.Identity != "Global" || first.Before.CustomFooterText == nil || *first.Before.CustomFooterText != "" || first.Before.HelpURL != nil || first.ReadResponse == nil || !bytes.Equal(first.ReadResponse.Body(), mb) || !first.PatchInvoked || !first.HTTPAccepted || first.After != nil {
+					first, response, err := meetings.UpdateById(ctx, "Global", meeting.UpdateRequest{Settings: meeting.Settings{ScalarSettings: meeting.ScalarSettings{CustomFooterText: policy.Set(*updated.CustomFooterText), HelpURL: policy.Set(*updated.HelpURL)}}})
+					if err != nil || response == nil || response.StatusCode() != 204 || first != nil {
 						t.Fatal("meeting acceptance lost typed preparation or fabricated persistence")
 					}
-					failed, response, err := guests.UpdateByIdentity(ctx, "Global", guest.UpdateRequest{Settings: guest.Settings{AllowMeetNow: policy.Set(false)}})
-					if !errors.Is(err, tc.want) || response == nil || response.StatusCode() != tc.status || !bytes.Equal(response.Body(), tc.reply) || failed == nil || failed.Before == nil || failed.Before.AllowMeetNow == nil || !*failed.Before.AllowMeetNow || failed.ReadResponse == nil || !bytes.Equal(failed.ReadResponse.Body(), gb) || !failed.PatchInvoked || failed.HTTPAccepted != tc.accepted || failed.After != nil {
+					failed, response, err := guests.UpdateById(ctx, "Global", guest.UpdateRequest{Settings: guest.Settings{AllowMeetNow: policy.Set(false)}})
+					if !errors.Is(err, tc.want) || response == nil || response.StatusCode() != tc.status || !bytes.Equal(response.Body(), tc.reply) || failed != nil {
 						t.Fatal("later guest failure confused families or lost its actual receipt/acceptance")
 					}
-					observed, response, err := guests.GetByIdentity(ctx, "Global")
+					observed, response, err := guests.GetById(ctx, "Global")
 					if err != nil || response == nil || observed == nil || observed.AllowMeetNow == nil || *observed.AllowMeetNow != tc.observedEnabled || !bytes.Equal(response.Body(), tc.observed) {
 						t.Fatal("explicit reconciliation read lost its own observed state")
 					}
-					value, response, err := guests.PatchByIdentity(ctx, "Global", guest.PatchRequest{Settings: guest.Settings{AllowMeetNow: policy.Set(*guestBefore.AllowMeetNow)}})
+					value, response, err := guests.UpdateById(ctx, "Global", guest.UpdateRequest{Settings: guest.Settings{AllowMeetNow: policy.Set(*guestBefore.AllowMeetNow)}})
 					if err != nil || response == nil || response.StatusCode() != 204 || value != nil {
 						t.Fatal("caller-selected guest restoration failed or fabricated a value")
 					}
-					restoredGuest, response, err := guests.GetByIdentity(ctx, "Global")
+					restoredGuest, response, err := guests.GetById(ctx, "Global")
 					if err != nil || response == nil || restoredGuest == nil || restoredGuest.AllowMeetNow == nil || !*restoredGuest.AllowMeetNow {
 						t.Fatal("separate guest restoration readback unavailable")
 					}
-					restoredValue, response, err := meetings.PatchByIdentity(ctx, "Global", meeting.PatchRequest{Settings: meeting.Settings{ScalarSettings: meeting.ScalarSettings{CustomFooterText: policy.Set(*before.CustomFooterText), HelpURL: policy.Null[string]()}}})
+					restoredValue, response, err := meetings.UpdateById(ctx, "Global", meeting.UpdateRequest{Settings: meeting.Settings{ScalarSettings: meeting.ScalarSettings{CustomFooterText: policy.Set(*before.CustomFooterText), HelpURL: policy.Null[string]()}}})
 					if err != nil || response == nil || response.StatusCode() != 204 || restoredValue != nil {
 						t.Fatal("caller-selected meeting restoration failed")
 					}
-					readback, response, err := meetings.GetByIdentity(ctx, "Global")
-					if err == nil && (response == nil || readback == nil || readback.HelpURL != nil || readback.CustomFooterText == nil || *readback.CustomFooterText != "" || !first.HTTPAccepted || first.After != nil || !bytes.Equal(first.Before.RawJSON, bytes.TrimSpace(mb)) || failed.HTTPAccepted != tc.accepted || !bytes.Equal(failed.Before.RawJSON, bytes.TrimSpace(gb)) || !*restoredGuest.AllowMeetNow) {
+					readback, response, err := meetings.GetById(ctx, "Global")
+					if err == nil && (response == nil || readback == nil || readback.HelpURL != nil || readback.CustomFooterText == nil || *readback.CustomFooterText != "" || !*restoredGuest.AllowMeetNow) {
 						t.Fatal("restoration mutated earlier snapshots or confused receipt and effective state")
 					}
 					return testutil.Observation{Response: response, Err: err}

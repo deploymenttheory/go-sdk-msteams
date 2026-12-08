@@ -4,121 +4,88 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_app_permission_policy"
 )
 
-func TestUnitAppPermissionUpdatePreparationFailures(t *testing.T) {
+// Authored responses exercise one PATCH and its result; they are not tenant fixtures.
+func TestUnitAppPermissionUpdateReturnsOnlyItsResponse(t *testing.T) {
 	t.Parallel()
-	before := readResponseFixture(t, "get_global.json")
-	var expectedBefore map[string]json.RawMessage
-	if json.Unmarshal(before, &expectedBefore) != nil {
-		t.Fatal("invalid real preparation fixture")
-	}
-	cases := []struct {
-		name        string
-		read, patch int
-		body        string
+	for _, tc := range []struct {
+		name   string
+		status int
+		reply  string
+		want   error
 	}{
-		{"read-denied", 403, 0, ""},
-		{"read-empty", 204, 0, ""},
-		{"read-malformed", 200, 0, "not-json"},
-	}
-	cases = append(cases,
-		struct {
-			name        string
-			read, patch int
-			body        string
-		}{"patch-denied", 200, 403, string(before)},
-		struct {
-			name        string
-			read, patch int
-			body        string
-		}{"patch-throttled", 200, 429, string(before)},
-		struct {
-			name        string
-			read, patch int
-			body        string
-		}{"patch-unavailable", 200, 503, string(before)},
-	)
-	for _, tc := range cases {
+		{"resource", 200, `{"Identity":"Global","Description":null,"Future":{"value":false}}`, nil},
+		{"empty", 204, "", nil},
+		{"decode", 200, `[]`, client.ErrDecode},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
-			steps := []testutil.Exchange{wire("GET", item, "Set-CsTeamsAppPermissionPolicy", nil, tc.read, tc.body)}
-			if tc.patch != 0 {
-				steps = append(steps, wire("PATCH", item, "Set-CsTeamsAppPermissionPolicy", json.RawMessage(`{"Identity":"Global","Description":null}`), tc.patch, ""))
-			}
-			run(t, testutil.Case{Name: tc.name, Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				v, r, e := sdk.TeamsAdminAPI.TeamsAppPermissionPolicies.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{Description: policy.Null[string]()}})
-				if e == nil || v == nil || v.ReadResponse == nil || v.PatchInvoked != (tc.patch != 0) || v.HTTPAccepted {
-					t.Error("failed update lost preparation state or invented acceptance")
+			step := wire("PATCH", item, "Set-CsTeamsAppPermissionPolicy", json.RawMessage(`{"Identity":"Global","Description":null}`), tc.status, tc.reply)
+			step.Reply.Headers.Set("Content-Type", "application/json")
+			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{step}, Want: testutil.Expected{Error: tc.want, Body: []byte(tc.reply)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+				value, response, err := sdk.TeamsAdminAPI.TeamsAppPermissionPolicies.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Null[string]()}})
+				if !errors.Is(err, tc.want) || response == nil {
+					t.Fatal("update lost response or error")
 				}
-				if tc.patch != 0 && (v.Before == nil || !reflect.DeepEqual(v.Before.RawFields, expectedBefore)) {
-					t.Error("failed update changed or lost the actual preparation snapshot")
-				}
-				if tc.read == 403 || tc.patch != 0 {
-					var apiError *client.APIError
-					expected := tc.read
-					if tc.patch != 0 {
-						expected = tc.patch
+				if tc.name == "resource" {
+					if value == nil || value.Identity == nil || *value.Identity != "Global" || string(value.RawFields["Description"]) != "null" || string(value.RawFields["Future"]) != `{"value":false}` {
+						t.Fatal("update lost returned resource fields")
 					}
-					if !errors.As(e, &apiError) || apiError.StatusCode != expected {
-						t.Error("failure lost its HTTP status")
-					}
+				} else if value != nil {
+					t.Fatal("update invented a resource")
 				}
-				return testutil.Observation{Response: r}
+				return testutil.Observation{Response: response, Err: err}
 			}})
 		})
 	}
 }
 
-func TestUnitAppPermissionCatalogReplacementsUseRealPreparationOnDeniedPatch(t *testing.T) {
+func TestUnitAppPermissionUpdateReplacesSelectedListsWithoutRead(t *testing.T) {
 	t.Parallel()
-	before := readResponseFixture(t, "get_global.json")
-	var expected map[string]json.RawMessage
-	if json.Unmarshal(before, &expected) != nil {
-		t.Fatal("invalid real catalog preparation")
-	}
 	for _, field := range []string{"DefaultCatalogApps", "GlobalCatalogApps", "PrivateCatalogApps"} {
-		t.Run(field, func(t *testing.T) {
-			body := json.RawMessage(`{"Identity":"Global","` + field + `":[{"Identity":null,"Id":"unit-app"}]}`)
-			run(t, testutil.Case{Name: "catalog-replacement", Steps: []testutil.Exchange{wire("GET", item, "Set-CsTeamsAppPermissionPolicy", nil, 200, string(before)), wire("PATCH", item, "Set-CsTeamsAppPermissionPolicy", body, 403, "")}, Want: testutil.Expected{Error: auth.ErrForbidden}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				edit := resource.ReplaceCatalogApps(resource.NewCatalogApp("unit-app"))
-				input := resource.UpdateRequest{}
+		for _, empty := range []bool{false, true} {
+			t.Run(field+map[bool]string{true: "-empty", false: "-items"}[empty], func(t *testing.T) {
+				rows := `[{"Identity":null,"Id":"unit-app"},{"Identity":null,"Id":"unit-app"},null]`
+				if empty {
+					rows = `[]`
+				}
+				request := resource.UpdateRequest{}
 				switch field {
 				case "DefaultCatalogApps":
-					input.DefaultCatalogApps = edit
+					var items []*resource.CatalogApp
+					if !empty {
+						items = []*resource.CatalogApp{resource.NewCatalogApp("unit-app"), resource.NewCatalogApp("unit-app"), nil}
+					}
+					request.DefaultCatalogApps = policy.Set(items)
 				case "GlobalCatalogApps":
-					input.GlobalCatalogApps = edit
+					var items []*resource.CatalogApp
+					if !empty {
+						items = []*resource.CatalogApp{resource.NewCatalogApp("unit-app"), resource.NewCatalogApp("unit-app"), nil}
+					}
+					request.GlobalCatalogApps = policy.Set(items)
 				case "PrivateCatalogApps":
-					input.PrivateCatalogApps = edit
+					var items []*resource.CatalogApp
+					if !empty {
+						items = []*resource.CatalogApp{resource.NewCatalogApp("unit-app"), resource.NewCatalogApp("unit-app"), nil}
+					}
+					request.PrivateCatalogApps = policy.Set(items)
 				}
-				v, r, e := sdk.TeamsAdminAPI.TeamsAppPermissionPolicies.UpdateByIdentity(ctx, "Global", input)
-				if v == nil || v.Before == nil || !v.PatchInvoked || v.HTTPAccepted || !reflect.DeepEqual(v.Before.RawFields, expected) {
-					t.Error("denied catalog update changed real preparation or invented acceptance")
-				}
-				return testutil.Observation{Response: r, Err: e}
-			}})
-		})
-	}
-}
-
-func TestUnitAppPermissionCatalogBuildersHaveNoCredentialsOrHTTP(t *testing.T) {
-	t.Parallel()
-	run(t, testutil.Case{Name: "local-catalog-builders", Invoke: func(_ context.Context, _ *msteams.Client) testutil.Observation {
-		for _, id := range []string{"", " ", "future-app"} {
-			v := resource.NewCatalogApp(id)
-			out, e := resource.ReplaceCatalogApps(v, v).Apply(nil)
-			if e != nil || len(out) != 2 || out[0].ID == nil || *out[0].ID != id {
-				return testutil.Observation{Err: errors.New("local catalog construction changed")}
-			}
+				body := json.RawMessage(`{"Identity":"Global","` + field + `":` + rows + `}`)
+				run(t, testutil.Case{Name: field, Steps: []testutil.Exchange{wire("PATCH", item, "Set-CsTeamsAppPermissionPolicy", body, 204, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+					value, response, err := sdk.TeamsAdminAPI.TeamsAppPermissionPolicies.UpdateById(ctx, "Global", request)
+					if value != nil {
+						t.Fatal("empty response invented a resource")
+					}
+					return testutil.Observation{Response: response, Err: err}
+				}})
+			})
 		}
-		return testutil.Observation{}
-	}})
+	}
 }

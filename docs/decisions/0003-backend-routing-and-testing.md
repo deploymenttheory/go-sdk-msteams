@@ -4,7 +4,7 @@ Status: accepted architecture. Implements backend and compatibility boundaries f
 
 ## Decision
 
-The shared transport owns context, credentials, timeout/retry budgets, concurrency limits, HTTP execution, redaction and observation hooks. Backend adapters own route discovery, request/response envelopes, error conversion, paging and asynchronous status semantics. Resource services own typed operation inputs/outputs and operation-specific validation.
+The shared transport owns context, credentials, timeout/retry budgets, concurrency limits, HTTP execution, redaction and observation hooks. Backend adapters own route discovery, request/response envelopes, error conversion and paging. Resource services own typed operation inputs/outputs and operation-specific validation. Operation GETs expose server status values without converting them into SDK lifecycle states.
 
 Resource operations select a backend identity; they do not inject arbitrary bearer headers or override auth audiences. Cloud profiles explicitly bind authority, audience and allowed service/discovery destinations. Absolute continuation/operation URLs and redirects must remain in the approved trust boundary. An override for a test server uses an explicit test transport/profile; generic URL options cannot silently send production credentials elsewhere.
 
@@ -12,7 +12,36 @@ Errors retain backend family, HTTP status, service code and request/correlation 
 
 Retry policy is operation-aware. Respect `Retry-After` and total budgets; never infer replay safety solely from a status code or HTTP verb. An ambiguous failed mutation, partially successful batch or consumed upload stream cannot be automatically replayed without an evidenced safe mechanism. Token refresh cannot create an unbounded 401 loop. Cancellation releases waiting concurrency permits and stops polling/backoff.
 
-List adapters preserve backend continuation semantics and detect repeated cursors. Aggregate traversal must expose failure rather than return truncated success. Long-running operations distinguish acceptance from terminal success/failure and retain operation identity when a local wait is cancelled. Eventual-consistency handling is restricted to evidenced transient cases. Streaming ownership and cleanup are documented for binary/multipart operations; batch results preserve per-item failures.
+List methods return one page with continuation metadata. Explicit pagers and
+aggregate methods preserve backend continuation semantics, detect repeated cursors
+and expose failure rather than return truncated success. Asynchronous submissions
+return typed receipts; reading status or the resulting resource requires separate
+calls. Polling cadence, eventual-consistency loops and recovery belong to callers.
+The SDK retains safe transport retries for the request being made. Streaming
+ownership and cleanup are documented for binary/multipart operations; batch
+results preserve per-item failures.
+
+The 2026-12-08 pilot implements this boundary in Graph `team` and Teams Admin
+`teams_messaging_policy`, and removes `team_management`. Team operation reads use
+v1.0 and return the existing operation resource model; the separate beta service
+keeps its route. The subsequent ten-service batch removes Graph channel and
+team-operation waiters, the unused Graph operation wrapper, and three further
+Graph composition services. Channel creation returns either the response's
+channel or a receipt, with HTTP metadata separate. Five additional Teams Admin
+services perform direct sparse updates; meeting authentication contexts are an
+explicit caller-supplied replacement list. With no remaining resource consumers,
+the shared waiter, snapshots and batch-status wrapper are removed. Typed batch
+results preserve server status and per-user outcomes without synthetic lifecycle
+states. Ordinary transport retries retain their minimum-delay support. No
+replacement workflow package is introduced.
+
+The next ten Teams Admin services use direct sparse PATCH updates: app
+permissions, app setup, app configuration, calling, call hold, channels, files,
+feedback, recording rollout and notifications/feeds. App list fields accept the
+complete intended list. Any read or merge is explicit caller work. Update
+results contain the server resource and separate HTTP response; empty responses
+return no invented resource. Tests assert the mutation request without a
+preparation GET and retain response metadata on decode failure.
 
 ## Versioning and supported behaviour
 

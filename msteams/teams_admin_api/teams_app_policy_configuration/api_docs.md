@@ -1,39 +1,36 @@
 # Conditional Teams app policy configuration
 
-Use `sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations`. These Get/Set commands appear in the
-pinned OCE manifest; a default-session root import does not export them. Routing
-is not proof of tenant availability, entitlement or successful live operation.
+Use `sdk.TeamsAdminAPI.TeamsAppPolicyConfigurations`. These Get/Set commands appear
+in the pinned OCE manifest; a default-session root import does not export them.
+Routing does not establish tenant availability or entitlement.
 
-| Method | Compiled behavior |
+| Method | Request |
 | --- | --- |
-| `GetByIdentity(ctx, identity)` | GET one explicit configuration identity |
-| `List(ctx)` | GET the bare collection, ordering Global first |
-| `ListFiltered(ctx, pattern)` | Apply pinned local Identity/Tag wildcard filtering; explicit empty is invalid |
-| `PatchByIdentity(ctx, identity, PatchRequest)` | One sparse PATCH, no preparation read |
-| `UpdateByIdentity(ctx, identity, UpdateRequest)` | Set-metadata GET followed by sparse PATCH |
+| `GetById` | GET one explicit configuration identity |
+| `List` | GET the bare collection, ordering Global first |
+| `ListFiltered` | GET and apply local Identity/Tag wildcard filtering |
+| `UpdateById` | One sparse PATCH using the caller's identity and settings |
 
-`AppCatalogURI` and `ResourceURI` retain the wire keys `AppCatalogUri` and `ResourceUri`. Explicit null is supported; empty or non-HTTPS-prefix values fail before credentials. Validation mirrors the pinned case-insensitive HTTPS-prefix expression, not full URL parsing. Its .NET end anchor admits one terminal LF; this is scalar data, never an HTTP destination.
+`UpdateRequest` contains `Settings` and `policy.Controls`. Update returns the API's
+`*Configuration`, `*resty.Response` and error. There is no preparation GET, read-back,
+polling or mutation replay. Empty responses return nil configuration. HTTP and decoding
+errors retain the received response. Use a separate `GetById` to verify server state.
 
-Requests use the direct compiled PolicyRP protocol with `MPACmdlet` and
-`X-MS-CmdletName`, without generated-client forest discovery. The resource path
-is `/Skype.Policy/configurations/TeamsAppPolicyConfiguration`.
-The API exposes no unobserved create/delete/grant operation.
+`AppCatalogURI` and `ResourceURI` use the wire keys `AppCatalogUri` and `ResourceUri`.
+`policy.Field` distinguishes omission, selected values and explicit null. Empty and
+non-HTTPS-prefix values fail before credentials. Validation follows the pinned
+case-insensitive HTTPS-prefix expression, including its acceptance of one terminal LF;
+these values are scalar data, never HTTP destinations. Force preserves an explicitly
+bound false value; Force alone is not a setting.
 
-`Settings` uses `policy.Field` to distinguish omission, selected values and null.
-`policy.Controls.Force` preserves an explicitly bound false value; Force alone
-is not a setting. `UpdateByIdentity` retains the preparation snapshot/response,
-`PatchInvoked` and `HTTPAccepted` after later errors or cancellation. Acceptance
-does not prove persistence or effect; the caller must independently read back.
+Requests use the compiled PolicyRP protocol with `MPACmdlet` and `X-MS-CmdletName`.
+The resource path is `/Skype.Policy/configurations/TeamsAppPolicyConfiguration`.
+The service has no create, delete or grant API. ListFiltered rejects an empty pattern;
+whitespace is matched literally.
 
-`Configuration` keeps typed nullable fields plus owned `RawFields` and `RawJSON`
-for complete snapshot round trips. Known invalid model values fail decoding;
-unknown fields and their null/empty presence remain intact.
+`Configuration` preserves nullable typed properties and complete `RawFields`/`RawJSON`
+responses. Known invalid values reject decoding; unknown properties and their null or
+empty values remain available.
 
-See [unit tests](service_test.go)
-for exact assembly hashes, model-setter/serializer observations and the separate
-compiled declaration sets. No live tenant mutation is configured for this
-resource; Global settings require explicit caller authorization.
-
-An omitted Filter corresponds to `List`. The actual compiled Filter property has
-`ValidateNotNullOrEmpty`; `ListFiltered("")` therefore fails locally. Whitespace
-is a literal pattern, not omission.
+See [manual examples](../../../examples/teams_admin_api/teams_app_policy_configuration/README.md)
+and [unit tests](service_test.go). No live mutation has been qualified for this resource.

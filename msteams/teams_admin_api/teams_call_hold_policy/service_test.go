@@ -47,13 +47,13 @@ func TestUnitCallHoldTypedCompiledCRUD(t *testing.T) {
 				}
 				switch f.Operation {
 				case "read":
-					v, r, e := s.GetByIdentity(ctx, scoped)
+					v, r, e := s.GetById(ctx, scoped)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "list":
 					v, r, e := s.List(ctx)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				case "delete":
-					v, r, e := s.DeleteByIdentity(ctx, scoped, controls)
+					v, r, e := s.DeleteById(ctx, scoped, controls)
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
 				settings := resource.Settings{}
@@ -66,10 +66,10 @@ func TestUnitCallHoldTypedCompiledCRUD(t *testing.T) {
 					settings.Description = policy.Set("")
 				}
 				if f.Operation == "create" {
-					v, r, e := s.CreateByIdentity(ctx, scoped, resource.CreateRequest{Settings: settings, Controls: controls})
+					v, r, e := s.Create(ctx, scoped, resource.CreateRequest{Settings: settings, Controls: controls})
 					return testutil.Observation{Value: v, Response: r, Err: e}
 				}
-				v, r, e := s.PatchByIdentity(ctx, scoped, resource.PatchRequest{Settings: settings, Controls: controls, BodyIdentity: policy.Set("read-model-identity")})
+				v, r, e := s.UpdateById(ctx, scoped, resource.UpdateRequest{Settings: settings, Controls: controls})
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}
 			run(t, c)

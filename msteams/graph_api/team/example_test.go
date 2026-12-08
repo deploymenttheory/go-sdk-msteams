@@ -6,7 +6,6 @@ import (
 	"io"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
 )
 
@@ -17,31 +16,22 @@ func ExampleSettings() {
 	// Output: false true
 }
 
-// This compile-only example performs no authentication or tenant operations in
-// ordinary tests. A real application supplies its own bound client and context.
+// Submission returns identifiers only. Read operation progress explicitly later.
 func ExampleService_Create() {
-	createAndWait := func(ctx context.Context, sdk *msteams.Client, ownerID string) (client.OperationSnapshot, error) {
-		accepted, err := sdk.GraphAPI.Teams.Create(ctx, team.CreateRequest{
-			DisplayName: "SDK lab fixture",
-			Members:     []team.InitialMember{{UserID: ownerID, Owner: true}},
+	submit := func(ctx context.Context, sdk *msteams.Client, ownerID string) (*team.OperationReceipt, error) {
+		receipt, _, err := sdk.GraphAPI.Teams.Create(ctx, team.CreateRequest{
+			DisplayName: "SDK lab fixture", Members: []team.InitialMember{{UserID: ownerID, Owner: true}},
 		})
-		if err != nil {
-			// Keep accepted.Response for reconciliation if submission reached
-			// Graph but its handle could not be validated. Do not resubmit.
-			return client.OperationSnapshot{Response: accepted.Response}, err
-		}
-		// Persist accepted.TeamID/Operation.Snapshot().Handle privately before
-		// waiting. A local timeout does not cancel the remote create.
-		return accepted.Operation.Wait(ctx, client.WaitOptions{})
+		return receipt, err
 	}
-	_ = createAndWait
+	_ = submit
 }
 
-func ExampleService_DeleteByID() {
+func ExampleService_DeleteById() {
 	deleteOwnedTeam := func(ctx context.Context, sdk *msteams.Client, ownedGroupID string) error {
 		// Deletes the backing group and its associated resources. Establish
 		// fixture ownership before invoking; a failed delete is not replayed.
-		_, err := sdk.GraphAPI.Teams.DeleteByID(ctx, ownedGroupID)
+		_, err := sdk.GraphAPI.Teams.DeleteById(ctx, ownedGroupID)
 		return err
 	}
 	_ = deleteOwnedTeam

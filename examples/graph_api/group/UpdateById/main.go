@@ -1,0 +1,44 @@
+// Run from the repository root: go run ./examples/graph_api/group/UpdateById
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams"
+	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group"
+)
+
+func main() {
+	if err := run(); err != nil {
+		log.Print(err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	authConfig, err := msteams.LoadAuthConfigFromFile("examples/config.local.json")
+	if err != nil {
+		return err
+	}
+	sdk, err := msteams.NewClient(authConfig)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = sdk.Close() }()
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	groupID := "REPLACE_GROUP_ID" // Use only a dedicated test group.
+	description := "Updated by the SDK example"
+	request := resource.UpdateRequest{Description: &description}
+	_, err = sdk.GraphAPI.Groups.UpdateByID(ctx, groupID, request)
+	if err != nil {
+		return err
+	}
+	fmt.Println("Group update accepted; use GetById to verify and restore the original description.")
+	return nil
+}

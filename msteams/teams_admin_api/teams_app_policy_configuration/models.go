@@ -6,7 +6,6 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
 )
 
 // ErrInput identifies a setting rejected by pinned model validation before I/O.
@@ -63,28 +62,8 @@ type Settings struct {
 func (Settings) String() string     { return "conditional TeamsAppPolicyConfiguration settings (redacted)" }
 func (v Settings) GoString() string { return v.String() }
 
-// PatchRequest sends selected settings without an implicit preparation read.
-type PatchRequest struct {
-	Settings
-	policy.Controls
-	BodyIdentity policy.Field[string]
-}
-
-// UpdateRequest selects settings for the compiled read-then-PATCH composition.
+// UpdateRequest selects settings for one sparse PATCH.
 type UpdateRequest struct {
 	Settings
 	policy.Controls
 }
-
-// UpdateResult retains preparation and acceptance when a later stage fails.
-// HTTP acceptance is not evidence that a setting persisted or became effective.
-type UpdateResult struct {
-	Before, After              *Configuration
-	ReadResponse               *resty.Response
-	PatchInvoked, HTTPAccepted bool
-}
-
-func (UpdateResult) String() string {
-	return "conditional TeamsAppPolicyConfiguration update result (redacted)"
-}
-func (v UpdateResult) GoString() string { return v.String() }

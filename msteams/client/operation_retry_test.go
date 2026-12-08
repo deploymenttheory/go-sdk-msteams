@@ -11,7 +11,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 )
 
-func TestUnitOperationMinimumAppliesInsideTransportRetries(t *testing.T) {
+func TestUnitRequestMinimumRetryDelayAppliesInsideTransportRetries(t *testing.T) {
 	for _, header := range []string{"", "1", "40"} {
 		t.Run(header, func(t *testing.T) {
 			calls := 0
@@ -23,11 +23,8 @@ func TestUnitOperationMinimumAppliesInsideTransportRetries(t *testing.T) {
 				return retryResponse(r, 200, ""), nil
 			})
 			waits := fakeRetryClock(controls)
-			op, err := NewOperation(scope, Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: ReplaySafe}, "id", func([]byte) (OperationStatus, error) { return OperationStatus{State: OperationSucceeded}, nil }, 31*time.Second, nil)
+			_, err := scope.Do(t.Context(), Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: ReplaySafe, MinimumRetryDelay: 31 * time.Second}, nil)
 			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := op.Poll(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			want := 31 * time.Second
@@ -41,7 +38,7 @@ func TestUnitOperationMinimumAppliesInsideTransportRetries(t *testing.T) {
 	}
 }
 
-func TestUnitOperationMinimumAppliesToRejectedTokenReplacement(t *testing.T) {
+func TestUnitRequestMinimumRetryDelayAppliesToRejectedTokenReplacement(t *testing.T) {
 	for _, header := range []string{"", "40"} {
 		t.Run(header, func(t *testing.T) {
 			binding := auth.Binding{TenantID: "fixture", Cloud: "commercial", IdentityID: "fixture-client", Mode: auth.Application}

@@ -46,11 +46,14 @@ go test -race -count=1 -shuffle=on -run '^(TestUnit|Example)' ./...
 golangci-lint run ./...
 golangci-lint fmt --diff
 go tool govulncheck -test ./...
-go run ./examples/client-construction
+go build ./examples/...
 ```
 
 Use golangci-lint 2.15.0 locally. The lint workflow runs analysis, applies configured
 formatters, and fails if they change tracked files. Analysis does not auto-fix findings.
+
+The [manual API examples](../../examples/README.md) use an ignored local credential
+file. Run their commands individually when you intend to make a live API call.
 Tests and examples are included; the old template exclusions and zero error-exit code
 have been removed. The dedicated lint workflow replaces the template's duplicate
 Super-Linter Go checks, ensuring one pinned configuration is authoritative.

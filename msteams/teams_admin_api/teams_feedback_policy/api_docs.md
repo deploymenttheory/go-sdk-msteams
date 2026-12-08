@@ -7,12 +7,11 @@ session. The SDK runs native Go without a PowerShell runtime.
 
 | Operation | Native API | Behavior |
 |---|---|---|
-| Read | GetByIdentity | One compiled GET |
+| Read | GetById | One compiled GET |
 | List | List / ListFiltered | Bare collection; exact Global first; local Identity/Tag wildcard matching |
-| Create | CreateByIdentity | One compiled POST; empty settings permitted |
-| Update | PatchByIdentity | Sparse compiled PATCH; at least one bound setting |
-| Set composition | UpdateByIdentity | Set-metadata GET then PATCH; retains preparation and acceptance |
-| Delete | DeleteByIdentity | Compiled DELETE with Identity/optional Force JSON body |
+| Create | Create | One compiled POST; empty settings permitted |
+| Update | UpdateById | Sparse compiled PATCH; at least one bound setting |
+| Delete | DeleteById | Compiled DELETE with Identity/optional Force JSON body |
 | Assign | AssignToUser / AssignTenantDefault / AssignToGroup / Assign | Modern scoped grants with forest-target discovery |
 
 All six settings use `policy.Field[T]`: string UserInitiatedMode and
@@ -29,7 +28,7 @@ settings := teamsfeedbackpolicy.Settings{
     AllowLogCollection: policy.Null[bool](),
     UserInitiatedMode: policy.Set("FutureMode"),
 }
-_, response, err := sdk.TeamsAdminAPI.TeamsFeedbackPolicies.CreateByIdentity(
+_, response, err := sdk.TeamsAdminAPI.TeamsFeedbackPolicies.Create(
     ctx, "Tag:Lab", teamsfeedbackpolicy.CreateRequest{Settings: settings},
 )
 ```
@@ -38,11 +37,10 @@ Select the full configuration identity explicitly. Compiled identities split at
 the first slash and escape the remainder as one opaque name; wildcard whitespace
 stays literal. Read models preserve nullable getters, RawFields and owned RawJSON.
 Marshaling a read model returns its received snapshot; change settings through
-request types. Set composition retains the read-model Identity in its body,
-including null, and preserves the selected route identity. `UpdateResult` retains
-Before, ReadResponse, PatchInvoked and HTTPAccepted on partial failure. It offers
-no atomic update or persistence guarantee and does not replay unbound fields.
-Compiled bound Force is sent as a string.
+request types. UpdateById sends one sparse PATCH using the supplied identity in
+its route and Identity body field. It returns the server Policy, or nil for an
+empty response, and retains the HTTP response on API or decode errors. Read back
+explicitly with GetById when needed. Compiled bound Force is sent as a string.
 
 Modern grants require a native policy name argument; an empty string sends the
 captured clear form. The mapped PowerShell helper coerces null to empty. `Assign`
@@ -75,8 +73,11 @@ update changes `UserInitiatedMode=Enabled` while preserving omitted screenshot c
 
 The actual create/update/delete replies, created/updated reads, owned list and
 missing-policy JSON supply `TestUnitOwnedCRUDUsesAcceptanceResponses`. The test
-checks exact request bodies, omitted settings, update preparation/acceptance,
+checks exact request bodies, omitted settings, the single PATCH and response handling,
 typed fields and complete raw snapshots. CI requires all four CRUD milestones,
 both oracle comparisons and one cleaned journal entry. Global is never edited.
 Assignments, effective end-user behavior and remaining parameter variants are
 separate acceptance scenarios; these CRUD results do not close the parity ticket.
+
+The recorded tenant runs predate the direct UpdateById refactor. Offline tests
+reuse their sanitized response fixtures; this change has not been rerun live.

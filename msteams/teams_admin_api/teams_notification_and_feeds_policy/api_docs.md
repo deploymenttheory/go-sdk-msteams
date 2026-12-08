@@ -7,11 +7,10 @@ and verified against the lab. This does not add an exported cmdlet to the baseli
 
 | Method | Behavior |
 |---|---|
-| `GetByIdentity`, `List`, `ListFiltered` | Direct compiled GET; bare list, exact Global first, local Identity/Tag filter |
-| `CreateByIdentity` | Native POST; no implicit read or invented baseline command |
-| `PatchByIdentity` | One sparse PATCH; requires at least one bound setting |
-| `UpdateByIdentity` | Set preparation GET followed by sparse PATCH; retains both phases |
-| `DeleteByIdentity` | Compiled DELETE with Identity and optional Force body |
+| `GetById`, `List`, `ListFiltered` | Direct compiled GET; bare list, exact Global first, local Identity/Tag filter |
+| `Create` | Native POST |
+| `UpdateById` | One sparse PATCH; requires at least one bound setting |
+| `DeleteById` | Compiled DELETE with Identity and optional Force body |
 
 Description, SuggestedFeedsEnabledType and TrendingFeedsEnabledType are nullable
 source strings, with policy.Field[string] write bindings for omitted/null/empty
@@ -23,9 +22,12 @@ The compiled protocol uses MPACmdlet and command metadata without modern service
 discovery. Scoped configuration identities split at the first slash; the remainder
 is one escaped segment. Filter whitespace stays literal. Read models preserve
 unknown fields and owned RawJSON; marshal returns the received snapshot.
-UpdateResult preserves preparation and acceptance independently of persistence.
+Writes return the server's policy when present, or nil for an empty response,
+alongside the HTTP response and error. Create, update and delete make no resource
+reads. Call GetById explicitly to check persistence. Decode errors retain the
+HTTP response; a successful status does not establish effective tenant settings.
 
-Both application authentication modes passed owned create/read/update/list/delete
+Before the direct-update refactor, both application authentication modes passed owned create/read/update/list/delete
 and explicit-null Description persistence. The first update changes only its
 non-default description and preserves SuggestedFeedsEnabledType. A subsequent
 JSON-null PATCH clears Description, is independently read back and matches the
@@ -39,5 +41,8 @@ one cleaned journal entry. Twenty permanent sanitized response files across this
 and network roaming's service feed their unit tests, including real empty 201/204
 bodies and deleted404 responses. Effective feeds, delegated flows, locale-specific
 filter behavior and other clouds remain separate qualification scenarios.
+
+The direct-update refactor is verified with offline HTTP sequence tests. Live
+tenant acceptance has not been rerun for this change.
 
 See [qualification](../../../docs/acceptance/network-notification-lab-acceptance.md).

@@ -6,10 +6,10 @@ version.
 
 | Method | Behavior |
 |---|---|
-| `GetByIdentity`, `List`, `ListFiltered` | Direct compiled GET, bare collection, local wildcard selection |
-| `CreateByIdentity` | One POST without implicit Global read |
-| `PatchByIdentity`, `UpdateByIdentity` | Sparse PATCH or explicit Set read/PATCH composition |
-| `DeleteByIdentity` | DELETE with Identity and optional Force body |
+| `GetById`, `List`, `ListFiltered` | Direct compiled GET, bare collection, local wildcard selection |
+| `Create` | One POST without implicit Global read |
+| `UpdateById` | One sparse PATCH; returns the server resource |
+| `DeleteById` | DELETE with Identity and optional Force body |
 | `Assign`, `AssignUser`, `AssignGroup`, `AssignTenantDefault` | Explicit compiled user/group/tenant grants |
 
 MeetingRecordingOwnership is an opaque nullable source string, with
@@ -21,8 +21,10 @@ actual meeting recording is stored.
 The shared compiled provider preserves first-slash identity escaping, exact Global
 ordering, literal filter whitespace, MPACmdlet/command headers and optional string
 Force. It performs no modern tenant discovery. Writes never replay automatically.
-RawFields and owned RawJSON retain the full response. UpdateResult keeps read
-preparation and HTTP acceptance independently of later decode/read-back failures.
+RawFields and owned RawJSON retain the full response. UpdateById sends one sparse
+PATCH using the supplied identity in its route and Identity body field. It returns
+the server Policy, or nil for an empty response, and retains the HTTP response on
+API or decode errors. Read back explicitly with GetById when needed.
 Grant requires one explicit scope and preserves nullable policy names, signed group
 rank and tenant Force; propagation needs independent qualification.
 
@@ -41,3 +43,6 @@ and actual API results are retained as the baseline contract; a current command
 reference URL redirects to the general module index.
 
 See [qualification](../../../docs/acceptance/personal-recording-lab-acceptance.md).
+
+The recorded tenant runs predate the direct UpdateById refactor. Offline tests
+reuse their sanitized response fixtures; this change has not been rerun live.

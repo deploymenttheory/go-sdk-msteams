@@ -17,7 +17,7 @@ func TestUnitMeetingPolicyInputAndContextRejectBeforeHTTP(t *testing.T) {
 	run(t, testutil.Case{Name: "local-input-context-backend", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsMeetingPolicies
 		for _, id := range []string{"", " ", ".", "..", "scope/", "/empty", "scope/..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid policy identity accepted")}
 			}
 		}
@@ -26,12 +26,12 @@ func TestUnitMeetingPolicyInputAndContextRejectBeforeHTTP(t *testing.T) {
 				return testutil.Observation{Err: errors.New("invalid policy filter accepted")}
 			}
 		}
-		for _, input := range []resource.PatchRequest{{}, {Controls: policy.Controls{Force: new(true)}}} {
-			if _, _, err := s.PatchByIdentity(ctx, "Global", input); !errors.Is(err, resource.ErrInput) {
+		for _, input := range []resource.UpdateRequest{{}, {Controls: policy.Controls{Force: new(true)}}} {
+			if _, _, err := s.UpdateById(ctx, "Global", input); !errors.Is(err, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("empty patch acquired credentials")}
 			}
 		}
-		if _, _, err := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{}); !errors.Is(err, resource.ErrInput) {
+		if _, _, err := s.UpdateById(ctx, "Global", resource.UpdateRequest{}); !errors.Is(err, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty Set acquired credentials")}
 		}
 		if _, e := s.AssignToUser(ctx, "", ""); !errors.Is(e, resource.ErrInput) {
@@ -71,13 +71,13 @@ func TestUnitMeetingSetterConstraintsRejectBeforeHTTP(t *testing.T) {
 	} {
 		run(t, testutil.Case{Name: "setter-validation", Want: testutil.Expected{Error: resource.ErrInput}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			service := sdk.TeamsAdminAPI.TeamsMeetingPolicies
-			if _, _, err := service.CreateByIdentity(ctx, "fixture-policy", resource.CreateRequest{Settings: settings}); !errors.Is(err, resource.ErrInput) {
+			if _, _, err := service.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: settings}); !errors.Is(err, resource.ErrInput) {
 				t.Fatal("invalid create setting reached transport")
 			}
-			if _, _, err := service.UpdateByIdentity(ctx, "fixture-policy", resource.UpdateRequest{Settings: settings}); !errors.Is(err, resource.ErrInput) {
+			if _, _, err := service.UpdateById(ctx, "fixture-policy", resource.UpdateRequest{Settings: settings}); !errors.Is(err, resource.ErrInput) {
 				t.Fatal("invalid setting reached Set preparation")
 			}
-			_, r, e := service.PatchByIdentity(ctx, "fixture-policy", resource.PatchRequest{Settings: settings})
+			_, r, e := service.UpdateById(ctx, "fixture-policy", resource.UpdateRequest{Settings: settings})
 			return testutil.Observation{Response: r, Err: e}
 		}})
 	}

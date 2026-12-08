@@ -1,5 +1,10 @@
 # Guest meeting configuration qualification
 
+The 2026-12-08 refactor uses `GetById`, `Create`, `UpdateById` and `DeleteById`
+where supported. Updates now issue one sparse PATCH; original reads and
+verification belong to the caller. The historical tenant evidence below predates
+this change. The refactor was checked offline and has not been rerun live.
+
 Owner: #123 (POL-50). Baseline: MicrosoftTeams 8.1.0.
 
 The pinned public runtime metadata (`runtime.json` commands 127 and 600) has

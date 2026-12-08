@@ -45,8 +45,10 @@ configuration, but no pre-provisioned call-hold audio ID:
 go test -count=1 -run '^TestAccAudioCallHoldComposition$' -v ./tests/integration/lab/call_integration
 ```
 
-The nonexecuting typed example runs locally with `go run ./examples/audio-call-hold`.
-The safe writer is the journaled lab scenario above. The TenantGlobal-to-CallHold
+The [manual examples](../../examples/teams_admin_api/teams_call_hold_policy/README.md)
+make one service call each; `Create` requires an uploaded audio file ID and
+`UpdateById` sends one sparse PATCH. Read-back is a separate `GetById` call.
+The lab scenario above coordinates upload and policy cleanup. The TenantGlobal-to-CallHold
 scope follows [Import-CsOnlineAudioFile Example3](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/import-csonlineaudiofile?view=teams-ps#example-3).
 Auto attendant and call queue imports use their separate application scopes.
 Assignments, playback, explicit null updates and cloud/flight availability remain

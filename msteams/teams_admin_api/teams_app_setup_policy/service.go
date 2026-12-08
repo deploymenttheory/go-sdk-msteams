@@ -37,8 +37,8 @@ func (s *Service) ready(ctx context.Context) error {
 	return s.resource.Ready(ctx)
 }
 
-// GetByIdentity reads an explicit full configuration identity.
-func (s *Service) GetByIdentity(ctx context.Context, id string) (*Policy, *resty.Response, error) {
+// GetById reads an explicit full configuration identity.
+func (s *Service) GetById(ctx context.Context, id string) (*Policy, *resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}
@@ -64,17 +64,12 @@ func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]*Policy, 
 	return s.resource.ListFiltered(ctx, pattern, getCommand)
 }
 
-// CreateByIdentity applies edits to fresh empty lists and POSTs without an
-// implicit Global comparison read, which is source ShouldProcess presentation.
-func (s *Service) CreateByIdentity(ctx context.Context, id string, input CreateRequest) (*Policy, *resty.Response, error) {
+// Create sends the supplied settings in one POST and returns its policy response.
+func (s *Service) Create(ctx context.Context, id string, input CreateRequest) (*Policy, *resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}
-	settings, e := resolve(UpdateRequest(input), nil)
-	if e != nil {
-		return nil, nil, e
-	}
-	body, e := fields(settings)
+	body, e := fields(input.Settings)
 	if e != nil {
 		return nil, nil, e
 	}
@@ -84,8 +79,8 @@ func (s *Service) CreateByIdentity(ctx context.Context, id string, input CreateR
 	return s.resource.Write(ctx, id, newCommand, http.MethodPost, body)
 }
 
-// PatchByIdentity sends one sparse native PATCH. Force alone is not a setting.
-func (s *Service) PatchByIdentity(ctx context.Context, id string, input PatchRequest) (*Policy, *resty.Response, error) {
+// UpdateById sends selected settings in one PATCH. Selected lists replace the entire list.
+func (s *Service) UpdateById(ctx context.Context, id string, input UpdateRequest) (*Policy, *resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}
@@ -96,52 +91,14 @@ func (s *Service) PatchByIdentity(ctx context.Context, id string, input PatchReq
 	if len(body) == 0 {
 		return nil, nil, ErrInput
 	}
-	if e := policyrp.Identity(body, id, input.BodyIdentity, input.Controls); e != nil {
+	if e := policyrp.Identity(body, id, policy.Field[string]{}, input.Controls); e != nil {
 		return nil, nil, e
 	}
 	return s.resource.Write(ctx, id, setCommand, http.MethodPatch, body)
 }
 
-// UpdateByIdentity explicitly reads, copies and edits current lists, then PATCHes
-// bound fields once. Preparation and HTTP acceptance survive partial failures.
-func (s *Service) UpdateByIdentity(ctx context.Context, id string, input UpdateRequest) (*UpdateResult, *resty.Response, error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, nil, e
-	}
-	if e := validateEdits(input); e != nil {
-		return nil, nil, e
-	}
-	scalars, e := policyrp.Fields(input.ScalarSettings)
-	if e != nil {
-		return nil, nil, e
-	}
-	if len(scalars) == 0 && !boundEdits(input) {
-		return nil, nil, ErrInput
-	}
-	before, read, e := s.resource.Get(ctx, id, setCommand)
-	result := &UpdateResult{Before: before, ReadResponse: read}
-	if e != nil {
-		return result, read, e
-	}
-	if before == nil {
-		return result, read, client.ErrDecode
-	}
-	settings, e := resolve(input, before)
-	if e != nil {
-		return result, read, e
-	}
-	identity := policy.Null[string]()
-	if before.Identity != nil {
-		identity = policy.Set(*before.Identity)
-	}
-	result.PatchInvoked = true
-	result.After, read, e = s.PatchByIdentity(ctx, id, PatchRequest{Settings: settings, Controls: input.Controls, BodyIdentity: identity})
-	result.HTTPAccepted = read != nil && read.StatusCode() >= 200 && read.StatusCode() < 300
-	return result, read, e
-}
-
-// DeleteByIdentity sends the bound Identity and optional Force body once.
-func (s *Service) DeleteByIdentity(ctx context.Context, id string, controls policy.Controls) (*Policy, *resty.Response, error) {
+// DeleteById sends the bound Identity and optional Force body once.
+func (s *Service) DeleteById(ctx context.Context, id string, controls policy.Controls) (*Policy, *resty.Response, error) {
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}

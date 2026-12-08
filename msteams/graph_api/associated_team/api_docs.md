@@ -10,7 +10,7 @@ IDs never silently select `/me`.
 Lists are complete bounded traversals of HTTP-200 pages; failures retain partial
 items and last response with an error. Snapshots preserve host tenant,
 nullable display name and raw future fields. The view does not provide team
-lifecycle mutations; those belong to `GraphAPI.Teams`/`TeamManagement`.
+lifecycle mutations; use `GraphAPI.Teams` and `GraphAPI.Groups` explicitly.
 
 Current associated-team documentation lists Team.ReadBasic.All and restricts
 delegated access to the signed-in user; application access requires an explicit
@@ -18,5 +18,5 @@ user. A pinned explicit-user branch is not a promise that delegated requests can
 read another user. Cloud availability and authorization require separate lab
 qualification. See [unit tests](service_test.go).
 
-`SharedChannelManagement.ListAssociatedTeams` adds the pinned UUID/UPN/empty-user
-selection, using the shared directory resolver. The native service stays ID-based.
+Callers supply a directory UUID or explicitly select the current-user method.
+Resolve a principal name separately when necessary.

@@ -9,14 +9,11 @@ import (
 
 	"strconv"
 	"testing"
-	"testing/synctest"
-	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel"
-	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
 )
 
 const (
@@ -60,39 +57,39 @@ func TestUnitNativeCRUDContracts(t *testing.T) {
 	}{
 		{name: "create-standard", step: wire("POST", base+"/channels", `{"displayName":"Fixture","membershipType":"standard"}`, 201, `{"id":"created"}`),
 			invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				v, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture"})
+				v, r, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture"})
 
-				return testutil.Observation{Value: v.Channel, Response: v.Response, Err: e}
+				return testutil.Observation{Value: v.Channel, Response: r, Err: e}
 			}, want: testutil.Expected{Status: 201, JSON: json.RawMessage(`{"id":"created"}`)}},
 		{name: "create-private-owner-empty-description", step: wire("POST", base+"/channels", `{"displayName":"Fixture","description":"","membershipType":"private","members":[{"@odata.type":"#microsoft.graph.aadUserConversationMember","user@odata.bind":"https://graph.microsoft.com/beta/users('`+userID+`')","roles":["owner"]}]}`, 201, `{"id":"created","membershipType":"private"}`),
 			invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				owner := userID
-				v, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture", Description: &empty, MembershipType: channel.Private, OwnerUserID: &owner})
+				v, r, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture", Description: &empty, MembershipType: channel.Private, OwnerUserID: &owner})
 
-				return testutil.Observation{Value: v.Channel, Response: v.Response, Err: e}
+				return testutil.Observation{Value: v.Channel, Response: r, Err: e}
 			}, want: testutil.Expected{Status: 201, JSON: json.RawMessage(`{"id":"created","membershipType":"private"}`)}},
 		{name: "read-escaped-future-fields", step: wire("GET", channelPath, "", 200, `{"id":"`+channelID+`","membershipType":"futureType","isArchived":false}`),
 			invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				v, r, e := sdk.GraphAPI.Channels.GetByID(ctx, teamID, channelID, channel.ReadOptions{})
+				v, r, e := sdk.GraphAPI.Channels.GetById(ctx, teamID, channelID, channel.ReadOptions{})
 
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			},
 			want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"id":"` + channelID + `","membershipType":"futureType","isArchived":false}`)}},
 		{name: "update-empty-description", step: wire("PATCH", channelPath, `{"description":""}`, 204, ""),
 			invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				r, e := sdk.GraphAPI.Channels.UpdateByID(ctx, teamID, channelID, channel.UpdateRequest{Description: &empty})
+				r, e := sdk.GraphAPI.Channels.UpdateById(ctx, teamID, channelID, channel.UpdateRequest{Description: &empty})
 
 				return testutil.Observation{Response: r, Err: e}
 			}, want: testutil.Expected{Status: 204}},
 		{name: "update-empty-object", step: wire("PATCH", channelPath, `{}`, 204, ""),
 			invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				r, e := sdk.GraphAPI.Channels.UpdateByID(ctx, teamID, channelID, channel.UpdateRequest{})
+				r, e := sdk.GraphAPI.Channels.UpdateById(ctx, teamID, channelID, channel.UpdateRequest{})
 
 				return testutil.Observation{Response: r, Err: e}
 			}, want: testutil.Expected{Status: 204}},
 		{name: "delete-channel-only", step: wire("DELETE", channelPath, "", 204, ""),
 			invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				r, e := sdk.GraphAPI.Channels.DeleteByID(ctx, teamID, channelID)
+				r, e := sdk.GraphAPI.Channels.DeleteById(ctx, teamID, channelID)
 
 				return testutil.Observation{Response: r, Err: e}
 			}, want: testutil.Expected{Status: 204}},
@@ -117,7 +114,7 @@ func TestUnitCollectionsAndPaging(t *testing.T) {
 			run(t, testutil.Case{Name: "list-" + tc.name,
 				Steps: []testutil.Exchange{wire("GET", base+"/"+string(tc.collection), "", 200, `{"value":[{"id":"first"}],"@odata.nextLink":"`+next+`"}`), wire("GET", next, "", 200, `{"value":[{"id":"second"}]}`)},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					v, e := sdk.GraphAPI.Channels.ListComplete(ctx, teamID, channel.ListOptions{Collection: tc.collection}, client.PagingOptions{})
+					v, e := sdk.GraphAPI.Channels.ListAll(ctx, teamID, channel.ListOptions{Collection: tc.collection}, client.PagingOptions{})
 					return testutil.Observation{Value: v.Items, Response: v.Response, Err: e}
 				},
 				Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`[{"id":"first"},{"id":"second"}]`)}})
@@ -143,7 +140,7 @@ func TestUnitCollectionsAndPaging(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: "paging-" + tc.name, Steps: []testutil.Exchange{wire("GET", base+"/channels", "", 200, `{"value":[{"id":"partial"}],"@odata.nextLink":"`+tc.next+`"}`)},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-					v, e := sdk.GraphAPI.Channels.ListComplete(ctx, teamID, channel.ListOptions{}, tc.limits)
+					v, e := sdk.GraphAPI.Channels.ListAll(ctx, teamID, channel.ListOptions{}, tc.limits)
 					return testutil.Observation{Value: v.Items, Response: v.Response, Err: e}
 				}, Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`[{"id":"partial"}]`), Error: tc.err}})
 		})
@@ -167,13 +164,14 @@ func TestUnitFailuresPreserveStatusAndDoNotReplayWrites(t *testing.T) {
 					Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 						switch method {
 						case "POST":
-							v, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture"})
-							return testutil.Observation{Response: v.Response, Err: e}
+							_, r, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture"})
+
+							return testutil.Observation{Response: r, Err: e}
 						case "PATCH":
-							r, e := sdk.GraphAPI.Channels.UpdateByID(ctx, teamID, channelID, channel.UpdateRequest{})
+							r, e := sdk.GraphAPI.Channels.UpdateById(ctx, teamID, channelID, channel.UpdateRequest{})
 							return testutil.Observation{Response: r, Err: e}
 						default:
-							r, e := sdk.GraphAPI.Channels.DeleteByID(ctx, teamID, channelID)
+							r, e := sdk.GraphAPI.Channels.DeleteById(ctx, teamID, channelID)
 							return testutil.Observation{Response: r, Err: e}
 						}
 					},
@@ -190,7 +188,7 @@ func TestUnitFailuresPreserveStatusAndDoNotReplayWrites(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: "read-" + tc.name, Steps: []testutil.Exchange{wire("GET", channelPath, "", tc.status, tc.body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				v, r, e := sdk.GraphAPI.Channels.GetByID(ctx, teamID, channelID, channel.ReadOptions{})
+				v, r, e := sdk.GraphAPI.Channels.GetById(ctx, teamID, channelID, channel.ReadOptions{})
 
 				return testutil.Observation{Value: v, Response: r, Err: e}
 			}, Want: testutil.Expected{Status: tc.status, Error: tc.err}})
@@ -217,35 +215,35 @@ func TestUnitLocalValidation(t *testing.T) {
 		err    error
 	}{
 		{"empty-team", func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, r, e := sdk.GraphAPI.Channels.GetByID(ctx, "", channelID, channel.ReadOptions{})
+			v, r, e := sdk.GraphAPI.Channels.GetById(ctx, "", channelID, channel.ReadOptions{})
 
 			return testutil.Observation{Value: v, Response: r, Err: e}
 		}, client.ErrRequest},
 		{"empty-channel", func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			r, e := sdk.GraphAPI.Channels.DeleteByID(ctx, teamID, "")
+			r, e := sdk.GraphAPI.Channels.DeleteById(ctx, teamID, "")
 
 			return testutil.Observation{Response: r, Err: e}
 		}, client.ErrRequest},
 		{"dot-channel", func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			r, e := sdk.GraphAPI.Channels.DeleteByID(ctx, teamID, "..")
+			r, e := sdk.GraphAPI.Channels.DeleteById(ctx, teamID, "..")
 
 			return testutil.Observation{Response: r, Err: e}
 		}, client.ErrRequest},
 		{"blank-name", func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: " "})
+			_, r, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: " "})
 
-			return testutil.Observation{Response: v.Response, Err: e}
+			return testutil.Observation{Response: r, Err: e}
 		}, client.ErrRequest},
 		{"future-type-write", func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture", MembershipType: "future"})
+			_, r, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture", MembershipType: "future"})
 
-			return testutil.Observation{Response: v.Response, Err: e}
+			return testutil.Observation{Response: r, Err: e}
 		}, client.ErrRequest},
 		{"standard-owner", func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			owner := userID
-			v, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture", OwnerUserID: &owner})
+			_, r, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture", OwnerUserID: &owner})
 
-			return testutil.Observation{Response: v.Response, Err: e}
+			return testutil.Observation{Response: r, Err: e}
 		}, client.ErrRequest},
 		{"incoming-filter", func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			kind := channel.Private
@@ -254,20 +252,20 @@ func TestUnitLocalValidation(t *testing.T) {
 			return testutil.Observation{Value: v, Response: r, Err: e}
 		}, client.ErrRequest},
 		{"bad-select", func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			v, r, e := sdk.GraphAPI.Channels.GetByID(ctx, teamID, channelID, channel.ReadOptions{Select: []string{"id,secret"}})
+			v, r, e := sdk.GraphAPI.Channels.GetById(ctx, teamID, channelID, channel.ReadOptions{Select: []string{"id,secret"}})
 
 			return testutil.Observation{Value: v, Response: r, Err: e}
 		}, client.ErrRequest},
 		{"nil-context", func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			//nolint:contextcheck,staticcheck // Deliberately verifies nil context rejection before any I/O.
-			v, r, e := sdk.GraphAPI.Channels.GetByID(nil, teamID, channelID, channel.ReadOptions{})
+			v, r, e := sdk.GraphAPI.Channels.GetById(nil, teamID, channelID, channel.ReadOptions{})
 
 			return testutil.Observation{Value: v, Response: r, Err: e}
 		}, client.ErrNilContext},
 		{"cancelled", func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			cancelled, cancel := context.WithCancel(ctx)
 			cancel()
-			v, r, e := sdk.GraphAPI.Channels.GetByID(cancelled, teamID, channelID, channel.ReadOptions{})
+			v, r, e := sdk.GraphAPI.Channels.GetById(cancelled, teamID, channelID, channel.ReadOptions{})
 
 			return testutil.Observation{Value: v, Response: r, Err: e}
 		}, context.Canceled},
@@ -277,55 +275,7 @@ func TestUnitLocalValidation(t *testing.T) {
 		})
 	}
 	var service *channel.Service
-	if _, _, err := service.GetByID(t.Context(), teamID, channelID, channel.ReadOptions{}); !errors.Is(err, client.ErrClosed) {
+	if _, _, err := service.GetById(t.Context(), teamID, channelID, channel.ReadOptions{}); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil service did not fail closed")
 	}
-}
-
-func TestUnitSharedCreationAndOperation(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		location := "/teams('" + teamID + "')/operations('job')"
-		step := wire("POST", base+"/channels", `{"displayName":"Fixture","membershipType":"shared"}`, 202, "")
-		step.Reply.Headers.Set("Location", location)
-		started := time.Now()
-		run(t, testutil.Case{Name: "shared-accepted-beta-operation", Steps: []testutil.Exchange{step, wire("GET", "https://graph.microsoft.com/beta/"+url.PathEscape("teams('"+teamID+"')")+"/"+url.PathEscape("operations('job')"), "", 200, `{"id":"job","status":"succeeded"}`)},
-			Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				v, e := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture", MembershipType: channel.Shared})
-
-				if e != nil {
-					return testutil.Observation{Response: v.Response, Err: e}
-				}
-				if v.Channel != nil || v.Operation == nil || v.Operation.Snapshot().Status.State != client.OperationAccepted {
-					t.Error("acceptance was confused with a channel")
-				}
-				snapshot, e := v.Operation.Wait(ctx, client.WaitOptions{MaxPolls: 1})
-				return testutil.Observation{Value: map[string]string{"state": string(snapshot.Status.State)}, Response: snapshot.Response, Err: e}
-			}, Want: testutil.Expected{Status: 200, JSON: json.RawMessage(`{"state":"succeeded"}`)}})
-		if time.Since(started) < 31*time.Second {
-			t.Fatal("accepted channel operation polled before the minimum interval")
-		}
-
-	})
-}
-
-func TestUnitOperationLocationsFailLocally(t *testing.T) {
-	t.Parallel()
-	for i, location := range []string{"", "//foreign.invalid/beta/teams/x/operations/job", "https://foreign.invalid/beta/teams/" + teamID + "/operations/job", "/v1.0/teams/" + teamID + "/operations/job", "/beta/teams/" + userID + "/operations/job", "/beta/users/" + userID, "/beta/teams/" + teamID + "/operations/job?secret=x", "/beta/teams/" + teamID + "/operations/job#x"} {
-		t.Run(strconv.Itoa(i), func(t *testing.T) {
-			run(t, testutil.Case{Name: "bad-location-" + strconv.Itoa(i), Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				_, e := sdk.GraphAPI.Channels.ResumeOperation(teamID, location)
-				return testutil.Observation{Err: e}
-			}, Want: testutil.Expected{Error: client.ErrOperation}})
-		})
-	}
-}
-
-func TestUnitOwnerResolutionComposition(t *testing.T) {
-	t.Parallel()
-	step := wire("POST", base+"/channels", `{"displayName":"Fixture","membershipType":"private","members":[{"@odata.type":"#microsoft.graph.aadUserConversationMember","user@odata.bind":"https://graph.microsoft.com/beta/users('`+userID+`')","roles":["owner"]}]}`, 201, `{"id":"created"}`)
-	run(t, testutil.Case{Name: "owner-upn-resolution", Steps: []testutil.Exchange{wire("GET", "https://graph.microsoft.com/v1.0/users/owner@fixture.invalid?$select=id", "", 200, `{"id":"`+userID+`"}`), step}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, e := sdk.GraphAPI.Channels.CreateWithOwner(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture", MembershipType: channel.Private}, "owner@fixture.invalid", directoryuser.ResolveOptions{})
-
-		return testutil.Observation{Value: v.Channel, Response: v.Response, Err: e}
-	}, Want: testutil.Expected{Status: 201, JSON: json.RawMessage(`{"id":"created"}`)}})
 }

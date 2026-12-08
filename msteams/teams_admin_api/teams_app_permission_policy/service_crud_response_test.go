@@ -35,7 +35,6 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	steps := []testutil.Exchange{
 		wire("POST", base, "New-CsTeamsAppPermissionPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"`+initial+`","DefaultCatalogAppsType":"AllowedAppList"}`), 201, string(create)),
 		wire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsAppPermissionPolicy", nil, 200, string(before)),
-		wire("GET", tagged, "Set-CsTeamsAppPermissionPolicy", nil, 200, string(before)),
 		wire("PATCH", tagged, "Set-CsTeamsAppPermissionPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"`+updated+`"}`), 204, string(patch)),
 		wire("GET", tagged, "Get-CsTeamsAppPermissionPolicy", nil, 200, string(after)),
 		wire("GET", base, "Get-CsTeamsAppPermissionPolicy", nil, 200, string(list)),
@@ -55,26 +54,27 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsAppPermissionPolicies
-			_, response, err := s.CreateByIdentity(ctx, "fixture-policy", resource.CreateRequest{ScalarSettings: resource.ScalarSettings{Description: policy.Set(initial), DefaultCatalogAppsType: policy.Set("AllowedAppList")}})
+			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set(initial), DefaultCatalogAppsType: policy.Set("AllowedAppList")}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetByIdentity(ctx, "fixture-policy")
+			value, response, err := s.GetById(ctx, "fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != initial || value.DefaultCatalogAppsType == nil || *value.DefaultCatalogAppsType != "AllowedAppList" {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {
 				t.Fatal("complete actual create snapshot changed")
 			}
-			changed, response, err := s.UpdateByIdentity(ctx, "Tag:fixture-policy", resource.UpdateRequest{ScalarSettings: resource.ScalarSettings{Description: policy.Set(updated)}})
-			if err != nil || response == nil || response.StatusCode() != 204 || changed == nil || !changed.HTTPAccepted || changed.Before == nil || changed.Before.Description == nil || *changed.Before.Description != initial || !changed.PatchInvoked {
-				t.Fatal("sparse update lost preparation or HTTP acceptance")
+			previous := value
+			changed, response, err := s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Set(updated)}})
+			if err != nil || response == nil || response.StatusCode() != 204 || changed != nil {
+				t.Fatal("empty update response invented a resource or lost HTTP status")
 			}
-			value, response, err = s.GetByIdentity(ctx, "Tag:fixture-policy")
+			value, response, err = s.GetById(ctx, "Tag:fixture-policy")
 			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Description == nil || *value.Description != updated || value.DefaultCatalogAppsType == nil || *value.DefaultCatalogAppsType != "AllowedAppList" || value.RawFields["ConfigMetadata"] == nil {
 				t.Fatal("actual update response lost the changed or omitted setting")
 			}
-			if !reflect.DeepEqual(value.RawFields, afterRaw) || !reflect.DeepEqual(value.DefaultCatalogApps, changed.Before.DefaultCatalogApps) || !reflect.DeepEqual(value.GlobalCatalogApps, changed.Before.GlobalCatalogApps) || !reflect.DeepEqual(value.PrivateCatalogApps, changed.Before.PrivateCatalogApps) {
+			if !reflect.DeepEqual(value.RawFields, afterRaw) || !reflect.DeepEqual(value.DefaultCatalogApps, previous.DefaultCatalogApps) || !reflect.DeepEqual(value.GlobalCatalogApps, previous.GlobalCatalogApps) || !reflect.DeepEqual(value.PrivateCatalogApps, previous.PrivateCatalogApps) {
 				t.Fatal("complete actual snapshot or omitted app collection changed")
 			}
 			values, response, err := s.List(ctx)
@@ -90,11 +90,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 			if found != 1 {
 				t.Fatal("owned policy missing or duplicated")
 			}
-			_, deleted, err := s.DeleteByIdentity(ctx, "Tag:fixture-policy", policy.Controls{})
+			_, deleted, err := s.DeleteById(ctx, "Tag:fixture-policy", policy.Controls{})
 			if err != nil || deleted.StatusCode() != 204 {
 				t.Fatal("actual delete response changed")
 			}
-			_, response, err = s.GetByIdentity(ctx, "Tag:fixture-policy")
+			_, response, err = s.GetById(ctx, "Tag:fixture-policy")
 			var api *client.APIError
 			if !errors.As(err, &api) || api.StatusCode != 404 {
 				t.Fatal("actual absence response lost its typed error")

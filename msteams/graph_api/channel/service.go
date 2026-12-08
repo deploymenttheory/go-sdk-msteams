@@ -17,8 +17,6 @@ import (
 var (
 	ErrUnexpectedStatus = errors.New("channel returned an unexpected successful HTTP status")
 	ErrProjection       = errors.New("channel host identity is unavailable or inconsistent")
-	ErrNotFound         = errors.New("channel display name was not found")
-	ErrAmbiguous        = errors.New("channel display name is ambiguous")
 	directoryID         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
@@ -48,13 +46,6 @@ func (s *Service) ready(ctx context.Context) error {
 		return err
 	}
 	return s.local()
-}
-
-func (s *Service) begin(ctx context.Context) (context.Context, context.CancelFunc, error) {
-	if err := s.ready(ctx); err != nil {
-		return nil, nil, err
-	}
-	return s.scope.Session().Begin(ctx)
 }
 
 func request(method, teamID, channelID string, collection Collection) (client.Request, error) {
@@ -105,9 +96,9 @@ func (s *Service) do(ctx context.Context, req client.Request, status int) (*rest
 	return response, err
 }
 
-// GetByID reads one native channel. Its opaque ID is escaped as one segment;
+// GetById reads one native channel. Its opaque ID is escaped as one segment;
 // response web/OData URLs are retained as data and are never followed.
-func (s *Service) GetByID(ctx context.Context, teamID, channelID string, options ReadOptions) (*Channel, *resty.Response, error) {
+func (s *Service) GetById(ctx context.Context, teamID, channelID string, options ReadOptions) (*Channel, *resty.Response, error) {
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -132,14 +123,14 @@ func (s *Service) GetByID(ctx context.Context, teamID, channelID string, options
 	return &value, response, nil
 }
 
-// UpdateByID sends exactly the selected writable fields once. An empty patch
+// UpdateById sends exactly the selected writable fields once. An empty patch
 // remains {}, as observed in the pinned client; Graph decides its acceptance.
-func (s *Service) UpdateByID(ctx context.Context, teamID, channelID string, value UpdateRequest) (*resty.Response, error) {
+func (s *Service) UpdateById(ctx context.Context, teamID, channelID string, value UpdateRequest) (*resty.Response, error) {
 	return s.mutate(ctx, http.MethodPatch, teamID, channelID, value)
 }
 
-// DeleteByID removes only this channel. It never deletes its backing team.
-func (s *Service) DeleteByID(ctx context.Context, teamID, channelID string) (*resty.Response, error) {
+// DeleteById removes only this channel. It never deletes its backing team.
+func (s *Service) DeleteById(ctx context.Context, teamID, channelID string) (*resty.Response, error) {
 	return s.mutate(ctx, http.MethodDelete, teamID, channelID, nil)
 }
 
@@ -220,9 +211,9 @@ func (s *Service) NewPager(teamID string, options ListOptions, limits client.Pag
 	return client.NewPager(s.scope, req, decodePage, limits)
 }
 
-// ListComplete collects a bounded complete collection. On failure the result
+// ListAll collects a bounded complete collection. On failure the result
 // retains partial items and the last response; a nonnil error means incomplete.
-func (s *Service) ListComplete(ctx context.Context, teamID string, options ListOptions, limits client.PagingOptions) (client.ListResult[Channel], error) {
+func (s *Service) ListAll(ctx context.Context, teamID string, options ListOptions, limits client.PagingOptions) (client.ListResult[Channel], error) {
 	if err := s.ready(ctx); err != nil {
 		return client.ListResult[Channel]{}, err
 	}
@@ -233,16 +224,14 @@ func (s *Service) ListComplete(ctx context.Context, teamID string, options ListO
 	return pager.Collect(ctx)
 }
 
-// ListAll includes hosted and incoming channels, using the distinct allChannels
-// endpoint. This name describes the resource collection, not pagination.
-func (s *Service) ListAll(ctx context.Context, teamID string, options ListOptions, limits client.PagingOptions) (client.ListResult[Channel], error) {
-	options.Collection = All
-	return s.ListComplete(ctx, teamID, options, limits)
+// ListIncoming reads one page of channels shared into this team.
+func (s *Service) ListIncoming(ctx context.Context, teamID string, options ReadOptions) (*ListPage, *resty.Response, error) {
+	return s.List(ctx, teamID, ListOptions{ReadOptions: options, Collection: Incoming})
 }
 
-// ListIncoming collects channels shared into this team from other host teams.
-func (s *Service) ListIncoming(ctx context.Context, teamID string, options ReadOptions, limits client.PagingOptions) (client.ListResult[Channel], error) {
-	return s.ListComplete(ctx, teamID, ListOptions{ReadOptions: options, Collection: Incoming}, limits)
+// ListIncomingAll explicitly traverses incoming-channel pages within the bounds.
+func (s *Service) ListIncomingAll(ctx context.Context, teamID string, options ReadOptions, limits client.PagingOptions) (client.ListResult[Channel], error) {
+	return s.ListAll(ctx, teamID, ListOptions{ReadOptions: options, Collection: Incoming}, limits)
 }
 
 func validType(value MembershipType) bool {

@@ -20,7 +20,7 @@ func TestUnitClientConfigurationPatchFailuresNeverReplay(t *testing.T) {
 
 	for _, status := range []int{400, 401, 403, 429, 503} {
 		run(t, testutil.Case{Name: fmt.Sprintf("patch-error-%d", status), Steps: []testutil.Exchange{compiledWire("PATCH", item, setCommand, json.RawMessage(`{"Identity":"Global","RestrictedSenderList":null}`), status, `{"Message":"fixture-private"}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			_, response, err := sdk.TeamsAdminAPI.TeamsClientConfigurations.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{RestrictedSenderList: policy.Null[string]()}})
+			_, response, err := sdk.TeamsAdminAPI.TeamsClientConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{RestrictedSenderList: policy.Null[string]()}})
 			var api *client.APIError
 			if !errors.As(err, &api) || api.StatusCode != status || strings.Contains(fmt.Sprint(err), "fixture-private") {
 				return testutil.Observation{Err: errors.New("patch failure status/redaction changed")}
@@ -35,7 +35,7 @@ func TestUnitClientConfigurationInputContextAndBackendHaveNoHTTP(t *testing.T) {
 	run(t, testutil.Case{Name: "local-input-context-backend", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsClientConfigurations
 		for _, id := range []string{"", " ", ".", "..", "scope/", "/empty", "scope/..", "bad\\id", "bad\nidentity"} {
-			if _, _, err := s.GetByIdentity(ctx, id); !errors.Is(err, resource.ErrInput) {
+			if _, _, err := s.GetById(ctx, id); !errors.Is(err, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid identity accepted")}
 			}
 		}
@@ -44,12 +44,12 @@ func TestUnitClientConfigurationInputContextAndBackendHaveNoHTTP(t *testing.T) {
 				return testutil.Observation{Err: errors.New("invalid filter accepted")}
 			}
 		}
-		for _, input := range []resource.PatchRequest{{}, {Controls: policy.Controls{Force: new(true)}}} {
-			if _, _, err := s.PatchByIdentity(ctx, "Global", input); !errors.Is(err, resource.ErrInput) {
+		for _, input := range []resource.UpdateRequest{{}, {Controls: policy.Controls{Force: new(true)}}} {
+			if _, _, err := s.UpdateById(ctx, "Global", input); !errors.Is(err, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("empty patch acquired credentials")}
 			}
 		}
-		if _, _, err := s.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{}); !errors.Is(err, resource.ErrInput) {
+		if _, _, err := s.UpdateById(ctx, "Global", resource.UpdateRequest{}); !errors.Is(err, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty Set acquired credentials")}
 		}
 		graph, err := client.NewScope(client.Graph, sdk.TeamsAdminAPI.Scope().Session())
@@ -72,7 +72,7 @@ func TestUnitClientConfigurationInputContextAndBackendHaveNoHTTP(t *testing.T) {
 			want error
 		}{{nil, client.ErrNilContext}, {canceled, context.Canceled}} {
 			//nolint:contextcheck // The explicit case table intentionally includes a nil context and a canceled child.
-			if _, _, err := s.GetByIdentity(c.ctx, "Global"); !errors.Is(err, c.want) {
+			if _, _, err := s.GetById(c.ctx, "Global"); !errors.Is(err, c.want) {
 				return testutil.Observation{Err: errors.New("read context guard failed")}
 			}
 			//nolint:contextcheck // The explicit case table intentionally includes a nil context and a canceled child.
@@ -85,11 +85,11 @@ func TestUnitClientConfigurationInputContextAndBackendHaveNoHTTP(t *testing.T) {
 			}
 			settings := resource.Settings{AllowEmailIntoChannel: policy.Set(false)}
 			//nolint:contextcheck // The explicit case table intentionally includes a nil context and a canceled child.
-			if _, _, err := s.PatchByIdentity(c.ctx, "Global", resource.PatchRequest{Settings: settings}); !errors.Is(err, c.want) {
+			if _, _, err := s.UpdateById(c.ctx, "Global", resource.UpdateRequest{Settings: settings}); !errors.Is(err, c.want) {
 				return testutil.Observation{Err: errors.New("patch context guard failed")}
 			}
 			//nolint:contextcheck // The explicit case table intentionally includes a nil context and a canceled child.
-			if _, _, err := s.UpdateByIdentity(c.ctx, "Global", resource.UpdateRequest{Settings: settings}); !errors.Is(err, c.want) {
+			if _, _, err := s.UpdateById(c.ctx, "Global", resource.UpdateRequest{Settings: settings}); !errors.Is(err, c.want) {
 				return testutil.Observation{Err: errors.New("Set context guard failed")}
 			}
 		}

@@ -11,7 +11,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/shared_channel_management"
+	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
@@ -55,7 +55,7 @@ func TestAccSharedChannelReadOnly(t *testing.T) {
 	if err != nil || selected == nil || !strings.EqualFold(selected.ID, fixture.SharedTeamID) {
 		t.Fatal("selected sharing relationship read failed")
 	}
-	listed, err := sdk.GraphAPI.SharedChannelManagement.ListSharedWithTeams(ctx, fixture.HostTeamID, fixture.ChannelID, management.SharedTeamsOptions{Traversal: bounds})
+	listed, err := sdk.GraphAPI.ChannelShares.ListAll(ctx, fixture.HostTeamID, fixture.ChannelID, bounds)
 	if err != nil {
 		t.Fatal("complete sharing relationship list failed")
 	}
@@ -78,17 +78,33 @@ func TestAccSharedChannelReadOnly(t *testing.T) {
 			t.Fatal("PowerShell and Go selected sharing fields differ")
 		}
 	}
-	allowed, err := sdk.GraphAPI.SharedChannelManagement.ListAllowedUsers(ctx, fixture.HostTeamID, fixture.ChannelID, fixture.SharedTeamID, management.AllowedUsersOptions{Traversal: bounds, UserLookupMaxPages: 16})
-	if err != nil || !allowed.Complete {
-		t.Fatal("complete sharing allowed-user projection failed")
+	allowed, err := sdk.GraphAPI.ChannelShares.ListAllowedMembers(ctx, fixture.HostTeamID, fixture.ChannelID, fixture.SharedTeamID, bounds)
+	if err != nil {
+		t.Fatal("complete native allowed-members read failed")
 	}
 	if oracle {
-		users := make([]labkit.TeamOracleUser, 0, len(allowed.Items))
+		ids := make([]string, 0, len(allowed.Items))
 		for _, value := range allowed.Items {
 			if value.UserID == nil {
-				t.Fatal("selected allowed-user subtype cannot be compared by the pinned projection")
+				t.Fatal("selected allowed-member subtype has no comparable directory identity")
 			}
-			users = append(users, labkit.TeamOracleUser{ID: string(*value.UserID), User: value.User, Name: value.Name, Role: string(value.Role), TenantID: value.TenantID})
+			ids = append(ids, string(*value.UserID))
+		}
+		// Directory enrichment belongs to this optional oracle comparison.
+		names, _, err := sdk.GraphAPI.UserResolver.LookupPrincipalNames(ctx, ids, directoryuser.PrincipalNamesOptions{MaxPages: 16})
+		if err != nil {
+			t.Fatal("directory principal-name read failed")
+		}
+		users := make([]labkit.TeamOracleUser, 0, len(allowed.Items))
+		for _, value := range allowed.Items {
+			user := value.UserPrincipalName
+			if user == nil {
+				user = value.Email
+			}
+			if name, found := names[strings.ToLower(string(*value.UserID))]; found {
+				user = name
+			}
+			users = append(users, labkit.TeamOracleUser{ID: string(*value.UserID), User: user, Name: value.DisplayName, Role: oracleChannelRole(value.Roles), TenantID: value.TenantID})
 		}
 		actual := labkit.RunTeamOracle(t, ctx, labkit.TeamOracleRequest{Kind: "shared-users", ID: fixture.HostTeamID, Channel: fixture.ChannelID, SharedTeamID: fixture.SharedTeamID}).Users
 		if !sameTeamOracleUsers(users, actual) {
@@ -96,8 +112,8 @@ func TestAccSharedChannelReadOnly(t *testing.T) {
 		}
 	}
 	if fixture.AssociatedUserID != "" {
-		associated, err := sdk.GraphAPI.SharedChannelManagement.ListAssociatedTeams(ctx, fixture.AssociatedUserID, management.AssociatedOptions{Traversal: bounds})
-		if err != nil || !associated.Complete {
+		associated, err := sdk.GraphAPI.AssociatedTeams.ListForUser(ctx, fixture.AssociatedUserID, bounds)
+		if err != nil {
 			t.Fatal("complete associated-user view failed")
 		}
 		if oracle {

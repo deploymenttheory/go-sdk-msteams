@@ -6,19 +6,18 @@ SDK calls require no PowerShell runtime.
 
 | Operation | API | Protocol |
 |---|---|---|
-| Read/list/filter | GetByIdentity / List / ListFiltered | Compiled GET; local Identity/Tag wildcards, exact Global first |
-| Create | CreateByIdentity | One compiled POST |
-| Sparse update | PatchByIdentity | One compiled PATCH; at least one setting |
-| Set composition | UpdateByIdentity | Explicit Set-metadata GET then sparse PATCH |
-| Delete | DeleteByIdentity | Compiled DELETE with Identity/optional Force JSON body |
+| Read/list/filter | GetById / List / ListFiltered | Compiled GET; local Identity/Tag wildcards, exact Global first |
+| Create | Create | One compiled POST |
+| Sparse update | UpdateById | One compiled PATCH; at least one setting |
+| Delete | DeleteById | Compiled DELETE with Identity/optional Force JSON body |
 | Assign | AssignToUser / AssignTenantDefault / AssignToGroup / Assign | Modern generated grants with session forest discovery |
 
 Pass full identities explicitly, such as Global or Tag:Lab. Compiled filter
-whitespace is literal. Create does not perform the source Global comparison used
-for ShouldProcess presentation or implicit read-back. Set composition retains
-Before, ReadResponse, PatchInvoked and HTTPAccepted on partial failure; the read
-model Identity, including null, goes in the body while the route stays requested.
-Only bound fields are patched. No ETag or atomicity guarantee is added.
+whitespace is literal. `Create` sends one POST. `UpdateById` sends one sparse
+PATCH with the supplied identity in both the route and JSON body. It does not
+read or merge the stored policy. The returned `*Policy` is the actual response
+body, or nil for an empty successful response. Errors retain the HTTP response,
+including policy decoding failures. Use `GetById` explicitly for read-back.
 
 ## Settings
 
@@ -37,8 +36,8 @@ settings := teamschannelspolicy.Settings{
     AllowCreatePrivateChannel: policy.Set("FutureMode"),
     Description: policy.Null[string](),
 }
-_, response, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.PatchByIdentity(
-    ctx, "Tag:Lab", teamschannelspolicy.PatchRequest{Settings: settings},
+_, response, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.UpdateById(
+    ctx, "Tag:Lab", teamschannelspolicy.UpdateRequest{Settings: settings},
 )
 ```
 
@@ -106,3 +105,7 @@ foreign, denied or incomplete state. Exact owned read-back permits shared
 restoration and independent absence checks before policy cleanup. Four journal
 entries cover the group case; separate CRUD adds one. No user, Global, member,
 licence, role or consent change is performed, and propagation is not inferred.
+
+The direct CRUD method names and single-PATCH updates are verified offline; the
+recorded tenant runs above predate this refactor. Runnable examples for every
+service method are in [the examples directory](../../../examples/teams_admin_api/teams_channels_policy/README.md).

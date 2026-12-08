@@ -5,13 +5,12 @@ Use `sdk.TeamsAdminAPI.TeamsMessagingPolicies`. The service runs native Go; Powe
 
 | Operation | Method | Request behavior |
 |---|---|---|
-| Read | `GetByIdentity` | Direct compiled-provider GET with explicit identity |
+| Read | `GetById` | Direct compiled-provider GET with explicit identity |
 | List | `List` | Bare collection, exact `Global` first |
 | Filter | `ListFiltered` | Local Identity/Tag wildcard matching; whitespace stays literal |
-| Create | `CreateByIdentity` | POST with identity and selected settings; no implicit read |
-| Update | `PatchByIdentity` | One sparse PATCH; at least one bound setting required |
-| Set composition | `UpdateByIdentity` | Set-metadata GET followed by sparse PATCH |
-| Delete | `DeleteByIdentity` | DELETE with Identity and optional Force JSON body |
+| Create | `Create` | POST with identity and selected settings; no implicit read |
+| Update | `UpdateById` | One sparse PATCH; at least one bound setting required |
+| Delete | `DeleteById` | DELETE with Identity and optional Force JSON body |
 | Grant | `Assign`, `AssignToUser`, `AssignTenantDefault`, `AssignToGroup` | Generated ConfigAPI routing, separate from direct CRUD |
 
 All 39 settings from the pinned public New/Set parameter sets have typed
@@ -24,8 +23,12 @@ snapshot. Build write requests from settings rather than modifying a read model.
 
 Identities are explicit (`Global`, `Tag:Name`, or an evidenced scoped identity).
 A scoped identity splits at the first slash; the remainder stays one escaped
-route segment. Update results retain preparation and HTTP acceptance even when
-later decoding fails. Writes never replay automatically.
+route segment. `UpdateById` uses the supplied identity in both the route
+and request body without reading the policy. It returns the policy sent by the
+server, or nil for an empty response such as 204, together with the HTTP response
+and error. The HTTP response remains available if decoding fails. To record
+original settings or verify persistence, call `GetById` explicitly before
+or after the update. Writes never replay automatically.
 
 Grants follow the public wrapper's modern helper, including optional signed
 Int32 group Rank. `Assign` requires exactly one scope and omits zero Rank as the

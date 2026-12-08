@@ -16,16 +16,14 @@ const selected = collection + "/configuration/Global"
 const get = "Get-CsTeamsGuestMeetingConfiguration"
 const set = "Set-CsTeamsGuestMeetingConfiguration"
 
-func TestUnitUpdateUsesActualPreparationAndSparsePatch(t *testing.T) {
+func TestUnitUpdateSendsOneSparsePatch(t *testing.T) {
 	t.Parallel()
-	before := readResponseFixture(t, "get_global.json")
 	run(t, testutil.Case{Name: "update", Steps: []testutil.Exchange{
-		compiledWire("GET", selected, set, nil, 200, string(before)),
 		compiledWire("PATCH", selected, set, json.RawMessage(`{"Identity":"Global","AllowMeetNow":false}`), 204, string(readResponseFixture(t, "update_204.body"))),
 	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		v, r, e := sdk.TeamsAdminAPI.TeamsGuestMeetingConfigurations.UpdateByIdentity(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{AllowMeetNow: policy.Set(false)}})
-		if e == nil && (v == nil || v.Before == nil || v.Before.AllowMeetNow == nil || !*v.Before.AllowMeetNow || v.ReadResponse == nil || v.ReadResponse.StatusCode() != 200 || !v.PatchInvoked || !v.HTTPAccepted) {
-			t.Fatal("preparation or mutation acceptance receipt lost")
+		v, r, e := sdk.TeamsAdminAPI.TeamsGuestMeetingConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{AllowMeetNow: policy.Set(false)}})
+		if e == nil && (v != nil || r == nil || r.StatusCode() != 204) {
+			t.Fatal("update lost its response or fabricated a resource")
 		}
 		return testutil.Observation{Response: r, Err: e}
 	}})
@@ -49,7 +47,7 @@ func TestUnitEverySettingNullFalseEmptyAndForceRemainExplicit(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{compiledWire("PATCH", selected, set, json.RawMessage(tc.body), 204, string(readResponseFixture(t, "update_204.body")))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-				_, r, e := sdk.TeamsAdminAPI.TeamsGuestMeetingConfigurations.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: tc.settings, Controls: policy.Controls{Force: new(false)}})
+				_, r, e := sdk.TeamsAdminAPI.TeamsGuestMeetingConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: tc.settings, Controls: policy.Controls{Force: new(false)}})
 				return testutil.Observation{Response: r, Err: e}
 			}})
 		})

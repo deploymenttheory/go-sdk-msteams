@@ -117,7 +117,7 @@ func TestAccMessagingPolicyReadOnly(t *testing.T) {
 	sdk, binding, _ := labkit.SDKClient(t)
 	ctx, stop := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer stop()
-	value, response, err := sdk.TeamsAdminAPI.TeamsMessagingPolicies.GetByIdentity(ctx, "Global")
+	value, response, err := sdk.TeamsAdminAPI.TeamsMessagingPolicies.GetById(ctx, "Global")
 	labkit.WriteResponseFixture(t, "teams_messaging_policy", "get_global", response, nil)
 	if err != nil {
 		status := 0

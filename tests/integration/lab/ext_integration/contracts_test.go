@@ -107,14 +107,14 @@ func TestUnitGenericAndTypedConfigurationShareIdentityAndPresence(t *testing.T) 
 		if _, err := generic.CreateConfiguration(ctx, configType, cd.ConfigurationRequest{Identity: fixture, Settings: map[string]any{"UserInitiatedMode": "Disabled", "AllowLogCollection": true}}, nil); err != nil {
 			return testutil.Observation{Err: err}
 		}
-		value, _, err := typed.GetByIdentity(ctx, "Tag:"+fixture)
+		value, _, err := typed.GetById(ctx, "Tag:"+fixture)
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
 		if value.Identity == nil || *value.Identity != "Tag:"+fixture || value.AllowLogCollection == nil || !*value.AllowLogCollection || value.EnableFeatureSuggestions == nil || *value.EnableFeatureSuggestions || value.RawFields["FutureField"] == nil || string(value.RawFields["ReceiveSurveysMode"]) != "null" {
 			t.Fatal("generic-to-typed identity/presence was lost")
 		}
-		if _, _, err := typed.PatchByIdentity(ctx, *value.Identity, feedback.PatchRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}}); err != nil {
+		if _, _, err := typed.UpdateById(ctx, *value.Identity, feedback.UpdateRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}}); err != nil {
 			return testutil.Observation{Err: err}
 		}
 		raw, _, err := generic.GetConfiguration(ctx, configType, *value.Identity, nil)
@@ -127,7 +127,7 @@ func TestUnitGenericAndTypedConfigurationShareIdentityAndPresence(t *testing.T) 
 		if _, err := generic.SetConfiguration(ctx, configType, *value.Identity, cd.ConfigurationRequest{Identity: *value.Identity, Settings: map[string]any{"UserInitiatedMode": "Enabled", "ReceiveSurveysMode": "", "AllowLogCollection": false}}, nil); err != nil {
 			return testutil.Observation{Err: err}
 		}
-		last, _, err := typed.GetByIdentity(ctx, *value.Identity)
+		last, _, err := typed.GetById(ctx, *value.Identity)
 		if err == nil && (last.ReceiveSurveysMode == nil || *last.ReceiveSurveysMode != "" || last.AllowLogCollection == nil || *last.AllowLogCollection) {
 			t.Fatal("generic replacement lost explicit empty/false at typed read")
 		}
@@ -135,11 +135,11 @@ func TestUnitGenericAndTypedConfigurationShareIdentityAndPresence(t *testing.T) 
 	})
 }
 
-func TestUnitTypedPreparationDenialRetainsErrorAndGenericCleanup(t *testing.T) {
+func TestUnitTypedUpdateDenialRetainsErrorAndGenericCleanup(t *testing.T) {
 	t.Parallel()
 	run(t, "typed-denial-generic-recovery", []testutil.Exchange{
 		exchange(false, "POST", configPath, "New-CsConfiguration", `{"Identity":"`+fixture+`","UserInitiatedMode":"Disabled"}`, 201, ""),
-		exchange(true, "GET", taggedPath, "Set-CsTeamsFeedbackPolicy", "", 403, `{"code":"Forbidden"}`),
+		exchange(true, "PATCH", taggedPath, "Set-CsTeamsFeedbackPolicy", `{"Identity":"Tag:`+fixture+`","AllowLogCollection":false}`, 403, `{"code":"Forbidden"}`),
 		exchange(false, "DELETE", taggedPath, "Remove-CsConfiguration", "", 204, ""),
 		exchange(false, "GET", taggedPath, "Get-CsConfiguration", "", 404, `{"code":"NotFound"}`),
 		exchange(false, "GET", configPath, "Get-CsConfiguration", "", 200, `[]`),
@@ -147,9 +147,9 @@ func TestUnitTypedPreparationDenialRetainsErrorAndGenericCleanup(t *testing.T) {
 		if _, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.CreateConfiguration(ctx, configType, cd.ConfigurationRequest{Identity: fixture, Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil); err != nil {
 			return testutil.Observation{Err: err}
 		}
-		result, response, operationErr := sdk.TeamsAdminAPI.TeamsFeedbackPolicies.UpdateByIdentity(ctx, "Tag:"+fixture, feedback.UpdateRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}})
-		if !errors.Is(operationErr, auth.ErrForbidden) || response == nil || response.StatusCode() != 403 || result == nil || result.PatchInvoked || result.HTTPAccepted {
-			t.Fatal("denied typed preparation lost error or sent a mutation")
+		result, response, operationErr := sdk.TeamsAdminAPI.TeamsFeedbackPolicies.UpdateById(ctx, "Tag:"+fixture, feedback.UpdateRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}})
+		if !errors.Is(operationErr, auth.ErrForbidden) || response == nil || response.StatusCode() != 403 || result != nil {
+			t.Fatal("denied typed PATCH lost its error or HTTP response")
 		}
 		handler := diagnosticsacc.RecoveryHandlers(sdk)["generic-configuration"]
 		if err := handler.Delete(context.WithoutCancel(ctx), lab.Entry{Fixture: fixture, ResourceID: "Tag:" + fixture}); err != nil {

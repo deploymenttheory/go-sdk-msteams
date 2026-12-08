@@ -54,18 +54,18 @@ func TestUnitAllPinnedSettingsBindValuesAndNull(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, operation := range []string{"create", "patch"} {
+		for _, operation := range []string{"create", "update"} {
 			method, command, path := "POST", "New-CsTeamsMessagingPolicy", "/Skype.Policy/configurations/TeamsMessagingPolicy"
-			if operation == "patch" {
+			if operation == "update" {
 				method, command, path = "PATCH", "Set-CsTeamsMessagingPolicy", path+"/configuration/fixture-policy"
 			}
 			run(t, testutil.Case{Name: operation + "-all-bound", Steps: []testutil.Exchange{compiledWire(method, path, command, body, 503, "")}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 503}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				controls := policy.Controls{Force: new(false)}
 				if operation == "create" {
-					_, r, e := sdk.TeamsAdminAPI.TeamsMessagingPolicies.CreateByIdentity(ctx, "fixture-policy", resource.CreateRequest{Settings: settings, Controls: controls})
+					_, r, e := sdk.TeamsAdminAPI.TeamsMessagingPolicies.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: settings, Controls: controls})
 					return testutil.Observation{Response: r, Err: e}
 				}
-				_, r, e := sdk.TeamsAdminAPI.TeamsMessagingPolicies.PatchByIdentity(ctx, "fixture-policy", resource.PatchRequest{Settings: settings, Controls: controls})
+				_, r, e := sdk.TeamsAdminAPI.TeamsMessagingPolicies.UpdateById(ctx, "fixture-policy", resource.UpdateRequest{Settings: settings, Controls: controls})
 				return testutil.Observation{Response: r, Err: e}
 			}})
 		}

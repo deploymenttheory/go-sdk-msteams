@@ -5,12 +5,11 @@ TeamsCallingPolicy resource. No PowerShell runtime is required by the SDK.
 
 | Operation | Native API | Behavior |
 |---|---|---|
-| Read | GetByIdentity | One compiled GET |
+| Read | GetById | One compiled GET |
 | List | List / ListFiltered | Bare collection; exact Global first; local Identity/Tag wildcard filter |
-| Create | CreateByIdentity | One POST; no implicit Global comparison/read-back |
-| Update | PatchByIdentity | One sparse PATCH; at least one setting required |
-| Set composition | UpdateByIdentity | Explicit Set-metadata GET then sparse PATCH; retains preparation/acceptance |
-| Delete | DeleteByIdentity | One DELETE with Identity/optional Force JSON body |
+| Create | Create | One POST; no implicit Global comparison/read-back |
+| Update | UpdateById | One sparse PATCH; at least one setting required |
+| Delete | DeleteById | One DELETE with Identity/optional Force JSON body |
 | Assign | AssignUser / AssignTenantDefault / AssignGroup | Compiled scoped grants; exactly one scope via Assign |
 
 Pass the full configuration identity explicitly, such as `Global` or `Tag:Lab`.
@@ -43,17 +42,17 @@ settings := teamscallingpolicy.Settings{
     CallRecordingExpirationDays: policy.Set(int64(120)),
     Description: policy.Null[string](),
 }
-_, response, err := sdk.TeamsAdminAPI.TeamsCallingPolicies.CreateByIdentity(
+_, response, err := sdk.TeamsAdminAPI.TeamsCallingPolicies.Create(
     ctx, "Tag:Lab", teamscallingpolicy.CreateRequest{Settings: settings},
 )
 ```
 
-The API example requires appropriate tenant authorization. Creation and HTTP
-acceptance do not prove persistence or effective calling behavior. UpdateResult
-retains Before, ReadResponse, PatchInvoked and HTTPAccepted on partial failure.
-Set composition uses the read model Identity in the body, including explicit
-null, while retaining the requested route identity. It does not merge/replay
-unbound fields or provide ETag/atomicity guarantees.
+`Create` sends one POST. `UpdateById` sends one sparse PATCH with the supplied
+identity in both the route and JSON body; it does not read or merge the stored
+policy. It returns the actual `*Policy` body, or nil for an empty successful
+response, together with the HTTP response. Errors retain that response, including
+when a successful HTTP response has an invalid policy body. Use `GetById`
+explicitly when you need read-back. Writes require appropriate tenant authorization.
 
 Compiled grant PolicyName is `*string`: nil and empty remain distinct on the
 wire. Group Rank is a required signed Int32, including zero. Tenant Force is a
@@ -104,3 +103,7 @@ The [typed assignment examples](example_test.go) show named user grants, explici
 null restoration for a qualified empty original, and a rank-1 group grant. They
 retain the initiating HTTP response even when an acknowledgement has no Policy
 body; applications must independently verify assignment state and restoration.
+
+The direct CRUD method names and single-PATCH updates are verified offline; the
+recorded tenant runs above predate this refactor. Runnable examples for every
+service method are in [the examples directory](../../../examples/teams_admin_api/teams_calling_policy/README.md).

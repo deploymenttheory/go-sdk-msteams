@@ -5,7 +5,7 @@ MicrosoftTeams 8.1.0 Get/New/Set/Remove/Grant-CsTeamsBYODAndDesksPolicy
 commands through PolicyRP (`/Skype.Policy/configurations/TeamsBYODAndDesksPolicy`).
 Construction performs no I/O.
 
-`GetByIdentity`, `List` and `ListFiltered` return the nullable typed
+`GetById`, `List` and `ListFiltered` return the nullable typed
 `DeviceDataCollection` string plus an owned complete raw snapshot, including server
 fields such as Key, ConfigMetadata and ConfigId. Lists keep a stable Global-first
 order; filters are local Identity/Tag wildcards. There is no evidenced pagination
@@ -16,9 +16,10 @@ New and Set cmdlets bind it as `System.String` with no enum; the lab Global valu
 is `Enabled`, an owned policy accepted `Disabled`, and tenant validation stays
 authoritative. `policy.Field` distinguishes omission, JSON null and empty strings.
 
-`CreateByIdentity` sends one POST; `PatchByIdentity` sends one sparse PATCH.
-`UpdateByIdentity` explicitly prepares Set with a GET then PATCH, retaining the
-preparation and HTTP acceptance independently of response decoding. An empty Set
+`Create` sends one POST; `UpdateById` sends one sparse PATCH.
+The supplied identity is used directly in the route and request body. Both return
+the server resource, or nil for an empty response, with HTTP response metadata
+retained on errors. Reads and verification are separate caller operations. An empty Set
 or Force alone is rejected before authentication. Optional Force keeps the
 compiled string encoding. DELETE includes its compiled Identity/control body.
 Mutations never replay automatically; all methods preserve caller context.
@@ -53,3 +54,6 @@ Primary sources: pinned TeamsBYODAndDesksPolicy and Get/New/Set/Remove/Grant
 Core cmdlet classes, BaseTpm provider implementations and checked runtime
 metadata. See [Microsoft New-CsTeamsBYODAndDesksPolicy](https://learn.microsoft.com/en-us/powershell/module/microsoftteams/new-csteamsbyodanddeskspolicy?view=teams-ps)
 and the repository qualification document.
+
+The direct-update refactor was verified offline. Historical tenant results above
+predate this change; no live acceptance run was performed for the refactor.

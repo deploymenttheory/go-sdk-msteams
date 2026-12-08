@@ -5,11 +5,10 @@ the two exported baseline transports; construction performs no I/O.
 
 | Method | Transport and behavior |
 | --- | --- |
-| `GetByIdentity`, `List`, `ListFiltered` | Compiled direct GET, bare collection and local Identity/Tag filtering |
-| `CreateByIdentity` | Compiled POST with explicit identity and bound settings |
-| `PatchByIdentity` | One sparse compiled PATCH |
-| `UpdateByIdentity` | Explicit Set-metadata Get/PATCH composition |
-| `DeleteByIdentity` | Compiled DELETE with Identity/optional Force JSON body |
+| `GetById`, `List`, `ListFiltered` | Compiled direct GET, bare collection and local Identity/Tag filtering |
+| `Create` | Compiled POST with explicit identity and bound settings |
+| `UpdateById` | One sparse compiled PATCH |
+| `DeleteById` | Compiled DELETE with Identity/optional Force JSON body |
 | `AssignToUser`, `AssignTenantDefault`, `AssignToGroup` | Modern generated grants with forest discovery |
 | `Assign` | Select one grant scope, omitting zero group Rank like the mapped wrapper |
 
@@ -32,13 +31,14 @@ Marshaling a received policy returns its original raw snapshot; writes use
 explicit known-field settings. Future data is not silently included in updates.
 Arbitrary shell/Newtonsoft conversions remain unqualified.
 
-Create sends empty settings if requested and does not implicitly read/copy Global
-for source ShouldProcess presentation. Patch requires at least one bound setting;
-Force alone is insufficient. Compiled Force distinguishes omission from string
-False/True. Patch BodyIdentity may differ from route identity, including null.
-Update retains Before/ReadResponse, uses the read Identity for the sparse body,
-and retains PatchInvoked/HTTPAccepted on partial failure. After is the decoded
-PATCH response, not a persisted read-back. Delete sends the compiled JSON body.
+`Create` sends one POST, with empty settings if requested. `UpdateById` sends
+one sparse PATCH and requires at least one bound setting; Force alone is
+insufficient. Both use the supplied identity in the JSON body. Compiled Force
+distinguishes omission from string False/True. Updates do not read or merge the
+stored policy. The returned `*Policy` is the actual response body, or nil for
+an empty successful response. The HTTP response is retained on errors, including
+decode failures. Use `GetById` separately for read-back. `DeleteById` sends one
+DELETE with the compiled JSON body.
 
 Grant requires an explicit native PolicyName string argument. Empty is the
 captured clear form; the source string binder turns bound null into empty.
@@ -78,3 +78,7 @@ Seven actual acceptance responses live in `testdata`; `TestUnitOwnedCRUDUsesAcce
 loads them to exercise requests, typed fields, update behavior, native statuses
 and deleted-resource errors. Call-hold requires a real uploaded audio fixture; see [lab setup](../../../tools/acceptance/README.md). The non-default audio reference survives the description-only update. User/tenant/group grants, clear operations, effective client behavior,
 delegated authentication and other clouds remain unqualified.
+
+The direct CRUD method names and single-PATCH updates are verified offline; the
+recorded tenant runs above predate this refactor. Runnable examples for every
+service method are in [the examples directory](../../../examples/teams_admin_api/teams_call_hold_policy/README.md).

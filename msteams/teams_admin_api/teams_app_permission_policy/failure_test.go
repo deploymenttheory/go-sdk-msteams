@@ -34,7 +34,7 @@ func TestUnitAppPermissionInputAndContextRejectBeforeHTTP(t *testing.T) {
 	run(t, testutil.Case{Name: "local-input-context-backend", Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		s := sdk.TeamsAdminAPI.TeamsAppPermissionPolicies
 		for _, id := range []string{"", " ", ".", "..", "scope/", "/empty", "scope/..", "bad\\id", "bad\nidentity"} {
-			if _, _, e := s.GetByIdentity(ctx, id); !errors.Is(e, resource.ErrInput) {
+			if _, _, e := s.GetById(ctx, id); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid policy identity accepted")}
 			}
 		}
@@ -43,18 +43,13 @@ func TestUnitAppPermissionInputAndContextRejectBeforeHTTP(t *testing.T) {
 				return testutil.Observation{Err: errors.New("invalid policy filter accepted")}
 			}
 		}
-		for _, input := range []resource.PatchRequest{{}, {Controls: policy.Controls{Force: new(true)}}, {Settings: resource.Settings{DefaultCatalogApps: policy.Null[[]*resource.CatalogApp]()}}, {Settings: resource.Settings{GlobalCatalogApps: policy.Null[[]*resource.CatalogApp]()}}, {Settings: resource.Settings{PrivateCatalogApps: policy.Null[[]*resource.CatalogApp]()}}} {
-			if _, _, e := s.PatchByIdentity(ctx, "Global", input); !errors.Is(e, resource.ErrInput) {
+		for _, input := range []resource.UpdateRequest{{}, {Controls: policy.Controls{Force: new(true)}}, {Settings: resource.Settings{DefaultCatalogApps: policy.Null[[]*resource.CatalogApp]()}}, {Settings: resource.Settings{GlobalCatalogApps: policy.Null[[]*resource.CatalogApp]()}}, {Settings: resource.Settings{PrivateCatalogApps: policy.Null[[]*resource.CatalogApp]()}}} {
+			if _, _, e := s.UpdateById(ctx, "Global", input); !errors.Is(e, resource.ErrInput) {
 				return testutil.Observation{Err: errors.New("invalid sparse catalog input accepted")}
 			}
 		}
-		for _, input := range []resource.UpdateRequest{{}, {Controls: policy.Controls{Force: new(false)}}, {DefaultCatalogApps: &resource.CatalogEdit{}}} {
-			if _, _, e := s.UpdateByIdentity(ctx, "Global", input); !errors.Is(e, resource.ErrInput) {
-				return testutil.Observation{Err: errors.New("invalid policy update performed a read")}
-			}
-		}
-		if _, _, e := s.CreateByIdentity(ctx, "Global", resource.CreateRequest{PrivateCatalogApps: &resource.CatalogEdit{}}); !errors.Is(e, resource.ErrInput) {
-			return testutil.Observation{Err: errors.New("invalid create edit accepted")}
+		if _, _, e := s.Create(ctx, "Global", resource.CreateRequest{Settings: resource.Settings{PrivateCatalogApps: policy.Null[[]*resource.CatalogApp]()}}); !errors.Is(e, resource.ErrInput) {
+			return testutil.Observation{Err: errors.New("invalid create list accepted")}
 		}
 		if _, _, e := s.AssignUser(ctx, "", nil); !errors.Is(e, resource.ErrInput) {
 			return testutil.Observation{Err: errors.New("empty user accepted")}
@@ -106,13 +101,13 @@ func TestUnitAppPermissionMutationsKeepStatusAndNeverReplay(t *testing.T) {
 				var observation testutil.Observation
 				switch operation {
 				case "create":
-					_, r, e := s.CreateByIdentity(ctx, "Global", resource.CreateRequest{})
+					_, r, e := s.Create(ctx, "Global", resource.CreateRequest{})
 					observation = testutil.Observation{Response: r, Err: e}
 				case "patch":
-					_, r, e := s.PatchByIdentity(ctx, "Global", resource.PatchRequest{Settings: resource.Settings{ScalarSettings: resource.ScalarSettings{Description: policy.Null[string]()}}})
+					_, r, e := s.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Null[string]()}})
 					observation = testutil.Observation{Response: r, Err: e}
 				case "delete":
-					_, r, e := s.DeleteByIdentity(ctx, "Global", policy.Controls{})
+					_, r, e := s.DeleteById(ctx, "Global", policy.Controls{})
 					observation = testutil.Observation{Response: r, Err: e}
 				case "user":
 					_, r, e := s.AssignUser(ctx, "user/fixture", nil)
