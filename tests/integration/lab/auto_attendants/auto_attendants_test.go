@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	aa "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/auto_attendants"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
@@ -308,6 +309,11 @@ func TestAccAutoAttendantLifecycle(t *testing.T) {
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "list", response, replacements)
 	t.Log("auto attendant list: passed")
+	inventory, err := service.ListAll(ctx, &aa.ListOptions{NameFilter: &fixture, First: new(int32(10)), IncludeStatus: new(true)}, client.PagingOptions{MaxPages: 4, MaxItems: 10})
+	if err != nil || inventory.Pages < 2 || len(inventory.Items) != 1 || !ownedAttendant(inventory.Items[0], fixture) || inventory.Items[0].ID == nil || *inventory.Items[0].ID != id || inventory.Response == nil || inventory.Response.StatusCode() != 200 {
+		t.Fatal("owned auto attendant inventory did not reach an empty terminal page")
+	}
+	t.Log("auto attendant bounded inventory traversal: passed")
 
 	// Set-CsAutoAttendant sends the whole attendant: change the greeting and
 	// time zone on a body rebuilt from the read-back and prove the rest survive.

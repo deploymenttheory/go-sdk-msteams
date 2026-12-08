@@ -57,6 +57,18 @@ class AcceptanceGuardTests(unittest.TestCase):
         self.assertNotIn('journal_entries_per_test', selected)
         self.assertLess(steps.index(selected), next(i for i, step in enumerate(steps) if step.get('mutation')))
 
+    def test_auto_attendant_lifecycle_requires_bounded_inventory(self):
+        test = 'TestAccAutoAttendantLifecycle'
+        markers, oracle, count = ci.PROOFS['auto-attendant-lifecycle']
+        inventory = 'auto attendant bounded inventory traversal: passed'
+        self.assertIn(inventory, markers)
+        events = [{'Test': test, 'Action': 'output', 'Output': marker}
+                  for marker in markers + [oracle] * count]
+        events.append({'Test': test, 'Action': 'pass'})
+        self.assertEqual(ci.evaluate(events, [test], 0, proof='auto-attendant-lifecycle')['outcome'], 'passed')
+        incomplete = [event for event in events if event.get('Output') != inventory]
+        self.assertEqual(ci.evaluate(incomplete, [test], 0, proof='auto-attendant-lifecycle')['outcome'], 'failed')
+
     def setUp(self):
         # These tests load synthetic registries unrelated to a surrounding
         # workflow dispatch. Manual selection has dedicated isolated tests.

@@ -6,6 +6,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	aa "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/auto_attendants"
 )
 
@@ -67,4 +68,14 @@ func ExampleAutoAttendant_Settings() {
 		return err
 	}
 	_ = update
+}
+
+// ListAll retains the partial prefix and last response when a later page fails.
+// Check err before treating an inventory as complete.
+func ExampleService_ListAll() {
+	list := func(ctx context.Context, sdk *msteams.Client) (client.ListResult[*aa.AutoAttendant], error) {
+		first := int32(25)
+		return sdk.TeamsAdminAPI.AutoAttendants.ListAll(ctx, &aa.ListOptions{First: &first, IncludeStatus: new(true)}, client.PagingOptions{MaxPages: 100, MaxItems: 2000})
+	}
+	_ = list
 }
