@@ -50,12 +50,6 @@ type MessageResult struct {
 	RawFields       map[string]json.RawMessage `json:"-"`
 }
 
-func snapshot(raw []byte, value any, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
 func marshalSnapshot(value any, fields map[string]json.RawMessage) ([]byte, error) {
 	if fields != nil {
 		return json.Marshal(fields)
@@ -65,7 +59,7 @@ func marshalSnapshot(value any, fields map[string]json.RawMessage) ([]byte, erro
 func (v *Package) UnmarshalJSON(raw []byte) error {
 	type plain Package
 	var value plain
-	if e := snapshot(raw, &value, &value.RawFields); e != nil {
+	if e := client.DecodeFields(raw, &value, &value.RawFields); e != nil {
 		return e
 	}
 	*v = Package(value)
@@ -78,7 +72,7 @@ func (v Package) MarshalJSON() ([]byte, error) {
 func (v *UserErrors) UnmarshalJSON(raw []byte) error {
 	type plain UserErrors
 	var value plain
-	if e := snapshot(raw, &value, &value.RawFields); e != nil {
+	if e := client.DecodeFields(raw, &value, &value.RawFields); e != nil {
 		return e
 	}
 	*v = UserErrors(value)
@@ -91,7 +85,7 @@ func (v UserErrors) MarshalJSON() ([]byte, error) {
 func (v *AssignmentResult) UnmarshalJSON(raw []byte) error {
 	type plain AssignmentResult
 	var value plain
-	if e := snapshot(raw, &value, &value.RawFields); e != nil {
+	if e := client.DecodeFields(raw, &value, &value.RawFields); e != nil {
 		return e
 	}
 	*v = AssignmentResult(value)
@@ -104,7 +98,7 @@ func (v AssignmentResult) MarshalJSON() ([]byte, error) {
 func (v *MessageResult) UnmarshalJSON(raw []byte) error {
 	type plain MessageResult
 	var value plain
-	if e := snapshot(raw, &value, &value.RawFields); e != nil {
+	if e := client.DecodeFields(raw, &value, &value.RawFields); e != nil {
 		return e
 	}
 	*v = MessageResult(value)

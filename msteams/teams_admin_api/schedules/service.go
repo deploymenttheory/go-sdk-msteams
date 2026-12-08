@@ -6,13 +6,14 @@ package schedules
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
@@ -31,10 +32,7 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
@@ -43,47 +41,13 @@ func (s *Service) check(ctx context.Context) error {
 	return nil
 }
 
-func validText(value string) bool {
-	return strings.TrimSpace(value) != "" && !strings.ContainsFunc(value, unicode.IsControl)
-}
-
-func validPart(value string) bool {
-	return validText(value) && value != "." && value != ".." && !strings.ContainsAny(value, `/\`)
-}
-
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
-}
-
 func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.client.Do(ctx, request, nil)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
-}
-
-// envelope decodes a required, non-null property of a voice apps response.
-func envelope(raw []byte, name string, out any) error {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil || fields == nil {
-		return client.ErrDecode
-	}
-	value, ok := fields[name]
-	if !ok || string(value) == "null" || json.Unmarshal(value, out) != nil {
-		return client.ErrDecode
-	}
-	return nil
+	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
 }
 
 func decodeSchedule(response *resty.Response) (*Schedule, error) {
 	var value Schedule
-	if envelope(response.Body(), "Schedule", &value) != nil {
+	if client.DecodeProperty(response.Body(), "Schedule", &value) != nil {
 		return nil, client.ErrDecode
 	}
 	return &value, nil
@@ -98,7 +62,7 @@ func validRanges[T DateTimeRange | TimeRange](values []T) bool {
 		case TimeRange:
 			start, end = v.Start, v.End
 		}
-		if !validText(start) || !validText(end) {
+		if !identifier.Text(start) || !identifier.Text(end) {
 			return false
 		}
 	}
@@ -167,12 +131,12 @@ func (s *Service) List(ctx context.Context, options *ListOptions) ([]*Schedule, 
 		}
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, schedules}, Query: query,
-		Header: headers("Get-CsOnlineSchedule"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsOnlineSchedule"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
 	var values []*Schedule
-	if envelope(response.Body(), "Schedules", &values) != nil {
+	if client.DecodeProperty(response.Body(), "Schedules", &values) != nil {
 		return nil, response, client.ErrDecode
 	}
 	for _, value := range values {
@@ -189,11 +153,11 @@ func (s *Service) GetById(ctx context.Context, id string) (*Schedule, *resty.Res
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, schedules, id},
-		Header: headers("Get-CsOnlineSchedule"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsOnlineSchedule"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -210,7 +174,7 @@ func (s *Service) Create(ctx context.Context, request CreateRequest) (*Schedule,
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(request.Name) || (request.FixedSchedule == nil) == (request.WeeklyRecurrentSchedule == nil) {
+	if !identifier.Text(request.Name) || (request.FixedSchedule == nil) == (request.WeeklyRecurrentSchedule == nil) {
 		return nil, nil, ErrInput
 	}
 	body := map[string]any{"Name": request.Name}
@@ -226,7 +190,7 @@ func (s *Service) Create(ctx context.Context, request CreateRequest) (*Schedule,
 		body["WeeklyRecurrentSchedule"] = weeklyBody(request.WeeklyRecurrentSchedule)
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{voiceApps, schedules},
-		Header: headers("New-CsOnlineSchedule"), Body: body}, http.StatusOK, http.StatusCreated)
+		Header: configapi.CommandHeaders("New-CsOnlineSchedule"), Body: body}, http.StatusOK, http.StatusCreated)
 	if err != nil {
 		return nil, response, err
 	}
@@ -244,7 +208,7 @@ func (s *Service) UpdateById(ctx context.Context, id string, schedule *Schedule)
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) || schedule == nil || schedule.Name == nil || !validText(*schedule.Name) {
+	if !identifier.Segment(id) || schedule == nil || schedule.Name == nil || !identifier.Text(*schedule.Name) {
 		return nil, nil, ErrInput
 	}
 	body := map[string]any{"Name": *schedule.Name}
@@ -264,7 +228,7 @@ func (s *Service) UpdateById(ctx context.Context, id string, schedule *Schedule)
 		body["WeeklyRecurrentSchedule"] = weeklyBody(schedule.WeeklyRecurrentSchedule)
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPut, Path: []string{voiceApps, schedules, id},
-		Header: headers("Set-CsOnlineSchedule"), Body: body}, http.StatusOK)
+		Header: configapi.CommandHeaders("Set-CsOnlineSchedule"), Body: body}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -281,11 +245,11 @@ func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, e
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, ErrInput
 	}
 	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{voiceApps, schedules, id},
-		Header: headers("Remove-CsOnlineSchedule")}, http.StatusOK, http.StatusNoContent)
+		Header: configapi.CommandHeaders("Remove-CsOnlineSchedule")}, http.StatusOK, http.StatusNoContent)
 }
 
 // NewDateTimeRange asks the service to validate and normalize a date-time range
@@ -297,7 +261,7 @@ func (s *Service) NewDateTimeRange(ctx context.Context, start string, end *strin
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(start) || (end != nil && !validText(*end)) {
+	if !identifier.Text(start) || (end != nil && !identifier.Text(*end)) {
 		return nil, nil, ErrInput
 	}
 	body := map[string]string{"Start": start}
@@ -305,12 +269,12 @@ func (s *Service) NewDateTimeRange(ctx context.Context, start string, end *strin
 		body["End"] = *end
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{voiceApps, schedules, schedules, "date-time-ranges", "draft"},
-		Header: headers("New-CsOnlineDateTimeRange"), Body: body}, http.StatusOK)
+		Header: configapi.CommandHeaders("New-CsOnlineDateTimeRange"), Body: body}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
 	var value DateTimeRange
-	if envelope(response.Body(), "DateTimeRange", &value) != nil {
+	if client.DecodeProperty(response.Body(), "DateTimeRange", &value) != nil {
 		return nil, response, client.ErrDecode
 	}
 	return &value, response, nil
@@ -323,16 +287,16 @@ func (s *Service) NewTimeRange(ctx context.Context, start, end string) (*TimeRan
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(start) || !validText(end) {
+	if !identifier.Text(start) || !identifier.Text(end) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{voiceApps, schedules, schedules, "time-ranges", "draft"},
-		Header: headers("New-CsOnlineTimeRange"), Body: map[string]string{"Start": start, "End": end}}, http.StatusOK)
+		Header: configapi.CommandHeaders("New-CsOnlineTimeRange"), Body: map[string]string{"Start": start, "End": end}}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
 	var value TimeRange
-	if envelope(response.Body(), "TimeRange", &value) != nil {
+	if client.DecodeProperty(response.Body(), "TimeRange", &value) != nil {
 		return nil, response, client.ErrDecode
 	}
 	return &value, response, nil
@@ -391,16 +355,16 @@ func (s *Service) ListHolidays(ctx context.Context, autoAttendantID string, opti
 		return nil, nil, err
 	}
 	query, ok := holidayQuery(0, options)
-	if !ok || !validPart(autoAttendantID) {
+	if !ok || !identifier.Segment(autoAttendantID) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, "auto-attendants", autoAttendantID, "holidays"}, Query: query,
-		Header: headers("Get-CsAutoAttendantHolidays"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsAutoAttendantHolidays"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
 	var values []*HolidayRecord
-	if envelope(response.Body(), "HolidayVisualizationRecords", &values) != nil {
+	if client.DecodeProperty(response.Body(), "HolidayVisualizationRecords", &values) != nil {
 		return nil, response, client.ErrDecode
 	}
 	for _, value := range values {
@@ -417,19 +381,19 @@ func (s *Service) GetHolidaysContent(ctx context.Context, autoAttendantID string
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(autoAttendantID) {
+	if !identifier.Segment(autoAttendantID) {
 		return nil, nil, ErrInput
 	}
 	query, _ := holidayQuery(1, nil)
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, "auto-attendants", autoAttendantID, "holidays"}, Query: query,
-		Header: headers("Export-CsAutoAttendantHolidays"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Export-CsAutoAttendantHolidays"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
 	var result struct {
 		Records *string `json:"SerializedHolidayRecords"`
 	}
-	if envelope(response.Body(), "ExportHolidaysResult", &result) != nil || result.Records == nil {
+	if client.DecodeProperty(response.Body(), "ExportHolidaysResult", &result) != nil || result.Records == nil {
 		return nil, response, client.ErrDecode
 	}
 	content, err := base64.StdEncoding.DecodeString(*result.Records)
@@ -447,16 +411,16 @@ func (s *Service) ImportHolidays(ctx context.Context, autoAttendantID string, co
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(autoAttendantID) || len(content) == 0 {
+	if !identifier.Segment(autoAttendantID) || len(content) == 0 {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPut, Path: []string{voiceApps, "auto-attendants", autoAttendantID, "holidays"},
-		Header: headers("Import-CsAutoAttendantHolidays"), Body: map[string]string{"SerializedHolidayRecords": base64.StdEncoding.EncodeToString(content)}}, http.StatusOK)
+		Header: configapi.CommandHeaders("Import-CsAutoAttendantHolidays"), Body: map[string]string{"SerializedHolidayRecords": base64.StdEncoding.EncodeToString(content)}}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
 	var value HolidayImportResult
-	if envelope(response.Body(), "ImportAutoAttendantHolidaysResult", &value) != nil {
+	if client.DecodeProperty(response.Body(), "ImportAutoAttendantHolidaysResult", &value) != nil {
 		return nil, response, client.ErrDecode
 	}
 	return &value, response, nil

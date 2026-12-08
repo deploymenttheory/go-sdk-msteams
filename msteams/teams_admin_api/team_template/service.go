@@ -52,10 +52,7 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
@@ -75,10 +72,6 @@ func validPart(value string) bool {
 		}
 	}
 	return true
-}
-
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
 }
 
 func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
@@ -113,7 +106,7 @@ func (s *Service) GetById(ctx context.Context, odataID string) (*Template, *rest
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{"Teams.Templates", odataID},
-		Header: headers("Get-CsTeamTemplate"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsTeamTemplate"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -145,7 +138,7 @@ func (s *Service) List(ctx context.Context, options *ListOptions) (*ListResult, 
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet,
 		Path:   []string{"Teams.Templates", "api", "TeamTemplates", "v1.0", locale},
-		Header: headers("Get-CsTeamTemplateList"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsTeamTemplateList"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -179,7 +172,7 @@ func (s *Service) Create(ctx context.Context, locale string, definition Definiti
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost,
 		Path:   []string{"Teams.Templates", "api", "TeamTemplates", "v1.0", "Tenant", locale},
-		Header: headers("New-CsTeamTemplate"), Body: withGeneral(definition)}, http.StatusCreated)
+		Header: configapi.CommandHeaders("New-CsTeamTemplate"), Body: withGeneral(definition)}, http.StatusCreated)
 	if err != nil {
 		return nil, response, err
 	}
@@ -196,7 +189,7 @@ func (s *Service) UpdateById(ctx context.Context, odataID string, definition Def
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPut,
-		Path: []string{"Teams.Templates", odataID}, Header: headers("Update-CsTeamTemplate"), Body: definition}, http.StatusOK, http.StatusCreated)
+		Path: []string{"Teams.Templates", odataID}, Header: configapi.CommandHeaders("Update-CsTeamTemplate"), Body: definition}, http.StatusOK, http.StatusCreated)
 	if err != nil {
 		return nil, response, err
 	}
@@ -214,7 +207,7 @@ func (s *Service) DeleteById(ctx context.Context, odataID string) (*resty.Respon
 		return nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodDelete,
-		Path: []string{"Teams.Templates", odataID}, Header: headers("Remove-CsTeamTemplate")}, http.StatusOK, http.StatusNoContent)
+		Path: []string{"Teams.Templates", odataID}, Header: configapi.CommandHeaders("Remove-CsTeamTemplate")}, http.StatusOK, http.StatusNoContent)
 	if err != nil {
 		return response, err
 	}

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/go-resty/resty/v2"
@@ -28,10 +30,7 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
@@ -40,20 +39,12 @@ func (s *Service) check(ctx context.Context) error {
 	return nil
 }
 
-func validText(value string) bool {
-	return strings.TrimSpace(value) != "" && !strings.ContainsFunc(value, unicode.IsControl)
-}
-
-func validPart(value string) bool {
-	return validText(value) && value != "." && value != ".." && !strings.ContainsAny(value, `/\`)
-}
-
 func optionalText(value *string) bool {
 	return value == nil || !strings.ContainsFunc(*value, unicode.IsControl)
 }
 
 func headers(command string, ifMatch *string) http.Header {
-	h := http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
+	h := configapi.CommandHeaders(command)
 	if ifMatch != nil {
 		h.Set("If-Match", *ifMatch)
 	}
@@ -63,16 +54,7 @@ func headers(command string, ifMatch *string) http.Header {
 func path(parts ...string) []string { return append([]string{root, "api", "v2"}, parts...) }
 
 func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.client.Do(ctx, request, nil)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
+	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
 }
 
 // decodeOne decodes a non-null JSON object into a new T.
@@ -143,7 +125,7 @@ func (s *Service) GetConnectionById(ctx context.Context, id string) (*Connection
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.read(ctx, "Get-CsTeamsShiftsConnection", connections, id)
@@ -176,7 +158,7 @@ func (s *Service) CreateConnection(ctx context.Context, request CreateConnection
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(request.Name) || !validText(request.ConnectorID) || !validText(request.State) || request.ConnectorSpecificSettings == nil {
+	if !identifier.Text(request.Name) || !identifier.Text(request.ConnectorID) || !identifier.Text(request.State) || request.ConnectorSpecificSettings == nil {
 		return nil, nil, ErrInput
 	}
 	body := connectionBody(&request.Name, &request.ConnectorID, &request.State, nil, request.ConnectorSpecificSettings)
@@ -196,7 +178,7 @@ func (s *Service) writeConnection(ctx context.Context, method, command, id strin
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) || !optionalText(update.IfMatch) || !optionalText(update.Etag) || !optionalText(update.Name) || !optionalText(update.ConnectorID) || !optionalText(update.State) {
+	if !identifier.Segment(id) || !optionalText(update.IfMatch) || !optionalText(update.Etag) || !optionalText(update.Name) || !optionalText(update.ConnectorID) || !optionalText(update.State) {
 		return nil, nil, ErrInput
 	}
 	body := connectionBody(update.Name, update.ConnectorID, update.State, update.Etag, update.ConnectorSpecificSettings)
@@ -226,7 +208,7 @@ func (s *Service) remove(ctx context.Context, command, collection, id string) (*
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, ErrInput
 	}
 	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: path(collection, id), Header: headers(command, nil)}, http.StatusOK, http.StatusNoContent)
@@ -259,7 +241,7 @@ func (s *Service) GetInstanceById(ctx context.Context, id string) (*Instance, *r
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.read(ctx, "Get-CsTeamsShiftsConnectionInstance", instances, id)
@@ -285,7 +267,7 @@ func instanceBody(request InstanceRequest, etag *string) (map[string]any, bool) 
 	}
 	if request.ConnectorAdminEmails != nil {
 		for _, email := range request.ConnectorAdminEmails {
-			if !validText(email) {
+			if !identifier.Text(email) {
 				return nil, false
 			}
 		}
@@ -327,7 +309,7 @@ func (s *Service) writeInstance(ctx context.Context, method, command, id string,
 		return nil, nil, err
 	}
 	body, ok := instanceBody(update.InstanceRequest, update.Etag)
-	if !ok || !validPart(id) || !validText(update.IfMatch) {
+	if !ok || !identifier.Segment(id) || !identifier.Text(update.IfMatch) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: method, Path: path(instances, id), Header: headers(command, &update.IfMatch), Body: body}, http.StatusOK)
@@ -366,7 +348,7 @@ func (s *Service) Validate(ctx context.Context, request ValidateRequest) (*resty
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validText(request.Name) || !validText(request.ConnectorID) || request.ConnectorSpecificSettings == nil {
+	if !identifier.Text(request.Name) || !identifier.Text(request.ConnectorID) || request.ConnectorSpecificSettings == nil {
 		return nil, ErrInput
 	}
 	body := connectionBody(&request.Name, &request.ConnectorID, nil, nil, request.ConnectorSpecificSettings)

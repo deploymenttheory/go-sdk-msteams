@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -15,18 +14,13 @@ import (
 	"github.com/go-resty/resty/v2"
 )
 
-var planIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
 // Service binds documented Graph reads to one session. It does not provision
 // subscriptions, acquire extra roles or change the caller's authentication mode.
 type Service struct{ scope *client.Scope }
 
 func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if e := ctx.Err(); e != nil {
+	if e := client.CheckContext(ctx); e != nil {
 		return e
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {

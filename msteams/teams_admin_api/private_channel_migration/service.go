@@ -58,10 +58,7 @@ func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
 // Get performs one native singleton read with no caller tenant or destination
 // parameter. No mutation/list/cancel contract is established by this command.
 func (s *Service) Get(ctx context.Context) (*Status, *resty.Response, error) {
-	if ctx == nil {
-		return nil, nil, client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return nil, nil, err
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {

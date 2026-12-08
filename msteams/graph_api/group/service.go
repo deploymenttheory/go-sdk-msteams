@@ -8,13 +8,14 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
 )
 
 var (
 	ErrUnexpectedStatus = errors.New("group operation returned an unexpected successful HTTP status")
-	directoryID         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	extensionName       = regexp.MustCompile(`^extension_[0-9a-fA-F]{32}_[A-Za-z0-9_]+$`)
 )
 
@@ -26,21 +27,14 @@ type Service struct{ scope *client.Scope }
 func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
 
 func (s *Service) local() error {
-	if s == nil || s.scope == nil || s.scope.Session() == nil {
+	if s == nil {
 		return client.ErrClosed
 	}
-	if s.scope.Backend() != client.Graph {
-		return client.ErrDestination
-	}
-	_, err := s.scope.Session().Info()
-	return err
+	return s.scope.ValidateBackend(client.Graph)
 }
 
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	return s.local()
@@ -89,7 +83,7 @@ func (s *Service) createBody(value CreateRequest) (map[string]json.RawMessage, e
 	}
 	for _, ids := range [][]string{value.OwnerIDs, value.MemberIDs} {
 		for _, id := range ids {
-			if !directoryID.MatchString(id) {
+			if !identifier.UUID(id) {
 				return nil, client.ErrRequest
 			}
 		}
@@ -155,7 +149,7 @@ func (s *Service) GetById(ctx context.Context, id string, options ReadOptions) (
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !directoryID.MatchString(id) {
+	if !identifier.UUID(id) {
 		return nil, nil, client.ErrRequest
 	}
 	req := request(http.MethodGet, id)
@@ -174,7 +168,7 @@ func (s *Service) UpdateById(ctx context.Context, id string, value UpdateRequest
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
-	if !directoryID.MatchString(id) {
+	if !identifier.UUID(id) {
 		return nil, client.ErrRequest
 	}
 	req := request(http.MethodPatch, id)
@@ -188,7 +182,7 @@ func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, e
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
-	if !directoryID.MatchString(id) {
+	if !identifier.UUID(id) {
 		return nil, client.ErrRequest
 	}
 	return s.empty(ctx, request(http.MethodDelete, id))

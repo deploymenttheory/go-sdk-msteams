@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
 )
@@ -49,12 +51,12 @@ func validateCreate(value CreateRequest) error {
 	if typeName == "" {
 		typeName = Standard
 	}
-	if !validType(typeName) || value.OwnerUserID != nil && (typeName == Standard || !directoryID.MatchString(*value.OwnerUserID)) {
+	if !validType(typeName) || value.OwnerUserID != nil && (typeName == Standard || !identifier.UUID(*value.OwnerUserID)) {
 		return client.ErrRequest
 	}
 	if value.SharedWithTeams != nil {
 		for _, target := range *value.SharedWithTeams {
-			if !directoryID.MatchString(target.ID) {
+			if !identifier.UUID(target.ID) {
 				return client.ErrRequest
 			}
 		}
@@ -123,7 +125,7 @@ var (
 )
 
 func (s *Service) operationReceipt(teamID, location string) (*OperationReceipt, error) {
-	if !directoryID.MatchString(teamID) {
+	if !identifier.UUID(teamID) {
 		return nil, client.ErrOperation
 	}
 	u, err := url.Parse(location)

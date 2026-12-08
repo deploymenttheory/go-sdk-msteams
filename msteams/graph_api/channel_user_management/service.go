@@ -3,9 +3,10 @@ package channelusermanagement
 import (
 	"context"
 	"errors"
-	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel"
@@ -16,7 +17,6 @@ import (
 
 // ErrStandardChannel is a local composition rejection, not a received HTTP 403.
 var ErrStandardChannel = errors.New("standard-channel membership is managed through the team")
-var directoryID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // Service composes native services bound to one tenant/cloud/identity scope.
 type Service struct {
@@ -32,10 +32,7 @@ func NewService(scope *client.Scope) *Service {
 }
 
 func (s *Service) begin(ctx context.Context, teamID, name string, limits client.PagingOptions) (context.Context, context.CancelFunc, error) {
-	if ctx == nil {
-		return nil, nil, client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return nil, nil, err
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {
@@ -44,7 +41,7 @@ func (s *Service) begin(ctx context.Context, teamID, name string, limits client.
 	if s.scope.Backend() != client.Graph {
 		return nil, nil, client.ErrDestination
 	}
-	if !directoryID.MatchString(teamID) || strings.TrimSpace(name) == "" {
+	if !identifier.UUID(teamID) || strings.TrimSpace(name) == "" {
 		return nil, nil, client.ErrRequest
 	}
 	if !validTraversal(limits) {
@@ -62,7 +59,7 @@ func validChange(user string, options ChangeOptions) bool {
 	role := strings.ToLower(string(options.Role))
 	return strings.TrimSpace(user) != "" && user != "." && user != ".." && !strings.ContainsRune(user, '\\') && !strings.ContainsFunc(user, unicode.IsControl) &&
 		(role == "" || role == string(Owner)) && options.ResolveMaxPages >= 0 &&
-		(options.TenantID == nil || directoryID.MatchString(*options.TenantID))
+		(options.TenantID == nil || identifier.UUID(*options.TenantID))
 }
 
 func (s *Service) resolveChannel(ctx context.Context, teamID, name string, limits client.PagingOptions, result *changeResult) (*channel.Channel, error) {
@@ -163,7 +160,7 @@ func (s *Service) change(ctx context.Context, teamID, name, user string, options
 	if !validChange(user, options) {
 		return result.ChangeResult, result.response, client.ErrRequest
 	}
-	if add && options.Role == "" && options.TenantID != nil && !directoryID.MatchString(user) {
+	if add && options.Role == "" && options.TenantID != nil && !identifier.UUID(user) {
 		// External creation addresses an explicit user object in the selected
 		// tenant; a host-directory UPN lookup cannot establish that identity.
 		return result.ChangeResult, result.response, client.ErrRequest

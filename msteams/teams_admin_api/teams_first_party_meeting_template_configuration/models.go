@@ -24,7 +24,7 @@ type Configuration struct {
 
 func (v *Configuration) UnmarshalJSON(raw []byte) error {
 	value := Configuration{TeamsMeetingTemplates: []*Template{}}
-	fields, err := object(raw, func(key string, body json.RawMessage) error {
+	fields, err := policyrp.Object(raw, func(key string, body json.RawMessage) error {
 		switch strings.ToLower(key) {
 		case "identity":
 			return readString(body, &value.Identity)
@@ -75,7 +75,7 @@ type Template struct {
 
 func (v *Template) UnmarshalJSON(raw []byte) error {
 	value := Template{TeamsMeetingOptions: []*Option{}}
-	fields, err := object(raw, func(key string, body json.RawMessage) error {
+	fields, err := policyrp.Object(raw, func(key string, body json.RawMessage) error {
 		switch strings.ToLower(key) {
 		case "identity":
 			return readString(body, &value.Identity)
@@ -133,7 +133,7 @@ type Option struct {
 
 func (v *Option) UnmarshalJSON(raw []byte) error {
 	value := Option{}
-	fields, err := object(raw, func(key string, body json.RawMessage) error {
+	fields, err := policyrp.Object(raw, func(key string, body json.RawMessage) error {
 		switch strings.ToLower(key) {
 		case "identity":
 			return readString(body, &value.Identity)
@@ -168,31 +168,6 @@ func (v Option) MarshalJSON() ([]byte, error) {
 }
 func (Option) String() string     { return "first-party meeting template option (redacted)" }
 func (v Option) GoString() string { return v.String() }
-func object(raw []byte, visit func(string, json.RawMessage) error) (map[string]json.RawMessage, error) {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil || fields == nil {
-		return nil, client.ErrDecode
-	}
-	d := json.NewDecoder(bytes.NewReader(raw))
-	if _, e := d.Token(); e != nil {
-		return nil, client.ErrDecode
-	}
-	for d.More() {
-		key, e := d.Token()
-		if e != nil {
-			return nil, client.ErrDecode
-		}
-		name, ok := key.(string)
-		if !ok {
-			return nil, client.ErrDecode
-		}
-		var body json.RawMessage
-		if d.Decode(&body) != nil || visit(name, body) != nil {
-			return nil, client.ErrDecode
-		}
-	}
-	return fields, nil
-}
 
 // These explicit read adapters mirror the own pinned DTO setters. Typed write
 // construction remains separate from received JSON coercion.

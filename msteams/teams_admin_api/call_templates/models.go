@@ -13,13 +13,6 @@ var ErrInput = errors.New("call template input is invalid")
 // ErrResponse identifies an undeclared successful HTTP status.
 var ErrResponse = errors.New("unexpected call template response")
 
-func decodeFields(raw []byte, value any, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 // AgentViewPermission values for auto recording templates (wire integers).
 const (
 	AgentViewPermissionNone int32 = 0
@@ -48,7 +41,7 @@ type AutoRecordingTemplate struct {
 func (v *AutoRecordingTemplate) UnmarshalJSON(raw []byte) error {
 	type plain AutoRecordingTemplate
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = AutoRecordingTemplate(value)
@@ -83,7 +76,7 @@ type ComplianceRecordingTemplate struct {
 func (v *ComplianceRecordingTemplate) UnmarshalJSON(raw []byte) error {
 	type plain ComplianceRecordingTemplate
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	var domain struct {
@@ -138,7 +131,7 @@ type SharedCallHistoryTemplate struct {
 func (v *SharedCallHistoryTemplate) UnmarshalJSON(raw []byte) error {
 	type plain SharedCallHistoryTemplate
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = SharedCallHistoryTemplate(value)
@@ -169,7 +162,7 @@ type SharedVoicemailTriageSettingsTemplate struct {
 func (v *SharedVoicemailTriageSettingsTemplate) UnmarshalJSON(raw []byte) error {
 	type plain SharedVoicemailTriageSettingsTemplate
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = SharedVoicemailTriageSettingsTemplate(value)
@@ -200,7 +193,7 @@ type TagTarget struct {
 func (v *TagTarget) UnmarshalJSON(raw []byte) error {
 	type plain TagTarget
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = TagTarget(value)
@@ -231,7 +224,7 @@ type TagsTemplate struct {
 func (v *TagsTemplate) UnmarshalJSON(raw []byte) error {
 	type plain TagsTemplate
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = TagsTemplate(value)

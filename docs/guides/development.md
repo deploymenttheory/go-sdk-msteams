@@ -34,6 +34,33 @@ providers and shared transport are implemented under `msteams/auth` and `msteams
 Resource packages contain concrete operations; consult their API docs for supported behavior
 and the [support guide](support.md) for qualification boundaries.
 
+## Shared service helpers
+
+Keep public request and result types in their resource packages. Share execution
+and wire-format code where the existing endpoint contracts match:
+
+| Owner | Responsibility |
+|---|---|
+| `client.DoExpected` | Delegate one operation and verify its expected success statuses, preserving the service's status error and any original transport/decode error and HTTP response |
+| `client.CheckContext`, `Scope.ValidateBackend` | Validate local context and scope state without authentication or discovery |
+| `client.DecodeFields`, `client.DecodeProperty` | Decode typed/raw object fields and required non-null envelope properties |
+| `internal/identifier` | UUID syntax, opaque identities and slash-free path segments, with distinct validation rules |
+| `teams_admin_api/internal/policyrp` | Compiled policy CRUD, nullable assignments, ordered property decoding and compiled identity rules |
+| `teams_admin_api/internal/policygrant` | Generated ConfigAPI assignments, rank omission and native group receipts |
+| `teams_admin_api/internal/configapi` | Generated cmdlet headers and cached forest discovery for one root client's service collection |
+
+Services using both compiled operations and generated ConfigAPI operations take
+the direct scope and the shared generated backend in their `NewService` constructor.
+The root collection supplies both. Root client construction and manual example
+configuration remain unchanged. Discovery is lazy and isolated to each root client.
+
+Compiled and generated policy protocols remain separate: casing, null policy
+names, rank zero, identity escaping and successful empty responses differ.
+Keep unique rules such as Upgrade Policy's migration binding and tenant Force,
+and Enhanced Encryption's whitespace identity handling, in their services.
+Shared helpers do not add resource reads, polling, result hydration or mutation
+replay. The existing transport still owns authentication and request retry policy.
+
 ## Local checks and CI
 
 ```sh

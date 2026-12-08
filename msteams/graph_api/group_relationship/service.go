@@ -6,9 +6,10 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
@@ -16,7 +17,6 @@ import (
 
 var (
 	ErrUnexpectedStatus = errors.New("group reference returned an unexpected successful HTTP status")
-	directoryID         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
 type relationship struct {
@@ -37,17 +37,14 @@ func (r *relationship) local() error {
 }
 
 func (r *relationship) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	return r.local()
 }
 
 func (r *relationship) request(method, groupID string) (client.Request, error) {
-	if !directoryID.MatchString(groupID) {
+	if !identifier.UUID(groupID) {
 		return client.Request{}, client.ErrRequest
 	}
 	req := client.Request{Method: method, Path: []string{"v1.0", "groups", groupID, r.name}, Header: http.Header{"Accept": {"application/json"}}}
@@ -73,7 +70,7 @@ func (r *relationship) addReference(ctx context.Context, groupID string, value R
 	if err != nil {
 		return nil, err
 	}
-	if !directoryID.MatchString(string(value.ID)) {
+	if !identifier.UUID(string(value.ID)) {
 		return nil, client.ErrRequest
 	}
 	kind := value.Kind
@@ -104,7 +101,7 @@ func (r *relationship) removeReference(ctx context.Context, groupID string, id D
 	if err != nil {
 		return nil, err
 	}
-	if !directoryID.MatchString(string(id)) {
+	if !identifier.UUID(string(id)) {
 		return nil, client.ErrRequest
 	}
 	// This suffix is part of the operation, never caller configuration. Omitting

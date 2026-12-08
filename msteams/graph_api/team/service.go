@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
@@ -18,7 +20,6 @@ var (
 	ErrUnexpectedStatus = errors.New("team operation returned an unexpected successful HTTP status")
 	ErrArchiveOption    = errors.New("SharePoint archive option requires delegated authentication")
 	errModel            = errors.New("team response has no identity")
-	directoryID         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	bindingID           = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 )
 
@@ -29,10 +30,7 @@ type Service struct{ scope *client.Scope }
 func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
 
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {
@@ -51,11 +49,7 @@ func request(method string, path ...string) client.Request {
 }
 
 func (s *Service) do(ctx context.Context, req client.Request, status int) (*resty.Response, error) {
-	response, err := s.scope.Do(ctx, req, nil)
-	if err == nil && response.StatusCode() != status {
-		err = ErrUnexpectedStatus
-	}
-	return response, err
+	return client.DoExpected(ctx, s.scope, req, nil, ErrUnexpectedStatus, status)
 }
 
 // GetById reads one native team. Group properties are not separately hydrated.
@@ -63,7 +57,7 @@ func (s *Service) GetById(ctx context.Context, id string) (*Team, *resty.Respons
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !directoryID.MatchString(id) {
+	if !identifier.UUID(id) {
 		return nil, nil, client.ErrRequest
 	}
 	req := request(http.MethodGet, "teams", id)
@@ -82,7 +76,7 @@ func (s *Service) UpdateById(ctx context.Context, id string, settings Settings) 
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
-	if !directoryID.MatchString(id) {
+	if !identifier.UUID(id) {
 		return nil, client.ErrRequest
 	}
 	req := request(http.MethodPatch, "teams", id)
@@ -97,7 +91,7 @@ func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, e
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
-	if !directoryID.MatchString(id) {
+	if !identifier.UUID(id) {
 		return nil, client.ErrRequest
 	}
 	return s.do(ctx, request(http.MethodDelete, "groups", id), http.StatusNoContent)
@@ -111,7 +105,7 @@ func (s *Service) CreateFromGroup(ctx context.Context, groupID string, settings 
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !directoryID.MatchString(groupID) {
+	if !identifier.UUID(groupID) {
 		return nil, nil, client.ErrRequest
 	}
 	req := request(http.MethodPut, "groups", groupID, "team")

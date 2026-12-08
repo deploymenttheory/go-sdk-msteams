@@ -7,15 +7,15 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"regexp"
 	"strings"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 )
 
 var ErrCurrentUser = errors.New("associated-team current-user view requires delegated authentication")
-var directoryID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // Team preserves the associated-team identity, host tenant and future metadata.
 type Team struct {
@@ -41,20 +41,13 @@ type Service struct{ scope *client.Scope }
 func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
 
 func (s *Service) local() error {
-	if s == nil || s.scope == nil || s.scope.Session() == nil {
+	if s == nil {
 		return client.ErrClosed
 	}
-	if s.scope.Backend() != client.Graph {
-		return client.ErrDestination
-	}
-	_, err := s.scope.Session().Info()
-	return err
+	return s.scope.ValidateBackend(client.Graph)
 }
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	return s.local()
@@ -95,7 +88,7 @@ func (s *Service) pager(userID string, bounds client.PagingOptions) (*client.Pag
 			return nil, ErrCurrentUser
 		}
 	} else {
-		if !directoryID.MatchString(userID) {
+		if !identifier.UUID(userID) {
 			return nil, client.ErrRequest
 		}
 		path = []string{"beta", "users", userID, "teamwork", "associatedTeams"}

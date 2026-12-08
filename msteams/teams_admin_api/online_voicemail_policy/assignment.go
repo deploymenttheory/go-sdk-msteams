@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
@@ -47,7 +49,7 @@ func (s *Service) generated(ctx context.Context, command string, request client.
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
-	request.Header = http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
+	request.Header = configapi.CommandHeaders(command)
 
 	environment, err := s.scope.Session().Environment()
 	if err != nil {

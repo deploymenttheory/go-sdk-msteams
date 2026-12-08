@@ -51,10 +51,10 @@ func TestUnitVoicemailInvalidInputAndContextFailBeforeTokens(t *testing.T) {
 		if e != nil {
 			return testutil.Observation{Err: e}
 		}
-		if _, _, e := resource.NewService(graph).AssignTenantDefault(ctx, policy.Set("Fixture"), false); !errors.Is(e, client.ErrDestination) {
+		if _, _, e := resource.NewService(graph, graph).AssignTenantDefault(ctx, policy.Set("Fixture"), false); !errors.Is(e, client.ErrDestination) {
 			return testutil.Observation{Err: errors.New("wrong assignment backend accepted")}
 		}
-		for _, missing := range []*resource.Service{nil, {}, resource.NewService(nil)} {
+		for _, missing := range []*resource.Service{nil, {}, resource.NewService(nil, nil)} {
 			if _, _, e := missing.List(ctx); !errors.Is(e, client.ErrClosed) {
 				return testutil.Observation{Err: errors.New("missing service accepted")}
 			}

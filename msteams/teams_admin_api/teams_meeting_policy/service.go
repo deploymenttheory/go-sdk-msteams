@@ -25,15 +25,13 @@ type Service struct {
 }
 
 // NewService constructs the resource without authentication, discovery or HTTP.
-func NewService(scope *client.Scope) *Service {
-	return &Service{resource: policyrp.New(scope, resourceName, func(p *Policy) *string { return p.Identity }), grants: configapi.New(scope)}
+// backend is the collection's shared generated ConfigAPI transport.
+func NewService(scope *client.Scope, backend client.Client) *Service {
+	return &Service{resource: policyrp.New(scope, resourceName, func(p *Policy) *string { return p.Identity }), grants: configapi.New(backend)}
 }
 func (s *Service) ready(ctx context.Context) error {
 	if s == nil {
-		if ctx == nil {
-			return client.ErrNilContext
-		}
-		if e := ctx.Err(); e != nil {
+		if e := client.CheckContext(ctx); e != nil {
 			return e
 		}
 		return client.ErrClosed

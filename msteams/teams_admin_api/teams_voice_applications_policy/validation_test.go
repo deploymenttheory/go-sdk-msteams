@@ -34,7 +34,7 @@ func TestUnitConfigurationInputAndContextRejectBeforeHTTP(t *testing.T) {
 		if _, _, err := service.GetById(nil, "Global"); !errors.Is(err, client.ErrNilContext) {
 			t.Fatal("nil context accepted")
 		}
-		for _, value := range []*resource.Service{nil, {}, resource.NewService(nil)} {
+		for _, value := range []*resource.Service{nil, {}, resource.NewService(nil, nil)} {
 			if _, _, err := value.List(ctx); !errors.Is(err, client.ErrClosed) {
 				t.Fatal("missing service accepted")
 			}
@@ -43,7 +43,7 @@ func TestUnitConfigurationInputAndContextRejectBeforeHTTP(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := resource.NewService(graph).List(ctx); !errors.Is(err, client.ErrDestination) {
+		if _, _, err := resource.NewService(graph, graph).List(ctx); !errors.Is(err, client.ErrDestination) {
 			t.Fatal("wrong backend acquired credentials")
 		}
 		return testutil.Observation{}

@@ -19,6 +19,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policytransport"
@@ -40,10 +42,7 @@ func NewService(base client.Client, scope *client.Scope) *Service {
 }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil || s.policy == nil {
@@ -52,17 +51,8 @@ func (s *Service) check(ctx context.Context) error {
 	return nil
 }
 
-func validPart(value string) bool {
-	return strings.TrimSpace(value) != "" && value != "." && value != ".." &&
-		!strings.ContainsAny(value, `/\`) && !strings.ContainsFunc(value, unicode.IsControl)
-}
-
 func validOptional(value *string) bool {
 	return value == nil || (*value != "" && !strings.ContainsFunc(*value, unicode.IsControl))
-}
-
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
 }
 
 func versions(api, schema *string) (url.Values, bool) {
@@ -88,16 +78,7 @@ func configurationPath(configType, name string) []string {
 }
 
 func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.client.Do(ctx, request, nil)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
+	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
 }
 
 // List returns every instance of a configuration type
@@ -111,11 +92,11 @@ func (s *Service) List(ctx context.Context, configType string, options *ReadOpti
 		options = &ReadOptions{}
 	}
 	query, ok := versions(options.APIVersion, options.SchemaVersion)
-	if !validPart(configType) || !ok {
+	if !identifier.Segment(configType) || !ok {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: configurationPath(configType, ""), Query: query,
-		Header: headers("Get-CsConfiguration"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsConfiguration"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -137,11 +118,11 @@ func (s *Service) GetById(ctx context.Context, configType, name string, options 
 		options = &ReadOptions{}
 	}
 	query, ok := versions(options.APIVersion, options.SchemaVersion)
-	if !validPart(configType) || !validPart(name) || !ok {
+	if !identifier.Segment(configType) || !identifier.Segment(name) || !ok {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: configurationPath(configType, name), Query: query,
-		Header: headers("Get-CsConfiguration"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsConfiguration"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -162,11 +143,11 @@ func (s *Service) write(ctx context.Context, method, command, configType, name s
 	query, ok := versions(options.APIVersion, options.SchemaVersion)
 	_, duplicate := input.Settings["Identity"]
 	named := method == http.MethodPut
-	if !validPart(configType) || !validPart(input.Identity) || duplicate || !ok || named != (name != "") || (named && !validPart(name)) {
+	if !identifier.Segment(configType) || !identifier.Segment(input.Identity) || duplicate || !ok || named != (name != "") || (named && !identifier.Segment(name)) {
 		return nil, ErrInput
 	}
 	return s.do(ctx, client.Request{Method: method, Path: configurationPath(configType, name), Query: query,
-		Header: headers(command), Body: input}, status)
+		Header: configapi.CommandHeaders(command), Body: input}, status)
 }
 
 // Create creates a new instance of a configuration type
@@ -191,11 +172,11 @@ func (s *Service) DeleteById(ctx context.Context, configType, name string) (*res
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validPart(configType) || !validPart(name) {
+	if !identifier.Segment(configType) || !identifier.Segment(name) {
 		return nil, ErrInput
 	}
 	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: configurationPath(configType, name),
-		Header: headers("Remove-CsConfiguration")}, http.StatusNoContent)
+		Header: configapi.CommandHeaders("Remove-CsConfiguration")}, http.StatusNoContent)
 }
 
 // ClearCache removes keys from the service's caches (Clear-CsCacheOperation).
@@ -215,7 +196,7 @@ func (s *Service) ClearCache(ctx context.Context, input ClearCacheRequest) ([]*C
 		}
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{"Teams.InternalSupport", "CacheClear"},
-		Header: headers("Clear-CsCacheOperation"), Body: input}, http.StatusOK, http.StatusPartialContent)
+		Header: configapi.CommandHeaders("Clear-CsCacheOperation"), Body: input}, http.StatusOK, http.StatusPartialContent)
 	if err != nil {
 		return nil, response, err
 	}
@@ -235,7 +216,7 @@ func (s *Service) PublishPolicySchemaDefaults(ctx context.Context, policyType st
 	if err := s.check(ctx); err != nil {
 		return "", nil, err
 	}
-	if !validPart(policyType) {
+	if !identifier.Segment(policyType) {
 		return "", nil, ErrInput
 	}
 	response, err := s.policy.Do(ctx, "Set-CsPublishPolicySchemaDefaults", http.MethodPost,

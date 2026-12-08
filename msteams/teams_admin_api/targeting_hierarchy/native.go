@@ -28,10 +28,7 @@ func NewV1Service(scope *client.Scope) *V1Service { return &V1Service{scope: sco
 func NewV2Service(scope *client.Scope) *V2Service { return &V2Service{scope: scope} }
 
 func ready(ctx context.Context, scope *client.Scope, backend client.Backend) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if scope == nil || scope.Session() == nil {

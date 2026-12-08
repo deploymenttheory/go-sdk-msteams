@@ -6,10 +6,11 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
@@ -17,7 +18,6 @@ import (
 
 var (
 	ErrUnexpectedStatus = errors.New("team membership returned an unexpected successful HTTP status")
-	directoryID         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
 // Service manages native conversationMember resources, independently of backing
@@ -28,28 +28,21 @@ type Service struct{ scope *client.Scope }
 func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
 
 func (s *Service) local() error {
-	if s == nil || s.scope == nil || s.scope.Session() == nil {
+	if s == nil {
 		return client.ErrClosed
 	}
-	if s.scope.Backend() != client.Graph {
-		return client.ErrDestination
-	}
-	_, err := s.scope.Session().Info()
-	return err
+	return s.scope.ValidateBackend(client.Graph)
 }
 
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	return s.local()
 }
 
 func memberRequest(method, teamID string, memberID MembershipID) (client.Request, error) {
-	if !directoryID.MatchString(teamID) {
+	if !identifier.UUID(teamID) {
 		return client.Request{}, client.ErrRequest
 	}
 	path := []string{"v1.0", "teams", teamID, "members"}
@@ -99,7 +92,7 @@ func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest
 	if err != nil {
 		return nil, nil, err
 	}
-	if !directoryID.MatchString(string(value.UserID)) || !validRoles(value.Roles) {
+	if !identifier.UUID(string(value.UserID)) || !validRoles(value.Roles) {
 		return nil, nil, client.ErrRequest
 	}
 	environment, err := s.scope.Session().Environment()

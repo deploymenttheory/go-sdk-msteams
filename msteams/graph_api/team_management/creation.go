@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group"
@@ -105,7 +107,7 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*ManagedTeam
 	if err != nil {
 		return result, response, err
 	}
-	if result.Group == nil || !directoryID.MatchString(result.Group.ID) {
+	if result.Group == nil || !identifier.UUID(result.Group.ID) {
 		return result, response, client.ErrDecode
 	}
 	result.Team, response, err = s.teams.CreateFromGroup(ctx, result.Group.ID, completeSettings(input.Settings))

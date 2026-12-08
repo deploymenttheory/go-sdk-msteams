@@ -3,8 +3,9 @@ package teamusermanagement
 import (
 	"context"
 	"errors"
-	"regexp"
 	"strings"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
@@ -15,7 +16,6 @@ import (
 // ErrLastOwner is a local precheck rejection, not a fabricated server HTTP 412.
 // It is not a concurrency guarantee; Graph still enforces its owner restrictions.
 var ErrLastOwner = errors.New("cannot remove the last returned group owner")
-var directoryID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // Service composes same-scope directory resolution and group reference services.
 // It does not create directory users or native conversation memberships.
@@ -32,10 +32,7 @@ func NewService(scope *client.Scope) *Service {
 }
 
 func (s *Service) begin(ctx context.Context, groupID string) (context.Context, context.CancelFunc, error) {
-	if ctx == nil {
-		return nil, nil, client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return nil, nil, err
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {
@@ -44,7 +41,7 @@ func (s *Service) begin(ctx context.Context, groupID string) (context.Context, c
 	if s.scope.Backend() != client.Graph {
 		return nil, nil, client.ErrDestination
 	}
-	if !directoryID.MatchString(groupID) {
+	if !identifier.UUID(groupID) {
 		return nil, nil, client.ErrRequest
 	}
 	return s.scope.Session().Begin(ctx)

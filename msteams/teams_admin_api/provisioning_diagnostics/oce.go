@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"regexp"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
 )
@@ -82,7 +84,7 @@ func (s *Service) InvokeNgtProvHandler(ctx context.Context, request NgtProvHandl
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if _, ok := index(deployments, request.Region); !ok || !validText(request.HandlerName) || !validText(request.Target) || !validBody(request.Payload) ||
+	if _, ok := index(deployments, request.Region); !ok || !identifier.Text(request.HandlerName) || !identifier.Text(request.Target) || !validBody(request.Payload) ||
 		(request.ServiceInstance != "" && !serviceInstance.MatchString(request.ServiceInstance)) {
 		return nil, ErrInput
 	}

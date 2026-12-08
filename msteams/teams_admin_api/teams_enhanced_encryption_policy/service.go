@@ -28,10 +28,7 @@ type Service struct{ client client.Client }
 // The root client supplies its shared, identity-bound ConfigAPI backend.
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if e := ctx.Err(); e != nil {
+	if e := client.CheckContext(ctx); e != nil {
 		return e
 	}
 	if s == nil || s.client == nil {
@@ -53,17 +50,8 @@ func (s *Service) do(ctx context.Context, command string, request client.Request
 	if e := s.ready(ctx); e != nil {
 		return nil, e
 	}
-	request.Header = http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
-	r, e := s.client.Do(ctx, request, result)
-	if e != nil {
-		return r, e
-	}
-	for _, status := range statuses {
-		if r != nil && r.StatusCode() == status {
-			return r, nil
-		}
-	}
-	return r, ErrResponse
+	request.Header = configapi.CommandHeaders(command)
+	return client.DoExpected(ctx, s.client, request, result, ErrResponse, statuses...)
 }
 
 // GetById reads one explicit identity, escaped as one whole route segment.

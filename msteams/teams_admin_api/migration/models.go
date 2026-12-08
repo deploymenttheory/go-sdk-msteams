@@ -36,15 +36,6 @@ const (
 	MoveOptionFinalize      = "Finalize"
 )
 
-// decodeFields unmarshals raw into value (a pointer to a plain alias type) and
-// keeps every service field in fields, so unknown properties survive.
-func decodeFields(raw []byte, value any, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 // MeetingMigrationStatus is one user's meeting migration record
 // (Get-CsMeetingMigrationStatus). Absent and null fields stay nil; RawFields
 // keeps the complete service object.
@@ -69,7 +60,7 @@ type MeetingMigrationStatus struct {
 func (v *MeetingMigrationStatus) UnmarshalJSON(raw []byte) error {
 	type plain MeetingMigrationStatus
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = MeetingMigrationStatus(value)
@@ -87,7 +78,7 @@ type MeetingMigrationStatusSummary struct {
 func (v *MeetingMigrationStatusSummary) UnmarshalJSON(raw []byte) error {
 	type plain MeetingMigrationStatusSummary
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = MeetingMigrationStatusSummary(value)
@@ -104,7 +95,7 @@ type MeetingMigrationStateCount struct {
 func (v *MeetingMigrationStateCount) UnmarshalJSON(raw []byte) error {
 	type plain MeetingMigrationStateCount
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = MeetingMigrationStateCount(value)
@@ -132,7 +123,7 @@ type MeetingMigrationTransaction struct {
 func (v *MeetingMigrationTransaction) UnmarshalJSON(raw []byte) error {
 	type plain MeetingMigrationTransaction
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = MeetingMigrationTransaction(value)
@@ -149,7 +140,7 @@ type MeetingMigrationEnqueueResult struct {
 func (v *MeetingMigrationEnqueueResult) UnmarshalJSON(raw []byte) error {
 	type plain MeetingMigrationEnqueueResult
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = MeetingMigrationEnqueueResult(value)
@@ -184,7 +175,7 @@ type TenantMigrationResult struct {
 func (v *TenantMigrationResult) UnmarshalJSON(raw []byte) error {
 	type plain TenantMigrationResult
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = TenantMigrationResult(value)
@@ -206,7 +197,7 @@ type PartitionMoveResult struct {
 func (v *PartitionMoveResult) UnmarshalJSON(raw []byte) error {
 	type plain PartitionMoveResult
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = PartitionMoveResult(value)
@@ -224,7 +215,7 @@ type ProcessingException struct {
 func (v *ProcessingException) UnmarshalJSON(raw []byte) error {
 	type plain ProcessingException
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = ProcessingException(value)

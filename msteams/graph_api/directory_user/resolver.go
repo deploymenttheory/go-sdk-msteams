@@ -8,9 +8,10 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
@@ -23,7 +24,6 @@ var (
 	ErrCurrentUser      = errors.New("current-user lookup requires delegated authentication")
 	ErrPending          = errors.New("directory user lookup was accepted but remains pending")
 	ErrUnexpectedStatus = errors.New("directory user lookup returned an unexpected successful HTTP status")
-	directoryID         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
 // User is a supporting read snapshot. Nullable/future fields remain available;
@@ -88,10 +88,7 @@ type Service struct{ scope *client.Scope }
 func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
 
 func (r *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if r == nil || r.scope == nil || r.scope.Session() == nil {
@@ -219,7 +216,7 @@ func (r *Service) Resolve(ctx context.Context, selector string, options ResolveO
 	if !validSelector(selector) {
 		return Resolution{}, nil, client.ErrRequest
 	}
-	if directoryID.MatchString(selector) {
+	if identifier.UUID(selector) {
 		return Resolution{ID: selector, Source: Identifier}, nil, nil
 	}
 	user, response, err := r.GetById(ctx, selector, ReadOptions{Select: []string{"id"}})
@@ -289,7 +286,7 @@ func (r *Service) byMail(ctx context.Context, selector string, maxPages int) (Re
 			// UUID text has case-insensitive spelling; opaque IDs have no
 			// evidenced normalization rule and must match exactly.
 			sameID := selected.ID == user.ID
-			if !sameID && directoryID.MatchString(selected.ID) && directoryID.MatchString(user.ID) {
+			if !sameID && identifier.UUID(selected.ID) && identifier.UUID(user.ID) {
 				sameID = strings.EqualFold(selected.ID, user.ID)
 			}
 			if !sameID {

@@ -13,13 +13,6 @@ var ErrInput = errors.New("shifts connection input is invalid")
 // ErrResponse identifies an undeclared successful HTTP status.
 var ErrResponse = errors.New("unexpected shifts connection response")
 
-func decodeFields(raw []byte, value any, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 // Connector is a workforce management system the Shifts connector supports
 // (Get-CsTeamsShiftsConnectionConnector). SupportedSyncScenarios keeps the
 // service's per-scenario values as raw JSON.
@@ -34,7 +27,7 @@ type Connector struct {
 func (v *Connector) UnmarshalJSON(raw []byte) error {
 	type plain Connector
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Connector(value)
@@ -60,7 +53,7 @@ type Connection struct {
 func (v *Connection) UnmarshalJSON(raw []byte) error {
 	type plain Connection
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Connection(value)
@@ -105,7 +98,7 @@ type Instance struct {
 func (v *Instance) UnmarshalJSON(raw []byte) error {
 	type plain Instance
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Instance(value)

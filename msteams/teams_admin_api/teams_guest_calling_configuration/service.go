@@ -6,7 +6,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
@@ -19,20 +20,13 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
 		return client.ErrClosed
 	}
 	return nil
-}
-
-func validIdentity(identity string) bool {
-	return strings.TrimSpace(identity) != "" && identity != "." && identity != ".." && !strings.ContainsRune(identity, '\\') && !strings.ContainsFunc(identity, unicode.IsControl)
 }
 
 func path(identity string) []string {
@@ -47,12 +41,8 @@ func (s *Service) do(ctx context.Context, command string, request client.Request
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
-	request.Header = http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
-	response, err := s.client.Do(ctx, request, result)
-	if err == nil && (response == nil || response.StatusCode() != status) {
-		err = ErrResponse
-	}
-	return response, err
+	request.Header = configapi.CommandHeaders(command)
+	return client.DoExpected(ctx, s.client, request, result, ErrResponse, status)
 }
 
 // GetById reads one explicit configuration, escaping the identity as one
@@ -61,7 +51,7 @@ func (s *Service) GetById(ctx context.Context, identity string) (*Configuration,
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validIdentity(identity) {
+	if !identifier.Opaque(identity) {
 		return nil, nil, ErrInput
 	}
 	var value Configuration
@@ -106,7 +96,7 @@ func (s *Service) UpdateById(ctx context.Context, identity string, input UpdateR
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
-	if !validIdentity(identity) {
+	if !identifier.Opaque(identity) {
 		return nil, ErrInput
 	}
 	body := map[string]any{"Identity": identity}

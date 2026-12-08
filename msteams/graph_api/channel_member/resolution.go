@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
 )
@@ -22,7 +24,7 @@ func (s *Service) ResolveByUser(ctx context.Context, teamID, channelID string, u
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !directoryID.MatchString(string(userID)) || tenantID != nil && !directoryID.MatchString(*tenantID) {
+	if !identifier.UUID(string(userID)) || tenantID != nil && !identifier.UUID(*tenantID) {
 		return nil, nil, client.ErrRequest
 	}
 	ctx, stop, err := s.scope.Session().Begin(ctx)

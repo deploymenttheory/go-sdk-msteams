@@ -6,7 +6,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
@@ -28,19 +29,13 @@ type Service struct{ client client.Client }
 // The root client supplies its shared, identity-bound ConfigAPI backend.
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if e := ctx.Err(); e != nil {
+	if e := client.CheckContext(ctx); e != nil {
 		return e
 	}
 	if s == nil || s.client == nil {
 		return client.ErrClosed
 	}
 	return nil
-}
-func validIdentity(v string) bool {
-	return strings.TrimSpace(v) != "" && v != "." && v != ".." && !strings.ContainsRune(v, '\\') && !strings.ContainsFunc(v, unicode.IsControl)
 }
 func path(id string) []string {
 	p := []string{"Skype.Policy", "configurations", resourceName}
@@ -53,17 +48,8 @@ func (s *Service) do(ctx context.Context, command string, request client.Request
 	if e := s.ready(ctx); e != nil {
 		return nil, e
 	}
-	request.Header = http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
-	r, e := s.client.Do(ctx, request, result)
-	if e != nil {
-		return r, e
-	}
-	for _, status := range statuses {
-		if r != nil && r.StatusCode() == status {
-			return r, nil
-		}
-	}
-	return r, ErrResponse
+	request.Header = configapi.CommandHeaders(command)
+	return client.DoExpected(ctx, s.client, request, result, ErrResponse, statuses...)
 }
 
 // GetById reads one explicit identity, escaped as one whole route segment.
@@ -71,7 +57,7 @@ func (s *Service) GetById(ctx context.Context, id string) (*Policy, *resty.Respo
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}
-	if !validIdentity(id) {
+	if !identifier.Opaque(id) {
 		return nil, nil, ErrInput
 	}
 	var v Policy
@@ -155,7 +141,7 @@ func (s *Service) UpdateById(ctx context.Context, id string, input UpdateRequest
 	if e := s.ready(ctx); e != nil {
 		return nil, e
 	}
-	if !validIdentity(id) {
+	if !identifier.Opaque(id) {
 		return nil, ErrInput
 	}
 	body, e := writeBody(id, input)
@@ -170,7 +156,7 @@ func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, e
 	if e := s.ready(ctx); e != nil {
 		return nil, e
 	}
-	if !validIdentity(id) {
+	if !identifier.Opaque(id) {
 		return nil, ErrInput
 	}
 	return s.do(ctx, deleteCommand, client.Request{Method: http.MethodDelete, Path: path(id), Replay: client.ReplayNever}, nil, http.StatusNoContent)
@@ -181,7 +167,7 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *re
 	if e := s.ready(ctx); e != nil {
 		return nil, nil, e
 	}
-	if !validIdentity(input.Identity) {
+	if !identifier.Opaque(input.Identity) {
 		return nil, nil, ErrInput
 	}
 	body, e := writeBody(input.Identity, input.Settings)

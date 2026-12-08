@@ -30,20 +30,13 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
 		return client.ErrClosed
 	}
 	return nil
-}
-
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
 }
 
 func call[T any](ctx context.Context, s *Service, req client.Request) (*T, *resty.Response, error) {
@@ -68,7 +61,7 @@ func call[T any](ctx context.Context, s *Service, req client.Request) (*T, *rest
 // (Get-CsSdgBulkSignInRequestsSummary).
 func (s *Service) ListBulkSignInRequests(ctx context.Context) (*BulkSignInRequestsSummary, *resty.Response, error) {
 	return call[BulkSignInRequestsSummary](ctx, s, client.Request{Method: http.MethodGet, Path: []string{root, "v1", "batchsummaries"},
-		Header: headers("Get-CsSdgBulkSignInRequestsSummary"), Replay: client.ReplaySafe})
+		Header: configapi.CommandHeaders("Get-CsSdgBulkSignInRequestsSummary"), Replay: client.ReplaySafe})
 }
 
 // GetBulkSignInRequestStatus reads one batch and its per-device results
@@ -81,7 +74,7 @@ func (s *Service) GetBulkSignInRequestStatus(ctx context.Context, batchID string
 		return nil, nil, ErrInput
 	}
 	return call[BulkSignInRequestStatus](ctx, s, client.Request{Method: http.MethodGet, Path: []string{root, "v1", "batchstatus"},
-		Query: url.Values{"batchid": {batchID}}, Header: headers("Get-CsSdgBulkSignInRequestStatus"), Replay: client.ReplaySafe})
+		Query: url.Values{"batchid": {batchID}}, Header: configapi.CommandHeaders("Get-CsSdgBulkSignInRequestStatus"), Replay: client.ReplaySafe})
 }
 
 // CreateBulkSignInRequest submits one batch of devices to sign in within the
@@ -95,7 +88,7 @@ func (s *Service) CreateBulkSignInRequest(ctx context.Context, region string, it
 		return nil, nil, ErrInput
 	}
 	return call[BulkSignInResponse](ctx, s, client.Request{Method: http.MethodPost, Path: []string{root, "v1", "createbatch"},
-		Query: url.Values{"TargetRegion": {region}}, Header: headers("New-CsSdgBulkSignInRequest"), Body: items})
+		Query: url.Values{"TargetRegion": {region}}, Header: configapi.CommandHeaders("New-CsSdgBulkSignInRequest"), Body: items})
 }
 
 // ReadBulkSignInItems parses the CSV that New-CsSdgBulkSignInRequest's
@@ -154,7 +147,7 @@ func (s *Service) CreateDeviceTaggingRequest(ctx context.Context, targetRegion s
 		return nil, nil, ErrInput
 	}
 	return call[DeviceTaggingResponse](ctx, s, client.Request{Method: http.MethodPost, Path: []string{root, "devicetagging", "tagnewdevice"},
-		Query: url.Values{"TargetRegion": {targetRegion}}, Header: headers("New-CsSdgDeviceTaggingRequest"), Body: input})
+		Query: url.Values{"TargetRegion": {targetRegion}}, Header: configapi.CommandHeaders("New-CsSdgDeviceTaggingRequest"), Body: input})
 }
 
 // CreateDeviceTransferRequest moves a device between regions
@@ -168,5 +161,5 @@ func (s *Service) CreateDeviceTransferRequest(ctx context.Context, input DeviceT
 	}
 	return call[DeviceTransferResponse](ctx, s, client.Request{Method: http.MethodPost, Path: []string{root, "devicetransfer", "transfer"},
 		Query:  url.Values{"SourceRegion": {input.SourceRegion}, "TargetRegion": {input.TargetRegion}, "SdhDeviceId": {input.SdhDeviceID}},
-		Header: headers("New-CsSdgDeviceTransferRequest")})
+		Header: configapi.CommandHeaders("New-CsSdgDeviceTransferRequest")})
 }

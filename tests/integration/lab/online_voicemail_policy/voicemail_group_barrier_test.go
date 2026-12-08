@@ -148,7 +148,7 @@ func TestUnitVoicemailNativeGrantBarrierReopenedRecovery(t *testing.T) {
 					steps = append(steps, absent()...)
 				}
 			case "applied-owned-read-failed":
-				steps = append([]testutil.Exchange{labkit.CleanupExchange("GET", "/Teams.Tenant/serviceDiscovery", 200, string(discovery)), labkit.CleanupExchange("GET", "/Skype.Policy/assignments/operations/fixture%2Foperation", 403, `{"code":"Forbidden"}`)}, steps...)
+				steps = append(steps, labkit.CleanupExchange("GET", "/Skype.Policy/assignments/operations/fixture%2Foperation", 403, `{"code":"Forbidden"}`))
 				steps = append(steps, remove()...)
 				steps = append(steps, absent()...)
 			case "applied-empty":

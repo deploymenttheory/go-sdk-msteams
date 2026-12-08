@@ -29,20 +29,18 @@ type Service struct {
 }
 
 // NewService binds both transports to the Teams admin scope.
-func NewService(scope *client.Scope) *Service {
+// backend is the collection's shared generated ConfigAPI transport.
+func NewService(scope *client.Scope, backend client.Client) *Service {
 	return &Service{
 		policies:     policyrp.New(scope, policyResource, func(v *Policy) *string { return v.Identity }),
 		applications: policyrp.New(scope, applicationResource, func(v *Application) *string { return v.Identity }),
-		modern:       configapi.New(scope),
+		modern:       configapi.New(backend),
 	}
 }
 
 func (s *Service) ready(ctx context.Context) error {
 	if s == nil {
-		if ctx == nil {
-			return client.ErrNilContext
-		}
-		if err := ctx.Err(); err != nil {
+		if err := client.CheckContext(ctx); err != nil {
 			return err
 		}
 		return client.ErrClosed

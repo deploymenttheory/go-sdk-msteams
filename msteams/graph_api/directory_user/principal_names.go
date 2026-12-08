@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
 )
@@ -29,7 +31,7 @@ func (r *Service) LookupPrincipalNames(ctx context.Context, userIDs []string, op
 	ids := make([]string, 0, len(userIDs))
 	seen := map[string]bool{}
 	for _, raw := range userIDs {
-		if !directoryID.MatchString(raw) {
+		if !identifier.UUID(raw) {
 			return nil, nil, client.ErrRequest
 		}
 		id := strings.ToLower(raw)

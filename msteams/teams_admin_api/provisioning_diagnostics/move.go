@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
 )
@@ -20,10 +23,10 @@ const (
 
 func (m UserMove) header() (http.Header, bool) {
 	tenant, ok := guid(m.TenantID)
-	if !ok || !validText(m.UserSipURI) {
+	if !ok || !identifier.Text(m.UserSipURI) {
 		return nil, false
 	}
-	h := headers(moveCommand)
+	h := configapi.CommandHeaders(moveCommand)
 	h.Set("X-MS-Tenant-Id", tenant)
 	return h, true
 }
@@ -75,7 +78,7 @@ func (s *Service) ValidateUserMove(ctx context.Context, request ValidateUserMove
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(request.CmdletVersion) || !validText(request.LocalDeployment.PresenceFqdn) || !validText(request.LocalDeployment.RegistrarFqdn) {
+	if !identifier.Text(request.CmdletVersion) || !identifier.Text(request.LocalDeployment.PresenceFqdn) || !identifier.Text(request.LocalDeployment.RegistrarFqdn) {
 		return nil, nil, ErrInput
 	}
 	body := struct {
@@ -103,7 +106,7 @@ func (s *Service) BeginUserMove(ctx context.Context, request UserMoveVersionRequ
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(request.MajorVersion) {
+	if !identifier.Text(request.MajorVersion) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.move(ctx, request.UserMove, "BeginMove", versionBody{request.UserSipURI, request.MajorVersion}, client.ReplayNever)
@@ -123,7 +126,7 @@ func (s *Service) CompleteUserMove(ctx context.Context, request UserMoveVersionR
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validText(request.MajorVersion) {
+	if !identifier.Text(request.MajorVersion) {
 		return nil, ErrInput
 	}
 	return s.move(ctx, request.UserMove, "CompleteMove", versionBody{request.UserSipURI, request.MajorVersion}, client.ReplayNever)
@@ -173,7 +176,7 @@ func (s *Service) SetMovedResourceData(ctx context.Context, request MovedResourc
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validText(request.ResourceData) || !validText(request.MajorVersion) {
+	if !identifier.Text(request.ResourceData) || !identifier.Text(request.MajorVersion) {
 		return nil, ErrInput
 	}
 	body := struct {

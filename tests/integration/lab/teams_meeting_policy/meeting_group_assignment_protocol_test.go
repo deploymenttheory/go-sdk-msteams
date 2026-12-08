@@ -40,7 +40,6 @@ func TestUnitMeetingNativeGroupGrantReceiptsThenIndependentAssignmentRead(t *tes
 			grant.Request.Headers = http.Header{"Accept": {"application/json"}, "X-Ms-Cmdletname": {"Grant-CsTeamsMeetingPolicy"}, "X-Ms-Target-Uri": {"https://admin.example.invalid/"}, "Content-Type": {"application/json"}, "Mpacmdlet": nil}
 			result, err := testutil.Run(t.Context(), testutil.Case{Name: "native-configapi-receipt", Want: testutil.Expected{Status: 200}, Steps: []testutil.Exchange{
 				labkit.CleanupExchange("GET", "/Teams.Tenant/serviceDiscovery", 200, string(discovery)), grant,
-				labkit.CleanupExchange("GET", "/Teams.Tenant/serviceDiscovery", 200, string(discovery)),
 				labkit.CleanupExchange("GET", path, 200, string(assigned)),
 			}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				rank := int32(1)

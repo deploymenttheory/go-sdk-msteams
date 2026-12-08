@@ -27,10 +27,7 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
@@ -41,7 +38,7 @@ func (s *Service) check(ctx context.Context) error {
 
 func request(method, command string) client.Request {
 	return client.Request{Method: method, Path: []string{"Teams.MiddletierService", "tenantWideAppsSettingsGlobal"},
-		Header: http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}}
+		Header: configapi.CommandHeaders(command)}
 }
 
 func (s *Service) read(ctx context.Context, command string) (*resty.Response, error) {

@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	graphbatch "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/batch"
 	"github.com/go-resty/resty/v2"
@@ -271,7 +273,7 @@ func matchingPlan(items []LicenseDetail) (*bool, error) {
 			continue
 		}
 		for _, plan := range license.ServicePlans {
-			if plan == nil || plan.ID == nil || !planIDPattern.MatchString(*plan.ID) {
+			if plan == nil || plan.ID == nil || !identifier.UUID(*plan.ID) {
 				known = false
 				continue
 			}

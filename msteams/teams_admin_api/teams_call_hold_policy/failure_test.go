@@ -111,14 +111,14 @@ func TestUnitCallHoldInvalidInputContextAndBackendHaveNoHTTP(t *testing.T) {
 		if e != nil {
 			return testutil.Observation{Err: e}
 		}
-		wrong := resource.NewService(graph)
+		wrong := resource.NewService(graph, graph)
 		if _, _, e := wrong.List(ctx); !errors.Is(e, client.ErrDestination) {
 			return testutil.Observation{Err: errors.New("wrong CRUD backend accepted")}
 		}
 		if _, e := wrong.AssignTenantDefault(ctx, "", false); !errors.Is(e, client.ErrDestination) {
 			return testutil.Observation{Err: errors.New("wrong Grant backend accepted")}
 		}
-		for _, missing := range []*resource.Service{nil, {}, resource.NewService(nil)} {
+		for _, missing := range []*resource.Service{nil, {}, resource.NewService(nil, nil)} {
 			if _, _, e := missing.List(ctx); !errors.Is(e, client.ErrClosed) {
 				return testutil.Observation{Err: errors.New("missing service accepted")}
 			}

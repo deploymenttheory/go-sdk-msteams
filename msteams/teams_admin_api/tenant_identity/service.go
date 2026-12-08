@@ -17,6 +17,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyfilter"
@@ -38,10 +40,7 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
@@ -50,21 +49,13 @@ func (s *Service) ready(ctx context.Context) error {
 	return nil
 }
 
-func validText(value string) bool {
-	return strings.TrimSpace(value) != "" && !strings.ContainsFunc(value, unicode.IsControl)
-}
-
 func validSegment(value string) bool {
-	return validText(value) && value != "." && value != ".." && !strings.ContainsRune(value, '\\')
+	return identifier.Text(value) && value != "." && value != ".." && !strings.ContainsRune(value, '\\')
 }
 
 func (s *Service) do(ctx context.Context, command string, request client.Request, status int, result any) (*resty.Response, error) {
-	request.Header = http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
-	response, err := s.client.Do(ctx, request, result)
-	if err == nil && (response == nil || response.StatusCode() != status) {
-		err = ErrResponse
-	}
-	return response, err
+	request.Header = configapi.CommandHeaders(command)
+	return client.DoExpected(ctx, s.client, request, result, ErrResponse, status)
 }
 
 func (s *Service) getObject(ctx context.Context, command string, path []string, query url.Values) (*DirectoryObject, *resty.Response, error) {
@@ -197,7 +188,7 @@ func (s *Service) GetCloudUser(ctx context.Context, userID string) (*DirectoryOb
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(userID) {
+	if !identifier.Text(userID) {
 		return nil, nil, ErrInput
 	}
 	return s.getObject(ctx, "Get-CsCloudUser", []string{"Teams.InternalSupport", "GetAADUserData"}, url.Values{"userId": {userID}})

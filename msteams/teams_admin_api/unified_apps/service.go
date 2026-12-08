@@ -13,6 +13,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
 )
@@ -28,10 +30,7 @@ var admin = []string{"AdminAppCatalog", "ps", "v2", "admin", "unifiedApp"}
 func route(parts ...string) []string { return append(slices.Clone(admin), parts...) }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {
@@ -43,25 +42,12 @@ func (s *Service) check(ctx context.Context) error {
 	return nil
 }
 
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
-}
-
 func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.scope.Do(ctx, request, nil)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
+	return client.DoExpected(ctx, s.scope, request, nil, ErrResponse, statuses...)
 }
 
 func (s *Service) read(ctx context.Context, command string, path []string, query url.Values, out any) (*resty.Response, error) {
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: path, Query: query, Header: headers(command), Replay: client.ReplaySafe}, http.StatusOK)
+	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: path, Query: query, Header: configapi.CommandHeaders(command), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return response, err
 	}
@@ -187,7 +173,7 @@ func (s *Service) GetTenantSettings(ctx context.Context, names ...string) ([]Ten
 var writeStatuses = []int{http.StatusOK, http.StatusAccepted, http.StatusNoContent}
 
 func (s *Service) write(ctx context.Context, method, command string, path []string, body any) (*resty.Response, error) {
-	h := headers(command)
+	h := configapi.CommandHeaders(command)
 	h.Set("Content-Type", "application/json")
 	return s.do(ctx, client.Request{Method: method, Path: path, Header: h, Body: body}, writeStatuses...)
 }

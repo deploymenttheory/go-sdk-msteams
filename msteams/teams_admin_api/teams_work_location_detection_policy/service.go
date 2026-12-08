@@ -18,18 +18,15 @@ const deleteCommand = "Remove-CsTeamsWorkLocationDetectionPolicy"
 const grantCommand = "Grant-CsTeamsWorkLocationDetectionPolicy"
 
 // Service uses the compiled policy provider protocol with an injected Teams scope.
-type Service struct{ resource *compiledResource }
+type Service struct{ resource *policyrp.Resource[Policy] }
 
 // NewService constructs the resource without authentication, discovery or HTTP.
 func NewService(scope *client.Scope) *Service {
-	return &Service{resource: &compiledResource{scope: scope}}
+	return &Service{resource: policyrp.New(scope, resourceName, func(v *Policy) *string { return v.Identity })}
 }
 func (s *Service) ready(ctx context.Context) error {
 	if s == nil {
-		if ctx == nil {
-			return client.ErrNilContext
-		}
-		if e := ctx.Err(); e != nil {
+		if e := client.CheckContext(ctx); e != nil {
 			return e
 		}
 		return client.ErrClosed

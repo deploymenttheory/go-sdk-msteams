@@ -103,17 +103,10 @@ type DeviceTransferResponse struct {
 	RawFields map[string]json.RawMessage `json:"-"`
 }
 
-func decodeFields[T any](raw []byte, value *T, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 func (v *BulkSignInResponse) UnmarshalJSON(raw []byte) error {
 	type plain BulkSignInResponse
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = BulkSignInResponse(value)
@@ -123,7 +116,7 @@ func (v *BulkSignInResponse) UnmarshalJSON(raw []byte) error {
 func (v *BulkSignInRequestSummary) UnmarshalJSON(raw []byte) error {
 	type plain BulkSignInRequestSummary
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = BulkSignInRequestSummary(value)
@@ -133,7 +126,7 @@ func (v *BulkSignInRequestSummary) UnmarshalJSON(raw []byte) error {
 func (v *BulkSignInRequestsSummary) UnmarshalJSON(raw []byte) error {
 	type plain BulkSignInRequestsSummary
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = BulkSignInRequestsSummary(value)
@@ -143,7 +136,7 @@ func (v *BulkSignInRequestsSummary) UnmarshalJSON(raw []byte) error {
 func (v *BulkSignInItemStatus) UnmarshalJSON(raw []byte) error {
 	type plain BulkSignInItemStatus
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = BulkSignInItemStatus(value)
@@ -153,7 +146,7 @@ func (v *BulkSignInItemStatus) UnmarshalJSON(raw []byte) error {
 func (v *BulkSignInRequestStatus) UnmarshalJSON(raw []byte) error {
 	type plain BulkSignInRequestStatus
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = BulkSignInRequestStatus(value)
@@ -163,7 +156,7 @@ func (v *BulkSignInRequestStatus) UnmarshalJSON(raw []byte) error {
 func (v *DeviceTaggingResponse) UnmarshalJSON(raw []byte) error {
 	type plain DeviceTaggingResponse
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = DeviceTaggingResponse(value)
@@ -173,7 +166,7 @@ func (v *DeviceTaggingResponse) UnmarshalJSON(raw []byte) error {
 func (v *DeviceTransferResponse) UnmarshalJSON(raw []byte) error {
 	type plain DeviceTransferResponse
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = DeviceTransferResponse(value)

@@ -23,20 +23,13 @@ func validID(value string) bool {
 }
 
 func (s *Service) local() error {
-	if s == nil || s.scope == nil || s.scope.Session() == nil {
+	if s == nil {
 		return client.ErrClosed
 	}
-	if s.scope.Backend() != client.Graph {
-		return client.ErrDestination
-	}
-	_, err := s.scope.Session().Info()
-	return err
+	return s.scope.ValidateBackend(client.Graph)
 }
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	return s.local()

@@ -6,9 +6,10 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
@@ -17,7 +18,6 @@ import (
 var (
 	ErrUnexpectedStatus = errors.New("channel returned an unexpected successful HTTP status")
 	ErrProjection       = errors.New("channel host identity is unavailable or inconsistent")
-	directoryID         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
 // Service manages native channel CRUD and collection operations. Construction
@@ -28,28 +28,21 @@ type Service struct{ scope *client.Scope }
 func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
 
 func (s *Service) local() error {
-	if s == nil || s.scope == nil || s.scope.Session() == nil {
+	if s == nil {
 		return client.ErrClosed
 	}
-	if s.scope.Backend() != client.Graph {
-		return client.ErrDestination
-	}
-	_, err := s.scope.Session().Info()
-	return err
+	return s.scope.ValidateBackend(client.Graph)
 }
 
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	return s.local()
 }
 
 func request(method, teamID, channelID string, collection Collection) (client.Request, error) {
-	if !directoryID.MatchString(teamID) {
+	if !identifier.UUID(teamID) {
 		return client.Request{}, client.ErrRequest
 	}
 	if collection == "" {
@@ -89,11 +82,7 @@ func readOptions(req *client.Request, options ReadOptions) error {
 }
 
 func (s *Service) do(ctx context.Context, req client.Request, status int) (*resty.Response, error) {
-	response, err := s.scope.Do(ctx, req, nil)
-	if err == nil && response.StatusCode() != status {
-		err = ErrUnexpectedStatus
-	}
-	return response, err
+	return client.DoExpected(ctx, s.scope, req, nil, ErrUnexpectedStatus, status)
 }
 
 // GetById reads one native channel. Its opaque ID is escaped as one segment;

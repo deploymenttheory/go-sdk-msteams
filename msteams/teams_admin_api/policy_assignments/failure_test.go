@@ -45,10 +45,10 @@ func TestUnitAssignmentInputAndContextBeforeCredentials(t *testing.T) {
 		if e != nil {
 			return testutil.Observation{Err: e}
 		}
-		if _, _, e := resource.NewService(graph).ListBatches(ctx, ""); !errors.Is(e, client.ErrDestination) {
+		if _, _, e := resource.NewService(graph, graph).ListBatches(ctx, ""); !errors.Is(e, client.ErrDestination) {
 			return testutil.Observation{Err: errors.New("wrong backend accepted")}
 		}
-		for _, missing := range []*resource.Service{nil, {}, resource.NewService(nil)} {
+		for _, missing := range []*resource.Service{nil, {}, resource.NewService(nil, nil)} {
 			if _, _, e := missing.ListBatches(ctx, ""); !errors.Is(e, client.ErrClosed) {
 				return testutil.Observation{Err: errors.New("missing service accepted")}
 			}

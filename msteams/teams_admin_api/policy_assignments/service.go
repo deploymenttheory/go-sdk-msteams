@@ -20,14 +20,12 @@ type Service struct {
 	generated *configapi.Client
 }
 
-func NewService(scope *client.Scope) *Service {
-	return &Service{scope: scope, generated: configapi.New(scope)}
+// backend is the collection's shared generated ConfigAPI transport.
+func NewService(scope *client.Scope, backend client.Client) *Service {
+	return &Service{scope: scope, generated: configapi.New(backend)}
 }
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {
@@ -56,7 +54,7 @@ func (s *Service) request(ctx context.Context, command string, request client.Re
 		request.URL += "?" + strings.ReplaceAll(query, "+", "%20")
 	}
 	request.Path, request.Query = nil, nil
-	request.Header = http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
+	request.Header = configapi.CommandHeaders(command)
 	r, err := s.generated.Do(ctx, request, nil)
 	if err != nil {
 		return r, err

@@ -18,10 +18,7 @@ type Client struct{ scope *client.Scope }
 
 func New(scope *client.Scope) *Client { return &Client{scope: scope} }
 func (s *Client) Ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {

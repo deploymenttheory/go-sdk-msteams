@@ -86,10 +86,10 @@ func TestUnitOCEContextValidationPreventsCredentialForwarding(t *testing.T) {
 		if e != nil {
 			return testutil.Observation{Err: e}
 		}
-		if _, _, e := resource.NewService(graph).ListOCEGroups(ctx, input); !errors.Is(e, client.ErrDestination) {
+		if _, _, e := resource.NewService(graph, graph).ListOCEGroups(ctx, input); !errors.Is(e, client.ErrDestination) {
 			return testutil.Observation{Err: errors.New("OCE wrong backend accepted")}
 		}
-		for _, missing := range []*resource.Service{nil, {}, resource.NewService(nil)} {
+		for _, missing := range []*resource.Service{nil, {}, resource.NewService(nil, nil)} {
 			if _, _, e := missing.ListOCEGroups(ctx, input); !errors.Is(e, client.ErrClosed) {
 				return testutil.Observation{Err: errors.New("missing OCE service accepted")}
 			}

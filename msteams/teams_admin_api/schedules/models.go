@@ -19,13 +19,6 @@ var ErrInput = errors.New("schedule input is invalid")
 // ErrResponse identifies an undeclared successful HTTP status.
 var ErrResponse = errors.New("unexpected schedule response")
 
-func decodeFields(raw []byte, value any, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 // DateTimeRange is a fixed-schedule interval in the attendant's time zone.
 // Requests use yyyy-MM-ddTHH:mm:ss; pinned module reply projections parse
 // dd/MM/yyyy HH:mm. The SDK retains the raw strings without changing formats.
@@ -83,7 +76,7 @@ type Schedule struct {
 func (v *Schedule) UnmarshalJSON(raw []byte) error {
 	type plain Schedule
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Schedule(value)
@@ -130,7 +123,7 @@ type HolidayRecord struct {
 func (v *HolidayRecord) UnmarshalJSON(raw []byte) error {
 	type plain HolidayRecord
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = HolidayRecord(value)

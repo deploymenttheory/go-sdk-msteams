@@ -10,6 +10,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	teamoperation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_operation"
@@ -81,7 +83,7 @@ func (s *Service) Create(ctx context.Context, value CreateRequest) (*OperationRe
 		DisplayName: value.DisplayName, Description: value.Description,
 		Visibility: value.Visibility, FirstChannelName: value.FirstChannelName}
 	for _, member := range value.Members {
-		if !directoryID.MatchString(member.UserID) {
+		if !identifier.UUID(member.UserID) {
 			return nil, nil, client.ErrRequest
 		}
 		roles := []string{}
@@ -102,7 +104,7 @@ func (s *Service) Archive(ctx context.Context, id string, options ArchiveOptions
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !directoryID.MatchString(id) {
+	if !identifier.UUID(id) {
 		return nil, nil, client.ErrRequest
 	}
 	if options.ShouldSetSpoSiteReadOnlyForMembers != nil {
@@ -127,7 +129,7 @@ func (s *Service) Unarchive(ctx context.Context, id string) (*OperationReceipt, 
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !directoryID.MatchString(id) {
+	if !identifier.UUID(id) {
 		return nil, nil, client.ErrRequest
 	}
 	return s.submit(ctx, request(http.MethodPost, "teams", id, "unarchive"), id)
@@ -178,7 +180,7 @@ func (s *Service) operationLocation(location string) (string, string, string, er
 	if parts == nil {
 		parts = odataOperationPath.FindStringSubmatch(u.Path)
 	}
-	if len(parts) != 3 || !directoryID.MatchString(parts[1]) {
+	if len(parts) != 3 || !identifier.UUID(parts[1]) {
 		return "", "", "", client.ErrOperation
 	}
 	return parts[1], parts[2], u.String(), nil
@@ -190,7 +192,7 @@ func (s *Service) GetOperationById(ctx context.Context, teamID, operationID stri
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !directoryID.MatchString(teamID) || strings.TrimSpace(operationID) == "" || operationID == "." || operationID == ".." || strings.ContainsRune(operationID, '\\') || strings.ContainsFunc(operationID, unicode.IsControl) {
+	if !identifier.UUID(teamID) || strings.TrimSpace(operationID) == "" || operationID == "." || operationID == ".." || strings.ContainsRune(operationID, '\\') || strings.ContainsFunc(operationID, unicode.IsControl) {
 		return nil, nil, client.ErrRequest
 	}
 	req := request(http.MethodGet, "teams", teamID, "operations", operationID)

@@ -18,13 +18,6 @@ var ErrResponse = errors.New("unexpected tenant identity response")
 // never contacts the service.
 var ErrOnlineDirectoryTenantDeprecated = errors.New("Get-CsOnlineDirectoryTenant is no longer supported; use GetTenant and the dial-in conferencing bridge instead")
 
-func decodeFields(raw []byte, value any, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 // Group is one source-projected Find-CsGroup match. ID uses canonical D-format
 // GUID text; RawFields retains the original wire properties independently.
 type Group struct {
@@ -166,7 +159,7 @@ type DirectoryObject struct {
 func (v *DirectoryObject) UnmarshalJSON(raw []byte) error {
 	type plain DirectoryObject
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = DirectoryObject(value)
@@ -184,7 +177,7 @@ type Configuration struct {
 func (v *Configuration) UnmarshalJSON(raw []byte) error {
 	type plain Configuration
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Configuration(value)
