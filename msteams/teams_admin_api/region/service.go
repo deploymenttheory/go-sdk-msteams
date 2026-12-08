@@ -39,10 +39,7 @@ type Service struct{ scope *client.Scope }
 func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
 
 func (s *Service) get(ctx context.Context, kind, id string) (*Location, *resty.Response, error) {
-	if ctx == nil {
-		return nil, nil, client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return nil, nil, err
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {

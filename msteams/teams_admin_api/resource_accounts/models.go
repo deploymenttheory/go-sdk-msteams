@@ -26,15 +26,6 @@ var ErrInput = errors.New("resource account input is invalid")
 // ErrResponse identifies an undeclared successful HTTP status.
 var ErrResponse = errors.New("unexpected resource account response")
 
-// decodeFields unmarshals raw into value (a pointer to a plain alias type) and
-// keeps every service field in fields, so unknown properties survive.
-func decodeFields(raw []byte, value any, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 // ApplicationInstance is a resource account as returned by the platform
 // service (Get/New/Set-CsOnlineApplicationInstance). Absent and null fields stay
 // nil; RawFields keeps the complete service object.
@@ -52,7 +43,7 @@ type ApplicationInstance struct {
 func (v *ApplicationInstance) UnmarshalJSON(raw []byte) error {
 	type plain ApplicationInstance
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = ApplicationInstance(value)
@@ -76,7 +67,7 @@ type SearchResult struct {
 func (v *SearchResult) UnmarshalJSON(raw []byte) error {
 	type plain SearchResult
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = SearchResult(value)
@@ -96,7 +87,7 @@ type Association struct {
 func (v *Association) UnmarshalJSON(raw []byte) error {
 	type plain Association
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Association(value)
@@ -120,7 +111,7 @@ type StatusRecord struct {
 func (v *StatusRecord) UnmarshalJSON(raw []byte) error {
 	type plain StatusRecord
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = StatusRecord(value)

@@ -4,8 +4,9 @@ package teammanagement
 
 import (
 	"context"
-	"regexp"
 	"strings"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
@@ -13,8 +14,6 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
 	"github.com/go-resty/resty/v2"
 )
-
-var directoryID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // ManagedTeam retains the actual backing group and team resources. On partial
 // failure either resource can be nil; callers retain known IDs from the other.
@@ -40,10 +39,7 @@ func NewService(scope *client.Scope) *Service {
 }
 
 func (s *Service) start(ctx context.Context) (context.Context, context.CancelFunc, error) {
-	if ctx == nil {
-		return nil, nil, client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return nil, nil, err
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {
@@ -60,7 +56,7 @@ func (s *Service) begin(ctx context.Context, id string) (context.Context, contex
 	if err != nil {
 		return nil, nil, err
 	}
-	if !directoryID.MatchString(id) {
+	if !identifier.UUID(id) {
 		stop()
 		return nil, nil, client.ErrRequest
 	}

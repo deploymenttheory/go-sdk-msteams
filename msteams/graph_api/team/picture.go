@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
 )
@@ -22,7 +24,7 @@ func (s *Service) UploadPicture(ctx context.Context, id string, source io.ReadCl
 	if err := s.ready(ctx); err != nil {
 		return nil, rejectPicture(ctx, source, err)
 	}
-	if !directoryID.MatchString(id) {
+	if !identifier.UUID(id) {
 		return nil, rejectPicture(ctx, source, client.ErrRequest)
 	}
 	response, err := s.scope.Upload(ctx, request(http.MethodPut, "groups", id, "photo", "$value"), source, "image/jpeg", MaxPictureBytes, nil)

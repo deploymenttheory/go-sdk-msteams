@@ -13,6 +13,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/go-resty/resty/v2"
@@ -31,10 +33,7 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
@@ -43,16 +42,7 @@ func (s *Service) check(ctx context.Context) error {
 	return nil
 }
 
-func validPart(value string) bool {
-	return strings.TrimSpace(value) != "" && value != "." && value != ".." &&
-		!strings.ContainsAny(value, `/\`) && !strings.ContainsFunc(value, unicode.IsControl)
-}
-
 func blank(value *string) bool { return value == nil || strings.TrimSpace(*value) == "" }
-
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
-}
 
 // boolText is .NET Boolean.ToString, the module's query spelling.
 func boolText(value bool) string {
@@ -63,16 +53,7 @@ func boolText(value bool) string {
 }
 
 func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.client.Do(ctx, request, nil)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
+	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
 }
 
 // field decodes one required, non-null property of a response object.
@@ -135,7 +116,7 @@ func (s *Service) List(ctx context.Context, options *ListOptions) ([]*AutoAttend
 		}
 	}
 	values, response, err := fetch[[]*AutoAttendant](ctx, s, client.Request{Method: http.MethodGet, Path: []string{root, attendant}, Query: query,
-		Header: headers("Get-CsAutoAttendant"), Replay: client.ReplaySafe}, "AutoAttendants", http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsAutoAttendant"), Replay: client.ReplaySafe}, "AutoAttendants", http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -154,11 +135,11 @@ func (s *Service) GetById(ctx context.Context, identity string) (*AutoAttendant,
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(identity) {
+	if !identifier.Segment(identity) {
 		return nil, nil, ErrInput
 	}
 	return fetch[AutoAttendant](ctx, s, client.Request{Method: http.MethodGet, Path: []string{root, attendant, identity},
-		Header: headers("Get-CsAutoAttendant"), Replay: client.ReplaySafe}, "AutoAttendant", http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsAutoAttendant"), Replay: client.ReplaySafe}, "AutoAttendant", http.StatusOK)
 }
 
 // GetStatusById reads an auto attendant's provisioning status records
@@ -169,20 +150,20 @@ func (s *Service) GetStatusById(ctx context.Context, identity string, options *S
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(identity) {
+	if !identifier.Segment(identity) {
 		return nil, nil, ErrInput
 	}
 	var query url.Values
 	if options != nil && len(options.IncludeResources) > 0 {
 		for _, value := range options.IncludeResources {
-			if !validPart(value) || strings.Contains(value, ",") {
+			if !identifier.Segment(value) || strings.Contains(value, ",") {
 				return nil, nil, ErrInput
 			}
 		}
 		query = url.Values{"includeResources": {strings.Join(options.IncludeResources, ",")}}
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{root, attendant, "status", identity}, Query: query,
-		Header: headers("Get-CsAutoAttendantStatus"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsAutoAttendantStatus"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -221,7 +202,7 @@ func (s *Service) Create(ctx context.Context, settings Settings) (*AutoAttendant
 		settings.VoiceResponseEnabled = &on
 	}
 	return fetch[AutoAttendant](ctx, s, client.Request{Method: http.MethodPost, Path: []string{root, attendant},
-		Header: headers("New-CsAutoAttendant"), Body: settings}, "AutoAttendant", http.StatusCreated, http.StatusOK)
+		Header: configapi.CommandHeaders("New-CsAutoAttendant"), Body: settings}, "AutoAttendant", http.StatusCreated, http.StatusOK)
 }
 
 // UpdateById replaces an auto attendant (Set-CsAutoAttendant -Instance). The
@@ -232,11 +213,11 @@ func (s *Service) UpdateById(ctx context.Context, identity string, settings Sett
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(identity) || blank(settings.Name) || strings.ContainsFunc(*settings.Name, unicode.IsControl) {
+	if !identifier.Segment(identity) || blank(settings.Name) || strings.ContainsFunc(*settings.Name, unicode.IsControl) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPut, Path: []string{root, attendant, identity},
-		Header: headers("Set-CsAutoAttendant"), Body: settings}, http.StatusOK, http.StatusNoContent)
+		Header: configapi.CommandHeaders("Set-CsAutoAttendant"), Body: settings}, http.StatusOK, http.StatusNoContent)
 	if err != nil {
 		return nil, response, err
 	}
@@ -257,11 +238,11 @@ func (s *Service) RefreshById(ctx context.Context, identity string) (*AutoAttend
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(identity) {
+	if !identifier.Segment(identity) {
 		return nil, nil, ErrInput
 	}
 	return fetch[AutoAttendant](ctx, s, client.Request{Method: http.MethodPost, Path: []string{root, attendant, identity, "refresh"},
-		Header: headers("Update-CsAutoAttendant")}, "AutoAttendant", http.StatusOK)
+		Header: configapi.CommandHeaders("Update-CsAutoAttendant")}, "AutoAttendant", http.StatusOK)
 }
 
 // DeleteById removes an auto attendant (Remove-CsAutoAttendant). A missing
@@ -270,11 +251,11 @@ func (s *Service) DeleteById(ctx context.Context, identity string) (*resty.Respo
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validPart(identity) {
+	if !identifier.Segment(identity) {
 		return nil, ErrInput
 	}
 	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{root, attendant, identity},
-		Header: headers("Remove-CsAutoAttendant")}, http.StatusOK, http.StatusNoContent)
+		Header: configapi.CommandHeaders("Remove-CsAutoAttendant")}, http.StatusOK, http.StatusNoContent)
 }
 
 // GetTenantInformation reads the tenant's auto attendant defaults and the
@@ -288,7 +269,7 @@ func (s *Service) information(ctx context.Context, command string) (*TenantInfor
 		return nil, nil, err
 	}
 	return fetch[TenantInformation](ctx, s, client.Request{Method: http.MethodGet, Path: []string{root, "information"},
-		Header: headers(command), Replay: client.ReplaySafe}, "TenantInformation", http.StatusOK)
+		Header: configapi.CommandHeaders(command), Replay: client.ReplaySafe}, "TenantInformation", http.StatusOK)
 }
 
 // ListSupportedLanguages reads the supported languages
@@ -326,11 +307,11 @@ func (s *Service) GetSupportedLanguageById(ctx context.Context, identity string)
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(identity) {
+	if !identifier.Segment(identity) {
 		return nil, nil, ErrInput
 	}
 	return fetch[Language](ctx, s, client.Request{Method: http.MethodGet, Path: []string{root, "supported-languages", identity},
-		Header: headers("Get-CsAutoAttendantSupportedLanguage"), Replay: client.ReplaySafe}, "Language", http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsAutoAttendantSupportedLanguage"), Replay: client.ReplaySafe}, "Language", http.StatusOK)
 }
 
 // GetSupportedTimeZoneById reads one supported time zone
@@ -340,18 +321,18 @@ func (s *Service) GetSupportedTimeZoneById(ctx context.Context, identity string)
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(identity) {
+	if !identifier.Segment(identity) {
 		return nil, nil, ErrInput
 	}
 	return fetch[TimeZone](ctx, s, client.Request{Method: http.MethodGet, Path: []string{root, "supported-timezones", identity},
-		Header: headers("Get-CsAutoAttendantSupportedTimeZone"), Replay: client.ReplaySafe}, "TimeZone", http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsAutoAttendantSupportedTimeZone"), Replay: client.ReplaySafe}, "TimeZone", http.StatusOK)
 }
 
 // draftOf posts a builder value to its draft route. The service validates it
 // and answers with the normalized value; nothing is stored.
 func draftOf[T any](ctx context.Context, s *Service, path []string, command, name string, body any) (*T, *resty.Response, error) {
 	return fetch[T](ctx, s, client.Request{Method: http.MethodPost, Path: append([]string{root, attendant}, append(path, draft)...),
-		Header: headers(command), Body: body, Replay: client.ReplaySafe}, name, http.StatusOK)
+		Header: configapi.CommandHeaders(command), Body: body, Replay: client.ReplaySafe}, name, http.StatusOK)
 }
 
 // DraftPrompt validates a prompt (New-CsAutoAttendantPrompt). A prompt needs

@@ -16,7 +16,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/serviceprofile"
@@ -46,10 +47,7 @@ func NewService(base client.Client, knowledge *client.Scope) *Service {
 }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
@@ -58,24 +56,12 @@ func (s *Service) check(ctx context.Context) error {
 	return nil
 }
 
-func validText(value string) bool {
-	return strings.TrimSpace(value) != "" && !strings.ContainsFunc(value, unicode.IsControl)
-}
-
-func validPart(value string) bool {
-	return validText(value) && value != "." && value != ".." && !strings.ContainsAny(value, `/\`)
-}
-
 // dotnetBool is the .NET Boolean.ToString spelling the module sends.
 func dotnetBool(value bool) string {
 	if value {
 		return "True"
 	}
 	return "False"
-}
-
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
 }
 
 func accept(response *resty.Response, err error, statuses ...int) (*resty.Response, error) {
@@ -150,7 +136,7 @@ func (s *Service) List(ctx context.Context, options *ListOptions) (*AgentList, *
 		}
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, agents}, Query: query,
-		Header: headers("Get-CsAgent_Get"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsAgent_Get"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -174,11 +160,11 @@ func (s *Service) GetById(ctx context.Context, id string) (*Agent, *resty.Respon
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, agents, id},
-		Header: headers("Get-CsAgent_Get1"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsAgent_Get1"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -201,7 +187,7 @@ func (s *Service) Create(ctx context.Context, request AgentRequest) (*Agent, *re
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{voiceApps, agents},
-		Header: headers("New-CsAgent_New"), Body: body}, http.StatusCreated)
+		Header: configapi.CommandHeaders("New-CsAgent_New"), Body: body}, http.StatusCreated)
 	if err != nil {
 		return nil, response, err
 	}
@@ -219,11 +205,11 @@ func (s *Service) UpdateById(ctx context.Context, id string, request AgentReques
 		return nil, nil, err
 	}
 	body, ok := agentBody(request, true)
-	if !ok || !validPart(id) {
+	if !ok || !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPut, Path: []string{voiceApps, agents, id},
-		Header: headers("Set-CsAgent_SetExpanded"), Body: body}, http.StatusOK)
+		Header: configapi.CommandHeaders("Set-CsAgent_SetExpanded"), Body: body}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -240,10 +226,10 @@ func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, e
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{voiceApps, agents, id}, Header: headers("Remove-CsAgent_Remove")}, http.StatusOK)
+	response, err := s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{voiceApps, agents, id}, Header: configapi.CommandHeaders("Remove-CsAgent_Remove")}, http.StatusOK)
 	if err != nil {
 		return response, err
 	}
@@ -278,7 +264,7 @@ func (s *Service) QueryPlatformAgents(ctx context.Context, request QueryRequest)
 		query.Set("maxResults", strconv.FormatInt(int64(*request.MaxResults), 10))
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{platform, catalog}, Query: query,
-		Header: headers("Get-CsAiAgents_Get"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsAiAgents_Get"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -327,7 +313,7 @@ func (s *Service) knowledgeRequest(ctx context.Context, request KnowledgeRequest
 	if method == http.MethodDelete {
 		command = "Remove-AIGeneratedKnowledge"
 	}
-	return client.Request{Method: method, Path: path, Query: query, Header: headers(command)}, nil
+	return client.Request{Method: method, Path: path, Query: query, Header: configapi.CommandHeaders(command)}, nil
 }
 
 // ListKnowledgeContainers reads the storage container URLs that hold a

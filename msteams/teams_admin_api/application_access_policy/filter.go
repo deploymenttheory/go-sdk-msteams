@@ -22,10 +22,7 @@ func compilePattern(pattern string) (policyfilter.Pattern, error) {
 // matching uses portable Unicode case folding and UTF-16 character positions.
 // Locale-specific PowerShell collation is not inferred from the tenant locale.
 func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]Policy, *resty.Response, error) {
-	if ctx == nil {
-		return nil, nil, client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return nil, nil, err
 	}
 	if strings.TrimSpace(pattern) == "" {

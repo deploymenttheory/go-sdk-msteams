@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 )
 
@@ -66,7 +68,7 @@ func (c Channel) HostTeamID() (string, error) {
 	}
 	host, hostErr := url.PathUnescape(parts[4])
 	id, idErr := url.PathUnescape(parts[6])
-	if hostErr != nil || idErr != nil || !directoryID.MatchString(host) || id != c.ID {
+	if hostErr != nil || idErr != nil || !identifier.UUID(host) || id != c.ID {
 		return "", ErrProjection
 	}
 	return host, nil

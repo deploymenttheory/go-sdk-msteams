@@ -266,10 +266,10 @@ func TestUnitComplianceRecordingInvalidInputHasNoHTTP(t *testing.T) {
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
-		if _, _, err := cr.NewService(graph).ListPolicies(ctx); !errors.Is(err, client.ErrDestination) {
+		if _, _, err := cr.NewService(graph, graph).ListPolicies(ctx); !errors.Is(err, client.ErrDestination) {
 			return fail("wrong backend accepted")
 		}
-		for _, missing := range []*cr.Service{nil, {}, cr.NewService(nil)} {
+		for _, missing := range []*cr.Service{nil, {}, cr.NewService(nil, nil)} {
 			if _, _, err := missing.ListApplications(ctx); !errors.Is(err, client.ErrClosed) {
 				return fail("missing service accepted")
 			}

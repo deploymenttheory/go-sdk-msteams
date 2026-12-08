@@ -53,15 +53,6 @@ var ErrPendingAppNotFound = errors.New("custom pending app was not found")
 // definition etag, so no review was sent.
 var ErrMissingIteration = errors.New("custom pending app has no staged app definition etag")
 
-// decodeFields unmarshals raw into value (a pointer to a plain alias type) and
-// keeps every service field in fields, so unknown properties survive.
-func decodeFields(raw []byte, value any, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 // App is one catalog app from Get-AllM365TeamsApps or Get-M365TeamsApp. Absent
 // and null fields stay nil; timestamps keep their wire text. RawFields keeps the
 // complete service object, including any expanded metadata.
@@ -79,7 +70,7 @@ type App struct {
 func (v *App) UnmarshalJSON(raw []byte) error {
 	type plain App
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = App(value)
@@ -100,7 +91,7 @@ type Availability struct {
 func (v *Availability) UnmarshalJSON(raw []byte) error {
 	type plain Availability
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Availability(value)
@@ -119,7 +110,7 @@ type Assignment struct {
 func (v *Assignment) UnmarshalJSON(raw []byte) error {
 	type plain Assignment
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Assignment(value)
@@ -141,7 +132,7 @@ type Installation struct {
 func (v *Installation) UnmarshalJSON(raw []byte) error {
 	type plain Installation
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Installation(value)
@@ -159,7 +150,7 @@ type Installed struct {
 func (v *Installed) UnmarshalJSON(raw []byte) error {
 	type plain Installed
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Installed(value)
@@ -182,7 +173,7 @@ type PendingApp struct {
 func (v *PendingApp) UnmarshalJSON(raw []byte) error {
 	type plain PendingApp
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = PendingApp(value)
@@ -210,7 +201,7 @@ type Metadata struct {
 func (v *Metadata) UnmarshalJSON(raw []byte) error {
 	type plain Metadata
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Metadata(value)
@@ -229,7 +220,7 @@ type TenantSetting struct {
 func (v *TenantSetting) UnmarshalJSON(raw []byte) error {
 	type plain TenantSetting
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = TenantSetting(value)
@@ -305,7 +296,7 @@ type PendingDetails struct {
 func (v *PendingDetails) UnmarshalJSON(raw []byte) error {
 	type plain PendingDetails
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = PendingDetails(value)

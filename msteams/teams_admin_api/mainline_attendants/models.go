@@ -60,15 +60,6 @@ const (
 	APIAuthenticationBearerTokenDynamic
 )
 
-// decodeFields unmarshals raw into value (a pointer to a plain alias type) and
-// keeps every service field in fields, so unknown properties survive.
-func decodeFields(raw []byte, value any, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 // RelatedConfiguration names a configuration (such as an auto attendant) that
 // uses a flow or template. The service sets these; the module sends them back
 // unchanged on Set.
@@ -81,7 +72,7 @@ type RelatedConfiguration struct {
 func (v *RelatedConfiguration) UnmarshalJSON(raw []byte) error {
 	type plain RelatedConfiguration
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = RelatedConfiguration(value)
@@ -122,7 +113,7 @@ type Flow struct {
 func (v *Flow) UnmarshalJSON(raw []byte) error {
 	type plain Flow
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	for _, item := range value.RelatedConfigurationIDs {
@@ -197,7 +188,7 @@ type CallTarget struct {
 func (v *CallTarget) UnmarshalJSON(raw []byte) error {
 	type plain CallTarget
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = CallTarget(value)
@@ -247,7 +238,7 @@ type SpamDetectionTemplate struct {
 func (v *SpamDetectionTemplate) UnmarshalJSON(raw []byte) error {
 	type plain SpamDetectionTemplate
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	for _, item := range value.RelatedConfigurationIDs {
@@ -269,7 +260,7 @@ type Language struct {
 func (v *Language) UnmarshalJSON(raw []byte) error {
 	type plain Language
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Language(value)
@@ -286,7 +277,7 @@ type Voice struct {
 func (v *Voice) UnmarshalJSON(raw []byte) error {
 	type plain Voice
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Voice(value)
@@ -309,7 +300,7 @@ type TenantInformation struct {
 func (v *TenantInformation) UnmarshalJSON(raw []byte) error {
 	type plain TenantInformation
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	for _, item := range value.SupportedLanguages {

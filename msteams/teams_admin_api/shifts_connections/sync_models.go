@@ -3,6 +3,8 @@ package shiftsconnections
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 )
 
 // ErrorReport is a Shifts connector synchronization error
@@ -39,7 +41,7 @@ type ErrorReport struct {
 func (v *ErrorReport) UnmarshalJSON(raw []byte) error {
 	type plain ErrorReport
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = ErrorReport(value)
@@ -73,7 +75,7 @@ type OperationDetail struct {
 func (v *OperationDetail) UnmarshalJSON(raw []byte) error {
 	type plain OperationDetail
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = OperationDetail(value)
@@ -98,7 +100,7 @@ type Operation struct {
 func (v *Operation) UnmarshalJSON(raw []byte) error {
 	type plain Operation
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Operation(value)
@@ -116,7 +118,7 @@ type User struct {
 func (v *User) UnmarshalJSON(raw []byte) error {
 	type plain User
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = User(value)
@@ -135,7 +137,7 @@ type UserMapping struct {
 func (v *UserMapping) UnmarshalJSON(raw []byte) error {
 	type plain UserMapping
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = UserMapping(value)
@@ -154,7 +156,7 @@ type SyncResult struct {
 func (v *SyncResult) UnmarshalJSON(raw []byte) error {
 	type plain SyncResult
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = SyncResult(value)
@@ -176,7 +178,7 @@ type TeamMap struct {
 func (v *TeamMap) UnmarshalJSON(raw []byte) error {
 	type plain TeamMap
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = TeamMap(value)
@@ -197,7 +199,7 @@ type WfmTeam struct {
 func (v *WfmTeam) UnmarshalJSON(raw []byte) error {
 	type plain WfmTeam
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = WfmTeam(value)
@@ -225,7 +227,7 @@ type TeamMapOperation struct {
 func (v *TeamMapOperation) UnmarshalJSON(raw []byte) error {
 	type plain TeamMapOperation
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = TeamMapOperation(value)

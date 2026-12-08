@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
@@ -68,8 +67,7 @@ func TestUnitUserAssignmentUsesAcceptanceResponses(t *testing.T) {
 		wire("PATCH", grant, "Grant-CsApplicationAccessPolicy", json.RawMessage(`{"policyName":""}`), []byte(applicationResponseFixture(t, "clear_user.body"))),
 		wire("GET", get, "Get-CsUserPolicyAssignment", nil, restored),
 	}
-	// The assignment service and application-policy service own separate discovery adapters.
-	steps = slices.Insert(steps, 2, steps[0])
+	// Both services reuse the collection's single discovery result.
 	result, err := testutil.Run(t.Context(), testutil.Case{Name: "owned-user-assignment", Steps: steps, Want: testutil.Expected{Status: 200, Body: restored, JSON: restored}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		values, response, err := sdk.TeamsAdminAPI.PolicyAssignments.GetUser(ctx, user, "ApplicationAccessPolicy")
 		if err != nil || len(values) != 0 || response == nil || response.StatusCode() != 200 {

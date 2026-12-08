@@ -19,15 +19,13 @@ type Service struct {
 }
 
 // NewService binds both adapters without I/O; generated discovery is lazy and private.
-func NewService(scope *client.Scope) *Service {
-	return &Service{scope: scope, resource: policyrp.New(scope, "OnlineVoicemailPolicy", func(v *Policy) *string { return v.Identity }), assignments: configapi.New(scope)}
+// backend is the collection's shared generated ConfigAPI transport.
+func NewService(scope *client.Scope, backend client.Client) *Service {
+	return &Service{scope: scope, resource: policyrp.New(scope, "OnlineVoicemailPolicy", func(v *Policy) *string { return v.Identity }), assignments: configapi.New(backend)}
 }
 func (s *Service) ready(ctx context.Context) error {
 	if s == nil {
-		if ctx == nil {
-			return client.ErrNilContext
-		}
-		if err := ctx.Err(); err != nil {
+		if err := client.CheckContext(ctx); err != nil {
 			return err
 		}
 		return client.ErrClosed

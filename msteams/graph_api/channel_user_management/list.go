@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
@@ -93,7 +95,7 @@ func (s *Service) enrich(ctx context.Context, items []UserSummary, maxPages int)
 			continue
 		}
 		id := string(*value.UserID)
-		if !directoryID.MatchString(id) {
+		if !identifier.UUID(id) {
 			return nil, client.ErrDecode
 		}
 		ids = append(ids, id)

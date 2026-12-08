@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
 )
@@ -16,7 +18,7 @@ func (s *Service) NewJoinedPager(userID string, limits client.PagingOptions) (*c
 	if err := s.ready(context.Background()); err != nil {
 		return nil, err
 	}
-	if !directoryID.MatchString(userID) {
+	if !identifier.UUID(userID) {
 		return nil, client.ErrRequest
 	}
 	if limits.Style != 0 && limits.Style != client.LinkPaging || limits.Parameter != "" || limits.ExpectedStatus != 0 && limits.ExpectedStatus != http.StatusOK {
@@ -48,7 +50,7 @@ func (s *Service) ListJoined(ctx context.Context, userID string) (*ListPage, *re
 	if err := s.ready(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !directoryID.MatchString(userID) {
+	if !identifier.UUID(userID) {
 		return nil, nil, client.ErrRequest
 	}
 	req := request(http.MethodGet, "users", userID, "joinedTeams")

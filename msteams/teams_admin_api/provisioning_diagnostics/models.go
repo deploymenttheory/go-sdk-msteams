@@ -13,15 +13,6 @@ var ErrInput = errors.New("provisioning diagnostics input is invalid")
 // ErrResponse identifies an undeclared successful HTTP status.
 var ErrResponse = errors.New("unexpected provisioning diagnostics response")
 
-// decodeFields unmarshals raw into value (a pointer to a plain alias type) and
-// keeps every service field in fields, so unknown properties survive.
-func decodeFields(raw []byte, value any, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 // DirectoryDiagnosticQuery selects Business Voice Directory diagnostic rows
 // (Get-CsBusinessVoiceDirectoryDiagnosticData). Table, Region and PartitionKey
 // are required path segments; nil optional fields are omitted from the query.
@@ -42,7 +33,7 @@ type DirectoryDiagnosticEntity struct {
 func (v *DirectoryDiagnosticEntity) UnmarshalJSON(raw []byte) error {
 	type plain DirectoryDiagnosticEntity
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = DirectoryDiagnosticEntity(value)
@@ -61,7 +52,7 @@ type EntityProperty struct {
 func (v *EntityProperty) UnmarshalJSON(raw []byte) error {
 	type plain EntityProperty
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = EntityProperty(value)
@@ -92,7 +83,7 @@ type ChangelogItem struct {
 func (v *ChangelogItem) UnmarshalJSON(raw []byte) error {
 	type plain ChangelogItem
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = ChangelogItem(value)
@@ -145,7 +136,7 @@ type CustomHandlerResult struct {
 func (v *CustomHandlerResult) UnmarshalJSON(raw []byte) error {
 	type plain CustomHandlerResult
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = CustomHandlerResult(value)
@@ -188,7 +179,7 @@ type OperationResult struct {
 func (v *OperationResult) UnmarshalJSON(raw []byte) error {
 	type plain OperationResult
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = OperationResult(value)

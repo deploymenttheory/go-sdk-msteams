@@ -19,6 +19,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/go-resty/resty/v2"
@@ -39,10 +41,7 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
@@ -51,27 +50,10 @@ func (s *Service) check(ctx context.Context) error {
 	return nil
 }
 
-func validText(value string) bool {
-	return strings.TrimSpace(value) != "" && !strings.ContainsFunc(value, unicode.IsControl)
-}
-
-func validOptional(value *string) bool { return value == nil || validText(*value) }
-
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
-}
+func validOptional(value *string) bool { return value == nil || identifier.Text(*value) }
 
 func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.client.Do(ctx, request, nil)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
+	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
 }
 
 // decodeArray decodes a JSON array whose items must all be objects.
@@ -132,7 +114,7 @@ func (s *Service) ListMeetingMigrationStatuses(ctx context.Context, options *Sta
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{mms, "GetMeetingMigrationStatus"}, Query: query,
-		Header: headers("Get-CsMeetingMigrationStatus"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsMeetingMigrationStatus"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -155,7 +137,7 @@ func (s *Service) GetMeetingMigrationStatusSummary(ctx context.Context, options 
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{mms, "GetMeetingMigrationStatusSummary"}, Query: query,
-		Header: headers("Get-CsMeetingMigrationStatus"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsMeetingMigrationStatus"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -178,7 +160,7 @@ func (s *Service) ListMeetingMigrationTransactionHistory(ctx context.Context, id
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(identity) || (options != nil && !validOptional(options.CorrelationID)) {
+	if !identifier.Text(identity) || (options != nil && !validOptional(options.CorrelationID)) {
 		return nil, nil, ErrInput
 	}
 	query := url.Values{"userIdentity": {identity}}
@@ -190,7 +172,7 @@ func (s *Service) ListMeetingMigrationTransactionHistory(ctx context.Context, id
 		setTime(query, "endTime", options.EndTime)
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{mms, "GetMeetingMigrationTransactionHistory"}, Query: query,
-		Header: headers("Get-CsMeetingMigrationTransactionHistory"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsMeetingMigrationTransactionHistory"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -210,7 +192,7 @@ func (s *Service) StartMeetingMigration(ctx context.Context, request StartMeetin
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(request.Identity) || !validOptional(request.SourceMeetingType) || !validOptional(request.TargetMeetingType) {
+	if !identifier.Text(request.Identity) || !validOptional(request.SourceMeetingType) || !validOptional(request.TargetMeetingType) {
 		return nil, nil, ErrInput
 	}
 	body := map[string]string{"Identity": request.Identity}
@@ -221,7 +203,7 @@ func (s *Service) StartMeetingMigration(ctx context.Context, request StartMeetin
 		body["TargetMeetingType"] = *request.TargetMeetingType
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{mms, "StartMeetingMigration"},
-		Header: headers("Start-CsExMeetingMigration"), Body: body}, http.StatusCreated, http.StatusNoContent)
+		Header: configapi.CommandHeaders("Start-CsExMeetingMigration"), Body: body}, http.StatusCreated, http.StatusNoContent)
 	if err != nil {
 		return nil, response, err
 	}
@@ -245,7 +227,7 @@ func (s *Service) ListTenantMoveTaskStatuses(ctx context.Context) ([]*TenantMove
 	// and without it to the same resource (both HTTP 403 for the lab, against
 	// 404 for an unknown route), and the transport sends no empty segments.
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{tenant, "TenantMigrationDetail"},
-		Header: headers("Get-CsMoveTenantServiceInstanceTaskStatus"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsMoveTenantServiceInstanceTaskStatus"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -258,7 +240,7 @@ func (s *Service) ListTenantMoveTaskStatuses(ctx context.Context) ([]*TenantMove
 
 func (s *Service) moveTenant(ctx context.Context, command string, body map[string]string) (*TenantMigrationResult, *resty.Response, error) {
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{tenant, "CrossRegionMoveTask"},
-		Header: headers(command), Body: body}, http.StatusOK)
+		Header: configapi.CommandHeaders(command), Body: body}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -289,7 +271,7 @@ func (s *Service) MoveTenantServiceInstance(ctx context.Context, request MoveTen
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(request.MoveOption) || (request.TargetServiceInstance != nil && strings.ContainsFunc(*request.TargetServiceInstance, unicode.IsControl)) {
+	if !identifier.Text(request.MoveOption) || (request.TargetServiceInstance != nil && strings.ContainsFunc(*request.TargetServiceInstance, unicode.IsControl)) {
 		return nil, nil, ErrInput
 	}
 	target := ""
@@ -308,7 +290,7 @@ func (s *Service) MoveAVSTenantPartition(ctx context.Context, request PartitionM
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(request.SourcePartitionKey) || !validText(request.TargetPartitionKey) ||
+	if !identifier.Text(request.SourcePartitionKey) || !identifier.Text(request.TargetPartitionKey) ||
 		!validOptional(request.Workload) || !validOptional(request.ContainerName) || !validOptional(request.BasePartitionKey) {
 		return nil, nil, ErrInput
 	}
@@ -324,7 +306,7 @@ func (s *Service) MoveAVSTenantPartition(ctx context.Context, request PartitionM
 		}
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{"Teams.AVS", "MovePartition"},
-		Header: headers("Move-CsAvsTenantPartition"), Body: body}, http.StatusMultiStatus)
+		Header: configapi.CommandHeaders("Move-CsAvsTenantPartition"), Body: body}, http.StatusMultiStatus)
 	if err != nil {
 		return nil, response, err
 	}

@@ -45,10 +45,7 @@ func (s *Service) NativeV2() *V2Service {
 }
 
 func (s *Service) begin(ctx context.Context) (context.Context, context.CancelFunc, error) {
-	if ctx == nil {
-		return nil, nil, client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return nil, nil, err
 	}
 	if s == nil || s.session == nil {

@@ -16,6 +16,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/go-resty/resty/v2"
@@ -38,10 +40,7 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
@@ -50,47 +49,13 @@ func (s *Service) check(ctx context.Context) error {
 	return nil
 }
 
-func validText(value string) bool {
-	return strings.TrimSpace(value) != "" && !strings.ContainsFunc(value, unicode.IsControl)
-}
-
-func validPart(value string) bool {
-	return validText(value) && value != "." && value != ".." && !strings.ContainsAny(value, `/\`)
-}
-
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
-}
-
 func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.client.Do(ctx, request, nil)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
-}
-
-// envelope decodes the required, non-null property name of a voice apps response.
-func envelope(raw []byte, name string, out any) error {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil || fields == nil {
-		return client.ErrDecode
-	}
-	value, ok := fields[name]
-	if !ok || string(value) == "null" || json.Unmarshal(value, out) != nil {
-		return client.ErrDecode
-	}
-	return nil
+	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
 }
 
 func decodeList[T any](raw []byte, name string) ([]*T, error) {
 	var values []*T
-	if err := envelope(raw, name, &values); err != nil || values == nil {
+	if err := client.DecodeProperty(raw, name, &values); err != nil || values == nil {
 		return nil, client.ErrDecode
 	}
 	for _, value := range values {
@@ -103,7 +68,7 @@ func decodeList[T any](raw []byte, name string) ([]*T, error) {
 
 func decodeOne[T any](raw []byte, name string) (*T, error) {
 	var value T
-	if err := envelope(raw, name, &value); err != nil {
+	if err := client.DecodeProperty(raw, name, &value); err != nil {
 		return nil, err
 	}
 	return &value, nil
@@ -142,11 +107,11 @@ func (s *Service) list(ctx context.Context, segments []string, query url.Values,
 	if len(query) == 0 {
 		query = nil
 	}
-	return s.do(ctx, client.Request{Method: http.MethodGet, Path: segments, Query: query, Header: headers(command), Replay: client.ReplaySafe}, http.StatusOK)
+	return s.do(ctx, client.Request{Method: http.MethodGet, Path: segments, Query: query, Header: configapi.CommandHeaders(command), Replay: client.ReplaySafe}, http.StatusOK)
 }
 
 func (s *Service) get(ctx context.Context, segments []string, command string) (*resty.Response, error) {
-	return s.do(ctx, client.Request{Method: http.MethodGet, Path: segments, Header: headers(command), Replay: client.ReplaySafe}, http.StatusOK)
+	return s.do(ctx, client.Request{Method: http.MethodGet, Path: segments, Header: configapi.CommandHeaders(command), Replay: client.ReplaySafe}, http.StatusOK)
 }
 
 // GetTenantInformation reads the mainline attendant tenant information: the
@@ -176,8 +141,8 @@ func (s *Service) ListFlows(ctx context.Context, options *FlowListOptions) ([]*F
 	}
 	var query url.Values
 	if options != nil {
-		if !options.valid() || options.Type != nil && !validText(*options.Type) ||
-			options.RelatedConfigurationID != nil && !validText(*options.RelatedConfigurationID) {
+		if !options.valid() || options.Type != nil && !identifier.Text(*options.Type) ||
+			options.RelatedConfigurationID != nil && !identifier.Text(*options.RelatedConfigurationID) {
 			return nil, nil, ErrInput
 		}
 		query = url.Values{}
@@ -209,7 +174,7 @@ func (s *Service) getFlow(ctx context.Context, segments []string, id, command st
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.get(ctx, segments, command)
@@ -242,7 +207,7 @@ func (s *Service) listFlows(ctx context.Context, kind string, options *ListOptio
 }
 
 func (s *Service) writeFlow(ctx context.Context, method string, segments []string, body map[string]any, command, property string, statuses ...int) (*Flow, *resty.Response, error) {
-	response, err := s.do(ctx, client.Request{Method: method, Path: segments, Header: headers(command), Body: body}, statuses...)
+	response, err := s.do(ctx, client.Request{Method: method, Path: segments, Header: configapi.CommandHeaders(command), Body: body}, statuses...)
 	if err != nil {
 		return nil, response, err
 	}
@@ -257,10 +222,10 @@ func (s *Service) remove(ctx context.Context, kind, id, command string) (*resty.
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, ErrInput
 	}
-	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{root, flows, kind, id}, Header: headers(command)}, http.StatusOK, http.StatusNoContent)
+	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{root, flows, kind, id}, Header: configapi.CommandHeaders(command)}, http.StatusOK, http.StatusNoContent)
 }
 
 func related(values []RelatedConfiguration) []map[string]any {
@@ -314,7 +279,7 @@ func (s *Service) CreateAppointmentBookingFlow(ctx context.Context, request Crea
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(request.Name) || !validText(request.Description) || !validAPIDefinitions(request.APIDefinitions) {
+	if !identifier.Text(request.Name) || !identifier.Text(request.Description) || !validAPIDefinitions(request.APIDefinitions) {
 		return nil, nil, ErrInput
 	}
 	body := map[string]any{"Name": request.Name, "Description": request.Description}
@@ -333,7 +298,7 @@ func (s *Service) UpdateAppointmentBookingFlowById(ctx context.Context, id strin
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) || !validAPIDefinitions(request.APIDefinitions) {
+	if !identifier.Segment(id) || !validAPIDefinitions(request.APIDefinitions) {
 		return nil, nil, ErrInput
 	}
 	body := map[string]any{"Type": FlowTypeAppointmentBooking}
@@ -379,14 +344,14 @@ func EncodeKnowledgeBase(value KnowledgeBase) (string, error) {
 		URLs  []link `json:"url_descriptions"`
 	}{Files: []file{}, URLs: []link{}}
 	for _, item := range value.Files {
-		if !validPart(item.Name) || len(item.Content) == 0 || strings.ContainsFunc(item.Description, unicode.IsControl) {
+		if !identifier.Segment(item.Name) || len(item.Content) == 0 || strings.ContainsFunc(item.Description, unicode.IsControl) {
 			return "", ErrInput
 		}
 		content.Files = append(content.Files, file{Name: item.Name, Content: base64.StdEncoding.EncodeToString(item.Content),
 			Extension: path.Ext(item.Name), Description: item.Description})
 	}
 	for _, item := range value.URLs {
-		if !validText(item.URL) || strings.ContainsFunc(item.Description, unicode.IsControl) {
+		if !identifier.Text(item.URL) || strings.ContainsFunc(item.Description, unicode.IsControl) {
 			return "", ErrInput
 		}
 		content.URLs = append(content.URLs, link(item))
@@ -416,7 +381,7 @@ func (s *Service) CreateQuestionAnswerFlow(ctx context.Context, request CreateQu
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(request.Name) || !validText(request.Description) {
+	if !identifier.Text(request.Name) || !identifier.Text(request.Description) {
 		return nil, nil, ErrInput
 	}
 	knowledgeBase, err := EncodeKnowledgeBase(request.KnowledgeBase)
@@ -435,7 +400,7 @@ func (s *Service) UpdateQuestionAnswerFlowById(ctx context.Context, id string, r
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
 	body := map[string]any{"Type": FlowTypeQuestionAnswer}
@@ -481,7 +446,7 @@ func (s *Service) GetSpamDetectionTemplateById(ctx context.Context, id string) (
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.get(ctx, []string{root, flows, spamTemplate, id}, "Get-CsMainlineAttendantSpamDetectionTemplate")
@@ -508,7 +473,7 @@ func spamBody(body map[string]any, target *CallTarget, inclusion, exclusion []st
 			continue
 		}
 		for _, item := range scope {
-			if !validText(item) {
+			if !identifier.Text(item) {
 				return false
 			}
 		}
@@ -518,7 +483,7 @@ func spamBody(body map[string]any, target *CallTarget, inclusion, exclusion []st
 }
 
 func (s *Service) writeTemplate(ctx context.Context, method string, segments []string, body map[string]any, command string, statuses ...int) (*SpamDetectionTemplate, *resty.Response, error) {
-	response, err := s.do(ctx, client.Request{Method: method, Path: segments, Header: headers(command), Body: body}, statuses...)
+	response, err := s.do(ctx, client.Request{Method: method, Path: segments, Header: configapi.CommandHeaders(command), Body: body}, statuses...)
 	if err != nil {
 		return nil, response, err
 	}
@@ -537,7 +502,7 @@ func (s *Service) CreateSpamDetectionTemplate(ctx context.Context, request Creat
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(request.Name) || !validText(request.Description) || !validDescription(request.Description) {
+	if !identifier.Text(request.Name) || !identifier.Text(request.Description) || !validDescription(request.Description) {
 		return nil, nil, ErrInput
 	}
 	enabled, action := true, SpamActionDisconnectCall
@@ -547,7 +512,7 @@ func (s *Service) CreateSpamDetectionTemplate(ctx context.Context, request Creat
 	if request.Action != nil {
 		action = *request.Action
 	}
-	if !validText(action) {
+	if !identifier.Text(action) {
 		return nil, nil, ErrInput
 	}
 	body := map[string]any{"Name": request.Name, "Description": request.Description, "EnableSpamDetection": enabled, "Action": action}
@@ -564,7 +529,7 @@ func (s *Service) UpdateSpamDetectionTemplateById(ctx context.Context, id string
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) || request.Description != nil && !validDescription(*request.Description) {
+	if !identifier.Segment(id) || request.Description != nil && !validDescription(*request.Description) {
 		return nil, nil, ErrInput
 	}
 	body := map[string]any{}

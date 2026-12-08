@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/go-resty/resty/v2"
@@ -28,25 +30,13 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
 		return client.ErrClosed
 	}
 	return nil
-}
-
-func validPart(value string) bool {
-	return strings.TrimSpace(value) != "" && value != "." && value != ".." &&
-		!strings.ContainsAny(value, `/\`) && !strings.ContainsFunc(value, unicode.IsControl)
-}
-
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
 }
 
 // boolText is .NET Boolean.ToString, the module's query spelling.
@@ -58,16 +48,7 @@ func boolText(value bool) string {
 }
 
 func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.client.Do(ctx, request, nil)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
+	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
 }
 
 // envelope decodes the required CallQueue property of a response.
@@ -112,7 +93,7 @@ func (s *Service) List(ctx context.Context, options *ListOptions) ([]*CallQueue,
 		}
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{root, queue}, Query: query,
-		Header: headers("Get-CsCallQueue"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsCallQueue"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -136,11 +117,11 @@ func (s *Service) GetById(ctx context.Context, identity string) (*CallQueue, *re
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(identity) {
+	if !identifier.Segment(identity) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{root, queue, identity}, Query: url.Values{"FilterInvalidObos": {"False"}},
-		Header: headers("Get-CsCallQueue"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsCallQueue"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -193,7 +174,7 @@ func writeQuery(options *WriteOptions) (url.Values, bool) {
 	if options == nil || options.ChannelUserObjectID == nil {
 		return nil, true
 	}
-	if !validPart(*options.ChannelUserObjectID) {
+	if !identifier.Segment(*options.ChannelUserObjectID) {
 		return nil, false
 	}
 	return url.Values{"channelUserObjectId": {*options.ChannelUserObjectID}}, true
@@ -217,7 +198,7 @@ func (s *Service) Create(ctx context.Context, settings Settings, options *WriteO
 		settings.PresenceAwareRouting = &off
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{root, queue}, Query: query,
-		Header: headers("New-CsCallQueue"), Body: settings}, http.StatusOK, http.StatusCreated)
+		Header: configapi.CommandHeaders("New-CsCallQueue"), Body: settings}, http.StatusOK, http.StatusCreated)
 	if err != nil {
 		return nil, response, err
 	}
@@ -239,11 +220,11 @@ func (s *Service) UpdateById(ctx context.Context, identity string, settings Sett
 	}
 	settings, ok := normalize(settings)
 	query, queryOK := writeQuery(options)
-	if !ok || !queryOK || !validPart(identity) || settings.Name == nil {
+	if !ok || !queryOK || !identifier.Segment(identity) || settings.Name == nil {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPut, Path: []string{root, queue, identity}, Query: query,
-		Header: headers("Set-CsCallQueue"), Body: settings}, http.StatusOK, http.StatusNoContent)
+		Header: configapi.CommandHeaders("Set-CsCallQueue"), Body: settings}, http.StatusOK, http.StatusNoContent)
 	if err != nil {
 		return nil, response, err
 	}
@@ -265,9 +246,9 @@ func (s *Service) DeleteById(ctx context.Context, identity string) (*resty.Respo
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validPart(identity) {
+	if !identifier.Segment(identity) {
 		return nil, ErrInput
 	}
 	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{root, queue, identity},
-		Header: headers("Remove-CsCallQueue")}, http.StatusOK, http.StatusNoContent)
+		Header: configapi.CommandHeaders("Remove-CsCallQueue")}, http.StatusOK, http.StatusNoContent)
 }

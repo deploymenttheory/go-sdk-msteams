@@ -23,14 +23,12 @@ type Service struct {
 	backend *configapi.Client
 }
 
-func NewService(scope *client.Scope) *Service {
-	return &Service{scope: scope, backend: configapi.New(scope)}
+// backend is the collection's shared generated ConfigAPI transport.
+func NewService(scope *client.Scope, backend client.Client) *Service {
+	return &Service{scope: scope, backend: configapi.New(backend)}
 }
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {

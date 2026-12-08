@@ -15,13 +15,6 @@ var ErrInput = errors.New("configuration diagnostics input is invalid")
 // operation.
 var ErrResponse = errors.New("unexpected configuration diagnostics response")
 
-func decodeFields(raw []byte, value any, fields *map[string]json.RawMessage) error {
-	if json.Unmarshal(raw, value) != nil || json.Unmarshal(raw, fields) != nil || *fields == nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 // ReadOptions selects the optional apiVersion and schemaVersion query values
 // of Get-CsConfiguration. Nil fields are omitted from the request.
 type ReadOptions struct {
@@ -49,7 +42,7 @@ type Configuration struct {
 func (v *Configuration) UnmarshalJSON(raw []byte) error {
 	type plain Configuration
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = Configuration(value)
@@ -110,7 +103,7 @@ type CacheClearResult struct {
 func (v *CacheClearResult) UnmarshalJSON(raw []byte) error {
 	type plain CacheClearResult
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = CacheClearResult(value)

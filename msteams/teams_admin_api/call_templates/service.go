@@ -12,10 +12,11 @@ package calltemplates
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
@@ -89,10 +90,7 @@ type Templates[T any] struct {
 }
 
 func (t *Templates[T]) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if t == nil || t.client == nil {
@@ -105,44 +103,17 @@ func text(value *string) bool {
 	return value != nil && strings.TrimSpace(*value) != "" && !strings.ContainsFunc(*value, unicode.IsControl)
 }
 
-func validPart(value string) bool {
-	return strings.TrimSpace(value) != "" && value != "." && value != ".." &&
-		!strings.ContainsAny(value, `/\`) && !strings.ContainsFunc(value, unicode.IsControl)
-}
-
 func headers(verb, noun string) http.Header {
 	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {verb + "-" + noun}}
 }
 
 func (t *Templates[T]) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := t.client.Do(ctx, request, nil)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
-}
-
-// envelope decodes a required, non-null property of a voice apps response.
-func envelope(raw []byte, name string, out any) error {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil || fields == nil {
-		return client.ErrDecode
-	}
-	value, ok := fields[name]
-	if !ok || string(value) == "null" || json.Unmarshal(value, out) != nil {
-		return client.ErrDecode
-	}
-	return nil
+	return client.DoExpected(ctx, t.client, request, nil, ErrResponse, statuses...)
 }
 
 func (t *Templates[T]) decode(response *resty.Response, name string) (*T, error) {
 	var value T
-	if envelope(response.Body(), name, &value) != nil {
+	if client.DecodeProperty(response.Body(), name, &value) != nil {
 		return nil, client.ErrDecode
 	}
 	return &value, nil
@@ -159,7 +130,7 @@ func (t *Templates[T]) List(ctx context.Context) ([]*T, *resty.Response, error) 
 		return nil, response, err
 	}
 	var values []*T
-	if envelope(response.Body(), t.spec.list, &values) != nil || values == nil {
+	if client.DecodeProperty(response.Body(), t.spec.list, &values) != nil || values == nil {
 		return nil, response, client.ErrDecode
 	}
 	for _, value := range values {
@@ -176,7 +147,7 @@ func (t *Templates[T]) GetById(ctx context.Context, id string) (*T, *resty.Respo
 	if err := t.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
 	response, err := t.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, t.spec.segment, id},
@@ -215,7 +186,7 @@ func (t *Templates[T]) UpdateById(ctx context.Context, id string, value *T) (*T,
 	if err := t.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(id) || value == nil || (t.spec.id(value) != nil && *t.spec.id(value) != id) || !text(namePtr(t.spec.body(value))) ||
+	if !identifier.Segment(id) || value == nil || (t.spec.id(value) != nil && *t.spec.id(value) != id) || !text(namePtr(t.spec.body(value))) ||
 		(t.spec.update != nil && !t.spec.update(value)) {
 		return nil, nil, ErrInput
 	}
@@ -234,7 +205,7 @@ func (t *Templates[T]) DeleteById(ctx context.Context, id string) (*resty.Respon
 	if err := t.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, ErrInput
 	}
 	return t.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{voiceApps, t.spec.segment, id},

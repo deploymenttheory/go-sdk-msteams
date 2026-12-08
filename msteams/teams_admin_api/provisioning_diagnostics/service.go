@@ -14,7 +14,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
@@ -40,24 +41,13 @@ func NewService(base client.Client) *Service {
 }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil || s.base == nil {
 		return client.ErrClosed
 	}
 	return nil
-}
-
-func validText(value string) bool {
-	return strings.TrimSpace(value) != "" && !strings.ContainsFunc(value, unicode.IsControl)
-}
-
-func validPart(value string) bool {
-	return validText(value) && value != "." && value != ".." && !strings.ContainsAny(value, `/\`)
 }
 
 // guid parses the forms .NET Guid accepts for these parameters (32 digits,
@@ -88,10 +78,6 @@ func guid(value string) (string, bool) {
 // parameters. The transport sends it compacted.
 func validBody(body json.RawMessage) bool {
 	return len(bytes.TrimSpace(body)) != 0 && json.Valid(body)
-}
-
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
 }
 
 func accepted(response *resty.Response, statuses []int) bool {
@@ -142,7 +128,7 @@ func (s *Service) GetDirectoryDiagnosticData(ctx context.Context, query Director
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validPart(query.Table) || !validPart(query.Region) || !validPart(query.PartitionKey) || (query.RowKey != nil && !validText(*query.RowKey)) {
+	if !identifier.Segment(query.Table) || !identifier.Segment(query.Region) || !identifier.Segment(query.PartitionKey) || (query.RowKey != nil && !identifier.Text(*query.RowKey)) {
 		return nil, nil, ErrInput
 	}
 	values := url.Values{}
@@ -153,7 +139,7 @@ func (s *Service) GetDirectoryDiagnosticData(ctx context.Context, query Director
 		values.Set("resultSize", strconv.FormatInt(int64(*query.ResultSize), 10))
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{"Teams.Cpc", "bvdDiagnosticData", query.Table, query.Region, query.PartitionKey},
-		Query: values, Header: headers("Get-CsBusinessVoiceDirectoryDiagnosticData"), Replay: client.ReplaySafe}, http.StatusOK)
+		Query: values, Header: configapi.CommandHeaders("Get-CsBusinessVoiceDirectoryDiagnosticData"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -169,7 +155,7 @@ func optionalQuery(values url.Values, name, value string) bool {
 		return true
 	}
 	values.Set(name, value)
-	return validText(value)
+	return identifier.Text(value)
 }
 
 // ListObjectChangelog reads MAS object change history
@@ -183,7 +169,7 @@ func (s *Service) ListObjectChangelog(ctx context.Context, query ObjectChangelog
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{tenantRoute, "GetMASObjectChangelog"}, Query: values,
-		Header: headers("Get-CsMasObjectChangelog"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsMasObjectChangelog"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -202,11 +188,11 @@ func (s *Service) ListVersionedSchemaData(ctx context.Context, query VersionedSc
 		return nil, nil, err
 	}
 	values := url.Values{}
-	if !validText(query.SchemaName) || !optionalQuery(values, "SchemaName", query.SchemaName) || !optionalQuery(values, "Identity", query.Identity) || !optionalQuery(values, "Versions", query.Version) {
+	if !identifier.Text(query.SchemaName) || !optionalQuery(values, "SchemaName", query.SchemaName) || !optionalQuery(values, "Identity", query.Identity) || !optionalQuery(values, "Versions", query.Version) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{tenantRoute, "GetSchemaDataFromMAS"}, Query: values,
-		Header: headers("Get-CsMasVersionedSchemaData"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsMasVersionedSchemaData"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -223,7 +209,7 @@ func (s *Service) ListVersionedSchemaData(ctx context.Context, query VersionedSc
 }
 
 func settingPath(tenantID, userID string, name ...string) ([]string, bool) {
-	if !validPart(tenantID) || !validPart(userID) {
+	if !identifier.Segment(tenantID) || !identifier.Segment(userID) {
 		return nil, false
 	}
 	return append([]string{"Teams.UserSettings", "api", "v1", "tenant", tenantID, "user", userID, "setting"}, name...), true
@@ -236,11 +222,11 @@ func (s *Service) GetUserSetting(ctx context.Context, tenantID, userID, name str
 		return "", nil, err
 	}
 	path, ok := settingPath(tenantID, userID)
-	if !ok || !validText(name) {
+	if !ok || !identifier.Text(name) {
 		return "", nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: path, Query: url.Values{"name": {name}},
-		Header: headers("Get-CsUssUserSettings"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsUssUserSettings"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return "", response, err
 	}
@@ -254,10 +240,10 @@ func (s *Service) SetUserSetting(ctx context.Context, tenantID, userID, name str
 		return "", nil, err
 	}
 	path, ok := settingPath(tenantID, userID, name)
-	if !ok || !validPart(name) || !validBody(body) {
+	if !ok || !identifier.Segment(name) || !validBody(body) {
 		return "", nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPatch, Path: path, Body: body, Header: headers("Set-CsUssUserSettings")}, http.StatusOK, http.StatusCreated)
+	response, err := s.do(ctx, client.Request{Method: http.MethodPatch, Path: path, Body: body, Header: configapi.CommandHeaders("Set-CsUssUserSettings")}, http.StatusOK, http.StatusCreated)
 	if err != nil {
 		return "", response, err
 	}
@@ -272,11 +258,11 @@ func (s *Service) InvokeCustomHandlerCallback(ctx context.Context, request Custo
 		return nil, nil, err
 	}
 	values := url.Values{"id": {request.ID}, "operation": {string(request.Operation)}}
-	if !validText(request.ID) || !validText(string(request.Operation)) || !optionalQuery(values, "eventname", request.EventName) {
+	if !identifier.Text(request.ID) || !identifier.Text(string(request.Operation)) || !optionalQuery(values, "eventname", request.EventName) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{tenantRoute, "CustomHandlerCallback"}, Query: values,
-		Header: headers("Invoke-CsCustomHandlerCallBackNgtprov")}, http.StatusOK)
+		Header: configapi.CommandHeaders("Invoke-CsCustomHandlerCallBackNgtprov")}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -294,7 +280,7 @@ func (s *Service) InvokeCustomHandler(ctx context.Context, payload CustomHandler
 		return nil, nil, err
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{tenantRoute, "CustomHandler"}, Body: payload,
-		Header: headers("Invoke-CsCustomHandlerNgtprov")}, http.StatusOK)
+		Header: configapi.CommandHeaders("Invoke-CsCustomHandlerNgtprov")}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -313,7 +299,7 @@ func (s *Service) SyncDirectObjects(ctx context.Context, request DirectObjectSyn
 		return nil, err
 	}
 	return s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{internalRoute, "ProvisioningOperations", "DsRequest"}, Body: request,
-		Header: headers("Invoke-CsDirectObjectSync")}, http.StatusOK)
+		Header: configapi.CommandHeaders("Invoke-CsDirectObjectSync")}, http.StatusOK)
 }
 
 // SyncMsodsObjects asks the tenant service to resynchronize objects from the
@@ -323,11 +309,11 @@ func (s *Service) SyncMsodsObjects(ctx context.Context, request MsodsSyncRequest
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validText(request.TenantID) || !validText(request.ObjectClass) {
+	if !identifier.Text(request.TenantID) || !identifier.Text(request.ObjectClass) {
 		return nil, ErrInput
 	}
 	return s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{tenantRoute, "MsodsSync"}, Body: request,
-		Header: headers("Invoke-CsMsodsSync")}, http.StatusOK)
+		Header: configapi.CommandHeaders("Invoke-CsMsodsSync")}, http.StatusOK)
 }
 
 // RehomeUser moves a user to another home (Invoke-CsRehomeuser) with the JSON
@@ -336,11 +322,11 @@ func (s *Service) RehomeUser(ctx context.Context, userID string, body json.RawMe
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validPart(userID) || !validBody(body) {
+	if !identifier.Segment(userID) || !validBody(body) {
 		return nil, ErrInput
 	}
 	return s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{"Teams.User", "RehomeUser", userID, "moveUser"}, Body: body,
-		Header: headers("Invoke-CsRehomeuser")}, http.StatusNoContent)
+		Header: configapi.CommandHeaders("Invoke-CsRehomeuser")}, http.StatusNoContent)
 }
 
 // SetTenantUserBackfill publishes a tenant user backfill operation
@@ -349,11 +335,11 @@ func (s *Service) SetTenantUserBackfill(ctx context.Context, operation string, b
 	if err := s.check(ctx); err != nil {
 		return nil, nil, err
 	}
-	if !validText(operation) || !validBody(body) {
+	if !identifier.Text(operation) || !validBody(body) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{internalRoute, "SetBackfillToPubsub"}, Query: url.Values{"operation": {operation}},
-		Body: body, Header: headers("Set-CsTenantUserBackfill")}, http.StatusOK)
+		Body: body, Header: configapi.CommandHeaders("Set-CsTenantUserBackfill")}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}

@@ -47,10 +47,7 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
@@ -62,7 +59,7 @@ func (s *Service) do(ctx context.Context, command string, request client.Request
 	if err := s.ready(ctx); err != nil {
 		return nil, err
 	}
-	request.Header = http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
+	request.Header = configapi.CommandHeaders(command)
 	return s.client.Do(ctx, request, nil)
 }
 

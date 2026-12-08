@@ -14,6 +14,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/go-resty/resty/v2"
@@ -28,21 +30,13 @@ type Service struct{ client client.Client }
 func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
 
 func (s *Service) check(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.client == nil {
 		return client.ErrClosed
 	}
 	return nil
-}
-
-func validPart(value string) bool {
-	return strings.TrimSpace(value) != "" && value != "." && value != ".." &&
-		!strings.ContainsAny(value, `/\`) && !strings.ContainsFunc(value, unicode.IsControl)
 }
 
 // application applies the module's normalization: empty or a case-insensitive
@@ -56,24 +50,11 @@ func application(value string) (string, bool) {
 			return known, true
 		}
 	}
-	return value, validPart(value)
-}
-
-func headers(command string) http.Header {
-	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {command}}
+	return value, identifier.Segment(value)
 }
 
 func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.client.Do(ctx, request, nil)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
+	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
 }
 
 func decodeFile(response *resty.Response) (*AudioFile, error) {
@@ -95,7 +76,7 @@ func (s *Service) List(ctx context.Context, applicationID string) ([]*AudioFile,
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{root, "audiofile", app},
-		Header: headers("Get-CsOnlineAudioFile"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsOnlineAudioFile"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -118,7 +99,7 @@ func (s *Service) GetById(ctx context.Context, applicationID, id string, options
 		return nil, nil, err
 	}
 	app, ok := application(applicationID)
-	if !ok || !validPart(id) {
+	if !ok || !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
 	var query url.Values
@@ -126,7 +107,7 @@ func (s *Service) GetById(ctx context.Context, applicationID, id string, options
 		query = url.Values{"durationInMins": {strconv.FormatInt(int64(*options.DurationInMinutes), 10)}}
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{root, "audiofile", app, id}, Query: query,
-		Header: headers("Get-CsOnlineAudioFile"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Get-CsOnlineAudioFile"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -149,7 +130,7 @@ func (s *Service) Create(ctx context.Context, request ImportRequest) (*AudioFile
 		return nil, nil, ErrInput
 	}
 	body := map[string]string{"ApplicationId": app, "OriginalFilename": request.FileName, "Content": base64.StdEncoding.EncodeToString(request.Content)}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{root, "audiofile"}, Header: headers("Import-CsOnlineAudioFile"), Body: body}, http.StatusOK, http.StatusCreated)
+	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{root, "audiofile"}, Header: configapi.CommandHeaders("Import-CsOnlineAudioFile"), Body: body}, http.StatusOK, http.StatusCreated)
 	if err != nil {
 		return nil, response, err
 	}
@@ -166,11 +147,11 @@ func (s *Service) GetContentById(ctx context.Context, applicationID, id string) 
 		return nil, nil, err
 	}
 	app, ok := application(applicationID)
-	if !ok || !validPart(id) {
+	if !ok || !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
 	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{root, "audiofile", app, id, "content"},
-		Header: headers("Export-CsOnlineAudioFile"), Replay: client.ReplaySafe}, http.StatusOK)
+		Header: configapi.CommandHeaders("Export-CsOnlineAudioFile"), Replay: client.ReplaySafe}, http.StatusOK)
 	if err != nil {
 		return nil, response, err
 	}
@@ -192,9 +173,9 @@ func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, e
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validPart(id) {
+	if !identifier.Segment(id) {
 		return nil, ErrInput
 	}
 	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{root, "audiofile", TenantGlobal, id},
-		Header: headers("Remove-CsOnlineAudioFile")}, http.StatusOK, http.StatusNoContent)
+		Header: configapi.CommandHeaders("Remove-CsOnlineAudioFile")}, http.StatusOK, http.StatusNoContent)
 }

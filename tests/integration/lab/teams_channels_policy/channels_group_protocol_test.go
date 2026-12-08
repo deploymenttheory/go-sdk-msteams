@@ -70,7 +70,7 @@ func TestUnitChannelsNativeGroupReceiptsAndIndependentRead(t *testing.T) {
 			native := labkit.CleanupExchange("POST", channelsGroupBase+"/TeamsChannelsPolicy", tc.Status, string(reply))
 			native.Request.JSON = tc.Expected
 			native.Request.Headers = http.Header{"Accept": {"application/json"}, "Content-Type": {"application/json"}, "X-Ms-Cmdletname": {"Grant-CsTeamsChannelsPolicy"}, "X-Ms-Target-Uri": {"https://admin.example.invalid/"}, "Mpacmdlet": nil}
-			result, err := testutil.Run(t.Context(), testutil.Case{Name: tc.Name, Want: testutil.Expected{Status: 200}, Steps: []testutil.Exchange{labkit.CleanupExchange("GET", "/Teams.Tenant/serviceDiscovery", 200, string(discovery)), native, labkit.CleanupExchange("GET", "/Teams.Tenant/serviceDiscovery", 200, string(discovery)), labkit.CleanupExchange("GET", channelsGroupBase+"/TeamsChannelsPolicy", 200, string(assignment))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+			result, err := testutil.Run(t.Context(), testutil.Case{Name: tc.Name, Want: testutil.Expected{Status: 200}, Steps: []testutil.Exchange{labkit.CleanupExchange("GET", "/Teams.Tenant/serviceDiscovery", 200, string(discovery)), native, labkit.CleanupExchange("GET", channelsGroupBase+"/TeamsChannelsPolicy", 200, string(assignment))}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				var grant *channels.GroupAssignment
 				var originalRank int32
 				if tc.Rank != nil {

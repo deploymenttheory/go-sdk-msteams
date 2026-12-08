@@ -21,10 +21,7 @@ func NewService(scope *client.Scope) *Service {
 }
 func (s *Service) ready(ctx context.Context) error {
 	if s == nil {
-		if ctx == nil {
-			return client.ErrNilContext
-		}
-		if err := ctx.Err(); err != nil {
+		if err := client.CheckContext(ctx); err != nil {
 			return err
 		}
 		return client.ErrClosed

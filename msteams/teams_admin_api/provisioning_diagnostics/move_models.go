@@ -1,6 +1,10 @@
 package provisioningdiagnostics
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+)
 
 // UserMove identifies the user a hosted-migration step acts on. TenantID is
 // sent as X-MS-Tenant-Id, as the module sends the connected tenant.
@@ -73,7 +77,7 @@ type DeploymentInfo struct {
 func (v *DeploymentInfo) UnmarshalJSON(raw []byte) error {
 	type plain DeploymentInfo
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = DeploymentInfo(value)
@@ -89,7 +93,7 @@ type MigrationData struct {
 func (v *MigrationData) UnmarshalJSON(raw []byte) error {
 	type plain MigrationData
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = MigrationData(value)
@@ -106,7 +110,7 @@ type KeyValue struct {
 func (v *KeyValue) UnmarshalJSON(raw []byte) error {
 	type plain KeyValue
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = KeyValue(value)

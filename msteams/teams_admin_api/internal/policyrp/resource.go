@@ -9,7 +9,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyfilter"
@@ -29,10 +30,7 @@ func New[T any](scope *client.Scope, name string, identity func(*T) *string) *Re
 }
 
 func (s *Resource[T]) Ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	if s == nil || s.scope == nil || s.scope.Session() == nil {
@@ -45,7 +43,7 @@ func (s *Resource[T]) Ready(ctx context.Context) error {
 		return client.ErrRequest
 	}
 	switch s.name {
-	case "TeamsVoiceApplicationsPolicy", "TeamsVdiPolicy", "TeamsVirtualAppointmentsPolicy", "TeamsUpgradeConfiguration", "TeamsTenantAbuseConfiguration", "TeamsUpdateManagementPolicy", "TeamsTemplatePermissionPolicy", "TeamsSipDevicesConfiguration", "TeamsShiftsPolicy", "TeamsSharedCallingRoutingPolicy", "TeamsPersonalAttendantPolicy", "TeamsRecordingRollOutPolicy", "TeamsNotificationAndFeedsPolicy", "TeamsMobilityPolicy", "TeamsMultiTenantOrganizationConfiguration", "TeamsGuestMeetingConfiguration", "TeamsMessagingConfiguration", "TeamsMeetingTemplateConfiguration", "TeamsFirstPartyMeetingTemplateConfiguration", "TeamsMeetingTemplatePermissionPolicy", "TeamsMeetingPolicy", "TeamsMeetingConfiguration", "TeamsMessagingPolicy", "ExternalAccessPolicy", "TeamsAcsFederationConfiguration", "TeamsExternalAccessConfiguration", "TeamsMeetingBrandingPolicy", "OnlineVoicemailPolicy", "OnlineVoicemailValidationConfiguration", "PrivacyConfiguration", "TeamsRecordingAndTranscriptionCustomMessage", "TeamsAppPermissionPolicy", "TeamsAppSetupPolicy", "TeamsAudioConferencingCustomPromptsConfiguration", "TeamsCallHoldPolicy", "TeamsCallingPolicy", "TeamsChannelsPolicy", "TeamsClientConfiguration", "CustomBannerText", "TeamsEducationAssignmentsAppPolicy", "TeamsEducationConfiguration", "TeamsEventsPolicy", "TeamsFeedbackPolicy", "TeamsFilesPolicy", "TeamsComplianceRecordingPolicy", "TeamsComplianceRecordingApplication", "TeamsRemoteLogCollectionConfiguration", "TeamsRemoteLogCollectionDevice":
+	case "TeamsAIPolicy", "TeamsBYODAndDesksPolicy", "TeamsWorkLocationDetectionPolicy", "TeamsVoiceApplicationsPolicy", "TeamsVdiPolicy", "TeamsVirtualAppointmentsPolicy", "TeamsUpgradeConfiguration", "TeamsTenantAbuseConfiguration", "TeamsUpdateManagementPolicy", "TeamsTemplatePermissionPolicy", "TeamsSipDevicesConfiguration", "TeamsShiftsPolicy", "TeamsSharedCallingRoutingPolicy", "TeamsPersonalAttendantPolicy", "TeamsRecordingRollOutPolicy", "TeamsNotificationAndFeedsPolicy", "TeamsMobilityPolicy", "TeamsMultiTenantOrganizationConfiguration", "TeamsGuestMeetingConfiguration", "TeamsMessagingConfiguration", "TeamsMeetingTemplateConfiguration", "TeamsFirstPartyMeetingTemplateConfiguration", "TeamsMeetingTemplatePermissionPolicy", "TeamsMeetingPolicy", "TeamsMeetingConfiguration", "TeamsMessagingPolicy", "ExternalAccessPolicy", "TeamsAcsFederationConfiguration", "TeamsExternalAccessConfiguration", "TeamsMeetingBrandingPolicy", "OnlineVoicemailPolicy", "OnlineVoicemailValidationConfiguration", "PrivacyConfiguration", "TeamsRecordingAndTranscriptionCustomMessage", "TeamsAppPermissionPolicy", "TeamsAppSetupPolicy", "TeamsAudioConferencingCustomPromptsConfiguration", "TeamsCallHoldPolicy", "TeamsCallingPolicy", "TeamsChannelsPolicy", "TeamsClientConfiguration", "CustomBannerText", "TeamsEducationAssignmentsAppPolicy", "TeamsEducationConfiguration", "TeamsEventsPolicy", "TeamsFeedbackPolicy", "TeamsFilesPolicy", "TeamsComplianceRecordingPolicy", "TeamsComplianceRecordingApplication", "TeamsRemoteLogCollectionConfiguration", "TeamsRemoteLogCollectionDevice":
 	case "TenantConfiguration", "TeamsAppPolicyConfiguration":
 	case "ConversationRole", "ConversationRolesSetting":
 	case "TeamsMediaConnectivityPolicy":
@@ -55,9 +53,7 @@ func (s *Resource[T]) Ready(ctx context.Context) error {
 	return nil
 }
 
-func ValidIdentity(identity string) bool {
-	return strings.TrimSpace(identity) != "" && identity != "." && identity != ".." && !strings.ContainsRune(identity, '\\') && !strings.ContainsFunc(identity, unicode.IsControl)
-}
+func ValidIdentity(identity string) bool { return identifier.Opaque(identity) }
 
 func (s *Resource[T]) path(identity string) ([]string, error) {
 	p := []string{"Skype.Policy", "configurations", s.name}

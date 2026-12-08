@@ -1,6 +1,10 @@
 package provisioningdiagnostics
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+)
 
 // DeploymentRegion is a provisioning region of the OCE user-history route.
 type DeploymentRegion string
@@ -107,7 +111,7 @@ type UserHistory struct {
 func (v *UserHistory) UnmarshalJSON(raw []byte) error {
 	type plain UserHistory
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = UserHistory(value)
@@ -125,7 +129,7 @@ type VersionInformation struct {
 func (v *VersionInformation) UnmarshalJSON(raw []byte) error {
 	type plain VersionInformation
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = VersionInformation(value)
@@ -150,7 +154,7 @@ type OrderInformation struct {
 func (v *OrderInformation) UnmarshalJSON(raw []byte) error {
 	type plain OrderInformation
 	var value plain
-	if err := decodeFields(raw, &value, &value.RawFields); err != nil {
+	if err := client.DecodeFields(raw, &value, &value.RawFields); err != nil {
 		return err
 	}
 	*v = OrderInformation(value)

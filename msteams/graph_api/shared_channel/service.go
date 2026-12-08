@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"
@@ -16,7 +17,6 @@ import (
 
 var (
 	ErrUnexpectedStatus = errors.New("shared-channel relationship returned an unexpected successful HTTP status")
-	directoryID         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
 // Service owns native sharing reads and relationship deletion. Create/update
@@ -27,33 +27,26 @@ type Service struct{ scope *client.Scope }
 func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
 
 func (s *Service) local() error {
-	if s == nil || s.scope == nil || s.scope.Session() == nil {
+	if s == nil {
 		return client.ErrClosed
 	}
-	if s.scope.Backend() != client.Graph {
-		return client.ErrDestination
-	}
-	_, err := s.scope.Session().Info()
-	return err
+	return s.scope.ValidateBackend(client.Graph)
 }
 
 func (s *Service) ready(ctx context.Context) error {
-	if ctx == nil {
-		return client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return err
 	}
 	return s.local()
 }
 
 func request(method, hostTeamID, channelID, sharedTeamID string) (client.Request, error) {
-	if !directoryID.MatchString(hostTeamID) || strings.TrimSpace(channelID) == "" || channelID == "." || channelID == ".." || strings.ContainsRune(channelID, '\\') || strings.ContainsFunc(channelID, unicode.IsControl) {
+	if !identifier.UUID(hostTeamID) || strings.TrimSpace(channelID) == "" || channelID == "." || channelID == ".." || strings.ContainsRune(channelID, '\\') || strings.ContainsFunc(channelID, unicode.IsControl) {
 		return client.Request{}, client.ErrRequest
 	}
 	path := []string{"beta", "teams", hostTeamID, "channels", channelID, "sharedWithTeams"}
 	if sharedTeamID != "" {
-		if !directoryID.MatchString(sharedTeamID) {
+		if !identifier.UUID(sharedTeamID) {
 			return client.Request{}, client.ErrRequest
 		}
 		path = append(path, sharedTeamID)

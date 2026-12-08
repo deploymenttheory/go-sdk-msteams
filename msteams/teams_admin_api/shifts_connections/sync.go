@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/go-resty/resty/v2"
 )
@@ -66,7 +68,7 @@ func (s *Service) checkParts(ctx context.Context, parts ...string) error {
 		return err
 	}
 	for _, part := range parts {
-		if !validPart(part) {
+		if !identifier.Segment(part) {
 			return ErrInput
 		}
 	}
@@ -89,7 +91,7 @@ func (s *Service) ListErrorReports(ctx context.Context, options *ErrorReportList
 			if value == nil {
 				continue
 			}
-			if !validText(*value) {
+			if !identifier.Text(*value) {
 				return nil, nil, ErrInput
 			}
 			query.Set(key, *value)
@@ -176,7 +178,7 @@ func (s *Service) MapTeams(ctx context.Context, instanceID string, mappings []Te
 		return nil, nil, ErrInput
 	}
 	for _, mapping := range mappings {
-		if !validText(mapping.TeamID) || !validText(mapping.WfmTeamID) || !optionalText(mapping.TimeZone) {
+		if !identifier.Text(mapping.TeamID) || !identifier.Text(mapping.WfmTeamID) || !optionalText(mapping.TimeZone) {
 			return nil, nil, ErrInput
 		}
 	}
@@ -212,11 +214,11 @@ func (s *Service) ClearSchedule(ctx context.Context, request ClearScheduleReques
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	if !validText(request.TeamID) || len(request.EntityTypes) == 0 || !optionalText(request.DesignatedActorID) || !optionalText(request.TimeZone) {
+	if !identifier.Text(request.TeamID) || len(request.EntityTypes) == 0 || !optionalText(request.DesignatedActorID) || !optionalText(request.TimeZone) {
 		return nil, ErrInput
 	}
 	for _, entity := range request.EntityTypes {
-		if !validText(entity) {
+		if !identifier.Text(entity) {
 			return nil, ErrInput
 		}
 	}

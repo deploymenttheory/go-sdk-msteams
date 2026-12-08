@@ -50,10 +50,7 @@ func (c *Client) Do(ctx context.Context, request client.Request, result any) (*r
 // DoTarget is Do with one path segment appended to the discovered forest in
 // X-MS-Target-Uri. The module routes HostedMigration operations this way.
 func (c *Client) DoTarget(ctx context.Context, segment string, request client.Request, result any) (*resty.Response, error) {
-	if ctx == nil {
-		return nil, client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return nil, err
 	}
 	if c == nil || c.base == nil {

@@ -36,10 +36,7 @@ func validIdentity(identity string) bool {
 }
 
 func (s *Service) do(ctx context.Context, command string, request client.Request, result any, statuses ...int) (*resty.Response, error) {
-	if ctx == nil {
-		return nil, client.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
+	if err := client.CheckContext(ctx); err != nil {
 		return nil, err
 	}
 	if s == nil || s.client == nil {
@@ -53,16 +50,7 @@ func (s *Service) do(ctx context.Context, command string, request client.Request
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("X-MS-CmdletName", command)
-	response, err := s.client.Do(ctx, request, result)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
+	return client.DoExpected(ctx, s.client, request, result, ErrResponse, statuses...)
 }
 
 // GetById reads one policy; Identity is escaped as one complete path segment.
