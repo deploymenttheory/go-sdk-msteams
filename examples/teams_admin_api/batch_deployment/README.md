@@ -10,4 +10,3 @@ Run these programs from the repository root after configuring the ignored `examp
 | `GetById` | `go run ./examples/teams_admin_api/batch_deployment/GetById` |
 
 Create prints the native submission receipt. Copy its instance ID into GetById to read the service status explicitly.
-

@@ -2,10 +2,11 @@ package targetinghierarchy_test
 
 import (
 	"context"
+	"io"
+
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	hierarchy "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/targeting_hierarchy"
 	"github.com/go-resty/resty/v2"
-	"io"
 )
 
 func ExampleService_UploadCSV() {

@@ -2,8 +2,9 @@ package policy_test
 
 import (
 	"encoding/json"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	"testing"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 )
 
 func TestUnitNullableListsPreserveNullAndOwnPointedValues(t *testing.T) {

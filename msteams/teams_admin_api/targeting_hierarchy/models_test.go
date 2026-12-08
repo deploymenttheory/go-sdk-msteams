@@ -3,8 +3,9 @@ package targetinghierarchy
 import (
 	"encoding/json"
 	"errors"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"testing"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 )
 
 func TestUnitNativeOperationPreservesEveryStatusAndNullableField(t *testing.T) {
