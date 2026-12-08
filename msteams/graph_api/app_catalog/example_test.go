@@ -37,3 +37,13 @@ func ExampleService_Create() {
 	}
 	_ = publish
 }
+
+// Submit a version for review with a delegated organizational client. An HTTP
+// receipt is retained even if decoding fails; do not blindly resubmit the ZIP.
+func ExampleService_SubmitVersion() {
+	submit := func(ctx context.Context, sdk *msteams.Client, catalogAppID string, pkg []byte) (*appcatalog.AppDefinition, *resty.Response, error) {
+		review := true
+		return sdk.GraphAPI.AppCatalog.SubmitVersion(ctx, catalogAppID, appcatalog.VersionRequest{Package: pkg, RequiresReview: &review})
+	}
+	_ = submit
+}
