@@ -3,6 +3,7 @@ package appcatalog_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
@@ -105,5 +106,54 @@ func TestUnitAppVersionValidationAndModeStayLocal(t *testing.T) {
 	cancel()
 	if _, _, err := service.SubmitVersion(ctx, appID, ac.VersionRequest{Package: pkg}); !errors.Is(err, context.Canceled) {
 		t.Fatal("cancelled submission reached I/O")
+	}
+}
+
+func TestUnitAppVersionWithdrawalNeverDeletesParentOrReplays(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		status int
+		want   error
+	}{
+		{"withdraw-review", 204, nil},
+		{"unexpected-ok", 200, ac.ErrResponse},
+		{"throttled-no-replay", 429, nil},
+		{"unavailable-no-replay", 503, nil},
+		{"unauthorized", 401, auth.ErrUnauthenticated},
+		{"forbidden", 403, auth.ErrForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := testutil.Expected{Status: tc.status, Error: tc.want}
+			if tc.status == 429 || tc.status == 503 {
+				want.APIError = &client.APIError{Backend: client.Graph, StatusCode: tc.status}
+			}
+			run(t, testutil.Case{Name: tc.name, Mode: auth.Delegated,
+				Steps: []testutil.Exchange{{Request: testutil.WireRequest{
+					Method: http.MethodDelete, URL: route + "/" + appID + "/appDefinitions/fixture-definition-1",
+					Audience: auth.GraphAudience, Headers: http.Header{"Accept": {"application/json"}},
+				}, Reply: reply(tc.status, nil)}},
+				Want: want,
+				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+					response, err := sdk.GraphAPI.AppCatalog.WithdrawVersion(ctx, appID, "fixture-definition-1")
+					return testutil.Observation{Response: response, Err: err}
+				}})
+		})
+	}
+	for _, tc := range []struct {
+		name, id, definition string
+		mode                 auth.Mode
+		want                 error
+	}{
+		{"empty-app", "", "definition", auth.Delegated, ac.ErrInput},
+		{"empty-definition", appID, "", auth.Delegated, ac.ErrInput},
+		{"unsafe-definition", appID, "../definition", auth.Delegated, ac.ErrInput},
+		{"application", appID, "definition", auth.Application, auth.ErrUnsupportedOperationMode},
+	} {
+		run(t, testutil.Case{Name: tc.name, Mode: tc.mode, Want: testutil.Expected{Error: tc.want},
+			Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+				response, err := sdk.GraphAPI.AppCatalog.WithdrawVersion(ctx, tc.id, tc.definition)
+				return testutil.Observation{Response: response, Err: err}
+			}})
 	}
 }

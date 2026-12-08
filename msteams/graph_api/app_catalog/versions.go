@@ -57,12 +57,8 @@ func (s *Service) SubmitVersion(ctx context.Context, id string, value VersionReq
 	if !validID(id) || value.Package == nil {
 		return nil, nil, ErrInput
 	}
-	info, err := s.scope.Session().Info()
-	if err != nil {
+	if err := s.delegatedVersionMode(); err != nil {
 		return nil, nil, err
-	}
-	if info.Mode != auth.Delegated {
-		return nil, nil, auth.ErrUnsupportedOperationMode
 	}
 	review := false
 	request := client.Request{Method: http.MethodPost, Path: path(id, "appDefinitions"), Header: headers(), Replay: client.ReplayNever}
@@ -92,4 +88,39 @@ func (s *Service) SubmitVersion(ctx context.Context, id string, value VersionReq
 		return definition, response, client.ErrDecode
 	}
 	return definition, response, nil
+}
+
+func (s *Service) delegatedVersionMode() error {
+	info, err := s.scope.Session().Info()
+	if err != nil {
+		return err
+	}
+	if info.Mode != auth.Delegated {
+		return auth.ErrUnsupportedOperationMode
+	}
+	return nil
+}
+
+// WithdrawVersion removes a submitted, not-yet-approved definition through the
+// documented appDefinitions DELETE route. It never deletes the parent app as a
+// fallback. Graph checks review state and authorization. Only HTTP 204 succeeds;
+// the receipt survives failure, and the mutation is never replayed.
+func (s *Service) WithdrawVersion(ctx context.Context, id, definitionID string) (*resty.Response, error) {
+	if err := s.ready(ctx); err != nil {
+		return nil, err
+	}
+	if !validID(id) || !validID(definitionID) {
+		return nil, ErrInput
+	}
+	if err := s.delegatedVersionMode(); err != nil {
+		return nil, err
+	}
+	response, err := s.scope.Do(ctx, client.Request{Method: http.MethodDelete, Path: path(id, "appDefinitions", definitionID), Header: headers(), Replay: client.ReplayNever}, nil)
+	if err != nil {
+		return response, err
+	}
+	if response.StatusCode() != http.StatusNoContent {
+		return response, ErrResponse
+	}
+	return response, nil
 }

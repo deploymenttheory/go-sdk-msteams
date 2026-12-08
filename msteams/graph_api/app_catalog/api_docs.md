@@ -10,6 +10,7 @@ commands. Constructors perform no authentication or network I/O.
 | `Create` | `New-TeamsApp` | POST collection, application/zip bytes | Any 2xx, then decode nullable app |
 | `UpdateByID` | `Set-TeamsApp` | PUT app ID path, application/zip bytes | Any 2xx, no model decode |
 | `SubmitVersion` | Documented Graph app version update | POST `{id}/appDefinitions[?requiresReview=true|false]`, application/zip bytes | 201 for review, 204 for immediate publication |
+| `WithdrawVersion` | Documented Graph review withdrawal | DELETE `{id}/appDefinitions/{definitionId}` | 204 |
 | `DeleteByID` | `Remove-TeamsApp` | DELETE app ID path | Any 2xx, no model decode |
 
 These are HTTP acceptance rules, not proof of publishing completion, persistent
@@ -113,3 +114,12 @@ published response shape and explicitly includes a synthetic future field.
 It is not a live capture. The configured app-only lab cannot qualify this
 operation; delegated access, an owned organization app package/version and
 independent cleanup remain outstanding under #191.
+
+`WithdrawVersion(ctx, catalogAppID, definitionID)` removes a submitted,
+not-yet-approved definition using the [documented review-withdrawal route](https://learn.microsoft.com/en-us/graph/api/teamsapp-delete?view=graph-rest-1.0).
+Use the definition ID returned by review submission. It requires delegated mode
+and HTTP 204, preserves failures/receipts and never replays or falls back to
+parent-app deletion. Graph enforces review state; AppCatalog.Submit permits
+withdrawal only for definitions still in review. This explicit operation is
+available for controlled cleanup; it is never invoked automatically on an
+uncertain submission outcome.

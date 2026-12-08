@@ -47,3 +47,13 @@ func ExampleService_SubmitVersion() {
 	}
 	_ = submit
 }
+
+// Withdraw only the submitted definition whose ownership the application has
+// independently established; this does not delete its parent catalog app.
+func ExampleService_WithdrawVersion() {
+	withdraw := func(ctx context.Context, sdk *msteams.Client, ownedCatalogID, ownedDefinitionID string) error {
+		_, err := sdk.GraphAPI.AppCatalog.WithdrawVersion(ctx, ownedCatalogID, ownedDefinitionID)
+		return err
+	}
+	_ = withdraw
+}
