@@ -13,7 +13,7 @@ or check token expiry. Supplied-token and injected-provider acquisition now chec
 when an operation requests a token. Explicit application, delegated, managed-identity and
 workload-identity providers are implemented; their live qualification varies by flow.
 A successfully constructed client is not proof that credentials work or an operation is
-supported. Resource methods are added with their research and implementation tickets.
+supported. Resource API docs describe the implemented methods and their access restrictions.
 
 ```go
 sdk, err := msteams.NewClient(&msteams.AuthConfig{
@@ -23,7 +23,7 @@ sdk, err := msteams.NewClient(&msteams.AuthConfig{
 // Handle err, use implemented services, and call sdk.Close() when finished.
 ```
 
-The [compiled example](../../examples/client-construction/main.go) constructs and closes
+The [compiled example](../../msteams/example_test.go) constructs and closes
 a session without connecting to Microsoft. It runs on Linux, macOS and Windows.
 
 ## Authentication selection

@@ -2,6 +2,8 @@ package unifiedapps_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	ua "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/unified_apps"
@@ -42,4 +44,18 @@ func ExampleService_ReviewCustomPending() {
 		return err
 	}
 	_ = publish
+}
+
+// This authored JSON illustrates typed manifest reads without tenant credentials.
+func ExampleMetadata() {
+	var apps []ua.App
+	if err := json.Unmarshal([]byte(`[{"metadata":{"appName":"Example app","appVersion":"1.0.0","copilotEnabled":false}}]`), &apps); err != nil {
+		panic(err)
+	}
+	for _, app := range apps {
+		if app.Metadata != nil && app.Metadata.AppName != nil {
+			fmt.Println(*app.Metadata.AppName)
+		}
+	}
+	// Output: Example app
 }

@@ -57,3 +57,7 @@ PowerShell settings or internal support-region headers are reproduced.
 Sovereign profiles have unit coverage; live qualification is still required.
 Managed identity remains commercial-only. Check each service's documented cloud
 limitations and available tenant results.
+
+See the [Linux CI recipes](ci-authentication.md) for certificate and workload
+federation setup using the maintained workflows. [Supported behavior](support.md)
+separates implemented providers from live operation qualification.
