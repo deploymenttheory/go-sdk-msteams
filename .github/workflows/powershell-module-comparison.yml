@@ -1,0 +1,69 @@
+name: PowerShell module API comparison
+
+on:
+  schedule:
+    # Weekly on Monday at 06:17 UTC.
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# Scheduled and manually dispatched runs must not create competing report PRs.
+concurrency:
+  group: powershell-module-comparison
+  cancel-in-progress: false
+
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      COMPARISON_BASE: ${{ github.event.repository.default_branch }}
+      GOFLAGS: -mod=readonly
+      GOTOOLCHAIN: local
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      - name: Skip when a comparison PR is already open
+        id: existing-pr
+        run: python3 scripts/powershell_module_comparison --check-open-pr --base "$COMPARISON_BASE"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        if: steps.existing-pr.outputs.skip != 'true'
+        with:
+          go-version-file: go.mod
+
+      - name: Verify script runtimes
+        if: steps.existing-pr.outputs.skip != 'true'
+        run: |
+          python3 -c 'import sys; assert sys.version_info >= (3, 10), "Python 3.10+ is required"'
+          pwsh -NoProfile -Command 'if ($PSVersionTable.PSVersion -lt [version]"7.4") { throw "PowerShell 7.4+ is required" }'
+
+      - name: Test comparison and publication behavior
+        if: steps.existing-pr.outputs.skip != 'true'
+        run: |
+          python3 -m unittest discover -s scripts/powershell_module_comparison -p 'test_*.py'
+          go test -count=1 ./scripts/powershell_module_comparison
+
+      - name: Configure report commit identity
+        if: steps.existing-pr.outputs.skip != 'true'
+        env:
+          GIT_USER_NAME: ${{ secrets.GIT_USER_NAME }}
+          GIT_USER_EMAIL: ${{ secrets.GIT_USER_EMAIL }}
+        run: |
+          if [ -z "$GIT_USER_NAME" ] || [ -z "$GIT_USER_EMAIL" ]; then
+            echo '::error::Repository secrets GIT_USER_NAME and GIT_USER_EMAIL are required.'
+            exit 1
+          fi
+          git config --local user.name "$GIT_USER_NAME"
+          git config --local user.email "$GIT_USER_EMAIL"
+
+      - name: Compare latest module and open delta PR
+        if: steps.existing-pr.outputs.skip != 'true'
+        run: python3 scripts/powershell_module_comparison --base "$COMPARISON_BASE"
