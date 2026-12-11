@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0](https://github.com/deploymenttheory/go-sdk-msteams/compare/v0.2.0...v0.3.0) (2026-12-11)
+
+
+### Features
+
+* **refactor:** adopt Resty v3 and request builders ([#391](https://github.com/deploymenttheory/go-sdk-msteams/issues/391)) ([1c97633](https://github.com/deploymenttheory/go-sdk-msteams/commit/1c976334d67c09a694d09a24833b6eb615ad50d0))
+
+
+### Bug Fixes
+
+* **ci:** update Release Please authentication and retry failures ([#392](https://github.com/deploymenttheory/go-sdk-msteams/issues/392)) ([ce505d3](https://github.com/deploymenttheory/go-sdk-msteams/commit/ce505d39063ee016cc4b070d4a3a1e62fc7f2e40))
+
 ## [0.2.0](https://github.com/deploymenttheory/go-sdk-msteams/compare/v0.1.0...v0.2.0) (2026-12-10)
 
 
