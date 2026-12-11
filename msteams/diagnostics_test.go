@@ -155,9 +155,6 @@ func TestUnitRequestDiagnosticsExcludeSecretsAcrossOutcomes(t *testing.T) {
 				request.Method = http.MethodGet
 				_, _, err = scope.Download(ctx, request, io.Discard, 1024)
 			default:
-				if scenario == "retry" {
-
-				}
 				if scenario == "invalid-method" {
 					request.Method = secret
 				}

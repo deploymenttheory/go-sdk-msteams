@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
@@ -16,9 +15,6 @@ import (
 	teamoperation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_operation"
 	"resty.dev/v3"
 )
-
-// Graph requires more than 30 seconds between teams-operation status checks.
-const operationInterval = 31 * time.Second
 
 var (
 	operationPath      = regexp.MustCompile(`^/v1\.0/teams/([^/]+)/operations/([a-zA-Z0-9_-]+)$`)

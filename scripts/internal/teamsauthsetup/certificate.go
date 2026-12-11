@@ -104,7 +104,7 @@ func readApplicationKeys(ctx context.Context, graph *graphClient, route string) 
 		return keys, fmt.Errorf("read application certificate credentials: %w", err)
 	}
 	if keys.Keys == nil {
-		return keys, errors.New("Graph response omitted the application certificate list")
+		return keys, errors.New("application certificate list missing from Graph response")
 	}
 	return keys, nil
 }

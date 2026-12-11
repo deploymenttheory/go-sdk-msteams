@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          go test -json -count=1 -shuffle=on -run '^(TestUnit|Example)' ./msteams/... ./internal/... ./scripts/... 2>&1 | python3 tools/acceptance/unit_failures.py
+          go test -json -count=1 -shuffle=on -run '^(TestUnit|Example)' ./msteams/... ./internal/... ./scripts/... ./tests/... 2>&1 | python3 tools/acceptance/unit_failures.py
       - name: Race detection for client, auth and lab state
         env:
           CGO_ENABLED: '1'

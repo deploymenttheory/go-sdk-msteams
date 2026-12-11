@@ -262,7 +262,7 @@ func probe(ctx context.Context, tenant, clientID string, tokens map[string]auth.
 		return fmt.Errorf("verify Teams Admin policy access: %w", err)
 	}
 	if result == nil || result.Identity == nil || *result.Identity != "Global" {
-		return errors.New("Teams Admin returned an unexpected policy identity")
+		return errors.New("unexpected policy identity in Teams Admin response")
 	}
 	fmt.Println("Verified Graph organization and Teams Admin Global messaging policy reads.")
 	return nil

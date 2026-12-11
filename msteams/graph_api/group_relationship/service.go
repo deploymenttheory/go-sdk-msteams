@@ -28,9 +28,6 @@ func (r *relationship) request(method, groupID string) (client.Request, error) {
 		return client.Request{}, client.ErrRequest
 	}
 	req := client.Request{Method: method, Path: []string{"v1.0", "groups", groupID, r.name}, Header: http.Header{"Accept": {"application/json"}}}
-	if method == http.MethodGet {
-
-	}
 	return req, nil
 }
 

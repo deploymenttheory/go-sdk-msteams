@@ -9,7 +9,7 @@ Unit tests use `TestUnit`; compiled examples use Go example tests. Run them
 without tenant credentials:
 
 ```sh
-go test -count=1 -shuffle=on -run '^(TestUnit|Example)' ./msteams/... ./internal/... ./scripts/...
+go test -count=1 -shuffle=on -run '^(TestUnit|Example)' ./msteams/... ./internal/... ./scripts/... ./tests/...
 go test -race -count=1 -shuffle=on -run '^(TestUnit|Example)' ./msteams ./msteams/auth ./msteams/client ./internal/lab
 ```
 

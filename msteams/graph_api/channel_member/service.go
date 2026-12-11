@@ -43,9 +43,6 @@ func memberRequest(method, teamID, channelID string, memberID MembershipID) (cli
 		path = append(path, id)
 	}
 	req := client.Request{Method: method, Path: path, Header: http.Header{"Accept": {"application/json"}}}
-	if method == http.MethodGet {
-
-	}
 	return req, nil
 }
 

@@ -40,9 +40,6 @@ func request(method, hostTeamID, channelID, sharedTeamID string) (client.Request
 		path = append(path, sharedTeamID)
 	}
 	r := client.Request{Method: method, Path: path, Header: http.Header{"Accept": {"application/json"}}}
-	if method == http.MethodGet {
-
-	}
 	return r, nil
 }
 

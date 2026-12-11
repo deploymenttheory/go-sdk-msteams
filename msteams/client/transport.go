@@ -162,7 +162,7 @@ func (s *Scope) execute(ctx context.Context, request Request, result any) (respo
 			}
 			emptyBody := len(bytes.TrimSpace(response.Bytes())) == 0
 			allowEmpty := s.backend == TeamsAdmin && (request.Header.Get("X-MS-CmdletName") == "Set-CsAutoAttendant" || request.Header.Get("X-MS-CmdletName") == "Set-CsCallQueue")
-			if !(emptyBody && allowEmpty) {
+			if !emptyBody || !allowEmpty {
 				if err := decodeResult(response, result); err != nil {
 					return response, err
 				}
@@ -271,7 +271,7 @@ func (s *Scope) attempt(operation context.Context, profile routeProfile, method,
 	}
 	response, err := r.Execute(method, destination)
 	if response != nil && response.Body != nil {
-		defer response.Body.Close()
+		defer func() { _ = response.Body.Close() }()
 	}
 	if operation.Err() != nil {
 		return response, operation.Err()
@@ -298,7 +298,7 @@ func (s *Scope) attempt(operation context.Context, profile routeProfile, method,
 // the SDK's inclusive limit independent of Resty's threshold-reader semantics.
 func bufferResponse(_ *resty.Client, response *resty.Response) error {
 	body := response.Body
-	defer body.Close()
+	defer func() { _ = body.Close() }()
 	content, err := io.ReadAll(io.LimitReader(body, MaxResponseBytes+1))
 	if len(content) > MaxResponseBytes {
 		err = ErrResponseTooLarge

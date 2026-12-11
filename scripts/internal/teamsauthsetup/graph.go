@@ -123,7 +123,7 @@ func lookup[T any](ctx context.Context, graph *graphClient, route string) ([]T, 
 		}
 		route = strings.TrimPrefix(next.RequestURI(), "/v1.0/")
 	}
-	return nil, errors.New("Graph collection exceeded the page limit")
+	return nil, errors.New("page limit exceeded for Graph collection")
 }
 
 // filter encodes an OData expression for a route without existing query parameters.
@@ -207,7 +207,7 @@ func ensureGraphPermissions(ctx context.Context, graph *graphClient, principal s
 		return fmt.Errorf("resolve Microsoft Graph service principal: %w", err)
 	}
 	if !uuid.MatchString(resource.ID) {
-		return errors.New("Microsoft Graph returned an invalid service principal ID")
+		return errors.New("invalid service principal ID in Microsoft Graph response")
 	}
 	type assignment struct {
 		ResourceID string `json:"resourceId"`
@@ -297,7 +297,7 @@ func createPassword(ctx context.Context, graph *graphClient, id string) (passwor
 		return result, fmt.Errorf("create temporary lab credential: %w", err)
 	}
 	if !uuid.MatchString(result.KeyID) || result.SecretText == "" {
-		return result, errors.New("Graph did not return a usable temporary credential")
+		return result, errors.New("usable temporary credential missing from Graph response")
 	}
 	return result, nil
 }
@@ -330,7 +330,7 @@ func removePassword(ctx context.Context, graph *graphClient, appID, keyID string
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("Graph still lists the temporary password: %w", ctx.Err())
+			return fmt.Errorf("temporary password still listed in Graph: %w", ctx.Err())
 		case <-time.After(3 * time.Second):
 		}
 	}

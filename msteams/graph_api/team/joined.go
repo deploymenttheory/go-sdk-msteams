@@ -37,7 +37,6 @@ func (s *Service) ListJoinedAll(ctx context.Context, userID string, limits clien
 		return client.ListResult[Team]{}, err
 	}
 
-	//nolint:contextcheck // Pager construction is local; Collect receives the operation context.
 	pager, err := s.NewJoinedPager(userID, limits)
 	if err != nil {
 		return client.ListResult[Team]{}, err

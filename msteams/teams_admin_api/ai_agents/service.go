@@ -58,18 +58,6 @@ func dotnetBool(value bool) string {
 	return "False"
 }
 
-func accept(response *resty.Response, err error, statuses ...int) (*resty.Response, error) {
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
-}
-
 // decodeAgent follows the wrapper projection: an absent/null AIAgent in an
 // object becomes an empty domain model; a null generated root returns nil.
 func decodeAgent(raw []byte) (*Agent, error) {

@@ -31,9 +31,6 @@ func NewService(scope *client.Scope) *Service {
 
 func request(method string, path ...string) client.Request {
 	req := client.Request{Method: method, Path: append([]string{"v1.0", "groups"}, path...), Header: http.Header{"Accept": {"application/json"}}}
-	if method == http.MethodGet {
-
-	}
 	return req
 }
 

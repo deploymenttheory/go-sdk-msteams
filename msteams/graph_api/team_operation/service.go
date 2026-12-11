@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
@@ -16,8 +15,6 @@ import (
 var (
 	ErrUnexpectedStatus = client.ErrUnexpectedStatus
 )
-
-const minimumPollInterval = 31 * time.Second
 
 // Service owns team-operation status reads on the explicit beta route.
 type Service struct{ scope *client.Scope }

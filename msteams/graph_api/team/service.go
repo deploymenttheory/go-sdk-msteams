@@ -212,7 +212,6 @@ func (s *Service) ListAll(ctx context.Context, options ListOptions) (client.List
 		return client.ListResult[Team]{}, err
 	}
 
-	//nolint:contextcheck // Pager construction is local; Collect below receives the operation context.
 	pager, err := s.NewPager(options)
 	if err != nil {
 		return client.ListResult[Team]{}, err
