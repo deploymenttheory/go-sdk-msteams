@@ -134,10 +134,6 @@ func (r *relationship) listRequest(groupID string, options ListOptions) (client.
 	return req, nil
 }
 
-func decodePage(body []byte) (client.PageContent[DirectoryObject], error) {
-	return client.DecodeCollection[DirectoryObject](body, "value", "@odata.nextLink")
-}
-
 func (r *relationship) list(ctx context.Context, groupID string, options ListOptions) (*ListPage, *resty.Response, error) {
 	if r == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
@@ -148,14 +144,11 @@ func (r *relationship) list(ctx context.Context, groupID string, options ListOpt
 	if err != nil {
 		return nil, nil, err
 	}
-	var page ListPage
-	response, err := r.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&page).
-		Execute(req.Method, req.URL)
+	page, response, err := client.GetGraphPage[DirectoryObject](ctx, r.scope, req)
 	if err != nil {
 		return nil, response, err
 	}
-
-	return &page, response, nil
+	return &ListPage{Items: page.Items, NextLink: page.Next, RawFields: page.RawFields}, response, nil
 }
 
 func (r *relationship) newPager(groupID string, options ListOptions, limits client.PagingOptions) (*client.Pager[DirectoryObject], error) {
@@ -168,7 +161,7 @@ func (r *relationship) newPager(groupID string, options ListOptions, limits clie
 		return nil, client.ErrPagination
 	}
 	limits.Style, limits.ExpectedStatus = client.LinkPaging, http.StatusOK
-	return client.NewPager(r.scope, req, decodePage, limits)
+	return client.NewGraphPager[DirectoryObject](r.scope, req, limits)
 }
 
 func (r *relationship) listAll(ctx context.Context, groupID string, options ListOptions, limits client.PagingOptions) (client.ListResult[DirectoryObject], error) {

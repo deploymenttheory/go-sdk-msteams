@@ -77,9 +77,7 @@ func (s *Service) Enumerate(ctx context.Context, options Options) (Result, error
 func collect[T any](ctx context.Context, sc *scan, req client.Request) ([]T, error) {
 	req.Method = http.MethodGet
 	req.Header = http.Header{"Accept": {"application/json"}}
-	pager, err := client.NewPager(sc.s.scope, req, func(data []byte) (client.PageContent[T], error) {
-		return client.DecodeCollection[T](data, "value", "@odata.nextLink")
-	}, sc.options.Paging)
+	pager, err := client.NewGraphPager[T](sc.s.scope, req, sc.options.Paging)
 	if err != nil {
 		return nil, err
 	}

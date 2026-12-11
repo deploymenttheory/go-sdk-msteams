@@ -230,7 +230,7 @@ func (s *Service) licenseBody(ctx context.Context, id string, body []byte, optio
 		return nil, nil, err
 	}
 
-	page, e := client.DecodeCollection[LicenseDetail](body, "value", "@odata.nextLink")
+	page, e := client.DecodeGraphPage[LicenseDetail](body)
 	if e != nil {
 		return nil, nil, e
 	}

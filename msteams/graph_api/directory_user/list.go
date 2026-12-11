@@ -56,9 +56,11 @@ func (r *Service) List(ctx context.Context, options ListOptions) (*ListPage, *re
 	if err != nil {
 		return nil, nil, err
 	}
-	var decodedWire1 listResponse
-	response, err := r.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedWire1).Execute(req.Method, req.URL)
-	return decodedWire1.Value, response, err
+	page, response, err := client.GetGraphPage[User](ctx, r.scope, req)
+	if err != nil {
+		return nil, response, err
+	}
+	return &ListPage{Items: page.Items, NextLink: page.Next}, response, nil
 }
 
 // NewPager constructs a lazy, explicitly requested directory collection traversal.
@@ -80,9 +82,7 @@ func (r *Service) NewPager(options ListOptions, limits client.PagingOptions) (*c
 		return nil, client.ErrPagination
 	}
 	limits.Style, limits.ExpectedStatus = client.LinkPaging, http.StatusOK
-	return client.NewPager(r.scope, req, func(raw []byte) (client.PageContent[User], error) {
-		return client.DecodeCollection[User](raw, "value", "@odata.nextLink")
-	}, limits)
+	return client.NewGraphPager[User](r.scope, req, limits)
 }
 
 // ListAll explicitly traverses directory collection pages, retaining partial results on failure.

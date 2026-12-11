@@ -155,10 +155,6 @@ func listRequest(teamID string, options ListOptions) (client.Request, error) {
 	return req, nil
 }
 
-func decodePage(data []byte) (client.PageContent[Channel], error) {
-	return client.DecodeCollection[Channel](data, "value", "@odata.nextLink")
-}
-
 // List reads one hosted/all/incoming page, preserving the untrusted next link.
 func (s *Service) List(ctx context.Context, teamID string, options ListOptions) (*ListPage, *resty.Response, error) {
 	if s == nil {
@@ -170,15 +166,11 @@ func (s *Service) List(ctx context.Context, teamID string, options ListOptions) 
 	if err != nil {
 		return nil, nil, err
 	}
-	var page ListPage
-	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(
-		req.Body).SetResult(&page).
-		Execute(req.Method, req.URL)
+	page, response, err := client.GetGraphPage[Channel](ctx, s.scope, req)
 	if err != nil {
 		return nil, response, err
 	}
-
-	return &page, response, nil
+	return &ListPage{Items: page.Items, NextLink: page.Next, RawFields: page.RawFields}, response, nil
 }
 
 // NewPager constructs a lazy origin-validated traversal. Only link paging and
@@ -193,7 +185,7 @@ func (s *Service) NewPager(teamID string, options ListOptions, limits client.Pag
 		return nil, client.ErrPagination
 	}
 	limits.Style, limits.ExpectedStatus = client.LinkPaging, http.StatusOK
-	return client.NewPager(s.scope, req, decodePage, limits)
+	return client.NewGraphPager[Channel](s.scope, req, limits)
 }
 
 // ListAll collects a bounded complete collection. On failure the result

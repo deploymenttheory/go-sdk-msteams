@@ -119,12 +119,18 @@ func (r *Service) read(ctx context.Context, req client.Request) (*User, *resty.R
 		return nil, nil, err
 	}
 
-	var decodedWire2 readResponse
-	response, err := r.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedWire2).Execute(req.Method, req.URL)
-	if err == nil && decodedWire2.Pending {
-		err = ErrPending
+	var result *User
+	response, err := r.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&result).Execute(req.Method, req.URL)
+	if err != nil {
+		return nil, response, err
 	}
-	return decodedWire2.Value, response, err
+	if response.StatusCode() == http.StatusAccepted {
+		return result, response, ErrPending
+	}
+	if result == nil {
+		return nil, response, client.ErrDecode
+	}
+	return result, response, nil
 }
 
 // Get reads by directory ID or UPN. It uses the documented OData key form for
@@ -245,9 +251,7 @@ func (r *Service) byMail(ctx context.Context, selector string, maxPages int) (Re
 	}
 	req := request("users")
 	req.Query = url.Values{"$filter": {"mail eq '" + strings.ReplaceAll(selector, "'", "''") + "'"}, "$select": {"id"}, "$top": {"2"}}
-	pager, err := client.NewPager(r.scope, req, func(body []byte) (client.PageContent[User], error) {
-		return client.DecodeCollection[User](body, "value", "@odata.nextLink")
-	}, client.PagingOptions{Style: client.LinkPaging, MaxPages: maxPages, ExpectedStatus: http.StatusOK})
+	pager, err := client.NewGraphPager[User](r.scope, req, client.PagingOptions{Style: client.LinkPaging, MaxPages: maxPages, ExpectedStatus: http.StatusOK})
 	if err != nil {
 		return Resolution{}, nil, err
 	}

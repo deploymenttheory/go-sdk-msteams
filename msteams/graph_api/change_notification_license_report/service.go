@@ -49,7 +49,7 @@ func paging(options ListOptions) client.PagingOptions {
 func collect[T any](ctx context.Context, scope *client.Scope, request client.Request, options ListOptions, guard func(string) error) (*client.ListResult[T], error) {
 	var continuationError error
 	decoder := func(raw []byte) (client.PageContent[T], error) {
-		page, e := client.DecodeCollection[T](raw, "value", "@odata.nextLink")
+		page, e := client.DecodeGraphPage[T](raw)
 		if e != nil {
 			return page, e
 		}

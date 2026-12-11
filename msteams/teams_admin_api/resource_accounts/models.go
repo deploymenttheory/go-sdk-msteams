@@ -184,3 +184,19 @@ type AssociationRequest struct {
 	ConfigurationType string
 	CallPriority      *int16
 }
+
+// instanceDetail accepts the detail endpoint's object or singleton array.
+type instanceDetail ApplicationInstance
+
+func (r *instanceDetail) UnmarshalJSON(raw []byte) error {
+	if items, err := decodeInstances(raw); err == nil {
+		if len(items) != 1 {
+			return client.ErrDecode
+		}
+		*r = instanceDetail(*items[0])
+		return nil
+	}
+	return (*ApplicationInstance)(r).UnmarshalJSON(raw)
+}
+
+func (*instanceDetail) UnmarshalEmptyResponse() error { return client.ErrDecode }

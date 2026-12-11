@@ -44,10 +44,6 @@ func NewService(scope *client.Scope) *Service {
 	return &Service{scope: scope}
 }
 
-func decode(data []byte) (client.PageContent[Team], error) {
-	return client.DecodeCollection[Team](data, "value", "@odata.nextLink")
-}
-
 // NewPager builds a lazy explicit-user traversal. A current-user view requires
 // the separate NewMinePager operation; empty IDs are not silently substituted.
 func (s *Service) NewPager(userID string, bounds client.PagingOptions) (*client.Pager[Team], error) {
@@ -85,7 +81,7 @@ func (s *Service) pager(userID string, bounds client.PagingOptions) (*client.Pag
 	}
 	bounds.Style, bounds.ExpectedStatus = client.LinkPaging, http.StatusOK
 	req := client.Request{Method: http.MethodGet, Path: path, Header: http.Header{"Accept": {"application/json"}}}
-	return client.NewPager(s.scope, req, decode, bounds)
+	return client.NewGraphPager[Team](s.scope, req, bounds)
 }
 
 // ListMineAll completely traverses the caller's associated-team view. Application

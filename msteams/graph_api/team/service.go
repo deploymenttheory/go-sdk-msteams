@@ -138,7 +138,7 @@ func (s *Service) NewPager(options ListOptions) (*client.Pager[Team], error) {
 	if err != nil {
 		return nil, err
 	}
-	return client.NewPager(s.scope, req, decodePage,
+	return client.NewGraphPager[Team](s.scope, req,
 		client.PagingOptions{Style: client.LinkPaging, MaxPages: options.MaxPages, MaxItems: options.MaxItems, ExpectedStatus: http.StatusOK})
 }
 
@@ -183,14 +183,11 @@ func (s *Service) listPage(ctx context.Context, req client.Request) (*ListPage, 
 		return nil, nil, err
 	}
 
-	var page ListPage
-	response, err := s.scope.NewRequest(ctx).
-		SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).
-		SetResult(&page).Get("")
+	page, response, err := client.GetGraphPage[Team](ctx, s.scope, req)
 	if err != nil {
 		return nil, response, err
 	}
-	return &page, response, nil
+	return &ListPage{Items: page.Items, NextLink: page.Next}, response, nil
 }
 
 // List reads one page. Use NewPager or ListAll to follow continuations explicitly.

@@ -179,16 +179,19 @@ func (s *Service) GetById(ctx context.Context, identity string) (*ApplicationIns
 		return nil, nil, ErrInput
 	}
 
-	var decodedWire2 getByIdResponse
+	var result instanceDetail
 	response, err := s.client.NewRequest(
 		ctx,
 	).SetPathSegments([]string{platform,
 		"v2", "Legacy",
 		instances,
 	}...).SetQueryValues(url.Values{"identity": {identity}}).SetHeaders(configapi.
-		CommandHeaders("Get-CsOnlineApplicationInstance")).SetResult(&decodedWire2).
+		CommandHeaders("Get-CsOnlineApplicationInstance")).SetResult(&result).
 		Get("")
-	return decodedWire2.Value, response, err
+	if err != nil {
+		return nil, response, err
+	}
+	return (*ApplicationInstance)(&result), response, nil
 }
 
 // Search finds resource accounts by name (Find-CsOnlineApplicationInstance).

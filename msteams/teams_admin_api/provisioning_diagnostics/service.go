@@ -198,12 +198,12 @@ func (s *Service) ListVersionedSchemaData(ctx context.Context, query VersionedSc
 	if !identifier.Text(query.SchemaName) || !optionalQuery(values, "SchemaName", query.SchemaName) || !optionalQuery(values, "Identity", query.Identity) || !optionalQuery(values, "Versions", query.Version) {
 		return nil, nil, ErrInput
 	}
-	var decodedWire0 listVersionedSchemaDataResponse
+	var result schemaRows
 	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{tenantRoute,
 		"GetSchemaDataFromMAS",
-	}...).SetQueryValues(values).SetHeaders(configapi.CommandHeaders("Get-CsMasVersionedSchemaData")).SetResult(&decodedWire0).Execute(http.MethodGet, "")
+	}...).SetQueryValues(values).SetHeaders(configapi.CommandHeaders("Get-CsMasVersionedSchemaData")).SetResult(&result).Execute(http.MethodGet, "")
 
-	return decodedWire0.Value, response, err
+	return result, response, err
 }
 
 func settingPath(tenantID, userID string, name ...string) ([]string, bool) {
@@ -267,12 +267,12 @@ func (s *Service) InvokeCustomHandlerCallback(ctx context.Context, request Custo
 	if !identifier.Text(request.ID) || !identifier.Text(string(request.Operation)) || !optionalQuery(values, "eventname", request.EventName) {
 		return nil, nil, ErrInput
 	}
-	var decodedWire10 invokeCustomHandlerCallbackResponse
+	var result callbackFields
 	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{tenantRoute,
 		"CustomHandlerCallback",
-	}...).SetQueryValues(values).SetHeaders(configapi.CommandHeaders("Invoke-CsCustomHandlerCallBackNgtprov")).SetResult(&decodedWire10).Execute(http.MethodPost, "")
+	}...).SetQueryValues(values).SetHeaders(configapi.CommandHeaders("Invoke-CsCustomHandlerCallBackNgtprov")).SetResult(&result).Execute(http.MethodPost, "")
 
-	return decodedWire10.Value, response, err
+	return result, response, err
 }
 
 // InvokeCustomHandler starts a provisioning custom handler

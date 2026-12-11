@@ -24,7 +24,7 @@ func (s *Scope) requiresNonNull(request Request) bool {
 // validateResponse is backend policy. Resource methods never select success codes.
 func (s *Scope) validateResponse(request Request, responseStatus int) error {
 	if s.backend != Graph {
-		if s.backend == TeamsAdmin && request.Header.Get("MPACmdlet") != "true" {
+		if (s.backend == TeamsAdmin || s.backend == AppCatalog) && request.Header.Get("MPACmdlet") != "true" {
 			key := request.Method + " " + request.Header.Get("X-MS-CmdletName")
 			codes, ok := adminSuccessCodes[key]
 			if !ok {

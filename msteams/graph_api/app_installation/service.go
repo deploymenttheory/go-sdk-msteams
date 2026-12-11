@@ -39,9 +39,6 @@ func (target Target) path(extra ...string) ([]string, error) {
 	return append(segments, extra...), nil
 }
 func headers() http.Header { return http.Header{"Accept": {"application/json"}} }
-func decode(raw []byte) (client.PageContent[Installation], error) {
-	return client.DecodeCollection[Installation](raw, "value", "@odata.nextLink")
-}
 
 // NewPager builds a lazy Get-TeamsAppInstallation collection traversal. CatalogID
 // filters teamsAppDefinition/teamsAppId; quotes are doubled for OData.
@@ -63,7 +60,7 @@ func (s *Service) NewPager(target Target, options ListOptions) (*client.Pager[In
 	if options.CatalogID != "" {
 		query.Set("$filter", "teamsAppDefinition/teamsAppId eq '"+strings.ReplaceAll(options.CatalogID, "'", "''")+"'")
 	}
-	return client.NewPager(s.scope, client.Request{Method: http.MethodGet, Path: path, Query: query, Header: headers()}, decode, bounds)
+	return client.NewGraphPager[Installation](s.scope, client.Request{Method: http.MethodGet, Path: path, Query: query, Header: headers()}, bounds)
 }
 
 // ListAll collects every page, retaining partial items and the last response on

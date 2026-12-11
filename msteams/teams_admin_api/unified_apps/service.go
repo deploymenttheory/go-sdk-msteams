@@ -174,8 +174,6 @@ func (s *Service) GetTenantSettings(ctx context.Context, names ...string) ([]Ten
 	return settings, response, nil
 }
 
-var writeStatuses = []int{http.StatusOK, http.StatusAccepted, http.StatusNoContent}
-
 func (s *Service) write(ctx context.Context, method, command string, path []string, body any) (*resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")

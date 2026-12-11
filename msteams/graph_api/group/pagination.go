@@ -98,10 +98,6 @@ func listRequest(options ListOptions) (client.Request, error) {
 	return req, nil
 }
 
-func decodePage(body []byte) (client.PageContent[Group], error) {
-	return client.DecodeCollection[Group](body, "value", "@odata.nextLink")
-}
-
 // List returns one page. Defaults, null properties and eventual consistency are
 // not evidence of absence; use explicit traversal for a complete collection.
 func (s *Service) List(ctx context.Context, options ListOptions) (*ListPage, *resty.Response, error) {
@@ -114,16 +110,11 @@ func (s *Service) List(ctx context.Context, options ListOptions) (*ListPage, *re
 	if err != nil {
 		return nil, nil, err
 	}
-	var page ListPage
-	response, err := s.scope.NewRequest(ctx).
-		SetPathSegments(req.Path...).
-		SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&page).
-		Execute(req.Method, req.URL)
+	page, response, err := client.GetGraphPage[Group](ctx, s.scope, req)
 	if err != nil {
 		return nil, response, err
 	}
-
-	return &page, response, nil
+	return &ListPage{Items: page.Items, NextLink: page.Next, RawFields: page.RawFields}, response, nil
 }
 
 // NewPager constructs a lazy same-origin traversal. Only MaxPages/MaxItems apply;
@@ -139,7 +130,7 @@ func (s *Service) NewPager(options ListOptions, limits client.PagingOptions) (*c
 		return nil, client.ErrPagination
 	}
 	limits.Style, limits.ExpectedStatus = client.LinkPaging, http.StatusOK
-	return client.NewPager(s.scope, req, decodePage, limits)
+	return client.NewGraphPager[Group](s.scope, req, limits)
 }
 
 // ListAll explicitly collects pages within shared bounds. Its partial prefix and

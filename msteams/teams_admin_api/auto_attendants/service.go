@@ -16,6 +16,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
@@ -228,14 +229,14 @@ func (s *Service) UpdateById(ctx context.Context, identity string, settings Sett
 		return nil, nil, ErrInput
 	}
 
-	var decodedWire0 updateByIdResponse
+	result := wire.Property[*AutoAttendant]{Name: "AutoAttendant"}
 	response, err := s.client.NewRequest(
 		ctx,
 	).SetPathSegments([]string{root, attendant,
 		identity,
-	}...).SetHeaders(configapi.CommandHeaders("Set-CsAutoAttendant")).SetBody(settings).SetResult(&decodedWire0).
+	}...).SetHeaders(configapi.CommandHeaders("Set-CsAutoAttendant")).SetBody(settings).SetResult(&result).
 		Put("")
-	return decodedWire0.Value, response, err
+	return result.Value, response, err
 }
 
 // RefreshById asks the service to re-resolve an auto attendant's

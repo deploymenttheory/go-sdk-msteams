@@ -328,12 +328,9 @@ MaxConcurrent: 16})` to configure logical operation limits. Zero fields select d
 `MaxAttempts: 1` disables retries. `WithHTTPTimeout` continues to set the per-attempt
 HTTP timeout. Set the total operation timeout long enough for any interactive sign-in.
 
-Each service operation must explicitly declare `client.ReplaySafe`; the default never
-retries an operation based on its HTTP method alone. Safe retries honor `Retry-After`,
-use bounded jittered backoff and retain cancellation. A valid server delay exceeding
-the remaining budget returns an error rather than retrying early. Token replacement
-on 401 additionally requires operation opt-in and a provider with noninteractive refresh
-support. See [tests](../../msteams/client).
+The bound client selects retry eligibility. Reads using GET, HEAD and OPTIONS are generally eligible. Backend rules cover exceptions such as one-attempt support operations and specific read-only POSTs. Mutations and streaming transfers generally run once. Eligible retries honor `Retry-After`, bounded jittered backoff, and cancellation. A server delay beyond the remaining budget ends the operation. An eligible 401 can trigger one token replacement when the provider supports noninteractive refresh.
+
+`WithRetryCount(0)` also selects one attempt. `WithRetryWaitTime`, `WithRetryMaxWaitTime` and `WithTotalRetryDuration` configure the shared retry policy. Use `WithMinimumRequestInterval` to opt into request pacing. See the [client tests](../../msteams/client).
 
 ## Managed identity and workload federation
 

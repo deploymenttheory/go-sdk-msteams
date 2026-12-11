@@ -15,9 +15,11 @@ type ListPage[T any] struct {
 }
 
 func readPage[T any](ctx context.Context, scope *client.Scope, req client.Request) (*ListPage[T], *resty.Response, error) {
-	var decodedWire0 readPageResponse[T]
-	response, err := scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedWire0).Execute(req.Method, req.URL)
-	return decodedWire0.Value, response, err
+	page, response, err := client.GetGraphPage[T](ctx, scope, req)
+	if err != nil {
+		return nil, response, err
+	}
+	return &ListPage[T]{Items: page.Items, NextLink: page.Next}, response, nil
 }
 
 // ListActivity reads one activity report page, without directory or license reads.

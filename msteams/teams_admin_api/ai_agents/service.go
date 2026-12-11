@@ -127,15 +127,15 @@ func (s *Service) List(ctx context.Context, options *ListOptions) (*AgentList, *
 		}
 	}
 
-	var decodedWire0 listResponse
+	var result generatedProjection[AgentList]
 	response, err := s.client.NewRequest(
 		ctx,
 	).SetPathSegments([]string{voiceApps,
 		agents}...,
-	).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsAgent_Get")).SetResult(&decodedWire0).
+	).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsAgent_Get")).SetResult(&result).
 		Execute(http.MethodGet, "")
 
-	return decodedWire0.Value, response, err
+	return result.Value, response, err
 }
 
 // GetById reads one AI agent configuration (Get-CsAgent -Id). A missing
@@ -250,14 +250,14 @@ func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, e
 	if !identifier.Segment(id) {
 		return nil, ErrInput
 	}
-	var decodedWire4 deleteByIdResponse
+	var result generatedNodeResult
 	response, err := s.client.NewRequest(
 		ctx).SetPathSegments([]string{voiceApps,
 		agents,
 		id}...).
 		SetHeaders(
 			configapi.
-				CommandHeaders("Remove-CsAgent_Remove")).SetResult(&decodedWire4).Execute(http.
+				CommandHeaders("Remove-CsAgent_Remove")).SetResult(&result).Execute(http.
 		MethodDelete,
 
 		"")
@@ -292,15 +292,15 @@ func (s *Service) QueryPlatformAgents(ctx context.Context, request QueryRequest)
 		query.Set("maxResults", strconv.FormatInt(int64(*request.MaxResults), 10))
 	}
 
-	var decodedWire1 queryPlatformAgentsResponse
+	var result generatedProjection[QueryResult]
 	response, err := s.client.NewRequest(
 		ctx,
 	).SetPathSegments([]string{platform,
 		catalog}...,
-	).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsAiAgents_Get")).SetResult(&decodedWire1).
+	).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsAiAgents_Get")).SetResult(&result).
 		Execute(http.MethodGet, "")
 
-	return decodedWire1.Value, response, err
+	return result.Value, response, err
 }
 
 // knowledgeRequest builds an MCPS request under the profile's fixed prefix.

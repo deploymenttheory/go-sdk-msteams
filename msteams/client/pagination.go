@@ -52,8 +52,9 @@ type PagingOptions struct {
 // Next contains a full URL for LinkPaging or an opaque token for TokenPaging. Offset
 // decoders leave it empty; offsets advance using the returned item count.
 type PageContent[T any] struct {
-	Items []T
-	Next  string
+	Items     []T
+	Next      string
+	RawFields map[string]json.RawMessage
 }
 
 // PageDecoder must decode a complete page without retaining/mutating the body.
@@ -68,7 +69,8 @@ type Page[T any] struct {
 	Response *resty.Response
 	HasNext  bool
 	// Next is the decoded opaque continuation for this page.
-	Next string
+	Next      string
+	RawFields map[string]json.RawMessage
 }
 
 // ListResult exposes partial items and the last HTTP response even when traversal
@@ -224,7 +226,7 @@ func (p *Pager[T]) Next(ctx context.Context) (Page[T], bool, error) {
 	}
 	p.pages++
 	p.seen[key] = struct{}{}
-	page := Page[T]{Items: content.Items, Response: response, Next: content.Next}
+	page := Page[T]{Items: content.Items, Response: response, Next: content.Next, RawFields: content.RawFields}
 	if p.options.Style == OffsetPaging {
 		if content.Next != "" {
 			return p.fail(ErrPagination)
@@ -328,6 +330,7 @@ func DecodeCollection[T any](body []byte, itemsField, nextField string) (PageCon
 		if !found {
 			return result, ErrDecode
 		}
+		result.RawFields = envelope
 		if nextField != "" {
 			if raw, exists := envelope[nextField]; exists && string(raw) != "null" {
 				if json.Unmarshal(raw, &result.Next) != nil {

@@ -65,13 +65,19 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*Submission,
 		DeploymentCSVs string `json:"DeploymentCsvs"`
 		UsersToNotify  string `json:"UsersToNotify"`
 	}{input.Archive.Encoded(), input.UsersToNotify}
-	var decodedWire5 createResponse
+	var result Submission
 	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{"Teams.FLWOrchestrator", "orchestration",
 		"v1.0", "batchflwdeployment"}...).SetBody(body).SetHeader("X-MS-CmdletName",
-		"New-CsBatchTeamsDeployment").SetResult(&decodedWire5).Execute(http.MethodPost,
+		"New-CsBatchTeamsDeployment").SetResult(&result).Execute(http.MethodPost,
 		"")
 
-	return decodedWire5.Value, response, err
+	if err != nil {
+		return nil, response, err
+	}
+	if result.InstanceID == nil || strings.TrimSpace(*result.InstanceID) == "" {
+		return &result, response, client.ErrDecode
+	}
+	return &result, response, nil
 }
 
 // GetById performs one raw status read. Named 400/404/500 responses remain Go
@@ -96,3 +102,15 @@ func (s *Service) GetById(ctx context.Context, orchestrationID string) (*Status,
 	}
 	return &status, response, nil
 }
+
+func (s *Submission) UnmarshalJSON(raw []byte) error {
+	type submission Submission
+	var decoded submission
+	if err := client.DecodeFields(raw, &decoded, &decoded.RawFields); err != nil {
+		return err
+	}
+	*s = Submission(decoded)
+	return nil
+}
+
+func (*Submission) UnmarshalEmptyResponse() error { return client.ErrDecode }

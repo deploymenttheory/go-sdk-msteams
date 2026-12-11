@@ -217,15 +217,15 @@ func (s *Service) StartMeetingMigration(ctx context.Context, request StartMeetin
 		body["TargetMeetingType"] = *request.TargetMeetingType
 	}
 
-	var decodedWire1 startMeetingMigrationResponse
+	var result *MeetingMigrationEnqueueResult
 	response, err := s.client.NewRequest(
 		ctx,
 	).SetPathSegments([]string{mms, "StartMeetingMigration"}...).
 		SetHeaders(configapi.CommandHeaders("Start-CsExMeetingMigration")).
 		SetBody(
-			body).SetResult(&decodedWire1).
+			body).SetResult(&result).
 		Post("")
-	return decodedWire1.Value, response, err
+	return result, response, err
 }
 
 // ListTenantMoveTaskStatuses reads tenant migration detail records

@@ -25,7 +25,7 @@ func (s *Service) NewJoinedPager(userID string, limits client.PagingOptions) (*c
 	limits.Style, limits.ExpectedStatus = client.LinkPaging, http.StatusOK
 	req := request(http.MethodGet, "users", userID, "joinedTeams")
 
-	return client.NewPager(s.scope, req, decodePage, limits)
+	return client.NewGraphPager[Team](s.scope, req, limits)
 }
 
 // ListJoinedAll collects all direct joined-team pages within explicit bounds. A

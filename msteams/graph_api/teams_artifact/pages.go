@@ -52,9 +52,11 @@ func (s *Service) ListChildren(ctx context.Context, target DriveTarget, itemID s
 	if err != nil {
 		return nil, nil, err
 	}
-	var decodedWire3 listChildrenResponse
-	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedWire3).Execute(req.Method, req.URL)
-	return decodedWire3.Value, response, err
+	page, response, err := client.GetGraphPage[DriveItem](ctx, s.scope, req)
+	if err != nil {
+		return nil, response, err
+	}
+	return &ChildrenPage{Items: page.Items, NextLink: page.Next}, response, nil
 }
 
 // NewChildrenPager explicitly traverses pages of one folder's native children.
@@ -76,9 +78,7 @@ func (s *Service) NewChildrenPager(target DriveTarget, itemID string, limits cli
 		return nil, client.ErrPagination
 	}
 	limits.Style, limits.ExpectedStatus = client.LinkPaging, http.StatusOK
-	return client.NewPager(s.scope, req, func(raw []byte) (client.PageContent[DriveItem], error) {
-		return client.DecodeCollection[DriveItem](raw, "value", "@odata.nextLink")
-	}, limits)
+	return client.NewGraphPager[DriveItem](s.scope, req, limits)
 }
 
 // ListChildrenAll explicitly reads every page of the selected folder's children.

@@ -96,13 +96,6 @@ func (s *Service) DeleteById(ctx context.Context, hostTeamID, channelID, sharedT
 	return response, err
 }
 
-func decodeShares(data []byte) (client.PageContent[SharedWithTeam], error) {
-	return client.DecodeCollection[SharedWithTeam](data, "value", "@odata.nextLink")
-}
-func decodeMembers(data []byte) (client.PageContent[member.Member], error) {
-	return client.DecodeCollection[member.Member](data, "value", "@odata.nextLink")
-}
-
 func limits(value client.PagingOptions) (client.PagingOptions, error) {
 	if value.Style != 0 && value.Style != client.LinkPaging || value.Parameter != "" || value.ExpectedStatus != 0 && value.ExpectedStatus != http.StatusOK {
 		return value, client.ErrPagination
@@ -122,18 +115,11 @@ func (s *Service) List(ctx context.Context, hostTeamID, channelID string) (*List
 	if err != nil {
 		return nil, nil, err
 	}
-	var page ListPage
-	response, err := s.scope.NewRequest(ctx).
-		SetPathSegments(req.
-			Path...).SetQueryValues(req.
-		Query).SetHeaders(req.
-		Header).SetBody(req.Body).SetResult(&page).
-		Execute(req.Method, req.URL)
+	page, response, err := client.GetGraphPage[SharedWithTeam](ctx, s.scope, req)
 	if err != nil {
 		return nil, response, err
 	}
-
-	return &page, response, nil
+	return &ListPage{Items: page.Items, NextLink: page.Next, RawFields: page.RawFields}, response, nil
 }
 
 // NewPager constructs a lazy bounded relationship traversal without I/O.
@@ -147,7 +133,7 @@ func (s *Service) NewPager(hostTeamID, channelID string, bounds client.PagingOpt
 	if err != nil {
 		return nil, err
 	}
-	return client.NewPager(s.scope, req, decodeShares, bounds)
+	return client.NewGraphPager[SharedWithTeam](s.scope, req, bounds)
 }
 
 // ListAll collects the complete bounded sharing list. Failure retains partial
@@ -181,7 +167,7 @@ func (s *Service) NewAllowedMembersPager(hostTeamID, channelID, sharedTeamID str
 	if err != nil {
 		return nil, err
 	}
-	return client.NewPager(s.scope, req, decodeMembers, bounds)
+	return client.NewGraphPager[member.Member](s.scope, req, bounds)
 }
 
 // ListAllowedMembersAll collects native access records for the addressed sharing

@@ -246,22 +246,11 @@ func (s *Service) List(ctx context.Context, teamID, channelID string, options Li
 	if err != nil {
 		return nil, nil, err
 	}
-	var page ListPage
-	response, err := s.scope.NewRequest(ctx).
-		SetPathSegments(req.
-			Path...).SetQueryValues(req.
-		Query).SetHeaders(req.
-		Header).SetBody(req.Body).SetResult(&page).
-		Execute(req.Method, req.URL)
+	page, response, err := client.GetGraphPage[Member](ctx, s.scope, req)
 	if err != nil {
 		return nil, response, err
 	}
-
-	return &page, response, nil
-}
-
-func decodePage(body []byte) (client.PageContent[Member], error) {
-	return client.DecodeCollection[Member](body, "value", "@odata.nextLink")
+	return &ListPage{Items: page.Items, NextLink: page.Next, RawFields: page.RawFields}, response, nil
 }
 
 // NewPager builds a lazy bounded traversal without credentials or HTTP. Style
@@ -278,7 +267,7 @@ func (s *Service) NewPager(teamID, channelID string, options ListOptions, limits
 	}
 	limits.Style = client.LinkPaging
 	limits.ExpectedStatus = http.StatusOK
-	return client.NewPager(s.scope, req, decodePage, limits)
+	return client.NewGraphPager[Member](s.scope, req, limits)
 }
 
 // ListAll explicitly collects native pages. On failure or a traversal bound its

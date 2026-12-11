@@ -58,7 +58,7 @@ func (r *Service) LookupPrincipalNames(ctx context.Context, userIDs []string, op
 			clauses = append(clauses, "id eq '"+id+"'")
 		}
 		req := client.Request{Method: http.MethodGet, Path: []string{"beta", "users"}, Header: http.Header{"Accept": {"application/json"}}, Query: url.Values{"$select": {"id,userPrincipalName"}, "$filter": {strings.Join(clauses, " or ")}}}
-		pager, err := client.NewPager(r.scope, req, decodePrincipalNameUsers, client.PagingOptions{Style: client.LinkPaging, MaxPages: options.MaxPages, ExpectedStatus: http.StatusOK})
+		pager, err := client.NewGraphPager[User](r.scope, req, client.PagingOptions{Style: client.LinkPaging, MaxPages: options.MaxPages, ExpectedStatus: http.StatusOK})
 		if err != nil {
 			return names, last, err
 		}
@@ -85,8 +85,4 @@ func (r *Service) LookupPrincipalNames(ctx context.Context, userIDs []string, op
 		}
 	}
 	return names, last, nil
-}
-
-func decodePrincipalNameUsers(data []byte) (client.PageContent[User], error) {
-	return client.DecodeCollection[User](data, "value", "@odata.nextLink")
 }

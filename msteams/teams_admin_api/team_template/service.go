@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
@@ -77,13 +78,13 @@ func (s *Service) GetById(ctx context.Context, odataID string) (*Template, *rest
 	if !validPart(odataID) {
 		return nil, nil, ErrInput
 	}
-	var decodedWire11 getByIdResponse
+	result := wire.Property[*Template]{Name: "value"}
 	response, err := s.client.NewRequest(ctx).
 		SetPathSegments([]string{"Teams.Templates",
 
-			odataID}...).SetHeaders(configapi.CommandHeaders("Get-CsTeamTemplate")).SetResult(&decodedWire11).Execute(http.MethodGet, "")
+			odataID}...).SetHeaders(configapi.CommandHeaders("Get-CsTeamTemplate")).SetResult(&result).Execute(http.MethodGet, "")
 
-	return decodedWire11.Value, response, err
+	return result.Value, response, err
 }
 
 // List reads the immediate value envelope. Nil options/locale use en-US; an
@@ -103,13 +104,16 @@ func (s *Service) List(ctx context.Context, options *ListOptions) (*ListResult, 
 	if strings.TrimSpace(locale) == "" || !validPart(locale) {
 		return nil, nil, ErrInput
 	}
-	var decodedWire1 listResponse
+	var result ListResult
 	response, err := s.client.NewRequest(ctx).
 		SetPathSegments([]string{"Teams.Templates",
 
-			"api", "TeamTemplates", "v1.0", locale}...).SetHeaders(configapi.CommandHeaders("Get-CsTeamTemplateList")).SetResult(&decodedWire1).Execute(http.MethodGet, "")
+			"api", "TeamTemplates", "v1.0", locale}...).SetHeaders(configapi.CommandHeaders("Get-CsTeamTemplateList")).SetResult(&result).Execute(http.MethodGet, "")
 
-	return decodedWire1.Value, response, err
+	if err != nil {
+		return nil, response, err
+	}
+	return &result, response, nil
 }
 
 // Create adds the evidenced General channel on a copy, then returns the
@@ -172,11 +176,11 @@ func (s *Service) DeleteById(ctx context.Context, odataID string) (*resty.Respon
 	if !validPart(odataID) {
 		return nil, ErrInput
 	}
-	var decodedWire12 deleteByIdResponse
+	var result json.RawMessage
 	response, err := s.client.NewRequest(ctx).
 		SetPathSegments([]string{"Teams.Templates",
 
-			odataID}...).SetHeaders(configapi.CommandHeaders("Remove-CsTeamTemplate")).SetResult(&decodedWire12).
+			odataID}...).SetHeaders(configapi.CommandHeaders("Remove-CsTeamTemplate")).SetResult(&result).
 		Execute(http.MethodDelete, "")
 
 	return response, err
