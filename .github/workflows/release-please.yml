@@ -41,26 +41,40 @@ jobs:
     # installed or its key is not provisioned: the next step falls back to
     # the PAT and says so, because a silent fallback is how a repo ends up
     # believing it uses the App when it never has.
-    - uses: actions/create-github-app-token@v3
+    - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
       id: app-token
-      if: ${{ vars.RP_APP_ID != '' }}
+      if: ${{ vars.RP_APP_CLIENT_ID != '' }}
       continue-on-error: true
       with:
-        app-id: ${{ vars.RP_APP_ID }}
+        client-id: ${{ vars.RP_APP_CLIENT_ID }}
         private-key: ${{ secrets.RP_APP_PRIVATE_KEY }}
 
     - name: Which credential
+      env:
+        APP_TOKEN: ${{ steps.app-token.outputs.token }}
       run: |
-        if [ -n "${{ steps.app-token.outputs.token }}" ]; then
+        if [ -n "$APP_TOKEN" ]; then
           echo "release-please is using the org's release-please App"
         else
-          echo "::warning::App token unavailable (RP_APP_ID/RP_APP_PRIVATE_KEY unset, or the App is not installed here) — falling back to the repo PAT"
+          echo "::warning::App token unavailable (RP_APP_CLIENT_ID/RP_APP_PRIVATE_KEY unset, or the App is not installed here) — falling back to the repo PAT"
         fi
 
-    - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
-      with:
+    - name: Run Release Please
+      id: release
+      continue-on-error: true
+      uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      with: &release-please-inputs
         release-type: go
         # Publish merged release PRs before preparing the next release PR.
         # Skipping this leaves autorelease: pending PRs blocking future releases.
         skip-github-release: false
         token: ${{ steps.app-token.outputs.token || secrets.RELEASE_PLEASE_PAT }}
+
+    - name: Wait before retrying Release Please
+      if: steps.release.outcome == 'failure'
+      run: sleep 20
+
+    - name: Retry Release Please
+      if: steps.release.outcome == 'failure'
+      uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      with: *release-please-inputs
