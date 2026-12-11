@@ -121,6 +121,9 @@ func (r *Service) read(ctx context.Context, req client.Request) (*User, *resty.R
 
 	var decodedWire2 readResponse
 	response, err := r.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedWire2).Execute(req.Method, req.URL)
+	if err == nil && decodedWire2.Pending {
+		err = ErrPending
+	}
 	return decodedWire2.Value, response, err
 }
 

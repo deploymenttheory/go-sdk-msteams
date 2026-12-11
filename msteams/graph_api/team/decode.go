@@ -1,17 +1,18 @@
 package team
 
-import (
-	"encoding/json"
+import "github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-)
+func (*Team) UnmarshalEmptyResponse() error { return client.ErrDecode }
 
-func decodeTeam(body []byte) (*Team, error) {
-	var value Team
-	if json.Unmarshal(body, &value) != nil {
-		return nil, client.ErrDecode
+func (*ListPage) UnmarshalEmptyResponse() error { return client.ErrDecode }
+
+func (p *ListPage) UnmarshalJSON(body []byte) error {
+	page, err := decodePage(body)
+	if err != nil {
+		return err
 	}
-	return &value, nil
+	*p = ListPage{Items: page.Items, NextLink: page.Next}
+	return nil
 }
 
 func decodePage(body []byte) (client.PageContent[Team], error) {

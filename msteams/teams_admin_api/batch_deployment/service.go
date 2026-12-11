@@ -86,11 +86,13 @@ func (s *Service) GetById(ctx context.Context, orchestrationID string) (*Status,
 	if strings.TrimSpace(orchestrationID) == "" || orchestrationID == "." || orchestrationID == ".." || strings.ContainsRune(orchestrationID, '\\') || strings.ContainsFunc(orchestrationID, unicode.IsControl) {
 		return nil, nil, ErrInput
 	}
-	var decodedWire6 getByIdResponse
-	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{"Teams.FLWOrchestrator", "orchestration",
-		"v1.0", "scenarios", orchestrationID}...).SetHeader("X-MS-CmdletName",
-		"Get-CsBatchTeamsDeploymentStatus").SetResult(&decodedWire6).Execute(http.MethodGet,
-		"")
-
-	return decodedWire6.Value, response, err
+	var status Status
+	response, err := s.client.NewRequest(ctx).
+		SetPathSegments("Teams.FLWOrchestrator", "orchestration", "v1.0", "scenarios", orchestrationID).
+		SetHeader("X-MS-CmdletName", "Get-CsBatchTeamsDeploymentStatus").
+		SetResult(&status.Text).Get("")
+	if err != nil {
+		return nil, response, err
+	}
+	return &status, response, nil
 }

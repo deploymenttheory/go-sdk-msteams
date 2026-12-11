@@ -48,15 +48,15 @@ func (s *Service) GetById(ctx context.Context, id string) (*Team, *resty.Respons
 	if !identifier.UUID(id) {
 		return nil, nil, client.ErrRequest
 	}
-	req := request(http.MethodGet, "teams", id)
-
-	var decodedResponse0 requestDecodedDecodeTeam
-	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedResponse0).Execute(req.Method, req.URL)
+	var result Team
+	response, err := s.scope.NewRequest(ctx).
+		SetHeader("Accept", "application/json").
+		SetPathSegments("v1.0", "teams", id).
+		SetResult(&result).Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	value := decodedResponse0.Value
-	return value, response, err
+	return &result, response, nil
 }
 
 // UpdateById sparsely patches settings. Explicit false/empty containers survive.
@@ -70,9 +70,10 @@ func (s *Service) UpdateById(ctx context.Context, id string, settings Settings) 
 	if !identifier.UUID(id) {
 		return nil, client.ErrRequest
 	}
-	req := request(http.MethodPatch, "teams", id)
-	req.Body = settings
-	return s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).Execute(req.Method, req.URL)
+	return s.scope.NewRequest(ctx).
+		SetHeader("Accept", "application/json").
+		SetPathSegments("v1.0", "teams", id).
+		SetBody(settings).Patch("")
 }
 
 // DeleteById deletes the backing Microsoft 365 group, including the team and its
@@ -87,7 +88,9 @@ func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, e
 	if !identifier.UUID(id) {
 		return nil, client.ErrRequest
 	}
-	return s.scope.NewRequest(ctx).SetPathSegments(request(http.MethodDelete, "groups", id).Path...).SetQueryValues(request(http.MethodDelete, "groups", id).Query).SetHeaders(request(http.MethodDelete, "groups", id).Header).SetBody(request(http.MethodDelete, "groups", id).Body).Execute(request(http.MethodDelete, "groups", id).Method, request(http.MethodDelete, "groups", id).URL)
+	return s.scope.NewRequest(ctx).
+		SetHeader("Accept", "application/json").
+		SetPathSegments("v1.0", "groups", id).Delete("")
 }
 
 // CreateFromGroup teamifies an existing group with an owner. A successful 201
@@ -103,15 +106,15 @@ func (s *Service) CreateFromGroup(ctx context.Context, groupID string, settings 
 	if !identifier.UUID(groupID) {
 		return nil, nil, client.ErrRequest
 	}
-	req := request(http.MethodPut, "groups", groupID, "team")
-	req.Body = settings
-	var decodedResponse1 requestDecodedDecodeTeam
-	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedResponse1).Execute(req.Method, req.URL)
+	var result Team
+	response, err := s.scope.NewRequest(ctx).
+		SetHeader("Accept", "application/json").
+		SetPathSegments("v1.0", "groups", groupID, "team").
+		SetBody(settings).SetResult(&result).Put("")
 	if err != nil {
 		return nil, response, err
 	}
-	value := decodedResponse1.Value
-	return value, response, err
+	return &result, response, nil
 }
 
 // ListOptions maps only the documented native teams collection parameters.
@@ -180,16 +183,14 @@ func (s *Service) listPage(ctx context.Context, req client.Request) (*ListPage, 
 		return nil, nil, err
 	}
 
-	var decodedResponse2 requestDecodedDecodePage
-	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedResponse2).Execute(req.Method, req.URL)
+	var page ListPage
+	response, err := s.scope.NewRequest(ctx).
+		SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).
+		SetResult(&page).Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	page := decodedResponse2.Value
-	if err != nil {
-		return nil, response, err
-	}
-	return &ListPage{Items: page.Items, NextLink: page.Next}, response, nil
+	return &page, response, nil
 }
 
 // List reads one page. Use NewPager or ListAll to follow continuations explicitly.

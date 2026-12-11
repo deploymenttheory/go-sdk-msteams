@@ -7,7 +7,10 @@ import (
 	"resty.dev/v3"
 )
 
-type readResponse struct{ Value *User }
+type readResponse struct {
+	Value   *User
+	Pending bool
+}
 
 func (decodedWire *readResponse) UnmarshalResponse(response *resty.Response) (err error) {
 	var value *User
@@ -21,7 +24,8 @@ func (decodedWire *readResponse) UnmarshalResponse(response *resty.Response) (er
 	}
 	if response.StatusCode() == 202 {
 		decodedWire.Value = value
-		return ErrPending
+		decodedWire.Pending = true
+		return nil
 	}
 	if value == nil {
 		decodedWire.Value = nil

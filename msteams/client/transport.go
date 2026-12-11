@@ -59,13 +59,13 @@ var _ Client = (*Scope)(nil)
 func (s *Scope) execute(ctx context.Context, request Request, result any) (response *resty.Response, err error) {
 	ctx, observed := s.observe(ctx, request.Method)
 	defer func() { observed.finish(response, err) }()
+	if err := CheckContext(ctx); err != nil {
+		return nil, err
+	}
 	if s == nil || s.session == nil {
 		return nil, ErrClosed
 	}
 	if s.bindingError != nil {
-		if err := CheckContext(ctx); err != nil {
-			return nil, err
-		}
 		return nil, s.bindingError
 	}
 	operation, cancel, err := s.session.Begin(ctx)
