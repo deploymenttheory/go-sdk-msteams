@@ -2,14 +2,15 @@ package provisioningdiagnostics
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
+
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Move-CsInternalHelper dispatches each ActionType to a HostedMigration
@@ -31,22 +32,18 @@ func (m UserMove) header() (http.Header, bool) {
 	return h, true
 }
 
-func (s *Service) move(ctx context.Context, m UserMove, operation string, body any, replay client.ReplaySafety) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+func (s *Service) move(ctx context.Context, m UserMove, operation string, body, result any) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	h, ok := m.header()
 	if !ok {
 		return nil, ErrInput
 	}
-	response, err := s.client.DoTarget(ctx, migrationTarget, client.Request{Method: http.MethodPost, Path: []string{migrationRoute, operation}, Body: body, Header: h, Replay: replay}, nil)
-	if err != nil {
-		return response, err
-	}
-	if !accepted(response, []int{http.StatusOK}) {
-		return response, ErrResponse
-	}
-	return response, nil
+	return s.client.NewTargetRequest(ctx, migrationTarget).
+		SetPathSegments(migrationRoute, operation).SetHeaders(h).SetBody(body).SetResult(result).Post("")
 }
 
 type sipBody struct {
@@ -58,26 +55,15 @@ type versionBody struct {
 	MajorVersion string `json:"majorVersion"`
 }
 
-// envelope decodes a required object property from a HostedMigration response.
-func envelope(raw []byte, name string, out any) error {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil || fields == nil {
-		return client.ErrDecode
-	}
-	value, ok := fields[name]
-	if !ok || json.Unmarshal(value, out) != nil {
-		return client.ErrDecode
-	}
-	return nil
-}
-
 // ValidateUserMove checks whether a user can move between on-premises and
 // online (Move-CsInternalHelper -ActionType Validateuser) and returns the
 // user's current deployment. It changes nothing and may be replayed.
 func (s *Service) ValidateUserMove(ctx context.Context, request ValidateUserMoveRequest) (*DeploymentInfo, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(request.CmdletVersion) || !identifier.Text(request.LocalDeployment.PresenceFqdn) || !identifier.Text(request.LocalDeployment.RegistrarFqdn) {
 		return nil, nil, ErrInput
 	}
@@ -89,93 +75,100 @@ func (s *Service) ValidateUserMove(ctx context.Context, request ValidateUserMove
 		Force               bool            `json:"force"`
 		CmdletVersion       string          `json:"cmdletVersion"`
 	}{request.LocalDeployment, request.TeamsData, request.UserSipURI, request.MoveToCloud, request.Force, request.CmdletVersion}
-	response, err := s.move(ctx, request.UserMove, "ValidateUser", body, client.ReplaySafe)
+	result := wire.Property[*DeploymentInfo]{Name: "ValidateUserResult"}
+	response, err := s.move(ctx, request.UserMove, "ValidateUser", body, &result)
 	if err != nil {
 		return nil, response, err
 	}
-	var value *DeploymentInfo
-	if envelope(response.Body(), "ValidateUserResult", &value) != nil || value == nil {
-		return nil, response, client.ErrDecode
-	}
-	return value, response, nil
+	return result.Value, response, nil
 }
 
 // BeginUserMove starts a user move (Move-CsInternalHelper -ActionType
 // Beginmove) and returns the opaque move state. It is never replayed.
 func (s *Service) BeginUserMove(ctx context.Context, request UserMoveVersionRequest) (*MigrationData, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(request.MajorVersion) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.move(ctx, request.UserMove, "BeginMove", versionBody{request.UserSipURI, request.MajorVersion}, client.ReplayNever)
+	result := wire.Property[*MigrationData]{Name: "BeginMoveResult"}
+	response, err := s.move(ctx, request.UserMove, "BeginMove", versionBody{request.UserSipURI, request.MajorVersion}, &result)
 	if err != nil {
 		return nil, response, err
 	}
-	var value *MigrationData
-	if envelope(response.Body(), "BeginMoveResult", &value) != nil || value == nil {
-		return nil, response, client.ErrDecode
-	}
-	return value, response, nil
+	return result.Value, response, nil
 }
 
 // CompleteUserMove completes a user move (Move-CsInternalHelper -ActionType
 // Completemove). It is never replayed.
 func (s *Service) CompleteUserMove(ctx context.Context, request UserMoveVersionRequest) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Text(request.MajorVersion) {
 		return nil, ErrInput
 	}
-	return s.move(ctx, request.UserMove, "CompleteMove", versionBody{request.UserSipURI, request.MajorVersion}, client.ReplayNever)
+	return s.move(ctx, request.UserMove, "CompleteMove", versionBody{request.UserSipURI, request.MajorVersion}, nil)
 }
 
 // GetUserMovePolicies reads the policies a moving user carries
 // (Move-CsInternalHelper -ActionType Getpolicy). It changes nothing and may be
 // replayed.
 func (s *Service) GetUserMovePolicies(ctx context.Context, user UserMove) ([]*KeyValue, *resty.Response, error) {
-	response, err := s.move(ctx, user, "GetPolicies", sipBody{user.UserSipURI}, client.ReplaySafe)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
+	result := wire.Property[[]*KeyValue]{Name: "GetPoliciesResult"}
+	response, err := s.move(ctx, user, "GetPolicies", sipBody{user.UserSipURI}, &result)
 	if err != nil {
 		return nil, response, err
 	}
-	var values []*KeyValue
-	if envelope(response.Body(), "GetPoliciesResult", &values) != nil || values == nil {
-		return nil, response, client.ErrDecode
-	}
-	for _, value := range values {
-		if value == nil {
-			return nil, response, client.ErrDecode
-		}
-	}
-	return values, response, nil
+	return result.Value, response, nil
 }
 
 // RollbackUserMove rolls back a user move (Move-CsInternalHelper -ActionType
 // Rollback). It is never replayed.
 func (s *Service) RollbackUserMove(ctx context.Context, user UserMove) (*resty.Response, error) {
-	return s.move(ctx, user, "Rollback", sipBody{user.UserSipURI}, client.ReplayNever)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
+	return s.move(ctx, user, "Rollback", sipBody{user.UserSipURI}, nil)
 }
 
 // RehomeUserMove rehomes a moving user (Move-CsInternalHelper -ActionType
 // Rehomeuser). It is never replayed.
 func (s *Service) RehomeUserMove(ctx context.Context, request RehomeUserMoveRequest) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	body := struct {
 		TeamsData   TeamsData `json:"teamsData"`
 		UserSipURI  string    `json:"userSipUri"`
 		MoveToCloud bool      `json:"moveToCloud"`
 	}{request.TeamsData, request.UserSipURI, request.MoveToCloud}
-	return s.move(ctx, request.UserMove, "RehomeUser", body, client.ReplayNever)
+	return s.move(ctx, request.UserMove, "RehomeUser", body, nil)
 }
 
 // SetMovedResourceData stores a moved user's resource data
 // (Move-CsInternalHelper -ActionType Setmovedresourcedata). It is never
 // replayed.
 func (s *Service) SetMovedResourceData(ctx context.Context, request MovedResourceDataRequest) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Text(request.ResourceData) || !identifier.Text(request.MajorVersion) {
 		return nil, ErrInput
 	}
@@ -188,5 +181,5 @@ func (s *Service) SetMovedResourceData(ctx context.Context, request MovedResourc
 		MajorVersion string    `json:"majorVersion"`
 	}{TeamsData: request.TeamsData, UserSipURI: request.UserSipURI, MajorVersion: request.MajorVersion}
 	body.ResourceData.Datastr = request.ResourceData
-	return s.move(ctx, request.UserMove, "SetMovedResourceData", body, client.ReplayNever)
+	return s.move(ctx, request.UserMove, "SetMovedResourceData", body, nil)
 }

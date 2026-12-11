@@ -22,7 +22,7 @@ import (
 	audioacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/audio_prompts"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 	holdacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_call_hold_policy"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func audioHoldOracle(t *testing.T, ctx context.Context, script string, request any, selectors ...string) []byte {

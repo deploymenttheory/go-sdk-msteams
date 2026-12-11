@@ -11,7 +11,7 @@ import (
 var ErrInput = errors.New("mainline attendant input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected mainline attendant response")
+var ErrResponse = client.ErrResponse
 
 // Flow types reported in Flow.Type and accepted by FlowListOptions.Type.
 const (

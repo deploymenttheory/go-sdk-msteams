@@ -11,7 +11,7 @@ import (
 var ErrInput = errors.New("provisioning diagnostics input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected provisioning diagnostics response")
+var ErrResponse = client.ErrResponse
 
 // DirectoryDiagnosticQuery selects Business Voice Directory diagnostic rows
 // (Get-CsBusinessVoiceDirectoryDiagnosticData). Table, Region and PartitionKey
@@ -185,3 +185,25 @@ func (v *OperationResult) UnmarshalJSON(raw []byte) error {
 	*v = OperationResult(value)
 	return nil
 }
+
+type schemaRows []map[string]json.RawMessage
+
+func (r *schemaRows) UnmarshalJSON(raw []byte) error {
+	var items []map[string]json.RawMessage
+	if json.Unmarshal(raw, &items) != nil || items == nil {
+		return client.ErrDecode
+	}
+	for _, item := range items {
+		if item == nil {
+			return client.ErrDecode
+		}
+	}
+	*r = items
+	return nil
+}
+
+func (*schemaRows) UnmarshalEmptyResponse() error { return client.ErrDecode }
+
+type callbackFields map[string]json.RawMessage
+
+func (*callbackFields) UnmarshalEmptyResponse() error { return client.ErrDecode }

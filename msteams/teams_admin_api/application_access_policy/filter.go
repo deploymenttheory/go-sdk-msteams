@@ -6,7 +6,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyfilter"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func compilePattern(pattern string) (policyfilter.Pattern, error) {
@@ -22,6 +22,11 @@ func compilePattern(pattern string) (policyfilter.Pattern, error) {
 // matching uses portable Unicode case folding and UTF-16 character positions.
 // Locale-specific PowerShell collation is not inferred from the tenant locale.
 func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]Policy, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if err := client.CheckContext(ctx); err != nil {
 		return nil, nil, err
 	}

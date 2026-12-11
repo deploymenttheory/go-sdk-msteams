@@ -74,7 +74,11 @@ func TestUnitDirectUpdateValidatesBeforeCredentials(t *testing.T) {
 				ctx, cancel = context.WithCancel(ctx)
 				cancel()
 			}
-			value, response, err := sdk.TeamsAdminAPI.ConversationRoles.UpdateById(ctx, "Global", resource.UpdateRequest{Controls: policy.Controls{Force: new(false)}})
+			input := resource.UpdateRequest{Controls: policy.Controls{Force: new(false)}}
+			if cancelled {
+				input = resource.UpdateRequest{Settings: resource.Settings{Name: policy.Set("Manual SDK role")}}
+			}
+			value, response, err := sdk.TeamsAdminAPI.ConversationRoles.UpdateById(ctx, "Global", input)
 			if value != nil || response != nil {
 				t.Fatal("local rejection invented resource or response")
 			}

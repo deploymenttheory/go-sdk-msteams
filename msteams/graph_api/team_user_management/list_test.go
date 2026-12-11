@@ -9,7 +9,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const unknownID = "55555555-5555-4555-8555-555555555555"

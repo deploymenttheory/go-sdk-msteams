@@ -29,7 +29,7 @@ func TestUnitOperationAccessFailuresRemainDistinct(t *testing.T) {
 				if backend == client.Graph {
 					path = []string{"v1.0", "fixture"}
 				}
-				_, err := scope.Do(context.Background(), client.Request{Method: http.MethodGet, Path: path}, nil)
+				_, err := (scope).NewRequest(context.Background()).SetPathSegments(path...).Get("")
 				if len(provider.requests) != 1 {
 					t.Fatal("fixture did not authenticate")
 				}

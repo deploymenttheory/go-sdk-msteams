@@ -9,7 +9,7 @@ import (
 	"strconv"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // NgtProvFailoverResult is the provisioning failover service's reply. The
@@ -40,15 +40,19 @@ func ngtProvRegion(value Region) (Region, bool) {
 	return selected, true
 }
 
-func ngtProvResult(r *resty.Response) (*NgtProvFailoverResult, error) {
+func ngtProvResult(r []byte,
+
+) (*NgtProvFailoverResult, error) {
 	if r == nil {
 		return nil, client.ErrDecode
 	}
-	if len(bytes.TrimSpace(r.Body())) == 0 {
+	if len(bytes.TrimSpace([]byte(r))) == 0 {
 		return &NgtProvFailoverResult{}, nil
 	}
 	var value *NgtProvFailoverResult
-	if json.Unmarshal(r.Body(), &value) != nil || value == nil {
+	if json.Unmarshal([]byte(r),
+
+		&value) != nil || value == nil {
 		return nil, client.ErrDecode
 	}
 	return value, nil
@@ -58,9 +62,11 @@ func ngtProvResult(r *resty.Response) (*NgtProvFailoverResult, error) {
 // failover state of one region (Get-NgtProvInstanceFailOverStatus). region is
 // NOAM, EMEA or APAC. This is a Microsoft-internal OCE read.
 func (s *Service) GetOCENgtProvFailoverStatus(ctx context.Context, input OCEContext, region Region) (*NgtProvFailoverResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	selected, ok := ngtProvRegion(region)
 	if !ok {
 		return nil, nil, ErrInput
@@ -73,7 +79,7 @@ func (s *Service) GetOCENgtProvFailoverStatus(ctx context.Context, input OCECont
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := ngtProvResult(r)
+	v, err := ngtProvResult(r.Bytes())
 	return v, r, err
 }
 
@@ -84,9 +90,11 @@ func (s *Service) GetOCENgtProvFailoverStatus(ctx context.Context, input OCECont
 // sends exactly one POST with no body and is never replayed. The module
 // passes the percentages unvalidated; so does the SDK.
 func (s *Service) MoveOCENgtProvInstance(ctx context.Context, input OCEContext, region Region, sideAPercent, sideBPercent int32) (*NgtProvFailoverResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	selected, ok := ngtProvRegion(region)
 	if !ok {
 		return nil, nil, ErrInput
@@ -100,6 +108,6 @@ func (s *Service) MoveOCENgtProvInstance(ctx context.Context, input OCEContext, 
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := ngtProvResult(r)
+	v, err := ngtProvResult(r.Bytes())
 	return v, r, err
 }

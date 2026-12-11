@@ -4,9 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Assign sends the compiled provider's single selected grant. Nil policy names,
@@ -51,10 +50,16 @@ func (s *Resource[T]) Assign(ctx context.Context, command string, input policy.A
 		path = []string{"Skype.Policy", "tenants", "policies", s.name}
 		body = map[string]any{"PolicyName": input.Tenant.PolicyName, "additionalParameters": nil, "forceSwitchPresent": input.Tenant.Force}
 	}
-	r, err := s.Do(ctx, command, method, path, body, client.ReplayNever)
+	var decodedResult14 DecodeResult[T]
+
+	r, err := s.NewRequest(ctx).SetHeader("X-MS-CmdletName",
+
+		command).SetPathSegments(path...).SetBody(body).SetResult(&decodedResult14).
+		Execute(method, "")
 	if err != nil {
 		return nil, r, err
 	}
-	value, err := Decode[T](r)
+	value := decodedResult14.Value
+
 	return value, r, err
 }

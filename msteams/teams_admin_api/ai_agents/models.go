@@ -16,7 +16,7 @@ const AgentTypeMicrosoftCopilotStudio = "MicrosoftCopilotStudio"
 var ErrInput = errors.New("AI agent input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected AI agent response")
+var ErrResponse = client.ErrResponse
 
 // Agent is an AI agent configuration in the voice apps service
 // (Get/New/Set-CsAgent). The module renames ConfigurationId to Id and prefixes

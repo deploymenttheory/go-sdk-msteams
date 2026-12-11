@@ -9,11 +9,10 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
 )
 
 type requestClient interface {
-	Do(context.Context, client.Request, any) (*resty.Response, error)
+	NewRequest(context.Context) *client.RequestBuilder
 }
 
 // Observation records only a fixed probe name, status and access outcome. A failed
@@ -49,7 +48,7 @@ func Preflight(ctx context.Context, cfg Config, graph requestClient) ([]Observat
 		if probe.top {
 			query["$top"] = []string{"1"}
 		}
-		response, err := graph.Do(ctx, client.Request{Method: http.MethodGet, Path: []string{"v1.0", probe.path}, Query: query}, nil)
+		response, err := (graph).NewRequest(ctx).SetPathSegments([]string{"v1.0", probe.path}...).SetQueryValues(query).Get("")
 		if ctx.Err() != nil {
 			return results, ctx.Err()
 		}

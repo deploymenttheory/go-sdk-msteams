@@ -2,8 +2,6 @@ package sharedchannel
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 	"unicode"
@@ -12,11 +10,11 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
-	ErrUnexpectedStatus = errors.New("shared-channel relationship returned an unexpected successful HTTP status")
+	ErrUnexpectedStatus = client.ErrUnexpectedStatus
 )
 
 // Service owns native sharing reads and relationship deletion. Create/update
@@ -24,20 +22,10 @@ var (
 type Service struct{ scope *client.Scope }
 
 // NewService constructs a local resource dependency without credentials or HTTP.
-func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
+func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
 
-func (s *Service) local() error {
-	if s == nil {
-		return client.ErrClosed
-	}
-	return s.scope.ValidateBackend(client.Graph)
-}
-
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	return s.local()
+	return &Service{scope: scope}
 }
 
 func request(method, hostTeamID, channelID, sharedTeamID string) (client.Request, error) {
@@ -52,18 +40,17 @@ func request(method, hostTeamID, channelID, sharedTeamID string) (client.Request
 		path = append(path, sharedTeamID)
 	}
 	r := client.Request{Method: method, Path: path, Header: http.Header{"Accept": {"application/json"}}}
-	if method == http.MethodGet {
-		r.Replay = client.ReplaySafe
-	}
 	return r, nil
 }
 
 // GetById reads one shared-with-team relationship. Host identity is explicit;
 // the requested recipient/shared-with ID is never substituted as the host.
 func (s *Service) GetById(ctx context.Context, hostTeamID, channelID, sharedTeamID string) (*SharedWithTeam, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if sharedTeamID == "" {
 		return nil, nil, client.ErrRequest
 	}
@@ -71,26 +58,29 @@ func (s *Service) GetById(ctx context.Context, hostTeamID, channelID, sharedTeam
 	if err != nil {
 		return nil, nil, err
 	}
-	response, err := s.scope.Do(ctx, req, nil)
+
+	var value SharedWithTeam
+	response, err := s.scope.NewRequest(ctx).
+		SetPathSegments(req.
+			Path...).SetQueryValues(req.
+		Query).SetHeaders(req.
+		Header).SetBody(req.Body).SetResult(&value).
+		Execute(req.Method, req.URL)
 	if err != nil {
 		return nil, response, err
 	}
-	if response.StatusCode() != http.StatusOK {
-		return nil, response, ErrUnexpectedStatus
-	}
-	var value SharedWithTeam
-	if json.Unmarshal(response.Body(), &value) != nil {
-		return nil, response, client.ErrDecode
-	}
+
 	return &value, response, nil
 }
 
 // DeleteById unshares the channel with the addressed team once. This deletes
 // the sharing relationship, not a directory user, target team or host channel.
 func (s *Service) DeleteById(ctx context.Context, hostTeamID, channelID, sharedTeamID string) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if sharedTeamID == "" {
 		return nil, client.ErrRequest
 	}
@@ -98,18 +88,9 @@ func (s *Service) DeleteById(ctx context.Context, hostTeamID, channelID, sharedT
 	if err != nil {
 		return nil, err
 	}
-	response, err := s.scope.Do(ctx, req, nil)
-	if err == nil && response.StatusCode() != http.StatusNoContent {
-		err = ErrUnexpectedStatus
-	}
-	return response, err
-}
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).Execute(req.Method, req.URL)
 
-func decodeShares(data []byte) (client.PageContent[SharedWithTeam], error) {
-	return client.DecodeCollection[SharedWithTeam](data, "value", "@odata.nextLink")
-}
-func decodeMembers(data []byte) (client.PageContent[member.Member], error) {
-	return client.DecodeCollection[member.Member](data, "value", "@odata.nextLink")
+	return response, err
 }
 
 func limits(value client.PagingOptions) (client.PagingOptions, error) {
@@ -122,36 +103,25 @@ func limits(value client.PagingOptions) (client.PagingOptions, error) {
 
 // List reads a single native relationship page and preserves its continuation.
 func (s *Service) List(ctx context.Context, hostTeamID, channelID string) (*ListPage, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	req, err := request(http.MethodGet, hostTeamID, channelID, "")
 	if err != nil {
 		return nil, nil, err
 	}
-	response, err := s.scope.Do(ctx, req, nil)
+	page, response, err := client.GetGraphPage[SharedWithTeam](ctx, s.scope, req)
 	if err != nil {
 		return nil, response, err
 	}
-	if response.StatusCode() != http.StatusOK {
-		return nil, response, ErrUnexpectedStatus
-	}
-	content, err := decodeShares(response.Body())
-	if err != nil {
-		return nil, response, err
-	}
-	page := &ListPage{Items: content.Items, NextLink: content.Next}
-	if json.Unmarshal(response.Body(), &page.RawFields) != nil {
-		return nil, response, client.ErrDecode
-	}
-	return page, response, nil
+	return &ListPage{Items: page.Items, NextLink: page.Next, RawFields: page.RawFields}, response, nil
 }
 
 // NewPager constructs a lazy bounded relationship traversal without I/O.
 func (s *Service) NewPager(hostTeamID, channelID string, bounds client.PagingOptions) (*client.Pager[SharedWithTeam], error) {
-	if err := s.local(); err != nil {
-		return nil, err
-	}
+
 	req, err := request(http.MethodGet, hostTeamID, channelID, "")
 	if err != nil {
 		return nil, err
@@ -160,15 +130,17 @@ func (s *Service) NewPager(hostTeamID, channelID string, bounds client.PagingOpt
 	if err != nil {
 		return nil, err
 	}
-	return client.NewPager(s.scope, req, decodeShares, bounds)
+	return client.NewGraphPager[SharedWithTeam](s.scope, req, bounds)
 }
 
 // ListAll collects the complete bounded sharing list. Failure retains partial
 // items and the last response with a nonnil error.
 func (s *Service) ListAll(ctx context.Context, hostTeamID, channelID string, bounds client.PagingOptions) (client.ListResult[SharedWithTeam], error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.ListResult[SharedWithTeam]{}, err
 	}
+
 	pager, err := s.NewPager(hostTeamID, channelID, bounds)
 	if err != nil {
 		return client.ListResult[SharedWithTeam]{}, err
@@ -179,9 +151,7 @@ func (s *Service) ListAll(ctx context.Context, hostTeamID, channelID string, bou
 // NewAllowedMembersPager addresses the exact shared-with-team allowedMembers
 // collection. It does not substitute a direct channel roster or target team roster.
 func (s *Service) NewAllowedMembersPager(hostTeamID, channelID, sharedTeamID string, bounds client.PagingOptions) (*client.Pager[member.Member], error) {
-	if err := s.local(); err != nil {
-		return nil, err
-	}
+
 	if sharedTeamID == "" {
 		return nil, client.ErrRequest
 	}
@@ -194,16 +164,18 @@ func (s *Service) NewAllowedMembersPager(hostTeamID, channelID, sharedTeamID str
 	if err != nil {
 		return nil, err
 	}
-	return client.NewPager(s.scope, req, decodeMembers, bounds)
+	return client.NewGraphPager[member.Member](s.scope, req, bounds)
 }
 
 // ListAllowedMembersAll collects native access records for the addressed sharing
 // relationship. It preserves returned membership/user/tenant
 // identities without inferring that the members belong to the host tenant.
 func (s *Service) ListAllowedMembersAll(ctx context.Context, hostTeamID, channelID, sharedTeamID string, bounds client.PagingOptions) (client.ListResult[member.Member], error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.ListResult[member.Member]{}, err
 	}
+
 	pager, err := s.NewAllowedMembersPager(hostTeamID, channelID, sharedTeamID, bounds)
 	if err != nil {
 		return client.ListResult[member.Member]{}, err

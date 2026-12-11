@@ -12,7 +12,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel"
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // ErrStandardChannel is a local composition rejection, not a received HTTP 403.
@@ -28,6 +28,8 @@ type Service struct {
 
 // NewService constructs dependencies locally, without credentials or HTTP.
 func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
+
 	return &Service{scope: scope, channels: channel.NewService(scope), members: member.NewService(scope), users: directoryuser.NewService(scope)}
 }
 
@@ -47,7 +49,7 @@ func (s *Service) begin(ctx context.Context, teamID, name string, limits client.
 	if !validTraversal(limits) {
 		return nil, nil, client.ErrPagination
 	}
-	return s.scope.Session().Begin(ctx)
+	return s.scope.Begin(ctx)
 }
 
 func validTraversal(value client.PagingOptions) bool {
@@ -63,6 +65,11 @@ func validChange(user string, options ChangeOptions) bool {
 }
 
 func (s *Service) resolveChannel(ctx context.Context, teamID, name string, limits client.PagingOptions, result *changeResult) (*channel.Channel, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	value, response, err := s.channelByName(ctx, teamID, name, limits)
 	retainResponse(&result.response, response)
 	if err != nil {
@@ -82,6 +89,11 @@ func (s *Service) resolveChannel(ctx context.Context, teamID, name string, limit
 }
 
 func (s *Service) resolveUser(ctx context.Context, selector string, maxPages int, result *changeResult) error {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return err
+	}
+
 	value, response, err := s.users.Resolve(ctx, selector, directoryuser.ResolveOptions{MaxPages: maxPages})
 	retainResponse(&result.response, response)
 	if err == nil {
@@ -91,6 +103,11 @@ func (s *Service) resolveUser(ctx context.Context, selector string, maxPages int
 }
 
 func (s *Service) resolveMembership(ctx context.Context, teamID string, c *channel.Channel, user string, options ChangeOptions, result *changeResult) error {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return err
+	}
+
 	if *c.MembershipType == channel.Private {
 		if err := s.resolveUser(ctx, user, options.ResolveMaxPages, result); err != nil {
 			return err
@@ -140,6 +157,11 @@ func (s *Service) resolveMembership(ctx context.Context, teamID string, c *chann
 // membership when Owner is selected. It never silently adds a missing owner.
 // Native payloads use documented empty/owner roles and selected-cloud bindings.
 func (s *Service) Add(ctx context.Context, teamID, name, user string, options ChangeOptions) (ChangeResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return ChangeResult{}, nil, err
+	}
+
 	return s.change(ctx, teamID, name, user, options, true)
 }
 
@@ -147,10 +169,20 @@ func (s *Service) Add(ctx context.Context, teamID, name, user string, options Ch
 // while retaining membership when Owner is selected. Graph enforces last-owner
 // constraints; no local check claims a concurrent ownership guarantee.
 func (s *Service) Remove(ctx context.Context, teamID, name, user string, options ChangeOptions) (ChangeResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return ChangeResult{}, nil, err
+	}
+
 	return s.change(ctx, teamID, name, user, options, false)
 }
 
 func (s *Service) change(ctx context.Context, teamID, name, user string, options ChangeOptions, add bool) (ChangeResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return ChangeResult{}, nil, err
+	}
+
 	var result changeResult
 	ctx, stop, err := s.begin(ctx, teamID, name, options.Traversal)
 	if err != nil {
@@ -204,6 +236,11 @@ func (s *Service) change(ctx context.Context, teamID, name, user string, options
 }
 
 func (s *Service) channelByName(ctx context.Context, teamID, name string, limits client.PagingOptions) (*channel.Channel, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	listed, err := s.channels.ListAll(ctx, teamID, channel.ListOptions{}, limits)
 	if err != nil {
 		return nil, listed.Response, err

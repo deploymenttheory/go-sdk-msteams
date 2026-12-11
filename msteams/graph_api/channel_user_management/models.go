@@ -5,7 +5,7 @@ package channelusermanagement
 import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Role is a projected category or action selector, not a native role-array item.

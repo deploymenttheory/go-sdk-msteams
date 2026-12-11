@@ -10,10 +10,8 @@
 package migration
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -23,7 +21,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -35,25 +33,17 @@ const (
 )
 
 // Service composes the bound ConfigAPI backend with lazy forest discovery.
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService performs no I/O. Pass the backend bound to ConfigAPI's audience.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-
-func (s *Service) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
 }
 
-func validOptional(value *string) bool { return value == nil || identifier.Text(*value) }
+func validOptional(value *string) bool {
 
-func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
+	return value == nil || identifier.Text(*value)
 }
 
 // decodeArray decodes a JSON array whose items must all be objects.
@@ -106,19 +96,27 @@ func statusQuery(options *StatusOptions) (url.Values, bool) {
 // (Get-CsMeetingMigrationStatus). Nil options read every record the service
 // returns for the tenant. No match is a non-nil empty slice.
 func (s *Service) ListMeetingMigrationStatuses(ctx context.Context, options *StatusOptions) ([]*MeetingMigrationStatus, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	query, ok := statusQuery(options)
 	if !ok {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{mms, "GetMeetingMigrationStatus"}, Query: query,
-		Header: configapi.CommandHeaders("Get-CsMeetingMigrationStatus"), Replay: client.ReplaySafe}, http.StatusOK)
+	var decodedResult7 decodeArrayResult[MeetingMigrationStatus]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{mms, "GetMeetingMigrationStatus"}...,
+	).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsMeetingMigrationStatus")).SetResult(&decodedResult7).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeArray[MeetingMigrationStatus](response.Body())
+	values := decodedResult7.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -129,19 +127,26 @@ func (s *Service) ListMeetingMigrationStatuses(ctx context.Context, options *Sta
 // (Get-CsMeetingMigrationStatus -SummaryOnly). The module prints this object
 // as a JSON string; the SDK returns it decoded.
 func (s *Service) GetMeetingMigrationStatusSummary(ctx context.Context, options *StatusOptions) (*MeetingMigrationStatusSummary, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	query, ok := statusQuery(options)
 	if !ok {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{mms, "GetMeetingMigrationStatusSummary"}, Query: query,
-		Header: configapi.CommandHeaders("Get-CsMeetingMigrationStatus"), Replay: client.ReplaySafe}, http.StatusOK)
+	var decodedResult8 decodeObjectResult[MeetingMigrationStatusSummary]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{mms, "GetMeetingMigrationStatusSummary"}...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsMeetingMigrationStatus")).SetResult(&decodedResult8).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeObject[MeetingMigrationStatusSummary](response.Body())
+	value := decodedResult8.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -157,9 +162,11 @@ func (s *Service) GetMeetingMigrationStatusSummary(ctx context.Context, options 
 // history (Get-CsMeetingMigrationTransactionHistory). identity is the user's
 // object ID, user principal name or SIP address.
 func (s *Service) ListMeetingMigrationTransactionHistory(ctx context.Context, identity string, options *TransactionHistoryOptions) ([]*MeetingMigrationTransaction, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(identity) || (options != nil && !validOptional(options.CorrelationID)) {
 		return nil, nil, ErrInput
 	}
@@ -171,12 +178,17 @@ func (s *Service) ListMeetingMigrationTransactionHistory(ctx context.Context, id
 		setTime(query, "startTime", options.StartTime)
 		setTime(query, "endTime", options.EndTime)
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{mms, "GetMeetingMigrationTransactionHistory"}, Query: query,
-		Header: configapi.CommandHeaders("Get-CsMeetingMigrationTransactionHistory"), Replay: client.ReplaySafe}, http.StatusOK)
+	var decodedResult9 decodeArrayResult[MeetingMigrationTransaction]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{mms, "GetMeetingMigrationTransactionHistory"}...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsMeetingMigrationTransactionHistory")).SetResult(&decodedResult9).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeArray[MeetingMigrationTransaction](response.Body())
+	values := decodedResult9.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -189,9 +201,11 @@ func (s *Service) ListMeetingMigrationTransactionHistory(ctx context.Context, id
 // replayed automatically: check ListMeetingMigrationStatuses before retrying.
 // The result is the HTTP 201 receipt, or nil for HTTP 204.
 func (s *Service) StartMeetingMigration(ctx context.Context, request StartMeetingMigrationRequest) (*MeetingMigrationEnqueueResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(request.Identity) || !validOptional(request.SourceMeetingType) || !validOptional(request.TargetMeetingType) {
 		return nil, nil, ErrInput
 	}
@@ -202,36 +216,40 @@ func (s *Service) StartMeetingMigration(ctx context.Context, request StartMeetin
 	if request.TargetMeetingType != nil {
 		body["TargetMeetingType"] = *request.TargetMeetingType
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{mms, "StartMeetingMigration"},
-		Header: configapi.CommandHeaders("Start-CsExMeetingMigration"), Body: body}, http.StatusCreated, http.StatusNoContent)
-	if err != nil {
-		return nil, response, err
-	}
-	if response.StatusCode() == http.StatusNoContent || len(bytes.TrimSpace(response.Body())) == 0 {
-		return nil, response, nil
-	}
-	value, err := decodeObject[MeetingMigrationEnqueueResult](response.Body())
-	if err != nil {
-		return nil, response, err
-	}
-	return value, response, nil
+
+	var result *MeetingMigrationEnqueueResult
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{mms, "StartMeetingMigration"}...).
+		SetHeaders(configapi.CommandHeaders("Start-CsExMeetingMigration")).
+		SetBody(
+			body).SetResult(&result).
+		Post("")
+	return result, response, err
 }
 
 // ListTenantMoveTaskStatuses reads tenant migration detail records
 // (Get-CsMoveTenantServiceInstanceTaskStatus). Records are free-form.
 func (s *Service) ListTenantMoveTaskStatuses(ctx context.Context) ([]*TenantMoveTaskStatus, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+	var decodedResult11 decodeArrayResult[TenantMoveTaskStatus]
+
 	// The generated route ends with a slash; the gateway routes the path with
 	// and without it to the same resource (both HTTP 403 for the lab, against
 	// 404 for an unknown route), and the transport sends no empty segments.
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{tenant, "TenantMigrationDetail"},
-		Header: configapi.CommandHeaders("Get-CsMoveTenantServiceInstanceTaskStatus"), Replay: client.ReplaySafe}, http.StatusOK)
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{tenant, "TenantMigrationDetail"}...,
+	).SetHeaders(configapi.CommandHeaders("Get-CsMoveTenantServiceInstanceTaskStatus")).SetResult(&decodedResult11).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeArray[TenantMoveTaskStatus](response.Body())
+	values := decodedResult11.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -239,12 +257,23 @@ func (s *Service) ListTenantMoveTaskStatuses(ctx context.Context) ([]*TenantMove
 }
 
 func (s *Service) moveTenant(ctx context.Context, command string, body map[string]string) (*TenantMigrationResult, *resty.Response, error) {
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{tenant, "CrossRegionMoveTask"},
-		Header: configapi.CommandHeaders(command), Body: body}, http.StatusOK)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+	var decodedResult12 decodeObjectResult[TenantMigrationResult]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{tenant, "CrossRegionMoveTask"}...,
+	).
+		SetHeaders(configapi.CommandHeaders(command)).SetBody(body).SetResult(&decodedResult12).
+		Post("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeObject[TenantMigrationResult](response.Body())
+	value := decodedResult12.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -257,9 +286,11 @@ func (s *Service) moveTenant(ctx context.Context, command string, body map[strin
 // operation reserved for Microsoft-internal environments. It is never replayed
 // automatically.
 func (s *Service) MoveTenantCrossRegion(ctx context.Context) (*TenantMigrationResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	return s.moveTenant(ctx, "Move-CsTenantCrossRegion", map[string]string{})
 }
 
@@ -268,9 +299,11 @@ func (s *Service) MoveTenantCrossRegion(ctx context.Context) (*TenantMigrationRe
 // irreversible tenant-level operation reserved for Microsoft-internal
 // environments. It is never replayed automatically.
 func (s *Service) MoveTenantServiceInstance(ctx context.Context, request MoveTenantServiceInstanceRequest) (*TenantMigrationResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(request.MoveOption) || (request.TargetServiceInstance != nil && strings.ContainsFunc(*request.TargetServiceInstance, unicode.IsControl)) {
 		return nil, nil, ErrInput
 	}
@@ -287,9 +320,11 @@ func (s *Service) MoveTenantServiceInstance(ctx context.Context, request MoveTen
 // module and the operation is reserved for Microsoft-internal environments. It
 // is never replayed automatically.
 func (s *Service) MoveAVSTenantPartition(ctx context.Context, request PartitionMoveRequest) ([]*PartitionMoveResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(request.SourcePartitionKey) || !identifier.Text(request.TargetPartitionKey) ||
 		!validOptional(request.Workload) || !validOptional(request.ContainerName) || !validOptional(request.BasePartitionKey) {
 		return nil, nil, ErrInput
@@ -305,12 +340,21 @@ func (s *Service) MoveAVSTenantPartition(ctx context.Context, request PartitionM
 			body[name] = *value
 		}
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{"Teams.AVS", "MovePartition"},
-		Header: configapi.CommandHeaders("Move-CsAvsTenantPartition"), Body: body}, http.StatusMultiStatus)
+	var decodedResult13 decodeArrayResult[PartitionMoveResult]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{"Teams.AVS",
+		"MovePartition",
+	}...).
+		SetHeaders(configapi.CommandHeaders("Move-CsAvsTenantPartition")).
+		SetBody(body).SetResult(&decodedResult13).
+		Post("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeArray[PartitionMoveResult](response.Body())
+	values := decodedResult13.Value
+
 	if err != nil {
 		return nil, response, err
 	}

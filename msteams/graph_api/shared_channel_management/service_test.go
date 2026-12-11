@@ -17,7 +17,7 @@ import (
 	associated "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/associated_team"
 	directory "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/shared_channel_management"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (

@@ -39,7 +39,7 @@ func TestUnitClientConfigurationPatchRetainsTypedSuccessAndMalformedReceipt(t *t
 					value, response, err := sdk.TeamsAdminAPI.TeamsClientConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{
 						Settings: resource.Settings{AllowEmailIntoChannel: policy.Set(false), RestrictedSenderList: policy.Null[string]()},
 					})
-					if response == nil || response.StatusCode() != 200 || !bytes.Equal(response.Body(), tc.body) {
+					if response == nil || response.StatusCode() != 200 || !bytes.Equal(response.Bytes(), tc.body) {
 						t.Fatal("PATCH lost the received response")
 					}
 					if tc.want != nil {

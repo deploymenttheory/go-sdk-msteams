@@ -134,7 +134,7 @@ func TestAccMeetingTemplatePermissionPopulatedAccess(t *testing.T) {
 	_, response, err := service.Create(ctx, names[0], permission.CreateRequest{Settings: permission.Settings{ScalarSettings: permission.ScalarSettings{Description: policy.Set("SDK lab non-default initial description")}, HiddenMeetingTemplates: policy.Set([]*permission.HiddenTemplate{permission.NewHiddenTemplate(ids[0])})}})
 	labkit.WriteResponseFixture(t, "teams_meeting_template_permission_policy", "create_populated_denied", response, map[string]string{names[0]: "fixture-policy"})
 	var api *client.APIError
-	if !errors.As(err, &api) || response == nil || api.StatusCode != 400 || !slices.Contains(api.ServiceErrorCodes, 40013) || !populatedTemplateUnauthorized(response.Body()) {
+	if !errors.As(err, &api) || response == nil || api.StatusCode != 400 || !slices.Contains(api.ServiceErrorCodes, 40013) || !populatedTemplateUnauthorized(response.Bytes()) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("native populated policy authorization outcome changed")
 	}

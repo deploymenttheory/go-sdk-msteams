@@ -5,7 +5,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // This example is compile-only. Membership can have succeeded before ownership fails.

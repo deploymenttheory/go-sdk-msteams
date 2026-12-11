@@ -21,20 +21,10 @@ import (
 type Service struct{ scope *client.Scope }
 
 // NewService constructs a lazy resource without authentication or HTTP.
-func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
+func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
 
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.scope == nil || s.scope.Session() == nil {
-		return client.ErrClosed
-	}
-	if s.scope.Backend() != client.Graph {
-		return client.ErrDestination
-	}
-	_, err := s.scope.Session().Info()
-	return err
+	return &Service{scope: scope}
 }
 
 func validOptions(o Options) bool {
@@ -61,9 +51,11 @@ type scan struct {
 // the failure are still scanned. The returned error is non-nil
 // only for invalid options, a closed client or a done context.
 func (s *Service) Enumerate(ctx context.Context, options Options) (Result, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return Result{}, err
 	}
+
 	if !validOptions(options) {
 		return Result{}, ErrInput
 	}
@@ -83,11 +75,9 @@ func (s *Service) Enumerate(ctx context.Context, options Options) (Result, error
 }
 
 func collect[T any](ctx context.Context, sc *scan, req client.Request) ([]T, error) {
-	req.Method, req.Replay = http.MethodGet, client.ReplaySafe
+	req.Method = http.MethodGet
 	req.Header = http.Header{"Accept": {"application/json"}}
-	pager, err := client.NewPager(sc.s.scope, req, func(data []byte) (client.PageContent[T], error) {
-		return client.DecodeCollection[T](data, "value", "@odata.nextLink")
-	}, sc.options.Paging)
+	pager, err := client.NewGraphPager[T](sc.s.scope, req, sc.options.Paging)
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +88,11 @@ func collect[T any](ctx context.Context, sc *scan, req client.Request) ([]T, err
 // fail records a non-fatal failure, or returns ctx's error when the context
 // ended (which stops the whole scan).
 func (sc *scan) fail(ctx context.Context, stage, id string, err error) error {
+	if sc == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return err
+	}
+
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
 	}
@@ -106,6 +101,11 @@ func (sc *scan) fail(ctx context.Context, stage, id string, err error) error {
 }
 
 func (sc *scan) sharePoint(ctx context.Context) error {
+	if sc == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return err
+	}
+
 	sites, listErr := collect[entity](ctx, sc, client.Request{Path: []string{"v1.0", "sites"}, Query: url.Values{"search": {"*"}}})
 	for _, site := range sites {
 		if site.ID == "" {
@@ -133,6 +133,11 @@ func (sc *scan) sharePoint(ctx context.Context) error {
 }
 
 func (sc *scan) oneDrive(ctx context.Context) error {
+	if sc == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return err
+	}
+
 	req := client.Request{Path: []string{"v1.0", "users"}}
 	if sc.options.OneDrive != "" {
 		req.Query = url.Values{"$filter": {"mail eq '" + strings.ReplaceAll(sc.options.OneDrive, "'", "''") + "'"}}
@@ -153,10 +158,20 @@ func (sc *scan) oneDrive(ctx context.Context) error {
 }
 
 func (sc *scan) drive(ctx context.Context, drive []string) error {
+	if sc == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return err
+	}
+
 	return sc.traverse(ctx, drive, "root", nil)
 }
 
 func (sc *scan) traverse(ctx context.Context, drive []string, itemID string, folder []string) error {
+	if sc == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return err
+	}
+
 	segments := append(append([]string{"v1.0"}, drive...), "items", itemID, "children")
 	items, listErr := collect[DriveItem](ctx, sc, client.Request{Path: segments})
 	for index := range items {

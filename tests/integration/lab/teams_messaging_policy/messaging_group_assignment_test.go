@@ -171,7 +171,7 @@ func TestAccMessagingPolicyGroupAssignment(t *testing.T) {
 	}
 	result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.CreateGroup(ctx, fixture.GroupID, "TeamsMessagingPolicy", settings(names[0]))
 	labkit.WriteResponseFixture(t, "policy_assignments", "group_messaging_create", response, replacements)
-	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
+	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Bytes()) != 0 && result == nil) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group assignment create failed")
 	}
@@ -209,7 +209,7 @@ func TestAccMessagingPolicyGroupAssignment(t *testing.T) {
 	t.Log("group policy create/read-back: passed")
 	result, response, err = sdk.TeamsAdminAPI.PolicyAssignments.UpdateGroupById(ctx, fixture.GroupID, "TeamsMessagingPolicy", settings(names[1]))
 	labkit.WriteResponseFixture(t, "policy_assignments", "group_messaging_update", response, replacements)
-	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
+	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Bytes()) != 0 && result == nil) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group assignment update failed")
 	}
@@ -219,7 +219,7 @@ func TestAccMessagingPolicyGroupAssignment(t *testing.T) {
 		t.Helper()
 		result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroupById(ctx, fixture.GroupID, "TeamsMessagingPolicy")
 		labkit.WriteResponseFixture(t, "policy_assignments", label+"_delete", response, replacements)
-		if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
+		if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Bytes()) != 0 && result == nil) {
 			labkit.LogAccessResponse(t, response, err)
 			t.Fatal("owned group assignment delete failed")
 		}

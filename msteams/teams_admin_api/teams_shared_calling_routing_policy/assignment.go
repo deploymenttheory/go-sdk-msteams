@@ -7,16 +7,18 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Assign requires one explicit scope. The parameterless Grant/Identity set has
 // no matching source operation; missing/mixed selection rejects before HTTP.
 // Nil/empty PolicyName remain distinct; backend clear/effect semantics are separate.
 func (s *Service) Assign(ctx context.Context, input policy.Assignment) (*Policy, *resty.Response, error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, nil, e
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
 	}
+
 	count := 0
 	if input.User != nil {
 		count++
@@ -53,19 +55,34 @@ func (s *Service) Assign(ctx context.Context, input policy.Assignment) (*Policy,
 		path = []string{"Skype.Policy", "tenants", "policies", "TeamsSharedCallingRoutingPolicy"}
 		body = map[string]any{"PolicyName": input.Tenant.PolicyName, "additionalParameters": nil, "forceSwitchPresent": input.Tenant.Force}
 	}
-	r, e := s.resource.Do(ctx, "Grant-CsTeamsSharedCallingRoutingPolicy", method, path, body, client.ReplayNever)
+	var v *Policy
+	r, e := s.resource.NewRequest(ctx).SetResult(&v).SetHeader("X-MS-CmdletName", "Grant-CsTeamsSharedCallingRoutingPolicy").SetPathSegments(path...).SetBody(body).Execute(method, "")
 	if e != nil {
 		return nil, r, e
 	}
-	v, e := policyrp.Decode[Policy](r)
 	return v, r, e
 }
 func (s *Service) AssignUser(ctx context.Context, id string, name *string) (*Policy, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.Assign(ctx, policy.Assignment{User: &policy.UserAssignment{Identity: id, PolicyName: name}})
 }
 func (s *Service) AssignGroup(ctx context.Context, id string, name *string, rank int32) (*Policy, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.Assign(ctx, policy.Assignment{Group: &policy.GroupAssignment{ID: id, PolicyName: name, Rank: rank}})
 }
 func (s *Service) AssignTenantDefault(ctx context.Context, name *string, force bool) (*Policy, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.Assign(ctx, policy.Assignment{Tenant: &policy.TenantAssignment{PolicyName: name, Force: force}})
 }

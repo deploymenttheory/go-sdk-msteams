@@ -9,7 +9,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid call park policy input")
-var ErrResponse = errors.New("unexpected call park policy response")
+var ErrResponse = client.ErrResponse
 
 // Policy retains arbitrary modern configuration fields and exact original JSON.
 // Known fields project independently; unprojectable future shapes remain raw.

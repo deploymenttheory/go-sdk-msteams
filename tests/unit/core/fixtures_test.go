@@ -60,8 +60,7 @@ func TestUnitTemplatePrimitiveRequestShapes(t *testing.T) {
 				Want: want,
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 					var value json.RawMessage
-					response, err := sdk.TeamsAdminAPI.Scope().Do(ctx, client.Request{Method: fixture.Method,
-						Path: segments, Query: parsed.Query(), Body: requestBody}, &value)
+					response, err := (sdk.TeamsAdminAPI.Scope()).NewRequest(ctx).SetPathSegments(segments...).SetQueryValues(parsed.Query()).SetBody(requestBody).SetResult(&value).Execute(fixture.Method, "")
 					return testutil.Observation{Value: value, Response: response, Err: err}
 				}}
 			result, err := testutil.Run(t.Context(), c)

@@ -11,7 +11,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	pd "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/provisioning_diagnostics"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (

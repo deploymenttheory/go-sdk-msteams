@@ -260,8 +260,23 @@ const (
 
 // Scope binds a backend service collection to its owning session.
 type Scope struct {
-	backend Backend
-	session *Session
+	backend      Backend
+	session      *Session
+	bindingError error
+	serviceBound bool
+}
+
+// Bind validates the service's backend once during construction without I/O.
+func (s *Scope) Bind(expected Backend) *Scope {
+	if s == nil {
+		return nil
+	}
+	copy := *s
+	copy.serviceBound = true
+	if s.backend != expected {
+		copy.bindingError = ErrDestination
+	}
+	return &copy
 }
 
 // NewScope binds service dependencies; no authentication or discovery occurs.
@@ -277,7 +292,53 @@ func knownBackend(backend Backend) bool {
 }
 
 // Backend returns the immutable service family.
-func (s *Scope) Backend() Backend { return s.backend }
+func (s *Scope) Backend() Backend {
+	if s == nil {
+		return ""
+	}
+	return s.backend
+}
 
 // Session supplies the shared session to resource adapters in this service family.
-func (s *Scope) Session() *Session { return s.session }
+func (s *Scope) Session() *Session {
+	if s == nil {
+		return nil
+	}
+	return s.session
+}
+
+// Info exposes the bound client's immutable identity metadata without I/O.
+func (s *Scope) Info() (SessionInfo, error) {
+	if s == nil {
+		return SessionInfo{}, ErrClosed
+	}
+	if s.bindingError != nil {
+		return SessionInfo{}, s.bindingError
+	}
+	return s.session.Info()
+}
+
+// Environment exposes the bound backend's configuration for resource URI values.
+func (s *Scope) Environment() (auth.Environment, error) {
+	if s == nil {
+		return auth.Environment{}, ErrClosed
+	}
+	if s.bindingError != nil {
+		return auth.Environment{}, s.bindingError
+	}
+	return s.session.Environment()
+}
+
+// Begin binds a workflow's context to this client's lifetime.
+func (s *Scope) Begin(ctx context.Context) (context.Context, context.CancelFunc, error) {
+	if err := CheckContext(ctx); err != nil {
+		return nil, nil, err
+	}
+	if s == nil {
+		return nil, nil, ErrClosed
+	}
+	if s.bindingError != nil {
+		return nil, nil, s.bindingError
+	}
+	return s.session.Begin(ctx)
+}

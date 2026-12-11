@@ -59,7 +59,7 @@ func TestUnitAssignmentInputAndContextBeforeCredentials(t *testing.T) {
 		}
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
-		if _, _, e := s.CreateGroup(canceled, "fixture-group", "Fixture", resource.GroupSettings{}); !errors.Is(e, context.Canceled) {
+		if _, _, e := s.CreateGroup(canceled, "fixture-group", "Fixture", resource.GroupSettings{PolicyName: policy.Set("Fixture")}); !errors.Is(e, context.Canceled) {
 			return testutil.Observation{Err: errors.New("cancellation lost")}
 		}
 		return testutil.Observation{}

@@ -3,6 +3,8 @@ package team
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 )
 
 // Visibility remains open to future Graph values on reads.
@@ -74,3 +76,5 @@ type CreateRequest struct {
 type ArchiveOptions struct {
 	ShouldSetSpoSiteReadOnlyForMembers *bool `json:"shouldSetSpoSiteReadOnlyForMembers,omitempty"`
 }
+
+func (*Team) UnmarshalEmptyResponse() error { return client.ErrDecode }

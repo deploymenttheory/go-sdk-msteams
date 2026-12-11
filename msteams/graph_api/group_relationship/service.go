@@ -2,8 +2,6 @@ package grouprelationship
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -12,11 +10,11 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
-	ErrUnexpectedStatus = errors.New("group reference returned an unexpected successful HTTP status")
+	ErrUnexpectedStatus = client.ErrUnexpectedStatus
 )
 
 type relationship struct {
@@ -25,47 +23,31 @@ type relationship struct {
 	defaultKind ReferenceKind
 }
 
-func (r *relationship) local() error {
-	if r == nil || r.scope == nil || r.scope.Session() == nil {
-		return client.ErrClosed
-	}
-	if r.scope.Backend() != client.Graph {
-		return client.ErrDestination
-	}
-	_, err := r.scope.Session().Info()
-	return err
-}
-
-func (r *relationship) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	return r.local()
-}
-
 func (r *relationship) request(method, groupID string) (client.Request, error) {
 	if !identifier.UUID(groupID) {
 		return client.Request{}, client.ErrRequest
 	}
 	req := client.Request{Method: method, Path: []string{"v1.0", "groups", groupID, r.name}, Header: http.Header{"Accept": {"application/json"}}}
-	if method == http.MethodGet {
-		req.Replay = client.ReplaySafe
-	}
 	return req, nil
 }
 
 func (r *relationship) empty(ctx context.Context, req client.Request) (*resty.Response, error) {
-	response, err := r.scope.Do(ctx, req, nil)
-	if err == nil && response.StatusCode() != http.StatusNoContent {
-		err = ErrUnexpectedStatus
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
 	}
+
+	response, err := r.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).Execute(req.Method, req.URL)
+
 	return response, err
 }
 
 func (r *relationship) addReference(ctx context.Context, groupID string, value Reference) (*resty.Response, error) {
-	if err := r.ready(ctx); err != nil {
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	req, err := r.request(http.MethodPost, groupID)
 	if err != nil {
 		return nil, err
@@ -82,7 +64,7 @@ func (r *relationship) addReference(ctx context.Context, groupID string, value R
 	default:
 		return nil, client.ErrRequest
 	}
-	env, err := r.scope.Session().Environment()
+	env, err := r.scope.Environment()
 	if err != nil {
 		return nil, err
 	}
@@ -94,9 +76,11 @@ func (r *relationship) addReference(ctx context.Context, groupID string, value R
 }
 
 func (r *relationship) removeReference(ctx context.Context, groupID string, id DirectoryObjectID) (*resty.Response, error) {
-	if err := r.ready(ctx); err != nil {
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	req, err := r.request(http.MethodDelete, groupID)
 	if err != nil {
 		return nil, err
@@ -147,40 +131,25 @@ func (r *relationship) listRequest(groupID string, options ListOptions) (client.
 	return req, nil
 }
 
-func decodePage(body []byte) (client.PageContent[DirectoryObject], error) {
-	return client.DecodeCollection[DirectoryObject](body, "value", "@odata.nextLink")
-}
-
 func (r *relationship) list(ctx context.Context, groupID string, options ListOptions) (*ListPage, *resty.Response, error) {
-	if err := r.ready(ctx); err != nil {
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	req, err := r.listRequest(groupID, options)
 	if err != nil {
 		return nil, nil, err
 	}
-	response, err := r.scope.Do(ctx, req, nil)
+	page, response, err := client.GetGraphPage[DirectoryObject](ctx, r.scope, req)
 	if err != nil {
 		return nil, response, err
 	}
-	if response.StatusCode() != http.StatusOK {
-		return nil, response, ErrUnexpectedStatus
-	}
-	content, err := decodePage(response.Body())
-	if err != nil {
-		return nil, response, err
-	}
-	page := &ListPage{Items: content.Items, NextLink: content.Next}
-	if json.Unmarshal(response.Body(), &page.RawFields) != nil {
-		return nil, response, client.ErrDecode
-	}
-	return page, response, nil
+	return &ListPage{Items: page.Items, NextLink: page.Next, RawFields: page.RawFields}, response, nil
 }
 
 func (r *relationship) newPager(groupID string, options ListOptions, limits client.PagingOptions) (*client.Pager[DirectoryObject], error) {
-	if err := r.local(); err != nil {
-		return nil, err
-	}
+
 	req, err := r.listRequest(groupID, options)
 	if err != nil {
 		return nil, err
@@ -189,13 +158,15 @@ func (r *relationship) newPager(groupID string, options ListOptions, limits clie
 		return nil, client.ErrPagination
 	}
 	limits.Style, limits.ExpectedStatus = client.LinkPaging, http.StatusOK
-	return client.NewPager(r.scope, req, decodePage, limits)
+	return client.NewGraphPager[DirectoryObject](r.scope, req, limits)
 }
 
 func (r *relationship) listAll(ctx context.Context, groupID string, options ListOptions, limits client.PagingOptions) (client.ListResult[DirectoryObject], error) {
-	if err := r.ready(ctx); err != nil {
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.ListResult[DirectoryObject]{}, err
 	}
+
 	pager, err := r.newPager(groupID, options, limits)
 	if err != nil {
 		return client.ListResult[DirectoryObject]{}, err

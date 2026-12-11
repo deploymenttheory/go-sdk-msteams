@@ -8,7 +8,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	aa "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/auto_attendants"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // These serializer-derived replies exercise optional DTO members and the

@@ -10,7 +10,7 @@ import (
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Location retains nullable/future data. Timestamp text is preserved without
@@ -36,7 +36,11 @@ func (v Location) GoString() string { return v.String() }
 
 type Service struct{ scope *client.Scope }
 
-func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
+func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Regions)
+
+	return &Service{scope: scope}
+}
 
 func (s *Service) get(ctx context.Context, kind, id string) (*Location, *resty.Response, error) {
 	if err := client.CheckContext(ctx); err != nil {
@@ -51,22 +55,34 @@ func (s *Service) get(ctx context.Context, kind, id string) (*Location, *resty.R
 	if strings.TrimSpace(id) == "" || id == "." || id == ".." || strings.ContainsRune(id, '\\') || strings.ContainsFunc(id, unicode.IsControl) {
 		return nil, nil, client.ErrRequest
 	}
-	response, err := s.scope.Do(ctx, client.Request{Method: http.MethodGet, Path: []string{"api", "tms", "prod", kind, id, "region"}, Header: http.Header{"Accept": {"application/json"}}, Replay: client.ReplaySafe}, nil)
+
+	var value Location
+	response, err := s.scope.NewRequest(ctx).SetPathSegments([]string{"api", "tms", "prod", kind, id,
+		"region"}...).SetHeaders(http.Header{"Accept": {"application/json"}}).
+		SetResult(&value).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	var value Location
-	if json.Unmarshal(response.Body(), &value) != nil {
-		return nil, response, client.ErrDecode
-	}
+
 	return &value, response, nil
 }
 
 // GetForUser addresses one supplied identity without Graph lookup. The region
 // profile enforces delegated mode and exact Region.Read.All before credentials.
 func (s *Service) GetForUser(ctx context.Context, id string) (*Location, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.get(ctx, "users", id)
 }
 func (s *Service) GetForGroup(ctx context.Context, id string) (*Location, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.get(ctx, "groups", id)
 }

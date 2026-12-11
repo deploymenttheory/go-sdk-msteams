@@ -15,7 +15,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -24,31 +24,21 @@ const (
 )
 
 // Service composes the bound ConfigAPI backend with lazy forest discovery.
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService performs no I/O. Pass the backend bound to ConfigAPI's audience.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-
-func (s *Service) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
 }
 
 // boolText is .NET Boolean.ToString, the module's query spelling.
 func boolText(value bool) string {
+
 	if value {
 		return "True"
 	}
 	return "False"
-}
-
-func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
 }
 
 // envelope decodes the required CallQueue property of a response.
@@ -65,9 +55,11 @@ func envelope(raw []byte) (*CallQueue, error) {
 // List reads call queues (Get-CsCallQueue without Identity). The module always
 // sends FilterInvalidObos=False. No queue is a non-nil empty slice.
 func (s *Service) List(ctx context.Context, options *ListOptions) ([]*CallQueue, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	query := url.Values{"FilterInvalidObos": {"False"}}
 	if options != nil {
 		if (options.First != nil && *options.First < 0) || (options.Skip != nil && *options.Skip < 0) {
@@ -92,15 +84,19 @@ func (s *Service) List(ctx context.Context, options *ListOptions) ([]*CallQueue,
 			query.Set("Descending", boolText(*options.Descending))
 		}
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{root, queue}, Query: query,
-		Header: configapi.CommandHeaders("Get-CsCallQueue"), Replay: client.ReplaySafe}, http.StatusOK)
-	if err != nil {
-		return nil, response, err
-	}
+
 	var body struct {
 		CallQueues []*CallQueue `json:"CallQueues"`
 	}
-	if json.Unmarshal(response.Body(), &body) != nil || body.CallQueues == nil {
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{root, queue}...,
+	).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsCallQueue")).SetBody(
+		nil).SetResult(&body).
+		Execute(http.MethodGet, "")
+	if err != nil {
+		return nil, response, err
+	}
+
+	if body.CallQueues == nil {
 		return nil, response, client.ErrDecode
 	}
 	for _, value := range body.CallQueues {
@@ -114,18 +110,20 @@ func (s *Service) List(ctx context.Context, options *ListOptions) ([]*CallQueue,
 // GetById reads one call queue (Get-CsCallQueue -Identity). The service
 // answers an unknown or deleted identity with HTTP 400, not 404.
 func (s *Service) GetById(ctx context.Context, identity string) (*CallQueue, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(identity) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{root, queue, identity}, Query: url.Values{"FilterInvalidObos": {"False"}},
-		Header: configapi.CommandHeaders("Get-CsCallQueue"), Replay: client.ReplaySafe}, http.StatusOK)
+	var decodedResponse4 requestDecodedEnvelope
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{root, queue, identity}...).SetQueryValues(url.Values{"FilterInvalidObos": {"False"}}).SetHeaders(configapi.CommandHeaders("Get-CsCallQueue")).SetResult(&decodedResponse4).Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := envelope(response.Body())
+	value := decodedResponse4.Value
 	if err != nil {
 		return nil, response, err
 	}
@@ -185,9 +183,11 @@ func writeQuery(options *WriteOptions) (url.Values, bool) {
 // answers with the created queue. Create is never replayed automatically;
 // reconcile a lost response with List and NameFilter.
 func (s *Service) Create(ctx context.Context, settings Settings, options *WriteOptions) (*CallQueue, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	settings, ok := normalize(settings)
 	query, queryOK := writeQuery(options)
 	if !ok || !queryOK || settings.Name == nil {
@@ -197,12 +197,12 @@ func (s *Service) Create(ctx context.Context, settings Settings, options *WriteO
 		off := false
 		settings.PresenceAwareRouting = &off
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{root, queue}, Query: query,
-		Header: configapi.CommandHeaders("New-CsCallQueue"), Body: settings}, http.StatusOK, http.StatusCreated)
+	var decodedResponse5 requestDecodedEnvelope
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{root, queue}...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("New-CsCallQueue")).SetBody(settings).SetResult(&decodedResponse5).Post("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := envelope(response.Body())
+	value := decodedResponse5.Value
 	if err != nil {
 		return nil, response, err
 	}
@@ -215,40 +215,42 @@ func (s *Service) Create(ctx context.Context, settings Settings, options *WriteO
 // returned queue is nil when the service sends no body; read it back with
 // GetById as the module does.
 func (s *Service) UpdateById(ctx context.Context, identity string, settings Settings, options *WriteOptions) (*CallQueue, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	settings, ok := normalize(settings)
 	query, queryOK := writeQuery(options)
 	if !ok || !queryOK || !identifier.Segment(identity) || settings.Name == nil {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPut, Path: []string{root, queue, identity}, Query: query,
-		Header: configapi.CommandHeaders("Set-CsCallQueue"), Body: settings}, http.StatusOK, http.StatusNoContent)
-	if err != nil {
-		return nil, response, err
-	}
-	if strings.TrimSpace(string(response.Body())) == "" {
-		return nil, response, nil
-	}
+
 	var body struct {
 		CallQueue *CallQueue `json:"CallQueue"`
 	}
-	if json.Unmarshal(response.Body(), &body) != nil {
-		return nil, response, client.ErrDecode
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{root, queue, identity}...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Set-CsCallQueue")).SetBody(settings).SetResult(&body).
+		Execute(http.MethodPut, "")
+	if err != nil {
+		return nil, response, err
 	}
+	if strings.TrimSpace(string(response.Bytes())) == "" {
+		return nil, response, nil
+	}
+
 	return body.CallQueue, response, nil
 }
 
 // DeleteById removes a call queue (Remove-CsCallQueue). The module reads the
 // queue first only to echo it; a missing queue is an HTTP 400 API error.
 func (s *Service) DeleteById(ctx context.Context, identity string) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Segment(identity) {
 		return nil, ErrInput
 	}
-	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{root, queue, identity},
-		Header: configapi.CommandHeaders("Remove-CsCallQueue")}, http.StatusOK, http.StatusNoContent)
+	return s.client.NewRequest(ctx).SetPathSegments([]string{root, queue, identity}...).SetHeaders(configapi.CommandHeaders("Remove-CsCallQueue")).Delete("")
 }

@@ -83,7 +83,7 @@ func TestUnitAudioCallHoldReplaysVerifiedTenantResponses(t *testing.T) {
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
-		if receipt != nil || response == nil || response.StatusCode() != 201 || len(response.Body()) != 0 {
+		if receipt != nil || response == nil || response.StatusCode() != 201 || len(response.Bytes()) != 0 {
 			t.Fatal("actual empty create receipt changed")
 		}
 		before, _, err := policies.GetById(ctx, identity)
@@ -97,7 +97,7 @@ func TestUnitAudioCallHoldReplaysVerifiedTenantResponses(t *testing.T) {
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
-		if result != nil || response == nil || response.StatusCode() != 204 || len(response.Body()) != 0 {
+		if result != nil || response == nil || response.StatusCode() != 204 || len(response.Bytes()) != 0 {
 			t.Fatal("actual empty update receipt changed")
 		}
 		after, _, err := policies.GetById(ctx, identity)

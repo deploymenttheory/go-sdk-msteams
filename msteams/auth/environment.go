@@ -98,7 +98,7 @@ func ResolveEnvironment(cloud string, overrides *Endpoints) (Environment, error)
 
 func httpsOrigin(value string) (string, bool) {
 	u, err := url.Parse(value)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" || u.Opaque != "" || u.RawPath != "" || (u.Path != "" && u.Path != "/") {
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" || u.Opaque != "" || u.RawPath != "" || u.Path != "" && u.Path != "/" {
 		return "", false
 	}
 	return "https://" + strings.ToLower(u.Host), true

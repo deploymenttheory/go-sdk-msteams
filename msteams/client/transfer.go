@@ -1,8 +1,8 @@
 package client
 
 import (
+	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"mime"
@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
@@ -49,7 +49,7 @@ func (s *Scope) Upload(ctx context.Context, request Request, source io.ReadClose
 			err = errors.Join(err, ErrStreamClose)
 		}
 	}()
-	if maxBytes <= 0 || request.Body != nil || request.Replay != ReplayNever || request.RefreshOnUnauthorized || (request.Method != http.MethodPost && request.Method != http.MethodPut && request.Method != http.MethodPatch) {
+	if maxBytes <= 0 || request.Body != nil || (request.Method != http.MethodPost && request.Method != http.MethodPut && request.Method != http.MethodPatch) {
 		return nil, ErrRequest
 	}
 	if _, _, parseErr := mime.ParseMediaType(contentType); parseErr != nil || contentType == "" {
@@ -70,11 +70,16 @@ func (s *Scope) Upload(ctx context.Context, request Request, source io.ReadClose
 	if sourceErr := bounded.failure(); sourceErr != nil {
 		err = errors.Join(err, sourceErr)
 	}
-	if err == nil && result != nil && len(response.Body()) != 0 {
-		if json.Unmarshal(response.Body(), result) != nil {
-			return response, ErrDecode
+	if err == nil {
+		if err = s.validateResponse(request, response.StatusCode()); err != nil {
+			return response, err
 		}
-		response.Request.Result = result
+		if err = decodeResult(response, result); err != nil {
+			return response, err
+		}
+		if result != nil {
+			response.Request.Result = result
+		}
 	}
 	return response, err
 }
@@ -89,7 +94,7 @@ func (s *Scope) Upload(ctx context.Context, request Request, source io.ReadClose
 func (s *Scope) Download(ctx context.Context, request Request, destination io.Writer, maxBytes int64) (response *resty.Response, count int64, err error) {
 	ctx, observed := s.observe(ctx, request.Method)
 	defer func() { observed.finish(response, err) }()
-	if nilStream(destination) || maxBytes <= 0 || request.Method != http.MethodGet || request.Body != nil || request.Replay != ReplayNever || request.RefreshOnUnauthorized {
+	if nilStream(destination) || maxBytes <= 0 || request.Method != http.MethodGet || request.Body != nil {
 		return nil, 0, ErrRequest
 	}
 	return s.transfer(ctx, request, nil, nil, destination, maxBytes, observed)
@@ -110,12 +115,12 @@ func (s *Scope) transfer(ctx context.Context, request Request, body io.Reader, s
 	controls := s.session.requests
 	operation, stop := context.WithTimeout(operation, controls.policy.Timeout)
 	defer stop()
+	if err := normalizeDestination(&request); err != nil {
+		return nil, 0, err
+	}
 	if source != nil {
 		stopClose := context.AfterFunc(operation, func() { _ = source.Close() })
 		defer stopClose()
-	}
-	if request.MinimumRetryDelay < 0 {
-		return nil, 0, ErrRequest
 	}
 	profile, err := s.profile()
 	if err != nil {
@@ -134,6 +139,9 @@ func (s *Scope) transfer(ctx context.Context, request Request, body io.Reader, s
 		return nil, 0, err
 	}
 	for {
+		if err := controls.pace(operation); err != nil {
+			return nil, 0, err
+		}
 		if err := controls.acquire(operation); err != nil {
 			return nil, 0, err
 		}
@@ -178,7 +186,7 @@ func (s *Scope) transfer(ctx context.Context, request Request, body io.Reader, s
 		return nil, 0, ErrTransport
 	}
 	response = &resty.Response{RawResponse: raw, Request: &resty.Request{Method: request.Method, URL: destination.String(), Header: headers.Clone(), RawRequest: rawRequest}}
-	if response.IsSuccess() && sink != nil {
+	if response.IsStatusSuccess() && sink != nil {
 		count, err = copyDownload(operation, sink, raw.Body, maxBytes)
 	} else {
 		var content []byte
@@ -189,8 +197,8 @@ func (s *Scope) transfer(ctx context.Context, request Request, body io.Reader, s
 		} else if err != nil {
 			err = transferReadError(err)
 		}
-		response.SetBody(content)
-		if !response.IsSuccess() {
+		response.Body = io.NopCloser(bytes.NewReader(content))
+		if !response.IsStatusSuccess() {
 			err = errors.Join(err, normalizeError(s.backend, response))
 		}
 	}

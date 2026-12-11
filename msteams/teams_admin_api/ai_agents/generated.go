@@ -216,3 +216,19 @@ func firstGeneratedByte(raw []byte) byte {
 	}
 	return raw[0]
 }
+
+// generatedProjection preserves the generated API's empty and array-root semantics.
+type generatedProjection[T any] struct{ Value *T }
+
+func (r *generatedProjection[T]) UnmarshalJSON(raw []byte) error {
+	fields, err := generatedNode(raw)
+	if err != nil || fields == nil {
+		return err
+	}
+	var model T
+	if json.Unmarshal(raw, &model) != nil {
+		return client.ErrDecode
+	}
+	r.Value = &model
+	return nil
+}

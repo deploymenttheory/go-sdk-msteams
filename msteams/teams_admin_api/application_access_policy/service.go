@@ -3,7 +3,6 @@ package applicationaccesspolicy
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -11,19 +10,23 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // ErrResponse identifies a success response outside the evidenced operation contract.
-var ErrResponse = errors.New("unexpected application access policy response")
+var ErrResponse = client.ErrResponse
 
 // Service uses an injected backend client and adds ConfigAPI discovery/routing.
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService performs no I/O. The backend must be bound to ConfigAPI's audience.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
+}
 
 func path(identity string) []string {
+
 	base := []string{"Skype.Policy", "configurations", "ApplicationAccessPolicy"}
 	if identity != "" {
 		base = append(base, "configuration", identity)
@@ -35,31 +38,18 @@ func validIdentity(identity string) bool {
 	return strings.TrimSpace(identity) != "" && identity != "." && identity != ".." && !strings.ContainsAny(identity, "\x00\r\n")
 }
 
-func (s *Service) do(ctx context.Context, command string, request client.Request, result any, statuses ...int) (*resty.Response, error) {
-	if err := client.CheckContext(ctx); err != nil {
-		return nil, err
-	}
-	if s == nil || s.client == nil {
-		return nil, client.ErrClosed
-	}
-	// Native operation metadata uses the corresponding public command name.
-	// It is not reconstructed from a PowerShell invocation/runspace.
-	request.Header = request.Header.Clone()
-	if request.Header == nil {
-		request.Header = make(http.Header)
-	}
-	request.Header.Set("Accept", "application/json")
-	request.Header.Set("X-MS-CmdletName", command)
-	return client.DoExpected(ctx, s.client, request, result, ErrResponse, statuses...)
-}
-
 // GetById reads one policy; Identity is escaped as one complete path segment.
 func (s *Service) GetById(ctx context.Context, identity string) (*Policy, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if !validIdentity(identity) {
 		return nil, nil, ErrInput
 	}
 	var policy Policy
-	response, err := s.do(ctx, "Get-CsApplicationAccessPolicy", client.Request{Method: http.MethodGet, Path: path(identity), Replay: client.ReplaySafe}, &policy, http.StatusOK)
+	response, err := s.client.NewRequest(ctx).SetPathSegments(path(identity)...).SetHeaders(make(http.Header)).SetResult((&policy)).SetHeader("Accept", "application/json").SetHeader("X-MS-CmdletName", "Get-CsApplicationAccessPolicy").Get("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -71,8 +61,13 @@ func (s *Service) GetById(ctx context.Context, identity string) (*Policy, *resty
 
 // List reads the service's bare array. No unlimited paging guarantee is inferred.
 func (s *Service) List(ctx context.Context) ([]Policy, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	var raw json.RawMessage
-	response, err := s.do(ctx, "Get-CsApplicationAccessPolicy", client.Request{Method: http.MethodGet, Path: path(""), Replay: client.ReplaySafe}, &raw, http.StatusOK)
+	response, err := s.client.NewRequest(ctx).SetPathSegments(path("")...).SetHeaders(make(http.Header)).SetResult((&raw)).SetHeader("Accept", "application/json").SetHeader("X-MS-CmdletName", "Get-CsApplicationAccessPolicy").Get("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -97,6 +92,11 @@ func (s *Service) List(ctx context.Context) ([]Policy, *resty.Response, error) {
 
 // Create submits one POST and returns the policy body when the service provides it.
 func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if !validIdentity(input.Identity) {
 		return nil, nil, ErrInput
 	}
@@ -105,7 +105,7 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *re
 		return nil, nil, err
 	}
 	var value Policy
-	response, err := s.do(ctx, "New-CsApplicationAccessPolicy", client.Request{Method: http.MethodPost, Path: path(""), Body: body, Replay: client.ReplayNever}, &value, http.StatusCreated)
+	response, err := s.client.NewRequest(ctx).SetPathSegments(path("")...).SetHeaders(make(http.Header)).SetBody(body).SetResult((&value)).SetHeader("Accept", "application/json").SetHeader("X-MS-CmdletName", "New-CsApplicationAccessPolicy").Post("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -118,6 +118,11 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *re
 // UpdateById sends the evidenced sparse PUT, not PATCH. Nil fields remain
 // absent; empty Description and an explicit empty AppIDs replacement survive.
 func (s *Service) UpdateById(ctx context.Context, identity string, input UpdateRequest) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	if !validIdentity(identity) {
 		return nil, ErrInput
 	}
@@ -125,34 +130,54 @@ func (s *Service) UpdateById(ctx context.Context, identity string, input UpdateR
 	if err != nil {
 		return nil, err
 	}
-	return s.do(ctx, "Set-CsApplicationAccessPolicy", client.Request{Method: http.MethodPut, Path: path(identity), Body: body}, nil, http.StatusNoContent)
+	return s.client.NewRequest(ctx).SetPathSegments(path(identity)...).SetHeaders(make(http.Header)).SetBody(body).SetResult(nil).SetHeader("Accept", "application/json").SetHeader("X-MS-CmdletName", "Set-CsApplicationAccessPolicy").Put("")
 }
 
 // DeleteById removes one policy and returns its HTTP metadata.
 func (s *Service) DeleteById(ctx context.Context, identity string) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	if !validIdentity(identity) {
 		return nil, ErrInput
 	}
-	return s.do(ctx, "Remove-CsApplicationAccessPolicy", client.Request{Method: http.MethodDelete, Path: path(identity)}, nil, http.StatusNoContent)
+	return s.client.NewRequest(ctx).SetPathSegments(path(identity)...).SetHeaders(make(http.Header)).SetResult(nil).SetHeader("Accept", "application/json").SetHeader("X-MS-CmdletName", "Remove-CsApplicationAccessPolicy").Delete("")
 }
 
 // AssignToUser assigns a policy. Empty policyName sends the evidenced clear form.
 func (s *Service) AssignToUser(ctx context.Context, user, policyName string) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	if !validIdentity(user) {
 		return nil, ErrInput
 	}
-	return s.do(ctx, "Grant-CsApplicationAccessPolicy", client.Request{Method: http.MethodPatch, Path: []string{"Skype.Policy", "users", user, "policies", "ApplicationAccessPolicy"}, Body: map[string]any{"policyName": policyName}}, nil, http.StatusOK)
+	return s.client.NewRequest(ctx).SetPathSegments([]string{"Skype.Policy", "users", user, "policies", "ApplicationAccessPolicy"}...).SetHeaders(make(http.Header)).SetBody(map[string]any{"policyName": policyName}).SetResult(nil).SetHeader("Accept", "application/json").SetHeader("X-MS-CmdletName", "Grant-CsApplicationAccessPolicy").Patch("")
 }
 
 // AssignTenantDefault changes the tenant assignment, separately from policy CRUD.
 func (s *Service) AssignTenantDefault(ctx context.Context, policyName string, force bool) (*resty.Response, error) {
-	return s.do(ctx, "Grant-CsApplicationAccessPolicy", client.Request{Method: http.MethodPatch, Path: []string{"Skype.Policy", "tenants", "policies", "ApplicationAccessPolicy"}, Body: map[string]any{"policyName": policyName, "forceSwitchPresent": force}}, nil, http.StatusOK)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
+	return s.client.NewRequest(ctx).SetPathSegments([]string{"Skype.Policy", "tenants", "policies", "ApplicationAccessPolicy"}...).SetHeaders(make(http.Header)).SetBody(map[string]any{"policyName": policyName, "forceSwitchPresent": force}).SetResult(nil).SetHeader("Accept", "application/json").SetHeader("X-MS-CmdletName", "Grant-CsApplicationAccessPolicy").Patch("")
 }
 
 // AssignToGroup returns the native operation receipt on 202 and nil on 204.
 // An explicit priority, including zero, is sent. The PowerShell composition omits
 // zero Rank; callers mirroring that adapter should pass nil for zero.
 func (s *Service) AssignToGroup(ctx context.Context, group, policyName string, priority *int) (*GroupAssignment, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if !validIdentity(group) {
 		return nil, nil, ErrInput
 	}
@@ -161,7 +186,7 @@ func (s *Service) AssignToGroup(ctx context.Context, group, policyName string, p
 		body["priority"] = *priority
 	}
 	var raw json.RawMessage
-	response, err := s.do(ctx, "Grant-CsApplicationAccessPolicy", client.Request{Method: http.MethodPost, Path: []string{"Skype.Policy", "groupPolicyAssignments", group, "policyTypes", "ApplicationAccessPolicy"}, Body: body}, &raw, http.StatusAccepted, http.StatusNoContent)
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{"Skype.Policy", "groupPolicyAssignments", group, "policyTypes", "ApplicationAccessPolicy"}...).SetHeaders(make(http.Header)).SetBody(body).SetResult((&raw)).SetHeader("Accept", "application/json").SetHeader("X-MS-CmdletName", "Grant-CsApplicationAccessPolicy").Post("")
 	if err != nil {
 		return nil, response, err
 	}

@@ -59,7 +59,7 @@ class UnitFailureTests(unittest.TestCase):
         step = workflow.split('      - name: Offline unit tests\n', 1)[1].split('      - name:', 1)[0]
         self.assertIn('shell: bash', step)
         self.assertIn('set -o pipefail', step)
-        self.assertIn("go test -json -count=1 -shuffle=on -run '^(TestUnit|Example)' ./... 2>&1 | python3 tools/acceptance/unit_failures.py", step)
+        self.assertIn("go test -json -count=1 -shuffle=on -run '^(TestUnit|Example)' ./msteams/... ./internal/... ./scripts/... ./tests/... 2>&1 | python3 tools/acceptance/unit_failures.py", step)
         self.assertNotIn('||', step)
 
     def test_pipefail_cannot_turn_original_go_failure_into_success(self):

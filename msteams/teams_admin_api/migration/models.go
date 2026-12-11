@@ -11,7 +11,7 @@ import (
 var ErrInput = errors.New("migration input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected migration response")
+var ErrResponse = client.ErrResponse
 
 // Meeting migration states and types documented by Get-CsMeetingMigrationStatus.
 // Other values pass through unchanged; the service owns validation.

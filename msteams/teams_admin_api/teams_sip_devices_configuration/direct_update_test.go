@@ -74,7 +74,11 @@ func TestUnitDirectUpdateValidatesBeforeCredentials(t *testing.T) {
 				ctx, cancel = context.WithCancel(ctx)
 				cancel()
 			}
-			value, response, err := sdk.TeamsAdminAPI.TeamsSipDevicesConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{Controls: policy.Controls{Force: new(false)}})
+			input := resource.UpdateRequest{Controls: policy.Controls{Force: new(false)}}
+			if cancelled {
+				input = resource.UpdateRequest{Settings: resource.Settings{BulkSignIn: policy.Null[string]()}}
+			}
+			value, response, err := sdk.TeamsAdminAPI.TeamsSipDevicesConfigurations.UpdateById(ctx, "Global", input)
 			if value != nil || response != nil {
 				t.Fatal("local rejection invented resource or response")
 			}

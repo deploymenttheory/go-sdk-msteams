@@ -12,7 +12,7 @@ var ErrInput = errors.New("invalid SIP devices gateway input")
 
 // ErrResponse identifies an undeclared successful HTTP status. The module
 // accepts only 200 for every gateway operation.
-var ErrResponse = errors.New("unexpected SIP devices gateway response")
+var ErrResponse = client.ErrResponse
 
 // BulkSignInItem is one row of a bulk sign-in request (SdgBulkSignInRequestItem).
 // Nil fields are omitted from the body, as the module omits null values.

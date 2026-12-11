@@ -9,7 +9,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid room video teleconferencing policy input")
-var ErrResponse = errors.New("unexpected room video teleconferencing policy response")
+var ErrResponse = client.ErrResponse
 
 // Policy retains arbitrary modern configuration fields and exact original JSON.
 // Known fields project independently; unprojectable future shapes remain raw.

@@ -11,7 +11,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 type doFunc func(context.Context, client.Request, any) (*resty.Response, error)
@@ -30,7 +30,7 @@ func TestUnitDiscoveryNormalizationCachingAndHeaderOwnership(t *testing.T) {
 	base := doFunc(func(_ context.Context, request client.Request, result any) (*resty.Response, error) {
 		if request.Path[0] == "Teams.Tenant" {
 			discoveries++
-			if request.Method != http.MethodGet || request.Replay != client.ReplaySafe || request.Header.Get("X-MS-Target-Uri") != "" {
+			if request.Method != http.MethodGet || request.Header.Get("X-MS-Target-Uri") != "" {
 				t.Error("discovery request contract changed")
 			}
 			return metadata(200), json.Unmarshal([]byte(`{"Endpoints":{"AdminServiceEndpoint":"admin.example.invalid:8443/path?q=ignored#ignored"}}`), result)
@@ -39,7 +39,7 @@ func TestUnitDiscoveryNormalizationCachingAndHeaderOwnership(t *testing.T) {
 		if request.Header.Get("X-MS-Target-Uri") != "https://admin.example.invalid/" {
 			t.Error("target root normalization differs")
 		}
-		if request.Header.Get("X-Fixture") != "preserved" || request.Replay != client.ReplayNever {
+		if request.Header.Get("X-Fixture") != "preserved" {
 			t.Error("headers/replay changed")
 		}
 		return metadata(204), nil
@@ -50,7 +50,7 @@ func TestUnitDiscoveryNormalizationCachingAndHeaderOwnership(t *testing.T) {
 	}
 	headers := http.Header{"X-Fixture": {"preserved"}}
 	for range 2 {
-		if _, err := adapter.Do(t.Context(), client.Request{Method: http.MethodPut, Path: []string{"Skype.Policy", "fixture"}, Header: headers}, nil); err != nil {
+		if _, err := (adapter).NewRequest(t.Context()).SetPathSegments([]string{"Skype.Policy", "fixture"}...).SetHeaders(headers).Put(""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -80,7 +80,7 @@ func TestUnitInvalidDiscoveryNeverFallsBackOrCaches(t *testing.T) {
 				return metadata(200), json.Unmarshal([]byte(test.body), result)
 			}))
 			for range 2 {
-				response, err := adapter.Do(t.Context(), client.Request{Method: http.MethodGet, Path: []string{"Skype.Policy", "fixture"}}, nil)
+				response, err := (adapter).NewRequest(t.Context()).SetPathSegments([]string{"Skype.Policy", "fixture"}...).Get("")
 				if !errors.Is(err, configapi.ErrDiscovery) || response == nil || response.StatusCode() != 200 {
 					t.Fatal("invalid discovery or its metadata lost")
 				}
@@ -98,7 +98,7 @@ func TestUnitDiscoveryAuthorizationMetadataPropagates(t *testing.T) {
 	adapter := configapi.New(doFunc(func(context.Context, client.Request, any) (*resty.Response, error) {
 		return expected, &client.APIError{Backend: client.TeamsAdmin, StatusCode: 403}
 	}))
-	actual, err := adapter.Do(t.Context(), client.Request{Method: http.MethodGet, Path: []string{"Skype.Policy", "fixture"}}, nil)
+	actual, err := (adapter).NewRequest(t.Context()).SetPathSegments([]string{"Skype.Policy", "fixture"}...).Get("")
 	if actual != expected {
 		t.Fatal("discovery response metadata discarded")
 	}
@@ -129,7 +129,7 @@ func TestUnitQueuedDiscoveryRespectsCancellation(t *testing.T) {
 		}))
 		first := make(chan error, 1)
 		go func() {
-			_, err := adapter.Do(t.Context(), client.Request{Method: http.MethodGet, Path: []string{"Skype.Policy", "fixture"}}, nil)
+			_, err := (adapter).NewRequest(t.Context()).SetPathSegments([]string{"Skype.Policy", "fixture"}...).Get("")
 			first <- err
 		}()
 		<-started
@@ -137,7 +137,7 @@ func TestUnitQueuedDiscoveryRespectsCancellation(t *testing.T) {
 		defer cancel()
 		second := make(chan error, 1)
 		go func() {
-			_, err := adapter.Do(ctx, client.Request{Method: http.MethodGet, Path: []string{"Skype.Policy", "fixture"}}, nil)
+			_, err := (adapter).NewRequest(ctx).SetPathSegments([]string{"Skype.Policy", "fixture"}...).Get("")
 			second <- err
 		}()
 		synctest.Wait()
@@ -173,7 +173,7 @@ func TestUnitTargetSegmentExtendsForestAndRejectsPathText(t *testing.T) {
 	})
 	adapter := configapi.New(base)
 	for _, segment := range []string{"HostedMigration", ""} {
-		if _, err := adapter.DoTarget(t.Context(), segment, client.Request{Method: http.MethodPost, Path: []string{"Teams.HostedMigrationService", "ValidateUser"}}, nil); err != nil {
+		if _, err := adapter.NewTargetRequest(t.Context(), segment).SetPathSegments("Teams.HostedMigrationService", "ValidateUser").Post(""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -181,11 +181,15 @@ func TestUnitTargetSegmentExtendsForestAndRejectsPathText(t *testing.T) {
 		t.Fatalf("target segment differs: %q", targets)
 	}
 	for _, segment := range []string{"a/b", `a\b`, "a?b", "a#b", "%2f", "a b", "..", ".", "a\x7f"} {
-		if _, err := adapter.DoTarget(t.Context(), segment, client.Request{Method: http.MethodPost, Path: []string{"x"}}, nil); !errors.Is(err, client.ErrRequest) {
+		if _, err := adapter.NewTargetRequest(t.Context(), segment).SetPathSegments("x").Post(""); !errors.Is(err, client.ErrRequest) {
 			t.Fatalf("segment %q was accepted", segment)
 		}
 	}
 	if len(targets) != 2 {
 		t.Fatal("rejected segment reached the backend")
 	}
+}
+
+func (f doFunc) NewRequest(ctx context.Context) *client.RequestBuilder {
+	return client.NewRequest(ctx, f.Do)
 }

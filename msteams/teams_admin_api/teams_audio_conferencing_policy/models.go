@@ -10,7 +10,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid audio conferencing policy input")
-var ErrResponse = errors.New("unexpected audio conferencing policy response")
+var ErrResponse = client.ErrResponse
 
 // Policy retains arbitrary modern configuration fields independently of projections.
 // Future shapes in a known field remain in RawFields/RawJSON if not projectable.

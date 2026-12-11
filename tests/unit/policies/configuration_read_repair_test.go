@@ -8,7 +8,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Inputs are authored from actual own pinned DTO read projections. These are
@@ -44,7 +44,7 @@ func TestUnitConfigurationSixOwnScalarReadsKeepTypedAndRawViewsSeparate(t *testi
 		t.Run(tc.name, func(t *testing.T) {
 			result, err := testutil.Run(t.Context(), testutil.Case{Name: tc.name, Steps: []testutil.Exchange{pol91ConfigurationWire(tc.resource, "GET", "Get-Cs"+tc.resource, nil, 200, []byte(tc.body))}, Want: testutil.Expected{Status: 200, Body: []byte(tc.body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				v, r, e := tc.read(ctx, sdk)
-				if e != nil || v == nil || r == nil || string(r.Body()) != tc.body {
+				if e != nil || v == nil || r == nil || string(r.Bytes()) != tc.body {
 					t.Fatal("own scalar read lost value or raw receipt")
 				}
 				value := reflect.ValueOf(v).Elem()

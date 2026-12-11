@@ -11,7 +11,7 @@ import (
 var ErrInput = errors.New("tenant identity input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected tenant identity response")
+var ErrResponse = client.ErrResponse
 
 // ErrOnlineDirectoryTenantDeprecated is the module's local outcome for
 // Get-CsOnlineDirectoryTenant, which dispatches to Invoke-CsDeprecatedError and

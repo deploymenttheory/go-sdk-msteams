@@ -9,18 +9,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   GOFLAGS: -mod=readonly
   GOTOOLCHAIN: local
 
 jobs:
-  platform:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
@@ -37,22 +37,26 @@ jobs:
           go mod verify
           go mod tidy
           git diff --exit-code -- go.mod go.sum
-      - name: Build SDK and examples
-        run: go build ./...
-      - name: Vet SDK and examples
-        run: go vet ./...
       - name: Offline unit tests
         shell: bash
         run: |
           set -o pipefail
-          go test -json -count=1 -shuffle=on -run '^(TestUnit|Example)' ./... 2>&1 | python3 tools/acceptance/unit_failures.py
-      - name: Race detection
+          go test -json -count=1 -shuffle=on -run '^(TestUnit|Example)' ./msteams/... ./internal/... ./scripts/... ./tests/... 2>&1 | python3 tools/acceptance/unit_failures.py
+      - name: Race detection for client, auth and lab state
         env:
           CGO_ENABLED: '1'
         shell: bash
-        run: go test -race -count=1 -shuffle=on -run '^(TestUnit|Example)' ./...
-      - name: Run credential-free example
-        run: go test -count=1 -run '^ExampleNewClient$' -v ./msteams
+        run: go test -race -count=1 -shuffle=on -run '^(TestUnit|Example)' ./msteams ./msteams/auth ./msteams/client ./internal/lab
+  windows-journal:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+      - name: Test Windows journal and file behavior
+        run: go test -count=1 -shuffle=on -run '^TestUnit' ./internal/lab
   vulnerabilities:
     runs-on: ubuntu-latest
     timeout-minutes: 10

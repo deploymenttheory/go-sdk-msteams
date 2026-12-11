@@ -18,6 +18,39 @@ var ErrDestination = errors.New("destination is not allowed for this backend and
 // ErrRequest means local request construction failed. Its text never includes input.
 var ErrRequest = errors.New("invalid backend request")
 
+func normalizeDestination(request *Request) error {
+	if request.URL == "" {
+		return nil
+	}
+	u, err := url.Parse(request.URL)
+	if err != nil {
+		return ErrDestination
+	}
+	if u.Scheme != "" || u.Host != "" {
+		return nil
+	}
+	if u.Fragment != "" || u.Opaque != "" || len(request.Path) > 0 {
+		return ErrDestination
+	}
+	parts := strings.Split(strings.TrimPrefix(u.EscapedPath(), "/"), "/")
+	for i, part := range parts {
+		parts[i], err = url.PathUnescape(part)
+		if err != nil {
+			return ErrDestination
+		}
+	}
+	request.Path = parts
+	request.URL = ""
+	if request.Query == nil {
+		request.Query = u.Query()
+	} else {
+		for key, values := range u.Query() {
+			request.Query[key] = values
+		}
+	}
+	return nil
+}
+
 // ErrAuthenticationMode means a profile's evidenced authentication requirement
 // failed locally, before any token acquisition or service request.
 var ErrAuthenticationMode = errors.New("backend requires delegated authentication")
@@ -54,6 +87,9 @@ type routeProfile struct {
 }
 
 func (s *Scope) profile() (routeProfile, error) {
+	if s.bindingError != nil {
+		return routeProfile{}, s.bindingError
+	}
 	s.session.mu.RLock()
 	defer s.session.mu.RUnlock()
 	if s.session.closed || s.session.auth == nil {

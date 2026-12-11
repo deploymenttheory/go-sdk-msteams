@@ -13,7 +13,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	ti "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/tenant_identity"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -315,4 +315,8 @@ func TestUnitTenantIdentityRejectsInputBeforeIO(t *testing.T) {
 	if _, _, err := nilService.GetTenant(ctx); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("nil service was not closed")
 	}
+}
+
+func (c *countingClient) NewRequest(ctx context.Context) *client.RequestBuilder {
+	return client.NewRequest(ctx, c.Do)
 }

@@ -11,7 +11,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	graphbatch "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/batch"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // GetOptions bounds each collection and the number of distinct license subjects.
@@ -26,6 +26,11 @@ type GetOptions struct {
 // concatenation. Its delegated-only license mode is explicit and never replaced
 // by an automatic identity fallback. Missing or denied data yields partial error.
 func (s *Service) Get(ctx context.Context, period Period, options GetOptions) (*ReportResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	result := &ReportResult{}
 	var response *resty.Response
 	if e := s.licenseMode(ctx); e != nil {
@@ -141,6 +146,11 @@ func resolveUser(activity Activity, byID, byUPN map[string][]*DirectoryUser) (*D
 }
 
 func (s *Service) readLicenseBatches(ctx context.Context, ids []string, options ListOptions) ([]LicenseOutcome, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	results := make([]LicenseOutcome, len(ids))
 	for i, id := range ids {
 		results[i].DirectoryUserID = id
@@ -215,7 +225,12 @@ func (s *Service) readLicenseBatches(ctx context.Context, ids []string, options 
 }
 
 func (s *Service) licenseBody(ctx context.Context, id string, body []byte, options ListOptions) ([]LicenseDetail, *resty.Response, error) {
-	page, e := client.DecodeCollection[LicenseDetail](body, "value", "@odata.nextLink")
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
+	page, e := client.DecodeGraphPage[LicenseDetail](body)
 	if e != nil {
 		return nil, nil, e
 	}

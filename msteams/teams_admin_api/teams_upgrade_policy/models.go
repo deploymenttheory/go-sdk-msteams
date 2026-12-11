@@ -9,7 +9,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid upgrade policy input")
-var ErrResponse = errors.New("unexpected upgrade policy response")
+var ErrResponse = client.ErrResponse
 
 // ErrMigrationParameterBinding matches the pinned modern Grant wrapper, which
 // exposes MigrateMeetingsToTeams but forwards it to a function without that parameter.

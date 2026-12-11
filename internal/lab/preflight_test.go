@@ -13,7 +13,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 type fakeProbe func(context.Context, client.Request, any) (*resty.Response, error)
@@ -110,4 +110,8 @@ func TestUnitPreflightDeadlineStopsInFlightProbe(t *testing.T) {
 			t.Fatal("probe deadline failed to stop traversal")
 		}
 	})
+}
+
+func (f fakeProbe) NewRequest(ctx context.Context) *client.RequestBuilder {
+	return client.NewRequest(ctx, f.Do)
 }

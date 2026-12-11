@@ -6,7 +6,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/shared_channel_management"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func ExampleService_ListAllowedUsers() {

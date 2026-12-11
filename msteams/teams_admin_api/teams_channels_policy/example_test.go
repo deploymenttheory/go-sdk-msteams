@@ -7,7 +7,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_channels_policy"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func ExampleSettings() {

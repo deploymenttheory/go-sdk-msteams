@@ -10,7 +10,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
 	relation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // ErrLastOwner is a local precheck rejection, not a fabricated server HTTP 412.
@@ -28,6 +28,8 @@ type Service struct {
 
 // NewService constructs local dependencies on one tenant/cloud/identity binding.
 func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
+
 	return &Service{scope: scope, resolver: directoryuser.NewService(scope), members: relation.NewMemberService(scope), owners: relation.NewOwnerService(scope)}
 }
 
@@ -44,7 +46,7 @@ func (s *Service) begin(ctx context.Context, groupID string) (context.Context, c
 	if !identifier.UUID(groupID) {
 		return nil, nil, client.ErrRequest
 	}
-	return s.scope.Session().Begin(ctx)
+	return s.scope.Begin(ctx)
 }
 
 func changeRole(value Role) (Role, error) {
@@ -64,6 +66,11 @@ func validTraversal(value client.PagingOptions) bool {
 }
 
 func (s *Service) resolve(ctx context.Context, user string, maxPages int, result *changeResult) error {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return err
+	}
+
 	if strings.TrimSpace(user) == "" {
 		return client.ErrRequest
 	}
@@ -100,6 +107,11 @@ func unique(items []relation.DirectoryObject) []relation.DirectoryObject {
 }
 
 func (s *Service) read(ctx context.Context, groupID string, owners bool, options relation.ListOptions, limits client.PagingOptions, result *changeResult) ([]relation.DirectoryObject, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	var list client.ListResult[relation.DirectoryObject]
 	var err error
 	if owners {
@@ -116,6 +128,11 @@ func (s *Service) read(ctx context.Context, groupID string, owners bool, options
 // failure stops writes; 200 + [] permits creation, explicitly correcting the
 // pinned status-only no-op. Later failures retain the selected user ID; no rollback.
 func (s *Service) Add(ctx context.Context, groupID, user string, options ChangeOptions) (ChangeResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return ChangeResult{}, nil, err
+	}
+
 	var result changeResult
 	ctx, stop, err := s.begin(ctx, groupID)
 	if err != nil {
@@ -162,6 +179,11 @@ func (s *Service) Add(ctx context.Context, groupID, user string, options ChangeO
 // removes ownership first. Role Owner retains membership; omitted/Member removes
 // the member reference afterwards. A non-owner Owner request is a no-op.
 func (s *Service) Remove(ctx context.Context, groupID, user string, options ChangeOptions) (ChangeResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return ChangeResult{}, nil, err
+	}
+
 	var result changeResult
 	ctx, stop, err := s.begin(ctx, groupID)
 	if err != nil {

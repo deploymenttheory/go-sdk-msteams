@@ -12,7 +12,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 type oceCall struct {
@@ -22,14 +22,16 @@ type oceCall struct {
 }
 
 func (s *Service) prepareOCE(ctx context.Context, input OCEContext) (*oceCall, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	tenant, ok := canonicalGUID(input.TenantID)
 	if !ok {
 		return nil, ErrInput
 	}
-	environment, err := s.scope.Session().Environment()
+	environment, err := s.scope.Environment()
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +69,11 @@ func (s *Service) prepareOCE(ctx context.Context, input OCEContext) (*oceCall, e
 }
 
 func (c *oceCall) do(ctx context.Context, method string, path []string, query url.Values, statuses ...int) (*resty.Response, error) {
+	if c == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	parts := make([]string, len(path))
 	for i, value := range path {
 		parts[i] = strings.ReplaceAll(url.QueryEscape(value), "+", "%20")
@@ -77,7 +84,7 @@ func (c *oceCall) do(ctx context.Context, method string, path []string, query ur
 	}
 	// The pinned direct OCE sender makes one attempt, including for GET. Regional
 	// search owns fallback; shared retry defaults must not hide failed attempts.
-	r, err := c.scope.Do(ctx, client.Request{Method: method, URL: destination, Header: c.headers, Replay: client.ReplayNever}, nil)
+	r, err := c.scope.NewRequest(ctx).SetHeaders(c.headers).Execute(method, destination)
 	if err != nil {
 		return r, err
 	}
@@ -99,22 +106,30 @@ func (c *oceCall) do(ctx context.Context, method string, path []string, query ur
 
 // GPA's Newtonsoft decoder permits empty and JSON-null reference responses.
 // This is separate from generated assignment reads, which reject null envelopes.
-func oceObject[T any](r *resty.Response) (*T, error) {
+func oceObject[T any](r []byte,
+
+) (*T, error) {
 	if r == nil {
 		return nil, client.ErrDecode
 	}
 	var value *T
-	if len(bytes.TrimSpace(r.Body())) != 0 && json.Unmarshal(r.Body(), &value) != nil {
+	if len(bytes.TrimSpace([]byte(r))) != 0 && json.Unmarshal([]byte(r),
+
+		&value) != nil {
 		return nil, client.ErrDecode
 	}
 	return value, nil
 }
-func oceArray[T any](r *resty.Response) ([]*T, error) {
+func oceArray[T any](r []byte,
+
+) ([]*T, error) {
 	if r == nil {
 		return nil, client.ErrDecode
 	}
 	var values []*T
-	if len(bytes.TrimSpace(r.Body())) != 0 && json.Unmarshal(r.Body(), &values) != nil {
+	if len(bytes.TrimSpace([]byte(r))) != 0 && json.Unmarshal([]byte(r),
+
+		&values) != nil {
 		return nil, client.ErrDecode
 	}
 	return values, nil
@@ -132,9 +147,11 @@ func oceGroupPath(groupID, policyType string) []string {
 }
 
 func (s *Service) GetOCEGroup(ctx context.Context, input OCEContext, groupID, policyType string) (*GroupAssignment, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	id, ok := canonicalGUID(groupID)
 	if !ok || !policyrp.ValidIdentity(policyType) {
 		return nil, nil, ErrInput
@@ -147,14 +164,16 @@ func (s *Service) GetOCEGroup(ctx context.Context, input OCEContext, groupID, po
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := oceObject[GroupAssignment](r)
+	v, err := oceObject[GroupAssignment](r.Bytes())
 	return v, r, err
 }
 
 func (s *Service) ListOCEGroup(ctx context.Context, input OCEContext, groupID string) ([]*GroupAssignment, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	id, ok := canonicalGUID(groupID)
 	if !ok {
 		return nil, nil, ErrInput
@@ -167,19 +186,34 @@ func (s *Service) ListOCEGroup(ctx context.Context, input OCEContext, groupID st
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := oceArray[GroupAssignment](r)
+	v, err := oceArray[GroupAssignment](r.Bytes())
 	return v, r, err
 }
 
 // ListOCEGroupsByPolicy selects the query parameter set, retaining policyType=
 // when empty. ListOCEGroups is the separate default set without that query.
 func (s *Service) ListOCEGroupsByPolicy(ctx context.Context, input OCEContext, policyType string) ([]*GroupAssignment, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.listOCEGroups(ctx, input, url.Values{"policyType": {policyType}})
 }
 func (s *Service) ListOCEGroups(ctx context.Context, input OCEContext) ([]*GroupAssignment, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.listOCEGroups(ctx, input, nil)
 }
 func (s *Service) listOCEGroups(ctx context.Context, input OCEContext, query url.Values) ([]*GroupAssignment, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	call, err := s.prepareOCE(ctx, input)
 	if err != nil {
 		return nil, nil, err
@@ -188,14 +222,16 @@ func (s *Service) listOCEGroups(ctx context.Context, input OCEContext, query url
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := oceArray[GroupAssignment](r)
+	v, err := oceArray[GroupAssignment](r.Bytes())
 	return v, r, err
 }
 
 func (s *Service) ListOCEGroupMembers(ctx context.Context, input OCEContext, groupID string, all bool) ([]*OCEGroupMember, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	id, ok := canonicalGUID(groupID)
 	if !ok {
 		return nil, nil, ErrInput
@@ -212,14 +248,16 @@ func (s *Service) ListOCEGroupMembers(ctx context.Context, input OCEContext, gro
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := oceArray[OCEGroupMember](r)
+	v, err := oceArray[OCEGroupMember](r.Bytes())
 	return v, r, err
 }
 
 func (s *Service) ListOCEUserMembership(ctx context.Context, input OCEContext, userID string) ([]*OCEUserMembership, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	id, ok := canonicalGUID(userID)
 	if !ok {
 		return nil, nil, ErrInput
@@ -232,7 +270,7 @@ func (s *Service) ListOCEUserMembership(ctx context.Context, input OCEContext, u
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := oceArray[OCEUserMembership](r)
+	v, err := oceArray[OCEUserMembership](r.Bytes())
 	return v, r, err
 }
 
@@ -248,9 +286,11 @@ func (v OCERefreshOptions) GoString() string { return v.String() }
 // substitutes Guid.Empty; both optional query keys remain present. It never runs
 // as an implicit follow-up to a group assignment or a successful status read.
 func (s *Service) RefreshOCEGroupUsers(ctx context.Context, input OCEContext, groupID string, region Region, options OCERefreshOptions) (*OCEActionResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	id, validID := canonicalGUID(groupID)
 	selected, validRegion := normalizeRegion(region)
 	if !validID || !validRegion {
@@ -276,14 +316,16 @@ func (s *Service) RefreshOCEGroupUsers(ctx context.Context, input OCEContext, gr
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := oceAction(r)
+	v, err := oceAction(r.Bytes())
 	return v, r, err
 }
 
 func (s *Service) ReprocessOCEGroupAssignment(ctx context.Context, input OCEContext, groupID, policyType string, region Region) (*OCEActionResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	id, validID := canonicalGUID(groupID)
 	selected, validRegion := normalizeRegion(region)
 	if !validID || !validRegion || !policyrp.ValidIdentity(policyType) {
@@ -297,13 +339,15 @@ func (s *Service) ReprocessOCEGroupAssignment(ctx context.Context, input OCECont
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := oceAction(r)
+	v, err := oceAction(r.Bytes())
 	return v, r, err
 }
 
-func oceAction(r *resty.Response) (*OCEActionResult, error) {
+func oceAction(r []byte,
+
+) (*OCEActionResult, error) {
 	result := &OCEActionResult{}
-	value, err := oceObject[string](r)
+	value, err := oceObject[string]([]byte(r))
 	if err != nil {
 		return result, err
 	}

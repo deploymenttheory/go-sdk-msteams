@@ -18,7 +18,7 @@ var (
 	// ErrInput identifies an invalid local request.
 	ErrInput = errors.New("invalid app installation request")
 	// ErrResponse identifies an undeclared successful response status.
-	ErrResponse = errors.New("unexpected app installation response")
+	ErrResponse = client.ErrResponse
 )
 
 // Target selects exactly one team or user's personal scope. Chat scope is not
@@ -120,3 +120,5 @@ type CatalogMutationResult struct {
 	CatalogID      string `json:"catalogId"`
 	InstallationID string `json:"installationId,omitempty"`
 }
+
+func (*Installation) UnmarshalEmptyResponse() error { return client.ErrDecode }

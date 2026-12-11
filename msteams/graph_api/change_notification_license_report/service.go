@@ -11,32 +11,26 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Service binds documented Graph reads to one session. It does not provision
 // subscriptions, acquire extra roles or change the caller's authentication mode.
 type Service struct{ scope *client.Scope }
 
-func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
-func (s *Service) ready(ctx context.Context) error {
-	if e := client.CheckContext(ctx); e != nil {
-		return e
-	}
-	if s == nil || s.scope == nil || s.scope.Session() == nil {
-		return client.ErrClosed
-	}
-	if s.scope.Backend() != client.Graph {
-		return client.ErrDestination
-	}
-	_, e := s.scope.Session().Info()
-	return e
+func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
+
+	return &Service{scope: scope}
 }
+
 func (s *Service) licenseMode(ctx context.Context) error {
-	if e := s.ready(ctx); e != nil {
-		return e
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return err
 	}
-	info, e := s.scope.Session().Info()
+
+	info, e := s.scope.Info()
 	if e != nil {
 		return e
 	}
@@ -46,7 +40,7 @@ func (s *Service) licenseMode(ctx context.Context) error {
 	return nil
 }
 func readRequest(path ...string) client.Request {
-	return client.Request{Method: http.MethodGet, Path: path, Header: http.Header{"Accept": {"application/json"}}, Replay: client.ReplaySafe}
+	return client.Request{Method: http.MethodGet, Path: path, Header: http.Header{"Accept": {"application/json"}}}
 }
 func paging(options ListOptions) client.PagingOptions {
 	return client.PagingOptions{Style: client.LinkPaging, MaxPages: options.MaxPages, MaxItems: options.MaxItems, ExpectedStatus: http.StatusOK}
@@ -55,7 +49,7 @@ func paging(options ListOptions) client.PagingOptions {
 func collect[T any](ctx context.Context, scope *client.Scope, request client.Request, options ListOptions, guard func(string) error) (*client.ListResult[T], error) {
 	var continuationError error
 	decoder := func(raw []byte) (client.PageContent[T], error) {
-		page, e := client.DecodeCollection[T](raw, "value", "@odata.nextLink")
+		page, e := client.DecodeGraphPage[T](raw)
 		if e != nil {
 			return page, e
 		}
@@ -80,9 +74,11 @@ func collect[T any](ctx context.Context, scope *client.Scope, request client.Req
 // Reports.Read.All can support application or delegated report access; the later
 // license-details stage has a different documented mode/permission requirement.
 func (s *Service) ListActivityAll(ctx context.Context, period Period, options ListOptions) (*client.ListResult[Activity], error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, e
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
 	}
+
 	if !validPeriod(period) {
 		return nil, ErrInput
 	}
@@ -98,9 +94,11 @@ func (s *Service) ListActivityAll(ctx context.Context, period Period, options Li
 // ListUsersAll reads the documented directory ID/UPN/display-name projection. IDs
 // are retained separately from UPNs; no user lifecycle operation is exposed.
 func (s *Service) ListUsersAll(ctx context.Context, options ListOptions) (*client.ListResult[DirectoryUser], error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, e
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
 	}
+
 	request := readRequest("v1.0", "users")
 	request.Query = url.Values{"$top": {"999"}, "$select": {"id,displayName,userPrincipalName"}}
 	guard, e := s.resourceContinuation("/v1.0/users")
@@ -114,6 +112,11 @@ func (s *Service) ListUsersAll(ctx context.Context, options ListOptions) (*clien
 // never treats a UPN/guest alias as an interchangeable URL identifier and never
 // falls back from application authentication to a delegated identity.
 func (s *Service) ListLicenseDetailsByUserIdAll(ctx context.Context, id string, options ListOptions) (*client.ListResult[LicenseDetail], error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	if e := s.licenseMode(ctx); e != nil {
 		return nil, e
 	}
@@ -128,7 +131,7 @@ func (s *Service) ListLicenseDetailsByUserIdAll(ctx context.Context, id string, 
 }
 
 func (s *Service) licenseContinuation(id string) (func(string) error, error) {
-	environment, e := s.scope.Session().Environment()
+	environment, e := s.scope.Environment()
 	if e != nil {
 		return nil, e
 	}
@@ -156,6 +159,11 @@ func (s *Service) licenseContinuation(id string) (func(string) error, error) {
 }
 
 func (s *Service) continueLicenses(ctx context.Context, id, next string, options ListOptions) (*client.ListResult[LicenseDetail], error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	guard, e := s.licenseContinuation(id)
 	if e != nil {
 		return nil, e
@@ -179,7 +187,7 @@ func responseStatus(response *resty.Response) int {
 }
 
 func (s *Service) resourceContinuation(path string) (func(string) error, error) {
-	environment, e := s.scope.Session().Environment()
+	environment, e := s.scope.Environment()
 	if e != nil {
 		return nil, e
 	}

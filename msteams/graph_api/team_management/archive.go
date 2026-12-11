@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
@@ -17,6 +18,11 @@ var (
 // SetArchivedState reads the current state and submits the selected action.
 // Its receipt identifies the operation; callers read status explicitly.
 func (s *Service) SetArchivedState(ctx context.Context, id string, archived bool, options team.ArchiveOptions) (*team.OperationReceipt, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	ctx, stop, err := s.begin(ctx, id)
 	if err != nil {
 		return nil, nil, err

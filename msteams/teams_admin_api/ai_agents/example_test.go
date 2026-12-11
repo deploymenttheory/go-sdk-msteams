@@ -7,7 +7,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	aiagents "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/ai_agents"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // This example compiles a real SDK workflow. It performs no network operation

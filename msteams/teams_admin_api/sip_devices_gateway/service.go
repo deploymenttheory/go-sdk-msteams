@@ -6,7 +6,6 @@ package sipdevicesgateway
 import (
 	"context"
 	"encoding/csv"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -15,7 +14,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -24,66 +23,63 @@ const (
 )
 
 // Service composes the bound ConfigAPI backend with lazy forest discovery.
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService performs no I/O. Pass the backend bound to ConfigAPI's audience.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-
-func (s *Service) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
 }
 
 func call[T any](ctx context.Context, s *Service, req client.Request) (*T, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
-		return nil, nil, err
-	}
-	response, err := s.client.Do(ctx, req, nil)
+
+	var value *T
+	response, err := s.client.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.
+		Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&value).
+		Execute(req.Method, req.URL)
 	if err != nil {
 		return nil, response, err
 	}
-	if response == nil || response.StatusCode() != http.StatusOK {
-		return nil, response, ErrResponse
-	}
-	var value *T
-	if json.Unmarshal(response.Body(), &value) != nil || value == nil {
-		return nil, response, client.ErrDecode
-	}
+
 	return value, response, nil
 }
 
 // ListBulkSignInRequests reads the tenant's bulk sign-in batches
 // (Get-CsSdgBulkSignInRequestsSummary).
 func (s *Service) ListBulkSignInRequests(ctx context.Context) (*BulkSignInRequestsSummary, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return call[BulkSignInRequestsSummary](ctx, s, client.Request{Method: http.MethodGet, Path: []string{root, "v1", "batchsummaries"},
-		Header: configapi.CommandHeaders("Get-CsSdgBulkSignInRequestsSummary"), Replay: client.ReplaySafe})
+		Header: configapi.CommandHeaders("Get-CsSdgBulkSignInRequestsSummary")})
 }
 
 // GetBulkSignInRequestStatus reads one batch and its per-device results
 // (Get-CsSdgBulkSignInRequestStatus -Batchid).
 func (s *Service) GetBulkSignInRequestStatus(ctx context.Context, batchID string) (*BulkSignInRequestStatus, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if strings.TrimSpace(batchID) == "" {
 		return nil, nil, ErrInput
 	}
 	return call[BulkSignInRequestStatus](ctx, s, client.Request{Method: http.MethodGet, Path: []string{root, "v1", "batchstatus"},
-		Query: url.Values{"batchid": {batchID}}, Header: configapi.CommandHeaders("Get-CsSdgBulkSignInRequestStatus"), Replay: client.ReplaySafe})
+		Query: url.Values{"batchid": {batchID}}, Header: configapi.CommandHeaders("Get-CsSdgBulkSignInRequestStatus")})
 }
 
 // CreateBulkSignInRequest submits one batch of devices to sign in within the
 // region (New-CsSdgBulkSignInRequest). The POST is never replayed; reconcile
 // a lost response with ListBulkSignInRequests.
 func (s *Service) CreateBulkSignInRequest(ctx context.Context, region string, items []BulkSignInItem) (*BulkSignInResponse, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if strings.TrimSpace(region) == "" || len(items) == 0 {
 		return nil, nil, ErrInput
 	}
@@ -140,9 +136,11 @@ func column(record []string, index int) *string {
 // (New-CsSdgDeviceTaggingRequest). The module exports it only to support
 // environments; tenant administrators are expected to be denied.
 func (s *Service) CreateDeviceTaggingRequest(ctx context.Context, targetRegion string, input DeviceTaggingRequest) (*DeviceTaggingResponse, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if strings.TrimSpace(targetRegion) == "" {
 		return nil, nil, ErrInput
 	}
@@ -153,9 +151,11 @@ func (s *Service) CreateDeviceTaggingRequest(ctx context.Context, targetRegion s
 // CreateDeviceTransferRequest moves a device between regions
 // (New-CsSdgDeviceTransferRequest). Support-only, like tagging. It has no body.
 func (s *Service) CreateDeviceTransferRequest(ctx context.Context, input DeviceTransferRequest) (*DeviceTransferResponse, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if strings.TrimSpace(input.SdhDeviceID) == "" || strings.TrimSpace(input.SourceRegion) == "" || strings.TrimSpace(input.TargetRegion) == "" {
 		return nil, nil, ErrInput
 	}

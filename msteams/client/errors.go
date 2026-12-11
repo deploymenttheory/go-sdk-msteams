@@ -2,12 +2,19 @@ package client
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
+
+// IsStatus inspects the first APIError, including errors wrapped or joined with budgets.
+func IsStatus(err error, status int) bool {
+	var remote *APIError
+	return errors.As(err, &remote) && remote != nil && remote.StatusCode == status
+}
 
 // APIError preserves machine-readable service diagnostics for an unsuccessful
 // HTTP response, including redirects. Codes and identifiers are untrusted server
@@ -56,7 +63,7 @@ func (e APIError) String() string { return (&e).Error() }
 func (e APIError) GoString() string { return (&e).Error() }
 
 func normalizeError(backend Backend, response *resty.Response) *APIError {
-	return NewAPIError(backend, response.StatusCode(), response.Header(), response.Body())
+	return NewAPIError(backend, response.StatusCode(), response.Header(), response.Bytes())
 }
 
 // NewAPIError normalizes a received HTTP or batch-item error without retaining

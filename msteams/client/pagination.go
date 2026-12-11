@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
@@ -52,8 +52,9 @@ type PagingOptions struct {
 // Next contains a full URL for LinkPaging or an opaque token for TokenPaging. Offset
 // decoders leave it empty; offsets advance using the returned item count.
 type PageContent[T any] struct {
-	Items []T
-	Next  string
+	Items     []T
+	Next      string
+	RawFields map[string]json.RawMessage
 }
 
 // PageDecoder must decode a complete page without retaining/mutating the body.
@@ -67,6 +68,9 @@ type Page[T any] struct {
 	Items    []T
 	Response *resty.Response
 	HasNext  bool
+	// Next is the decoded opaque continuation for this page.
+	Next      string
+	RawFields map[string]json.RawMessage
 }
 
 // ListResult exposes partial items and the last HTTP response even when traversal
@@ -97,7 +101,10 @@ type Pager[T any] struct {
 // replay-safe GET/POST operations are accepted. Backend packages provide decoders
 // and exact protocol mappings; resource services remain responsible for their route.
 func NewPager[T any](scope *Scope, request Request, decoder PageDecoder[T], options PagingOptions) (*Pager[T], error) {
-	if scope == nil || scope.session == nil || decoder == nil || request.Replay != ReplaySafe || (request.Method != http.MethodGet && request.Method != http.MethodPost) {
+	if scope == nil || scope.session == nil {
+		return nil, ErrClosed
+	}
+	if scope == nil || scope.session == nil || decoder == nil || (request.Method != http.MethodGet && request.Method != http.MethodPost) {
 		return nil, ErrPagination
 	}
 	if options.MaxPages == 0 {
@@ -200,23 +207,26 @@ func (p *Pager[T]) Next(ctx context.Context) (Page[T], bool, error) {
 		return p.fail(ErrContinuationLoop)
 	}
 	// Scope.Do validates every destination before obtaining/attaching credentials.
-	response, err := p.scope.Do(ctx, p.request, nil)
+	response, err := (p.scope).NewRequest(ctx).SetPathSegments((p.request).Path...).SetQueryValues((p.request).Query).SetHeaders((p.request).Header).SetBody((p.request).Body).Execute((p.request).Method, (p.request).URL)
 	if response != nil {
 		p.last = response
 	}
 	if err != nil {
+		if errors.Is(err, ErrUnexpectedStatus) {
+			return p.fail(errors.Join(ErrPageStatus, err))
+		}
 		return p.fail(err)
 	}
 	if p.options.ExpectedStatus != 0 && response.StatusCode() != p.options.ExpectedStatus {
 		return p.fail(ErrPageStatus)
 	}
-	content, err := p.decoder(response.Body())
+	content, err := p.decoder(response.Bytes())
 	if err != nil {
 		return p.fail(ErrDecode)
 	}
 	p.pages++
 	p.seen[key] = struct{}{}
-	page := Page[T]{Items: content.Items, Response: response}
+	page := Page[T]{Items: content.Items, Response: response, Next: content.Next, RawFields: content.RawFields}
 	if p.options.Style == OffsetPaging {
 		if content.Next != "" {
 			return p.fail(ErrPagination)
@@ -320,6 +330,7 @@ func DecodeCollection[T any](body []byte, itemsField, nextField string) (PageCon
 		if !found {
 			return result, ErrDecode
 		}
+		result.RawFields = envelope
 		if nextField != "" {
 			if raw, exists := envelope[nextField]; exists && string(raw) != "null" {
 				if json.Unmarshal(raw, &result.Next) != nil {

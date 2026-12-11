@@ -13,7 +13,7 @@ import (
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const zipType = "application/zip"
@@ -22,20 +22,10 @@ const zipType = "application/zip"
 type Service struct{ scope *client.Scope }
 
 // NewService constructs a lazy resource without authentication or HTTP.
-func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
+func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
 
-func (s *Service) local() error {
-	if s == nil {
-		return client.ErrClosed
-	}
-	return s.scope.ValidateBackend(client.Graph)
-}
-
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	return s.local()
+	return &Service{scope: scope}
 }
 
 func validID(value string) bool {
@@ -103,15 +93,13 @@ func decode(data []byte) (client.PageContent[*TeamsApp], error) {
 
 // NewPager builds a lazy Get-TeamsApp traversal following @odata.nextLink.
 func (s *Service) NewPager(options ListOptions) (*client.Pager[*TeamsApp], error) {
-	if err := s.local(); err != nil {
-		return nil, err
-	}
+
 	bounds := options.Paging
 	if bounds.Style != 0 && bounds.Style != client.LinkPaging || bounds.Parameter != "" {
 		return nil, client.ErrPagination
 	}
 	bounds.Style = client.LinkPaging
-	req := client.Request{Method: http.MethodGet, Path: path(), Replay: client.ReplaySafe, Header: headers()}
+	req := client.Request{Method: http.MethodGet, Path: path(), Header: headers()}
 	if filter := options.Filter(); filter != "" {
 		req.Query = url.Values{"$filter": {filter}}
 	}
@@ -121,9 +109,11 @@ func (s *Service) NewPager(options ListOptions) (*client.Pager[*TeamsApp], error
 // ListAll is Get-TeamsApp: every page of the filtered catalog. The result keeps
 // partial items and the last response when traversal fails.
 func (s *Service) ListAll(ctx context.Context, options ListOptions) (client.ListResult[*TeamsApp], error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.ListResult[*TeamsApp]{}, err
 	}
+
 	pager, err := s.NewPager(options)
 	if err != nil {
 		return client.ListResult[*TeamsApp]{}, err
@@ -131,12 +121,18 @@ func (s *Service) ListAll(ctx context.Context, options ListOptions) (client.List
 	return pager.Collect(ctx)
 }
 
-func (s *Service) upload(ctx context.Context, method string, segments []string, pkg []byte) (*resty.Response, error) {
+// upload binds a ZIP package and its optional result to the Graph request builder.
+func (s *Service) upload(ctx context.Context, method string, segments []string, pkg []byte, result any) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	if pkg == nil {
 		return nil, ErrInput
 	}
-	req := client.Request{Method: method, Path: path(segments...), Header: headers(), Replay: client.ReplayNever}
-	return s.scope.Upload(ctx, req, io.NopCloser(bytes.NewReader(pkg)), zipType, int64(max(1, len(pkg))), nil)
+	return s.scope.NewRequest(ctx).SetPathSegments(path(segments...)...).SetHeaders(headers()).SetResult(result).
+		Upload(method, "", io.NopCloser(bytes.NewReader(pkg)), zipType, int64(max(1, len(pkg))))
 }
 
 // Create is New-TeamsApp: it uploads an app package to the organization
@@ -146,22 +142,18 @@ func (s *Service) upload(ctx context.Context, method string, segments []string, 
 // "organization" in any letter case; other values fail locally, as in the
 // module. Uploads are never retried; reconcile a lost response with List.
 func (s *Service) Create(ctx context.Context, value CreateRequest) (*TeamsApp, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !strings.EqualFold(value.DistributionMethod, OrganizationDistribution) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.upload(ctx, http.MethodPost, nil, value.Package)
+	var app *TeamsApp
+	response, err := s.upload(ctx, http.MethodPost, nil, value.Package, &app)
 	if err != nil {
 		return nil, response, err
-	}
-	if len(bytes.TrimSpace(response.Body())) == 0 {
-		return nil, response, nil
-	}
-	var app *TeamsApp
-	if json.Unmarshal(response.Body(), &app) != nil {
-		return nil, response, client.ErrDecode
 	}
 	return app, response, nil
 }
@@ -170,24 +162,28 @@ func (s *Service) Create(ctx context.Context, value CreateRequest) (*TeamsApp, *
 // /appCatalogs/teamsApps/{id}. The module accepts any 2xx and reads no body;
 // every 2xx is accepted. Never retried.
 func (s *Service) UpdateById(ctx context.Context, id string, pkg []byte) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !validID(id) {
 		return nil, ErrInput
 	}
-	return s.upload(ctx, http.MethodPut, []string{id}, pkg)
+	return s.upload(ctx, http.MethodPut, []string{id}, pkg, nil)
 }
 
 // DeleteById is Remove-TeamsApp: any 2xx succeeds. It is not replayed automatically.
 func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !validID(id) {
 		return nil, ErrInput
 	}
-	response, err := s.scope.Do(ctx, client.Request{Method: http.MethodDelete, Path: path(id), Header: headers()}, nil)
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(path(id)...).SetHeaders(headers()).Delete("")
 	if err != nil {
 		return response, err
 	}

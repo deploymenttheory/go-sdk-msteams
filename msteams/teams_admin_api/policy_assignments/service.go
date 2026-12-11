@@ -5,66 +5,27 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Service owns generated assignment operations. Regional OCE operations have a
 // separate direct protocol; neither protocol is a Graph directory update.
 type Service struct {
 	scope     *client.Scope
-	generated *configapi.Client
+	generated *assignmentClient
 }
 
 // backend is the collection's shared generated ConfigAPI transport.
 func NewService(scope *client.Scope, backend client.Client) *Service {
-	return &Service{scope: scope, generated: configapi.New(backend)}
-}
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.scope == nil || s.scope.Session() == nil {
-		return client.ErrClosed
-	}
-	if s.scope.Backend() != client.TeamsAdmin {
-		return client.ErrDestination
-	}
-	return nil
-}
+	scope = scope.Bind(client.TeamsAdmin)
 
-func (s *Service) request(ctx context.Context, command string, request client.Request, statuses ...int) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
-		return nil, err
-	}
-	environment, err := s.scope.Session().Environment()
-	if err != nil {
-		return nil, err
-	}
-	parts := make([]string, len(request.Path))
-	for i, value := range request.Path {
-		parts[i] = strings.ReplaceAll(url.QueryEscape(value), "+", "%20")
-	}
-	request.URL = environment.Endpoints.TeamsAdmin + "/" + strings.Join(parts, "/")
-	if query := request.Query.Encode(); query != "" {
-		request.URL += "?" + strings.ReplaceAll(query, "+", "%20")
-	}
-	request.Path, request.Query = nil, nil
-	request.Header = configapi.CommandHeaders(command)
-	r, err := s.generated.Do(ctx, request, nil)
-	if err != nil {
-		return r, err
-	}
-	for _, status := range statuses {
-		if r != nil && r.StatusCode() == status {
-			return r, nil
-		}
-	}
-	return r, ErrResponse
+	backend = client.Ensure(backend)
+
+	return &Service{scope: scope, generated: &assignmentClient{scope: scope, generated: configapi.New(backend)}}
 }
 
 func groupPath(id, policyType string) []string {
@@ -80,16 +41,24 @@ func optionalQuery(key, value string) url.Values {
 	}
 	return url.Values{key: {value}}
 }
-func object[T any](r *resty.Response) (*T, error) {
+func object[T any](r []byte,
+
+) (*T, error) {
 	var value *T
-	if r == nil || json.Unmarshal(r.Body(), &value) != nil || value == nil {
+	if r == nil || json.Unmarshal([]byte(r),
+
+		&value) != nil || value == nil {
 		return nil, client.ErrDecode
 	}
 	return value, nil
 }
-func array[T any](r *resty.Response) ([]*T, error) {
+func array[T any](r []byte,
+
+) ([]*T, error) {
 	var value []*T
-	if r == nil || json.Unmarshal(r.Body(), &value) != nil || value == nil {
+	if r == nil || json.Unmarshal([]byte(r),
+
+		&value) != nil || value == nil {
 		return nil, client.ErrDecode
 	}
 	return value, nil
@@ -97,73 +66,132 @@ func array[T any](r *resty.Response) ([]*T, error) {
 
 // GetGroupById reads one group/policy-type assignment, including its server rank.
 func (s *Service) GetGroupById(ctx context.Context, groupID, policyType string) (*GroupAssignment, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !policyrp.ValidIdentity(groupID) || !policyrp.ValidIdentity(policyType) {
 		return nil, nil, ErrInput
 	}
-	r, err := s.request(ctx, "Get-CsGroupPolicyAssignment", client.Request{Method: http.MethodGet, Path: groupPath(groupID, policyType), Replay: client.ReplaySafe}, http.StatusOK)
+	var decodedResult36 objectResult[GroupAssignment]
+
+	r, err := s.generated.NewRequest(
+		ctx,
+	).SetPathSegments(groupPath(groupID,
+		policyType)...).SetHeader("X-MS-CmdletName", "Get-CsGroupPolicyAssignment").SetResult(&decodedResult36).
+		Execute(http.MethodGet,
+
+			"")
+
 	if err != nil {
 		return nil, r, err
 	}
-	value, err := object[GroupAssignment](r)
+	value := decodedResult36.Value
+
 	return value, r, err
 }
 
 // ListGroup reads assignments for one group. It returns the bare response array
 // without fabricated pagination, sorting or effective-policy calculations.
 func (s *Service) ListGroup(ctx context.Context, groupID string) ([]*GroupAssignment, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !policyrp.ValidIdentity(groupID) {
 		return nil, nil, ErrInput
 	}
-	r, err := s.request(ctx, "Get-CsGroupPolicyAssignment", client.Request{Method: http.MethodGet, Path: groupPath(groupID, ""), Replay: client.ReplaySafe}, http.StatusOK)
+	var decodedResult37 arrayResult[GroupAssignment]
+
+	r, err := s.generated.NewRequest(
+		ctx,
+	).SetPathSegments(groupPath(groupID,
+		"")...).SetHeader("X-MS-CmdletName",
+
+		"Get-CsGroupPolicyAssignment").SetResult(&decodedResult37).
+		Execute(http.
+			MethodGet,
+			"",
+		)
+
 	if err != nil {
 		return nil, r, err
 	}
-	value, err := array[GroupAssignment](r)
+	value := decodedResult37.Value
+
 	return value, r, err
 }
 
 // ListGroupsByPolicy reads the policy-type query variant. Empty omits the query
 // and requests all group assignments, matching the generated optional parameter.
 func (s *Service) ListGroupsByPolicy(ctx context.Context, policyType string) ([]*GroupAssignment, *resty.Response, error) {
-	r, err := s.request(ctx, "Get-CsGroupPolicyAssignment", client.Request{Method: http.MethodGet, Path: []string{"Skype.Policy", "groupPolicyAssignments"}, Query: optionalQuery("policyType", policyType), Replay: client.ReplaySafe}, http.StatusOK)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+	var decodedResult38 arrayResult[GroupAssignment]
+
+	r, err := s.generated.NewRequest(
+		ctx,
+	).SetPathSegments([]string{"Skype.Policy",
+		"groupPolicyAssignments",
+	}...).SetQueryValues(optionalQuery("policyType", policyType)).
+		SetHeader("X-MS-CmdletName", "Get-CsGroupPolicyAssignment").SetResult(&decodedResult38).
+		Execute(
+			http.MethodGet,
+			"")
+
 	if err != nil {
 		return nil, r, err
 	}
-	value, err := array[GroupAssignment](r)
+	value := decodedResult38.Value
+
 	return value, r, err
 }
 
 // GetUser reads server-reported effective policies and ordered source entries.
 // PolicyType empty omits the query. It never infers precedence from source order.
 func (s *Service) GetUser(ctx context.Context, identity, policyType string) ([]*EffectivePolicy, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !policyrp.ValidIdentity(identity) {
 		return nil, nil, ErrInput
 	}
-	r, err := s.request(ctx, "Get-CsUserPolicyAssignment", client.Request{Method: http.MethodGet, Path: []string{"Skype.User", "users", identity, "policies"}, Query: optionalQuery("policyType", policyType), Replay: client.ReplaySafe}, http.StatusOK)
+	var decodedResult39 arrayResult[EffectivePolicy]
+
+	r, err := s.generated.NewRequest(
+		ctx,
+	).SetPathSegments([]string{"Skype.User",
+		"users",
+		identity,
+		"policies",
+	}...).SetQueryValues(optionalQuery("policyType", policyType)).SetHeader("X-MS-CmdletName", "Get-CsUserPolicyAssignment").SetResult(&decodedResult39).
+		Execute(http.
+			MethodGet, "")
+
 	if err != nil {
 		return nil, r, err
 	}
-	value, err := array[EffectivePolicy](r)
+	value := decodedResult39.Value
+
 	return value, r, err
 }
 
 func (s *Service) groupWrite(ctx context.Context, method, command, groupID, policyType string, settings *GroupSettings, status int) (*OperationResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !policyrp.ValidIdentity(groupID) || !policyrp.ValidIdentity(policyType) {
 		return nil, nil, ErrInput
 	}
-	request := client.Request{Method: method, Path: groupPath(groupID, policyType), Replay: client.ReplayNever}
+	request := client.Request{Method: method, Path: groupPath(groupID, policyType)}
 	if settings != nil {
 		body, err := json.Marshal(settings)
 		if err != nil {
@@ -171,7 +199,10 @@ func (s *Service) groupWrite(ctx context.Context, method, command, groupID, poli
 		}
 		request.Body = json.RawMessage(body)
 	}
-	r, err := s.request(ctx, command, request, status, http.StatusNoContent)
+	r, err := s.generated.NewRequest(ctx).SetPathSegments(request.Path...).SetQueryValues(request.Query).SetHeaders(request.Header).SetBody(request.Body).SetHeader("X-MS-CmdletName",
+
+		command).Execute(request.Method, request.URL)
+
 	if err != nil {
 		return nil, r, err
 	}
@@ -183,9 +214,11 @@ func (s *Service) groupWrite(ctx context.Context, method, command, groupID, poli
 // It submits the evidenced PUT once. A 201 may carry an operation ID; a 204
 // has no operation body. No read-back or propagation wait runs implicitly.
 func (s *Service) CreateGroup(ctx context.Context, groupID, policyType string, settings GroupSettings) (*OperationResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if name, set := settings.PolicyName.Value(); !set || name == "" {
 		return nil, nil, ErrInput
 	}
@@ -195,10 +228,20 @@ func (s *Service) CreateGroup(ctx context.Context, groupID, policyType string, s
 // UpdateGroupById is an additional native operation backed by the pinned generated
 // GroupSetPolicyAssignment method. It has no exported baseline command claim.
 func (s *Service) UpdateGroupById(ctx context.Context, groupID, policyType string, settings GroupSettings) (*OperationResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.groupWrite(ctx, http.MethodPatch, "Set-CsGroupPolicyAssignment", groupID, policyType, &settings, http.StatusAccepted)
 }
 
 func (s *Service) DeleteGroupById(ctx context.Context, groupID, policyType string) (*OperationResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.groupWrite(ctx, http.MethodDelete, "Remove-CsGroupPolicyAssignment", groupID, policyType, nil, http.StatusAccepted)
 }
 
@@ -207,7 +250,7 @@ func operation(r *resty.Response) (*OperationResult, error) {
 		return nil, nil
 	}
 	result := &OperationResult{}
-	if json.Unmarshal(r.Body(), &result.RawFields) != nil || result.RawFields == nil {
+	if json.Unmarshal(r.Bytes(), &result.RawFields) != nil || result.RawFields == nil {
 		return result, client.ErrDecode
 	}
 	if value, ok := result.RawFields["OperationId"]; ok {
@@ -221,26 +264,56 @@ func operation(r *resty.Response) (*OperationResult, error) {
 }
 
 func (s *Service) GetBatchById(ctx context.Context, id string) (*BatchStatus, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !policyrp.ValidIdentity(id) {
 		return nil, nil, ErrInput
 	}
-	r, err := s.request(ctx, "Get-CsBatchPolicyAssignmentOperation", client.Request{Method: http.MethodGet, Path: []string{"Skype.Policy", "assignments", "operations", id}, Replay: client.ReplaySafe}, http.StatusOK)
+	var decodedResult40 objectResult[BatchStatus]
+
+	r, err := s.generated.NewRequest(
+		ctx,
+	).SetPathSegments([]string{"Skype.Policy",
+		"assignments",
+		"operations",
+
+		id}...).SetHeader("X-MS-CmdletName", "Get-CsBatchPolicyAssignmentOperation").SetResult(&decodedResult40).
+		Execute(http.MethodGet, "")
+
 	if err != nil {
 		return nil, r, err
 	}
-	value, err := object[BatchStatus](r)
+	value := decodedResult40.Value
+
 	return value, r, err
 }
 
 func (s *Service) ListBatches(ctx context.Context, status string) ([]*BatchStatus, *resty.Response, error) {
-	r, err := s.request(ctx, "Get-CsBatchPolicyAssignmentOperation", client.Request{Method: http.MethodGet, Path: []string{"Skype.Policy", "assignments", "operations"}, Query: optionalQuery("status", status), Replay: client.ReplaySafe}, http.StatusOK)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+	var decodedResult41 arrayResult[BatchStatus]
+
+	r, err := s.generated.NewRequest(
+		ctx,
+	).SetPathSegments([]string{"Skype.Policy",
+		"assignments",
+		"operations",
+	}...).SetQueryValues(optionalQuery("status", status)).
+		SetHeader("X-MS-CmdletName",
+			"Get-CsBatchPolicyAssignmentOperation").SetResult(&decodedResult41).
+		Execute(http.
+			MethodGet, "")
+
 	if err != nil {
 		return nil, r, err
 	}
-	value, err := array[BatchStatus](r)
+	value := decodedResult41.Value
+
 	return value, r, err
 }
 
@@ -248,9 +321,11 @@ func (s *Service) ListBatches(ctx context.Context, status string) ([]*BatchStatu
 // Identities must be supplied; a non-nil empty collection is allowed by the
 // pinned command. Successful submission does not imply per-user success.
 func (s *Service) CreateBatch(ctx context.Context, input BatchCreateRequest) (*OperationResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if input.Identities == nil {
 		return nil, nil, ErrInput
 	}
@@ -258,7 +333,14 @@ func (s *Service) CreateBatch(ctx context.Context, input BatchCreateRequest) (*O
 	if err != nil {
 		return nil, nil, ErrInput
 	}
-	r, err := s.request(ctx, "New-CsBatchPolicyAssignmentOperation", client.Request{Method: http.MethodPost, Path: []string{"Skype.Policy", "assignments", "operations"}, Query: optionalQuery("operationName", input.OperationName), Body: json.RawMessage(body), Replay: client.ReplayNever}, http.StatusAccepted)
+	r, err := s.generated.NewRequest(ctx).SetPathSegments([]string{"Skype.Policy", "assignments", "operations"}...).SetQueryValues(optionalQuery("operationName",
+		input.
+			OperationName,
+	)).SetBody(json.RawMessage(body)).SetHeader("X-MS-CmdletName",
+
+		"New-CsBatchPolicyAssignmentOperation").Execute(http.MethodPost,
+		"")
+
 	if err != nil {
 		return nil, r, err
 	}

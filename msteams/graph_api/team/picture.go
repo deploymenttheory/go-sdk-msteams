@@ -9,7 +9,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // MaxPictureBytes is Graph's four-MB profile-photo limit.
@@ -21,17 +21,17 @@ const MaxPictureBytes int64 = 4 << 20
 // validation failure. Close must unblock Read. No conversion, buffering, redirect
 // or replay is performed; a failed upload can leave partial remote state.
 func (s *Service) UploadPicture(ctx context.Context, id string, source io.ReadCloser) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, rejectPicture(ctx, source, err)
 	}
+
 	if !identifier.UUID(id) {
 		return nil, rejectPicture(ctx, source, client.ErrRequest)
 	}
-	response, err := s.scope.Upload(ctx, request(http.MethodPut, "groups", id, "photo", "$value"), source, "image/jpeg", MaxPictureBytes, nil)
-	if err == nil && response.StatusCode() != http.StatusOK && response.StatusCode() != http.StatusNoContent {
-		err = ErrUnexpectedStatus
-	}
-	return response, err
+	return s.scope.NewRequest(ctx).SetHeader("Accept", "application/json").
+		SetPathSegments("v1.0", "groups", id, "photo", "$value").
+		Upload(http.MethodPut, "", source, "image/jpeg", MaxPictureBytes)
 }
 
 func rejectPicture(ctx context.Context, source io.ReadCloser, reason error) error {

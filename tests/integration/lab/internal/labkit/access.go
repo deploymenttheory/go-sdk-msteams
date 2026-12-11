@@ -9,7 +9,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func LogAccessResponse(t *testing.T, response *resty.Response, err error) {

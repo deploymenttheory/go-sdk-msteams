@@ -17,10 +17,11 @@ import (
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const voiceApps = "Teams.VoiceApps"
@@ -44,25 +45,27 @@ type Service struct {
 
 // NewService performs no I/O. Pass the backend bound to ConfigAPI's audience.
 func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+
 	backend := configapi.New(base)
 	return &Service{
-		AutoRecording: &Templates[AutoRecordingTemplate]{client: backend, spec: spec[AutoRecordingTemplate]{
+		AutoRecording: &Templates[AutoRecordingTemplate]{client: client.NewServiceClient(backend), spec: spec[AutoRecordingTemplate]{
 			segment: "auto-recording", noun: "CsAutoRecordingTemplate", list: "AutoRecordingTemplates",
 			created: "AutoRecordingTemplate", item: "AutoRecordingTemplate",
 			id: (*AutoRecordingTemplate).identity, body: (*AutoRecordingTemplate).body, create: validAutoRecording}},
-		ComplianceRecording: &Templates[ComplianceRecordingTemplate]{client: backend, spec: spec[ComplianceRecordingTemplate]{
+		ComplianceRecording: &Templates[ComplianceRecordingTemplate]{client: client.NewServiceClient(backend), spec: spec[ComplianceRecordingTemplate]{
 			segment: "compliance-recording", noun: "CsComplianceRecordingForCallQueueTemplate", list: "ComplianceRecordings",
 			created: "ComplianceRecordingForCallQueue", item: "ComplianceRecording",
 			id: (*ComplianceRecordingTemplate).identity, body: (*ComplianceRecordingTemplate).body, create: validCompliance, update: validComplianceCount}},
-		SharedCallHistory: &Templates[SharedCallHistoryTemplate]{client: backend, spec: spec[SharedCallHistoryTemplate]{
+		SharedCallHistory: &Templates[SharedCallHistoryTemplate]{client: client.NewServiceClient(backend), spec: spec[SharedCallHistoryTemplate]{
 			segment: "shared-call-history-template", noun: "CsSharedCallHistoryTemplate", list: "AllSharedCallHistoryTemplates",
 			created: "SharedCallHistoryTemplate", item: "SharedCallHistoryTemplate",
 			id: (*SharedCallHistoryTemplate).identity, body: (*SharedCallHistoryTemplate).body, create: validHistory, update: validHistoryValues}},
-		SharedVoicemailTriageSettings: &Templates[SharedVoicemailTriageSettingsTemplate]{client: backend, spec: spec[SharedVoicemailTriageSettingsTemplate]{
+		SharedVoicemailTriageSettings: &Templates[SharedVoicemailTriageSettingsTemplate]{client: client.NewServiceClient(backend), spec: spec[SharedVoicemailTriageSettingsTemplate]{
 			segment: "shared-voicemail-triage-settings", noun: "CsSharedVoicemailTriageSettingsTemplate", list: "AllSharedVoicemailTriageSettings",
 			created: "SharedVoicemailTriageSettings", item: "SharedVoicemailTriageSettings",
 			id: (*SharedVoicemailTriageSettingsTemplate).identity, body: (*SharedVoicemailTriageSettingsTemplate).body, create: validTriage}},
-		Tags: &Templates[TagsTemplate]{client: backend, spec: spec[TagsTemplate]{
+		Tags: &Templates[TagsTemplate]{client: client.NewServiceClient(backend), spec: spec[TagsTemplate]{
 			segment: "ivr-tags-template", noun: "CsTagsTemplate", list: "IvrTagsTemplates",
 			created: "IvrTagsTemplate", item: "IvrTagsTemplate",
 			id: (*TagsTemplate).identity, body: (*TagsTemplate).body, create: validTags, update: validTagValues}},
@@ -85,18 +88,8 @@ type spec[T any] struct {
 // Templates is one template collection. Its zero value is unusable; obtain it
 // from Service.
 type Templates[T any] struct {
-	client client.Client
+	client client.ServiceClient
 	spec   spec[T]
-}
-
-func (t *Templates[T]) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if t == nil || t.client == nil {
-		return client.ErrClosed
-	}
-	return nil
 }
 
 func text(value *string) bool {
@@ -107,13 +100,9 @@ func headers(verb, noun string) http.Header {
 	return http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {verb + "-" + noun}}
 }
 
-func (t *Templates[T]) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	return client.DoExpected(ctx, t.client, request, nil, ErrResponse, statuses...)
-}
-
 func (t *Templates[T]) decode(response *resty.Response, name string) (*T, error) {
 	var value T
-	if client.DecodeProperty(response.Body(), name, &value) != nil {
+	if client.DecodeProperty(response.Bytes(), name, &value) != nil {
 		return nil, client.ErrDecode
 	}
 	return &value, nil
@@ -121,16 +110,18 @@ func (t *Templates[T]) decode(response *resty.Response, name string) (*T, error)
 
 // List reads every template of this type (Get-* without Id).
 func (t *Templates[T]) List(ctx context.Context) ([]*T, *resty.Response, error) {
-	if err := t.check(ctx); err != nil {
+	if t == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
-	response, err := t.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, t.spec.segment},
-		Header: headers("Get", t.spec.noun), Replay: client.ReplaySafe}, http.StatusOK)
+
+	decodedProperty0 := wire.Property[[]*T]{Name: t.spec.list}
+	response, err := t.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, t.spec.segment}...).SetHeaders(headers("Get", t.spec.noun)).SetResult(&decodedProperty0).Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	var values []*T
-	if client.DecodeProperty(response.Body(), t.spec.list, &values) != nil || values == nil {
+	values := decodedProperty0.Value
+	if values == nil {
 		return nil, response, client.ErrDecode
 	}
 	for _, value := range values {
@@ -144,14 +135,15 @@ func (t *Templates[T]) List(ctx context.Context) ([]*T, *resty.Response, error) 
 // GetById reads one template (Get-* -Id). A missing template is an HTTP 404
 // API error with service code 100004.
 func (t *Templates[T]) GetById(ctx context.Context, id string) (*T, *resty.Response, error) {
-	if err := t.check(ctx); err != nil {
+	if t == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
-	response, err := t.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, t.spec.segment, id},
-		Header: headers("Get", t.spec.noun), Replay: client.ReplaySafe}, http.StatusOK)
+	response, err := t.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, t.spec.segment, id}...).SetHeaders(headers("Get", t.spec.noun)).Get("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -163,14 +155,15 @@ func (t *Templates[T]) GetById(ctx context.Context, id string) (*T, *resty.Respo
 // Nil optional fields are omitted and take service defaults. Create is never
 // replayed automatically; reconcile a lost response by listing for the name.
 func (t *Templates[T]) Create(ctx context.Context, value *T) (*T, *resty.Response, error) {
-	if err := t.check(ctx); err != nil {
+	if t == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if value == nil || t.spec.id(value) != nil || !t.spec.create(value) || (t.spec.update != nil && !t.spec.update(value)) {
 		return nil, nil, ErrInput
 	}
-	response, err := t.do(ctx, client.Request{Method: http.MethodPost, Path: []string{voiceApps, t.spec.segment},
-		Header: headers("New", t.spec.noun), Body: t.spec.body(value)}, http.StatusCreated, http.StatusOK)
+	response, err := t.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, t.spec.segment}...).SetHeaders(headers("New", t.spec.noun)).SetBody(t.spec.body(value)).Post("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -183,15 +176,16 @@ func (t *Templates[T]) Create(ctx context.Context, value *T) (*T, *resty.Respons
 // edited. A non-nil value ID must equal id. An ambiguous failed replacement is
 // never replayed automatically; reconcile it with GetById before another write.
 func (t *Templates[T]) UpdateById(ctx context.Context, id string, value *T) (*T, *resty.Response, error) {
-	if err := t.check(ctx); err != nil {
+	if t == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(id) || value == nil || (t.spec.id(value) != nil && *t.spec.id(value) != id) || !text(namePtr(t.spec.body(value))) ||
 		(t.spec.update != nil && !t.spec.update(value)) {
 		return nil, nil, ErrInput
 	}
-	response, err := t.do(ctx, client.Request{Method: http.MethodPut, Path: []string{voiceApps, t.spec.segment, id},
-		Header: headers("Set", t.spec.noun), Body: t.spec.body(value), Replay: client.ReplayNever}, http.StatusOK)
+	response, err := t.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, t.spec.segment, id}...).SetHeaders(headers("Set", t.spec.noun)).SetBody(t.spec.body(value)).Put("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -202,14 +196,15 @@ func (t *Templates[T]) UpdateById(ctx context.Context, id string, value *T) (*T,
 // DeleteById removes a template (Remove-*). Deleting a missing template is an
 // HTTP 404 API error with service code 100004.
 func (t *Templates[T]) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
-	if err := t.check(ctx); err != nil {
+	if t == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Segment(id) {
 		return nil, ErrInput
 	}
-	return t.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{voiceApps, t.spec.segment, id},
-		Header: headers("Remove", t.spec.noun)}, http.StatusOK, http.StatusNoContent)
+	return t.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, t.spec.segment, id}...).SetHeaders(headers("Remove", t.spec.noun)).Delete("")
 }
 
 func namePtr(body map[string]any) *string {

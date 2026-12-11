@@ -53,7 +53,7 @@ func TestUnitEnvironmentRoutesAndContinuationsStayBound(t *testing.T) {
 				if backend == client.TeamsAdmin {
 					origin, audience, path = environment.Endpoints.TeamsAdmin, environment.Endpoints.TeamsAdminResource, []string{"fixture", "policy"}
 				}
-				if _, err := scope.Do(t.Context(), client.Request{Method: http.MethodGet, Path: path}, nil); err != nil {
+				if _, err := (scope).NewRequest(t.Context()).SetPathSegments(path...).Get(""); err != nil {
 					t.Fatal(err)
 				}
 				last := provider.requests[len(provider.requests)-1]
@@ -62,12 +62,12 @@ func TestUnitEnvironmentRoutesAndContinuationsStayBound(t *testing.T) {
 				}
 				before := len(provider.requests)
 				for _, target := range []string{"https://foreign.example.test/v1.0/teams", origin + ".foreign.test/v1.0/teams"} {
-					if _, err := scope.Do(t.Context(), client.Request{Method: http.MethodGet, URL: target}, nil); !errors.Is(err, client.ErrDestination) {
+					if _, err := (scope).NewRequest(t.Context()).Get(target); !errors.Is(err, client.ErrDestination) {
 						t.Fatal("foreign continuation accepted")
 					}
 				}
 				if backend == client.Graph {
-					if _, err := scope.Do(t.Context(), client.Request{Method: http.MethodGet, URL: origin + "/unversioned"}, nil); !errors.Is(err, client.ErrDestination) {
+					if _, err := (scope).NewRequest(t.Context()).Get(origin + "/unversioned"); !errors.Is(err, client.ErrDestination) {
 						t.Fatal("custom Graph route lost version guard")
 					}
 

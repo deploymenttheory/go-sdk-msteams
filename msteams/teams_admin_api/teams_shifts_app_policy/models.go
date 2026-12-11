@@ -9,7 +9,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid Shifts app policy input")
-var ErrResponse = errors.New("unexpected Shifts app policy HTTP status")
+var ErrResponse = client.ErrResponse
 
 type Policy struct {
 	Identity                        *string                    `json:"Identity"`

@@ -14,7 +14,7 @@ var (
 	ErrInput = errors.New("invalid app catalog request")
 	// ErrResponse identifies an undeclared success status for SubmitVersion.
 	// Legacy source operations retain their any-2xx acceptance rules.
-	ErrResponse = errors.New("unexpected app catalog response")
+	ErrResponse = client.ErrResponse
 )
 
 // OrganizationDistribution is the only distribution method New-TeamsApp

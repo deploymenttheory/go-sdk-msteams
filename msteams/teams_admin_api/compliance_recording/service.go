@@ -10,7 +10,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -25,27 +25,19 @@ const (
 type Service struct {
 	policies     *policyrp.Resource[Policy]
 	applications *policyrp.Resource[Application]
-	modern       client.Client
+	modern       client.ServiceClient
 }
 
 // NewService binds both transports to the Teams admin scope.
 // backend is the collection's shared generated ConfigAPI transport.
 func NewService(scope *client.Scope, backend client.Client) *Service {
+	backend = client.Ensure(backend)
+
 	return &Service{
 		policies:     policyrp.New(scope, policyResource, func(v *Policy) *string { return v.Identity }),
 		applications: policyrp.New(scope, applicationResource, func(v *Application) *string { return v.Identity }),
-		modern:       configapi.New(backend),
+		modern:       client.NewServiceClient(configapi.New(backend)),
 	}
-}
-
-func (s *Service) ready(ctx context.Context) error {
-	if s == nil {
-		if err := client.CheckContext(ctx); err != nil {
-			return err
-		}
-		return client.ErrClosed
-	}
-	return s.policies.Ready(ctx)
 }
 
 func put(body map[string]json.RawMessage, key string, value any) error {
@@ -106,25 +98,31 @@ func applicationFields(settings ApplicationSettings) (map[string]json.RawMessage
 
 // GetPolicyById reads one policy, for example "Global" or "Tag:name".
 func (s *Service) GetPolicyById(ctx context.Context, identity string) (*Policy, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	return s.policies.Get(ctx, identity, "Get-CsTeamsComplianceRecordingPolicy")
 }
 
 // ListPolicies reads every policy, Global first.
 func (s *Service) ListPolicies(ctx context.Context) ([]*Policy, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	return s.policies.List(ctx, "Get-CsTeamsComplianceRecordingPolicy")
 }
 
 // ListPoliciesFiltered applies the module's local Identity/Tag wildcard filter.
 func (s *Service) ListPoliciesFiltered(ctx context.Context, pattern string) ([]*Policy, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if pattern == "" {
 		return nil, nil, ErrInput
 	}
@@ -133,9 +131,11 @@ func (s *Service) ListPoliciesFiltered(ctx context.Context, pattern string) ([]*
 
 // CreatePolicy is New-CsTeamsComplianceRecordingPolicy.
 func (s *Service) CreatePolicy(ctx context.Context, identity string, settings PolicySettings, controls policy.Controls) (*Policy, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body, err := policyFields(settings)
 	if err != nil {
 		return nil, nil, err
@@ -149,9 +149,11 @@ func (s *Service) CreatePolicy(ctx context.Context, identity string, settings Po
 // UpdatePolicyById sends one sparse PATCH with the bound settings. At
 // least one setting is required; Force alone is not a change.
 func (s *Service) UpdatePolicyById(ctx context.Context, identity string, settings PolicySettings, controls policy.Controls) (*Policy, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body, err := policyFields(settings)
 	if err != nil {
 		return nil, nil, err
@@ -167,9 +169,11 @@ func (s *Service) UpdatePolicyById(ctx context.Context, identity string, setting
 
 // DeletePolicyById is Remove-CsTeamsComplianceRecordingPolicy.
 func (s *Service) DeletePolicyById(ctx context.Context, identity string, controls policy.Controls) (*Policy, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body := map[string]json.RawMessage{}
 	if err := policyrp.Identity(body, identity, policy.Field[string]{}, controls); err != nil {
 		return nil, nil, err
@@ -187,25 +191,31 @@ func applicationIdentity(parent, id string) (string, error) {
 
 // GetApplicationById reads one application by "{policy}/{id}".
 func (s *Service) GetApplicationById(ctx context.Context, identity string) (*Application, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	return s.applications.Get(ctx, identity, "Get-CsTeamsComplianceRecordingApplication")
 }
 
 // ListApplications reads every application across policies.
 func (s *Service) ListApplications(ctx context.Context) ([]*Application, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	return s.applications.List(ctx, "Get-CsTeamsComplianceRecordingApplication")
 }
 
 // ListApplicationsFiltered applies the module's local Identity/Tag filter.
 func (s *Service) ListApplicationsFiltered(ctx context.Context, pattern string) ([]*Application, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if pattern == "" {
 		return nil, nil, ErrInput
 	}
@@ -216,9 +226,11 @@ func (s *Service) ListApplicationsFiltered(ctx context.Context, pattern string) 
 // -Identity "{policy}/{id}". The body carries Identity and the extracted Id.
 // The service requires id to be an existing resource account object ID.
 func (s *Service) CreateApplication(ctx context.Context, identity string, settings ApplicationSettings, controls policy.Controls) (*Application, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	parent, id, ok := strings.Cut(identity, "/")
 	if !ok {
 		return nil, nil, ErrInput
@@ -241,9 +253,11 @@ func (s *Service) CreateApplication(ctx context.Context, identity string, settin
 
 // UpdateApplicationById sends one sparse application PATCH.
 func (s *Service) UpdateApplicationById(ctx context.Context, identity string, settings ApplicationSettings, controls policy.Controls) (*Application, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body, err := applicationFields(settings)
 	if err != nil {
 		return nil, nil, err
@@ -259,9 +273,11 @@ func (s *Service) UpdateApplicationById(ctx context.Context, identity string, se
 
 // DeleteApplicationById is Remove-CsTeamsComplianceRecordingApplication.
 func (s *Service) DeleteApplicationById(ctx context.Context, identity string, controls policy.Controls) (*Application, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body := map[string]json.RawMessage{}
 	if err := policyrp.Identity(body, identity, policy.Field[string]{}, controls); err != nil {
 		return nil, nil, err

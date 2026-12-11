@@ -2,12 +2,10 @@ package team
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
@@ -15,11 +13,8 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	teamoperation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_operation"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
-
-// Graph requires more than 30 seconds between teams-operation status checks.
-const operationInterval = 31 * time.Second
 
 var (
 	operationPath      = regexp.MustCompile(`^/v1\.0/teams/([^/]+)/operations/([a-zA-Z0-9_-]+)$`)
@@ -54,9 +49,11 @@ type createPayload struct {
 // specify an initial user. It does not resolve users, create a group first, wait,
 // or automatically delete anything after an ambiguous response.
 func (s *Service) Create(ctx context.Context, value CreateRequest) (*OperationReceipt, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if strings.TrimSpace(value.DisplayName) == "" {
 		return nil, nil, client.ErrRequest
 	}
@@ -73,7 +70,7 @@ func (s *Service) Create(ctx context.Context, value CreateRequest) (*OperationRe
 	if mode == auth.Application && len(value.Members) == 0 {
 		return nil, nil, client.ErrRequest
 	}
-	env, err := s.scope.Session().Environment()
+	env, err := s.scope.Environment()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -101,9 +98,11 @@ func (s *Service) Create(ctx context.Context, value CreateRequest) (*OperationRe
 // Archive submits the archive operation. Omitting the option sends no body;
 // this intentionally follows Graph rather than PowerShell's JSON-null artifact.
 func (s *Service) Archive(ctx context.Context, id string, options ArchiveOptions) (*OperationReceipt, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.UUID(id) {
 		return nil, nil, client.ErrRequest
 	}
@@ -126,9 +125,11 @@ func (s *Service) Archive(ctx context.Context, id string, options ArchiveOptions
 // Unarchive sends no body, as documented by Graph. It does not send the pinned
 // PowerShell helper's empty JSON string or pre-read the archive state.
 func (s *Service) Unarchive(ctx context.Context, id string) (*OperationReceipt, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.UUID(id) {
 		return nil, nil, client.ErrRequest
 	}
@@ -136,7 +137,12 @@ func (s *Service) Unarchive(ctx context.Context, id string) (*OperationReceipt, 
 }
 
 func (s *Service) submit(ctx context.Context, req client.Request, expectedTeam string) (*OperationReceipt, *resty.Response, error) {
-	response, err := s.do(ctx, req, http.StatusAccepted)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).Execute(req.Method, req.URL)
 	if err != nil {
 		return nil, response, err
 	}
@@ -163,7 +169,7 @@ func (s *Service) operationLocation(location string) (string, string, string, er
 		if u.Host != "" || !strings.HasPrefix(u.Path, "/") || strings.HasPrefix(u.Path, "//") {
 			return "", "", "", client.ErrOperation
 		}
-		env, envErr := s.scope.Session().Environment()
+		env, envErr := s.scope.Environment()
 		if envErr != nil {
 			return "", "", "", envErr
 		}
@@ -189,22 +195,27 @@ func (s *Service) operationLocation(location string) (string, string, string, er
 // GetOperationById reads the actual v1.0 operation resource once. It does not
 // interpret server status or poll for completion. Callers schedule further reads.
 func (s *Service) GetOperationById(ctx context.Context, teamID, operationID string) (*teamoperation.Operation, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.UUID(teamID) || strings.TrimSpace(operationID) == "" || operationID == "." || operationID == ".." || strings.ContainsRune(operationID, '\\') || strings.ContainsFunc(operationID, unicode.IsControl) {
 		return nil, nil, client.ErrRequest
 	}
 	req := request(http.MethodGet, "teams", teamID, "operations", operationID)
-	req.Replay, req.MinimumRetryDelay = client.ReplaySafe, operationInterval
-	response, err := s.do(ctx, req, http.StatusOK)
+
+	var value teamoperation.Operation
+	response, err := s.scope.NewRequest(ctx).
+		SetPathSegments(req.Path...,
+		).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.
+		Body,
+	).SetResult(&value).
+		Execute(req.Method, req.URL)
 	if err != nil {
 		return nil, response, err
 	}
-	var value teamoperation.Operation
-	if json.Unmarshal(response.Body(), &value) != nil {
-		return nil, response, client.ErrDecode
-	}
+
 	if value.ID != operationID {
 		return nil, response, client.ErrOperationState
 	}

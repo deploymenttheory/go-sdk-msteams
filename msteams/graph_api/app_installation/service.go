@@ -2,38 +2,29 @@ package appinstallation
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Service owns no credentials and uses only the bound Graph backend.
 type Service struct{ scope *client.Scope }
 
 // NewService constructs a lazy resource without network activity.
-func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
+func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
+
+	return &Service{scope: scope}
+}
 
 func validID(value string) bool {
 	return strings.TrimSpace(value) != "" && value != "." && value != ".." && !strings.ContainsAny(value, `/\`) && !strings.ContainsFunc(value, unicode.IsControl)
 }
 
-func (s *Service) local() error {
-	if s == nil {
-		return client.ErrClosed
-	}
-	return s.scope.ValidateBackend(client.Graph)
-}
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	return s.local()
-}
 func (target Target) path(extra ...string) ([]string, error) {
 	var segments []string
 	switch {
@@ -47,16 +38,11 @@ func (target Target) path(extra ...string) ([]string, error) {
 	return append(segments, extra...), nil
 }
 func headers() http.Header { return http.Header{"Accept": {"application/json"}} }
-func decode(raw []byte) (client.PageContent[Installation], error) {
-	return client.DecodeCollection[Installation](raw, "value", "@odata.nextLink")
-}
 
 // NewPager builds a lazy Get-TeamsAppInstallation collection traversal. CatalogID
 // filters teamsAppDefinition/teamsAppId; quotes are doubled for OData.
 func (s *Service) NewPager(target Target, options ListOptions) (*client.Pager[Installation], error) {
-	if err := s.local(); err != nil {
-		return nil, err
-	}
+
 	path, err := target.path()
 	if err != nil {
 		return nil, err
@@ -73,15 +59,17 @@ func (s *Service) NewPager(target Target, options ListOptions) (*client.Pager[In
 	if options.CatalogID != "" {
 		query.Set("$filter", "teamsAppDefinition/teamsAppId eq '"+strings.ReplaceAll(options.CatalogID, "'", "''")+"'")
 	}
-	return client.NewPager(s.scope, client.Request{Method: http.MethodGet, Path: path, Query: query, Header: headers(), Replay: client.ReplaySafe}, decode, bounds)
+	return client.NewGraphPager[Installation](s.scope, client.Request{Method: http.MethodGet, Path: path, Query: query, Header: headers()}, bounds)
 }
 
 // ListAll collects every page, retaining partial items and the last response on
 // failure. App IDs must never be substituted for installation IDs.
 func (s *Service) ListAll(ctx context.Context, target Target, options ListOptions) (client.ListResult[Installation], error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.ListResult[Installation]{}, err
 	}
+
 	pager, err := s.NewPager(target, options)
 	if err != nil {
 		return client.ListResult[Installation]{}, err
@@ -91,9 +79,11 @@ func (s *Service) ListAll(ctx context.Context, target Target, options ListOption
 
 // GetById reads one installation and its expanded app definition.
 func (s *Service) GetById(ctx context.Context, target Target, id string) (*Installation, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validID(id) {
 		return nil, nil, ErrInput
 	}
@@ -101,49 +91,28 @@ func (s *Service) GetById(ctx context.Context, target Target, id string) (*Insta
 	if err != nil {
 		return nil, nil, err
 	}
-	var raw json.RawMessage
-	response, err := s.scope.Do(ctx, client.Request{Method: http.MethodGet, Path: path, Query: url.Values{"$expand": {"teamsAppDefinition"}}, Header: headers(), Replay: client.ReplaySafe}, &raw)
+	var value Installation
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(path...).SetQueryValues(url.Values{"$expand": {"teamsAppDefinition"}}).SetHeaders(headers()).SetResult(&value).Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	if response.StatusCode() != http.StatusOK {
-		return nil, response, ErrResponse
-	}
-	var value Installation
-	if json.Unmarshal(raw, &value) != nil {
-		return nil, response, client.ErrDecode
-	}
-	return &value, response, nil
-}
 
-func (s *Service) write(ctx context.Context, target Target, method string, extra []string, body any, statuses ...int) (*resty.Response, error) {
-	path, err := target.path(extra...)
-	if err != nil {
-		return nil, err
-	}
-	response, err := s.scope.Do(ctx, client.Request{Method: method, Path: path, Header: headers(), Body: body, Replay: client.ReplayNever}, nil)
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
+	return &value, response, nil
 }
 
 // Create adds an existing catalog app. A lost response remains ambiguous; the
 // mutation is never automatically replayed. Reconcile with List by catalog ID.
 func (s *Service) Create(ctx context.Context, target Target, input CreateRequest) (*Installation, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validID(input.CatalogID) {
 		return nil, nil, ErrInput
 	}
 	// Resolve the bound cloud's Graph origin instead of hardcoding commercial.
-	environment, err := s.scope.Session().Environment()
+	environment, err := s.scope.Environment()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -155,20 +124,15 @@ func (s *Service) Create(ctx context.Context, target Target, input CreateRequest
 	if !validConsent(input.Consent) {
 		return nil, nil, ErrInput
 	}
-	statuses := []int{http.StatusCreated}
-	if target.TeamID != "" {
-		statuses = append(statuses, http.StatusOK)
-	}
-	response, err := s.write(ctx, target, http.MethodPost, nil, body, statuses...)
+	path, err := target.path()
 	if err != nil {
-		return nil, response, err
-	}
-	if len(strings.TrimSpace(string(response.Body()))) == 0 {
-		return nil, response, nil
+		return nil, nil, err
 	}
 	var result *Installation
-	if json.Unmarshal(response.Body(), &result) != nil {
-		return nil, response, client.ErrDecode
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(path...).
+		SetHeaders(headers()).SetBody(body).SetResult(&result).Post("")
+	if err != nil {
+		return nil, response, err
 	}
 	return result, response, nil
 }
@@ -176,29 +140,41 @@ func (s *Service) Create(ctx context.Context, target Target, input CreateRequest
 // UpgradeById upgrades one installation. Optional permissions use the
 // native Graph v1.0 consent schema; no automatic replay occurs.
 func (s *Service) UpgradeById(ctx context.Context, target Target, id string, consent *PermissionSet) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !validID(id) {
 		return nil, ErrInput
 	}
 	if !validConsent(consent) {
 		return nil, ErrInput
 	}
-	return s.write(ctx, target, http.MethodPost, []string{id, "upgrade"}, struct {
+	path, err := target.path(id, "upgrade")
+	if err != nil {
+		return nil, err
+	}
+	return s.scope.NewRequest(ctx).SetPathSegments(path...).SetHeaders(headers()).SetBody(struct {
 		Consent *PermissionSet `json:"consentedPermissionSet,omitempty"`
-	}{consent}, http.StatusNoContent)
+	}{consent}).Post("")
 }
 
 // DeleteById removes one installation, never the catalog app.
 func (s *Service) DeleteById(ctx context.Context, target Target, id string) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !validID(id) {
 		return nil, ErrInput
 	}
-	return s.write(ctx, target, http.MethodDelete, []string{id}, nil, http.StatusNoContent)
+	path, err := target.path(id)
+	if err != nil {
+		return nil, err
+	}
+	return s.scope.NewRequest(ctx).SetPathSegments(path...).SetHeaders(headers()).Delete("")
 }
 
 func validConsent(consent *PermissionSet) bool {
@@ -217,9 +193,11 @@ func validConsent(consent *PermissionSet) bool {
 }
 
 func (s *Service) resolve(ctx context.Context, target Target, catalogID string) (string, *resty.Response, bool, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return "", nil, false, err
 	}
+
 	if !validID(catalogID) {
 		return "", nil, false, ErrInput
 	}
@@ -243,15 +221,22 @@ func (s *Service) resolve(ctx context.Context, target Target, catalogID string) 
 // DeleteByCatalogId resolves exactly one installation before deletion. The
 // result retains its ID when a cancellation or ambiguous write loses a response.
 func (s *Service) DeleteByCatalogId(ctx context.Context, target Target, catalogID string) (*CatalogMutationResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.mutateByCatalogId(ctx, target, catalogID, nil, false)
 }
 
 // UpgradeByCatalogId resolves exactly one installation before upgrading. Partial
 // or duplicate lookup results never trigger a write; action failures retain ID.
 func (s *Service) UpgradeByCatalogId(ctx context.Context, target Target, catalogID string, consent *PermissionSet) (*CatalogMutationResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validConsent(consent) {
 		return nil, nil, ErrInput
 	}
@@ -259,6 +244,11 @@ func (s *Service) UpgradeByCatalogId(ctx context.Context, target Target, catalog
 }
 
 func (s *Service) mutateByCatalogId(ctx context.Context, target Target, catalogID string, consent *PermissionSet, upgrade bool) (*CatalogMutationResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	result := &CatalogMutationResult{CatalogID: catalogID}
 	id, response, _, err := s.resolve(ctx, target, catalogID)
 	if err != nil {

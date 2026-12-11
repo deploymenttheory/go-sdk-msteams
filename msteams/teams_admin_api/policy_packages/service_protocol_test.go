@@ -25,6 +25,7 @@ func verifyAuthoredPackage(t *testing.T, value *resource.Package) {
 	}
 }
 
+// TestUnitPackageAuthoredTypedResponses verifies typed receipts and nullable list entries.
 func TestUnitPackageAuthoredTypedResponses(t *testing.T) {
 	t.Parallel()
 	for _, vector := range requestCases() {
@@ -35,7 +36,7 @@ func TestUnitPackageAuthoredTypedResponses(t *testing.T) {
 			var kind string
 			switch {
 			case vector.Name == "list" || vector.Name == "user-recommendations":
-				kind, vector.Status, vector.Reply = "list", 200, "["+authoredPackage+"]"
+				kind, vector.Status, vector.Reply = "list", 200, "["+authoredPackage+",null]"
 			case vector.Name == "get" || vector.Name == "user-get":
 				kind, vector.Status, vector.Reply = "package", 200, authoredPackage
 			case vector.Name == "create" || vector.Name == "update":
@@ -67,8 +68,8 @@ func TestUnitPackageAuthoredTypedResponses(t *testing.T) {
 				switch kind {
 				case "list":
 					values, ok := observed.Value.([]*resource.Package)
-					if !ok || len(values) != 1 {
-						t.Fatal("package collection did not produce a nonempty typed slice")
+					if !ok || len(values) != 2 || values[1] != nil {
+						t.Fatal("package collection lost the typed slice or its null entry")
 					}
 					verifyAuthoredPackage(t, values[0])
 				case "package":
@@ -253,7 +254,7 @@ func TestUnitPackageReadDecodeFailureRetainsHTTPResponse(t *testing.T) {
 			requestCommand := commandHeader(vector.Name)
 			run(t, testutil.Case{Name: "malformed-read-" + vector.Name, Mode: auth.Delegated, Steps: []testutil.Exchange{discovery(t), wire(vector, requestCommand)}, Want: testutil.Expected{Body: []byte(vector.Reply), Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				observed := invoke(vector.Name, ctx, sdk)
-				if !errors.Is(observed.Err, client.ErrDecode) || observed.Response == nil || observed.Response.StatusCode() != 200 || string(observed.Response.Body()) != vector.Reply {
+				if !errors.Is(observed.Err, client.ErrDecode) || observed.Response == nil || observed.Response.StatusCode() != 200 || string(observed.Response.Bytes()) != vector.Reply {
 					t.Fatal("package decode failure lost its accepted response or error")
 				}
 				switch value := observed.Value.(type) {

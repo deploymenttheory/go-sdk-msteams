@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // MultipartPart describes one ordered form-data part. Resource services supply

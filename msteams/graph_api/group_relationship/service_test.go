@@ -12,7 +12,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	relation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (

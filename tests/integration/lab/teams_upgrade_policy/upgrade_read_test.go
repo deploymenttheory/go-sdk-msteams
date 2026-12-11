@@ -6,7 +6,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func TestAccUpgradePolicyReadOnly(t *testing.T) {

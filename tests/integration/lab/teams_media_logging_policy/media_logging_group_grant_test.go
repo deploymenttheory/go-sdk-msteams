@@ -96,7 +96,7 @@ func TestAccMediaLoggingPolicyGroupGrant(t *testing.T) {
 	t.Log("group policy grant/read-back: passed")
 	compareGroupOracle(t, ctx, fixture, values)
 	result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroupById(ctx, fixture.GroupID, policyType)
-	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
+	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Bytes()) != 0 && result == nil) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group assignment removal failed")
 	}

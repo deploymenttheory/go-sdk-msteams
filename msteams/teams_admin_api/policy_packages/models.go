@@ -10,7 +10,7 @@ import (
 
 var (
 	ErrInput    = errors.New("invalid policy package input")
-	ErrResponse = errors.New("unexpected policy package response")
+	ErrResponse = client.ErrResponse
 )
 
 // Package covers the generated package, summary and recommendation projections.
@@ -24,6 +24,20 @@ type Package struct {
 	Policies           map[string]json.RawMessage `json:"Policies"`
 	RawFields          map[string]json.RawMessage `json:"-"`
 }
+
+// packageList preserves nullable entries in a policy package collection.
+type packageList struct{ values []*Package }
+
+// UnmarshalJSON requires an array and keeps null elements at their original positions.
+func (v *packageList) UnmarshalJSON(raw []byte) error {
+	if err := json.Unmarshal(raw, &v.values); err != nil || v.values == nil {
+		return client.ErrDecode
+	}
+	return nil
+}
+
+// UnmarshalEmptyResponse rejects a package collection read without a JSON array.
+func (*packageList) UnmarshalEmptyResponse() error { return client.ErrDecode }
 
 // UserErrors retains the known generated LegacyUser projection and future keys.
 type UserErrors struct {
@@ -117,3 +131,6 @@ func (AssignmentResult) String() string     { return "policy package assignment 
 func (v AssignmentResult) GoString() string { return v.String() }
 func (MessageResult) String() string        { return "policy package operation result (redacted)" }
 func (v MessageResult) GoString() string    { return v.String() }
+
+// UnmarshalEmptyResponse rejects a package read without a JSON object.
+func (*Package) UnmarshalEmptyResponse() error { return client.ErrDecode }

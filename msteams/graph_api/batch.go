@@ -5,7 +5,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	graphbatch "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/batch"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (

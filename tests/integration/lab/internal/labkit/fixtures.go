@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
@@ -320,7 +320,7 @@ func WriteResponseFixtureWhen(t *testing.T, enabled bool, service, name string, 
 	if response.StatusCode() != 200 {
 		name = fmt.Sprintf("%s_%d", name, response.StatusCode())
 	}
-	raw := response.Body()
+	raw := response.Bytes()
 	extension := ".body"
 	if len(raw) != 0 {
 		var err error

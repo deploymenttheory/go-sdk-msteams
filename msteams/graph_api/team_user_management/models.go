@@ -6,7 +6,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
 	relation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Role is the command composition's category, not a conversation-member qualifier.

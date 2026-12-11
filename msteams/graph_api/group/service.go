@@ -3,7 +3,6 @@ package group
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"regexp"
 	"strings"
@@ -11,11 +10,11 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
-	ErrUnexpectedStatus = errors.New("group operation returned an unexpected successful HTTP status")
+	ErrUnexpectedStatus = client.ErrUnexpectedStatus
 	extensionName       = regexp.MustCompile(`^extension_[0-9a-fA-F]{32}_[A-Za-z0-9_]+$`)
 )
 
@@ -24,42 +23,32 @@ var (
 type Service struct{ scope *client.Scope }
 
 // NewService constructs a lazy resource without authentication or HTTP.
-func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
+func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
 
-func (s *Service) local() error {
-	if s == nil {
-		return client.ErrClosed
-	}
-	return s.scope.ValidateBackend(client.Graph)
-}
-
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	return s.local()
+	return &Service{scope: scope}
 }
 
 func request(method string, path ...string) client.Request {
 	req := client.Request{Method: method, Path: append([]string{"v1.0", "groups"}, path...), Header: http.Header{"Accept": {"application/json"}}}
-	if method == http.MethodGet {
-		req.Replay = client.ReplaySafe
-	}
 	return req
 }
 
 func (s *Service) resource(ctx context.Context, req client.Request, status int) (*Group, *resty.Response, error) {
-	response, err := s.scope.Do(ctx, req, nil)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
+	var value Group
+	response, err := s.scope.NewRequest(ctx).
+		SetPathSegments(req.Path...).
+		SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&value).
+		Execute(req.Method, req.URL)
 	if err != nil {
 		return nil, response, err
 	}
-	if response.StatusCode() != status {
-		return nil, response, ErrUnexpectedStatus
-	}
-	var value Group
-	if json.Unmarshal(response.Body(), &value) != nil {
-		return nil, response, client.ErrDecode
-	}
+
 	return &value, response, nil
 }
 
@@ -93,7 +82,7 @@ func (s *Service) createBody(value CreateRequest) (map[string]json.RawMessage, e
 			return nil, client.ErrRequest
 		}
 	}
-	env, err := s.scope.Session().Environment()
+	env, err := s.scope.Environment()
 	if err != nil {
 		return nil, err
 	}
@@ -129,9 +118,11 @@ func (s *Service) createBody(value CreateRequest) (map[string]json.RawMessage, e
 // can be included. Graph enforces type/field/consent restrictions. App-only
 // ownerless creation has special provisioning/manageability limitations.
 func (s *Service) Create(ctx context.Context, value CreateRequest) (*Group, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body, err := s.createBody(value)
 	if err != nil {
 		return nil, nil, err
@@ -146,9 +137,11 @@ type ReadOptions struct{ Select []string }
 
 // GetById reads a native group, without hydrating its team or relationships.
 func (s *Service) GetById(ctx context.Context, id string, options ReadOptions) (*Group, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.UUID(id) {
 		return nil, nil, client.ErrRequest
 	}
@@ -165,9 +158,11 @@ func (s *Service) GetById(ctx context.Context, id string, options ReadOptions) (
 // pinned team command. Nil fields stay omitted; explicit empty strings survive.
 // Team settings are a separate request with an independent outcome.
 func (s *Service) UpdateById(ctx context.Context, id string, value UpdateRequest) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.UUID(id) {
 		return nil, client.ErrRequest
 	}
@@ -179,9 +174,11 @@ func (s *Service) UpdateById(ctx context.Context, id string, value UpdateRequest
 // DeleteById deletes the group and associated resources, including a backing
 // team when present. It never infers ownership or attempts automatic recovery.
 func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.UUID(id) {
 		return nil, client.ErrRequest
 	}
@@ -189,9 +186,12 @@ func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, e
 }
 
 func (s *Service) empty(ctx context.Context, req client.Request) (*resty.Response, error) {
-	response, err := s.scope.Do(ctx, req, nil)
-	if err == nil && response.StatusCode() != http.StatusNoContent {
-		err = ErrUnexpectedStatus
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
 	}
+
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).Execute(req.Method, req.URL)
+
 	return response, err
 }

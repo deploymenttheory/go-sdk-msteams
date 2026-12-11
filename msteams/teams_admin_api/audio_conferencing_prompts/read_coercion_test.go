@@ -59,7 +59,7 @@ func TestUnitPromptsReadMatchesPinnedScalarAndCollectionSemantics(t *testing.T) 
 	for _, tc := range fixture.Observations {
 		run(t, testutil.Case{Name: tc.Name, Steps: []testutil.Exchange{wire("GET", item, getCommand, nil, 200, tc.Input)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			v, r, e := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts.GetById(ctx, "Global")
-			if r == nil || r.StatusCode() != 200 || string(r.Body()) != tc.Input {
+			if r == nil || r.StatusCode() != 200 || string(r.Bytes()) != tc.Input {
 				t.Fatal("read lost original successful HTTP receipt")
 			}
 			if !tc.Accepted {

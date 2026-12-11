@@ -10,6 +10,8 @@ type TokenPageFormat struct{ ItemsField, TokenField, QueryParameter string }
 // NewTokenPager preserves the initial query/body/headers and changes only the
 // configured query token. The caller must classify the read operation ReplaySafe.
 func NewTokenPager[T any](scope *client.Scope, request client.Request, format TokenPageFormat, options client.PagingOptions) (*client.Pager[T], error) {
+	scope = scope.Bind(client.TeamsAdmin)
+
 	if scope == nil || scope.Backend() != client.TeamsAdmin || format.ItemsField == "" || format.TokenField == "" {
 		return nil, client.ErrPagination
 	}
@@ -25,6 +27,8 @@ func NewTokenPager[T any](scope *client.Scope, request client.Request, format To
 // page-size/filter parameters are retained. Short pages continue; an empty page ends
 // the traversal. The caller must classify the read operation ReplaySafe.
 func NewOffsetPager[T any](scope *client.Scope, request client.Request, itemsField, offsetParameter string, options client.PagingOptions) (*client.Pager[T], error) {
+	scope = scope.Bind(client.TeamsAdmin)
+
 	if scope == nil || scope.Backend() != client.TeamsAdmin {
 		return nil, client.ErrPagination
 	}

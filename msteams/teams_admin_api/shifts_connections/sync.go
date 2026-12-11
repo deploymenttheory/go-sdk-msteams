@@ -3,13 +3,12 @@ package shiftsconnections
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"net/url"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // The module's DateTime wire format ("yyyy-MM-ddTHH:mm:ss.fffffffK").
@@ -18,9 +17,13 @@ const scheduleDateLayout = "2006-01-02T15:04:05.0000000Z07:00"
 func pathV1(parts ...string) []string { return append([]string{root, "api", "v1"}, parts...) }
 
 // decodeEnvelope decodes the service's {"<key>":[...]} collection envelope.
-func decodeEnvelope[T any](response *resty.Response, key string) ([]*T, error) {
+func decodeEnvelope[T any](response []byte,
+
+	key string) ([]*T, error) {
 	var envelope map[string]json.RawMessage
-	if json.Unmarshal(response.Body(), &envelope) != nil || envelope == nil {
+	if json.Unmarshal([]byte(response),
+
+		&envelope) != nil || envelope == nil {
 		return nil, client.ErrDecode
 	}
 	var values []*T
@@ -35,16 +38,18 @@ func decodeEnvelope[T any](response *resty.Response, key string) ([]*T, error) {
 	return values, nil
 }
 
-func (s *Service) get(ctx context.Context, command string, path []string, query url.Values) (*resty.Response, error) {
-	return s.do(ctx, client.Request{Method: http.MethodGet, Path: path, Query: query, Header: headers(command, nil), Replay: client.ReplaySafe}, http.StatusOK)
-}
-
 func readList[T any](ctx context.Context, s *Service, command, key string, path []string, query url.Values) ([]*T, *resty.Response, error) {
-	response, err := s.get(ctx, command, path, query)
+	decodedResult6 := decodeEnvelopeResult[T]{Argument1: key}
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments(path...).SetQueryValues(
+		query).SetHeaders(headers(command, nil)).SetResult(&decodedResult6).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeEnvelope[T](response, key)
+	values := decodedResult6.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -52,11 +57,17 @@ func readList[T any](ctx context.Context, s *Service, command, key string, path 
 }
 
 func readOne[T any](ctx context.Context, s *Service, command string, path []string) (*T, *resty.Response, error) {
-	response, err := s.get(ctx, command, path, nil)
+	var decodedResult7 decodeOneResult[T]
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments(path...).SetQueryValues(
+		nil).SetHeaders(headers(command, nil)).SetResult(&decodedResult7).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[T](response)
+	value := decodedResult7.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -64,9 +75,11 @@ func readOne[T any](ctx context.Context, s *Service, command string, path []stri
 }
 
 func (s *Service) checkParts(ctx context.Context, parts ...string) error {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return err
 	}
+
 	for _, part := range parts {
 		if !identifier.Segment(part) {
 			return ErrInput
@@ -78,9 +91,11 @@ func (s *Service) checkParts(ctx context.Context, parts ...string) error {
 // ListErrorReports reads Shifts connector synchronization errors
 // (Get-CsTeamsShiftsConnectionErrorReport). Nil options read every report.
 func (s *Service) ListErrorReports(ctx context.Context, options *ErrorReportListOptions) ([]*ErrorReport, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	query := url.Values{}
 	if options != nil {
 		for key, value := range map[string]*string{
@@ -106,6 +121,11 @@ func (s *Service) ListErrorReports(ctx context.Context, options *ErrorReportList
 // GetErrorReportById reads one synchronization error
 // (Get-CsTeamsShiftsConnectionErrorReport -ErrorReportId).
 func (s *Service) GetErrorReportById(ctx context.Context, id string) (*ErrorReport, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if err := s.checkParts(ctx, id); err != nil {
 		return nil, nil, err
 	}
@@ -115,6 +135,11 @@ func (s *Service) GetErrorReportById(ctx context.Context, id string) (*ErrorRepo
 // GetOperationById reads an asynchronous connector operation, such as a
 // batch team mapping (Get-CsTeamsShiftsConnectionOperation).
 func (s *Service) GetOperationById(ctx context.Context, id string) (*Operation, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if err := s.checkParts(ctx, id); err != nil {
 		return nil, nil, err
 	}
@@ -124,6 +149,11 @@ func (s *Service) GetOperationById(ctx context.Context, id string) (*Operation, 
 // GetSyncResult reads the user synchronization result of one team mapped by
 // a connector instance (Get-CsTeamsShiftsConnectionSyncResult).
 func (s *Service) GetSyncResult(ctx context.Context, instanceID, teamID string) (*SyncResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if err := s.checkParts(ctx, instanceID, teamID); err != nil {
 		return nil, nil, err
 	}
@@ -133,6 +163,11 @@ func (s *Service) GetSyncResult(ctx context.Context, instanceID, teamID string) 
 // ListTeamMaps reads the team mappings of a connector instance
 // (Get-CsTeamsShiftsConnectionTeamMap).
 func (s *Service) ListTeamMaps(ctx context.Context, instanceID string) ([]*TeamMap, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if err := s.checkParts(ctx, instanceID); err != nil {
 		return nil, nil, err
 	}
@@ -142,6 +177,11 @@ func (s *Service) ListTeamMaps(ctx context.Context, instanceID string) ([]*TeamM
 // ListInstanceWfmTeams reads the WFM teams a connector instance can map
 // (Get-CsTeamsShiftsConnectionWfmTeam -ConnectorInstanceId).
 func (s *Service) ListInstanceWfmTeams(ctx context.Context, instanceID string) ([]*WfmTeam, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if err := s.checkParts(ctx, instanceID); err != nil {
 		return nil, nil, err
 	}
@@ -151,6 +191,11 @@ func (s *Service) ListInstanceWfmTeams(ctx context.Context, instanceID string) (
 // ListConnectionWfmTeams reads the WFM teams of a connection
 // (Get-CsTeamsShiftsConnectionWfmTeam -ConnectionId).
 func (s *Service) ListConnectionWfmTeams(ctx context.Context, connectionID string) ([]*WfmTeam, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if err := s.checkParts(ctx, connectionID); err != nil {
 		return nil, nil, err
 	}
@@ -160,6 +205,11 @@ func (s *Service) ListConnectionWfmTeams(ctx context.Context, connectionID strin
 // ListWfmUsers reads the users of a WFM team through a connector instance
 // (Get-CsTeamsShiftsConnectionWfmUser).
 func (s *Service) ListWfmUsers(ctx context.Context, instanceID, wfmTeamID string) ([]*User, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if err := s.checkParts(ctx, instanceID, wfmTeamID); err != nil {
 		return nil, nil, err
 	}
@@ -171,6 +221,11 @@ func (s *Service) ListWfmUsers(ctx context.Context, instanceID, wfmTeamID string
 // batch with HTTP 202 and runs it asynchronously; poll the returned operation
 // with GetOperationById. It is never replayed automatically.
 func (s *Service) MapTeams(ctx context.Context, instanceID string, mappings []TeamMapping) (*TeamMapOperation, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if err := s.checkParts(ctx, instanceID); err != nil {
 		return nil, nil, err
 	}
@@ -183,12 +238,23 @@ func (s *Service) MapTeams(ctx context.Context, instanceID string, mappings []Te
 		}
 	}
 	body := map[string]any{"teamMappings": mappings}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPut, Path: pathV1(instances, instanceID, "teamconnects"),
-		Header: headers("New-CsTeamsShiftsConnectionBatchTeamMap", nil), Body: body}, http.StatusAccepted)
+	var decodedResult6 decodeOneResult[TeamMapOperation]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments(pathV1(instances, instanceID,
+
+		"teamconnects",
+	)...).SetHeaders(headers("New-CsTeamsShiftsConnectionBatchTeamMap",
+
+		nil)).
+		SetBody(body).SetResult(&decodedResult6).
+		Put("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[TeamMapOperation](response)
+	value := decodedResult6.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -199,11 +265,15 @@ func (s *Service) MapTeams(ctx context.Context, instanceID string, mappings []Te
 // instance (Remove-CsTeamsShiftsConnectionTeamMap). The service accepts the
 // removal with HTTP 202.
 func (s *Service) DeleteTeamMap(ctx context.Context, instanceID, teamID string) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	if err := s.checkParts(ctx, instanceID, teamID); err != nil {
 		return nil, err
 	}
-	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: pathV1(instances, instanceID, "teamconnects", teamID),
-		Header: headers("Remove-CsTeamsShiftsConnectionTeamMap", nil)}, http.StatusAccepted)
+	return s.client.NewRequest(ctx).SetPathSegments(pathV1(instances, instanceID, "teamconnects", teamID)...).SetHeaders(headers("Remove-CsTeamsShiftsConnectionTeamMap", nil)).Delete("")
 }
 
 // ClearSchedule permanently deletes Shifts schedule records of the given
@@ -211,9 +281,11 @@ func (s *Service) DeleteTeamMap(ctx context.Context, instanceID, teamID string) 
 // clearschedule/clear). It cannot be undone and is never replayed
 // automatically.
 func (s *Service) ClearSchedule(ctx context.Context, request ClearScheduleRequest) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Text(request.TeamID) || len(request.EntityTypes) == 0 || !optionalText(request.DesignatedActorID) || !optionalText(request.TimeZone) {
 		return nil, ErrInput
 	}
@@ -239,6 +311,5 @@ func (s *Service) ClearSchedule(ctx context.Context, request ClearScheduleReques
 	if request.TimeZone != nil {
 		body["timeZone"] = *request.TimeZone
 	}
-	return s.do(ctx, client.Request{Method: http.MethodPost, Path: pathV1("clearschedule", "clear"),
-		Header: headers("Remove-CsTeamsShiftsScheduleRecord", nil), Body: body}, http.StatusOK)
+	return s.client.NewRequest(ctx).SetPathSegments(pathV1("clearschedule", "clear")...).SetHeaders(headers("Remove-CsTeamsShiftsScheduleRecord", nil)).SetBody(body).Post("")
 }

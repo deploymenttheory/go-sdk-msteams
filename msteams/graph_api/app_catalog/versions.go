@@ -6,13 +6,12 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // VersionRequest submits a new ZIP manifest for an existing organization app.
@@ -34,6 +33,7 @@ type AppDefinition struct {
 	RawFields       map[string]json.RawMessage `json:"-"`
 }
 
+// UnmarshalJSON keeps the raw version properties alongside their typed values.
 func (v *AppDefinition) UnmarshalJSON(raw []byte) error {
 	type plain AppDefinition
 	var value plain
@@ -51,37 +51,35 @@ func (v *AppDefinition) UnmarshalJSON(raw []byte) error {
 // Receipts survive unexpected statuses and decoding failures. No mutation is
 // replayed, and no legacy PUT fallback or automatic polling is performed.
 func (s *Service) SubmitVersion(ctx context.Context, id string, value VersionRequest) (*AppDefinition, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validID(id) || value.Package == nil {
 		return nil, nil, ErrInput
 	}
 	if err := s.delegatedVersionMode(); err != nil {
 		return nil, nil, err
 	}
-	review := false
-	request := client.Request{Method: http.MethodPost, Path: path(id, "appDefinitions"), Header: headers(), Replay: client.ReplayNever}
+	request := s.scope.NewRequest(ctx).SetPathSegments(path(id, "appDefinitions")...).SetHeaders(headers())
 	if value.RequiresReview != nil {
-		review = *value.RequiresReview
-		request.Query = url.Values{"requiresReview": {strconv.FormatBool(review)}}
+		request.SetQueryParam("requiresReview", strconv.FormatBool(*value.RequiresReview))
 	}
-	response, err := s.scope.Upload(ctx, request, io.NopCloser(bytes.NewReader(value.Package)), zipType, int64(max(1, len(value.Package))), nil)
+	var definition *AppDefinition
+	review := value.RequiresReview != nil && *value.RequiresReview
+	if review {
+		request.SetResult(&definition)
+	}
+	response, err := request.Upload(http.MethodPost, "", io.NopCloser(bytes.NewReader(value.Package)), zipType, int64(max(1, len(value.Package))))
 	if err != nil {
 		return nil, response, err
 	}
-	expected := http.StatusNoContent
-	if review {
-		expected = http.StatusCreated
-	}
-	if response.StatusCode() != expected {
-		return nil, response, ErrResponse
-	}
+
 	if !review {
 		return nil, response, nil
 	}
-	var definition *AppDefinition
-	if json.Unmarshal(response.Body(), &definition) != nil || definition == nil {
+	if definition == nil {
 		return nil, response, client.ErrDecode
 	}
 	if definition.ID == nil || strings.TrimSpace(*definition.ID) == "" {
@@ -90,8 +88,9 @@ func (s *Service) SubmitVersion(ctx context.Context, id string, value VersionReq
 	return definition, response, nil
 }
 
+// delegatedVersionMode checks that app version operations have a signed-in user.
 func (s *Service) delegatedVersionMode() error {
-	info, err := s.scope.Session().Info()
+	info, err := s.scope.Info()
 	if err != nil {
 		return err
 	}
@@ -106,21 +105,21 @@ func (s *Service) delegatedVersionMode() error {
 // fallback. Graph checks review state and authorization. Only HTTP 204 succeeds;
 // the receipt survives failure, and the mutation is never replayed.
 func (s *Service) WithdrawVersion(ctx context.Context, id, definitionID string) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !validID(id) || !validID(definitionID) {
 		return nil, ErrInput
 	}
 	if err := s.delegatedVersionMode(); err != nil {
 		return nil, err
 	}
-	response, err := s.scope.Do(ctx, client.Request{Method: http.MethodDelete, Path: path(id, "appDefinitions", definitionID), Header: headers(), Replay: client.ReplayNever}, nil)
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(path(id, "appDefinitions", definitionID)...).SetHeaders(headers()).Delete("")
 	if err != nil {
 		return response, err
 	}
-	if response.StatusCode() != http.StatusNoContent {
-		return response, ErrResponse
-	}
+
 	return response, nil
 }

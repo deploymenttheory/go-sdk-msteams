@@ -2,7 +2,6 @@ package channel
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -11,7 +10,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // CreateResult contains the resource returned by a synchronous create or the
@@ -43,6 +42,8 @@ type createPayload struct {
 	SharedWithTeams *[]InitialSharedTeam `json:"sharedWithTeams,omitempty"`
 }
 
+func (p createPayload) SharedChannel() bool { return p.MembershipType == Shared }
+
 func validateCreate(value CreateRequest) error {
 	if strings.TrimSpace(value.DisplayName) == "" {
 		return client.ErrRequest
@@ -68,9 +69,11 @@ func validateCreate(value CreateRequest) error {
 // the pinned PowerShell serializer's uppercase values remain separate evidence.
 // A missing owner is left to server validation. It does not poll or replay.
 func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest) (*CreateResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	req, err := request(http.MethodPost, teamID, "", Hosted)
 	if err != nil {
 		return nil, nil, err
@@ -83,7 +86,7 @@ func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest
 	}
 	body := createPayload{DisplayName: value.DisplayName, Description: value.Description, MembershipType: value.MembershipType, SharedWithTeams: value.SharedWithTeams}
 	if value.OwnerUserID != nil {
-		env, err := s.scope.Session().Environment()
+		env, err := s.scope.Environment()
 		if err != nil {
 			return nil, nil, err
 		}
@@ -91,19 +94,20 @@ func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest
 			User: env.Endpoints.Graph + "/beta/users('" + *value.OwnerUserID + "')"}}
 	}
 	req.Body = body
-	expected := http.StatusCreated
-	if value.MembershipType == Shared {
-		expected = http.StatusAccepted
-	}
-	response, err := s.do(ctx, req, expected)
+
+	// The documented shared-channel 202 response uses Content-Location.
+	// Both headers still pass the same team/origin operation validation.
+
+	var created Channel
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&created).
+		Execute(req.Method, req.URL)
 	if err != nil {
 		return nil, response, err
 	}
 	if value.MembershipType == Shared {
 		location := response.Header().Get("Location")
 		if location == "" {
-			// The documented shared-channel 202 response uses Content-Location.
-			// Both headers still pass the same team/origin operation validation.
+
 			location = response.Header().Get("Content-Location")
 		}
 		receipt, err := s.operationReceipt(teamID, location)
@@ -112,10 +116,7 @@ func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest
 		}
 		return &CreateResult{Receipt: receipt}, response, nil
 	}
-	var created Channel
-	if json.Unmarshal(response.Body(), &created) != nil {
-		return nil, response, client.ErrDecode
-	}
+
 	return &CreateResult{Channel: &created}, response, nil
 }
 
@@ -132,7 +133,7 @@ func (s *Service) operationReceipt(teamID, location string) (*OperationReceipt, 
 	if err != nil || location == "" || u.User != nil || u.Opaque != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 		return nil, client.ErrOperation
 	}
-	env, err := s.scope.Session().Environment()
+	env, err := s.scope.Environment()
 	if err != nil {
 		return nil, err
 	}

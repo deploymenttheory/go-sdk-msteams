@@ -9,7 +9,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid workload policy input")
-var ErrResponse = errors.New("unexpected workload policy response")
+var ErrResponse = client.ErrResponse
 
 // Policy projects known getters while retaining the complete modern response.
 type Policy struct {

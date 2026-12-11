@@ -7,16 +7,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
-)
-
-// ReplaySafety is an operation contract, independent of its HTTP method. Services
-// must opt in only when repeating the operation after an ambiguous failure is safe.
-type ReplaySafety uint8
-
-const (
-	ReplayNever ReplaySafety = iota
-	ReplaySafe
 )
 
 // RequestPolicy bounds each logical operation, including authentication, queueing,
@@ -24,11 +16,12 @@ const (
 // attempt and any auth replay; set it to one to disable retries. MaxConcurrent is
 // shared by both backend groups, and covers in-flight API attempts only.
 type RequestPolicy struct {
-	MaxAttempts   int
-	Timeout       time.Duration
-	BaseDelay     time.Duration
-	MaxDelay      time.Duration
-	MaxConcurrent int
+	MaxAttempts     int
+	Timeout         time.Duration
+	BaseDelay       time.Duration
+	MaxDelay        time.Duration
+	MaxConcurrent   int
+	MinimumInterval time.Duration
 }
 
 var (
@@ -60,19 +53,39 @@ func normalizePolicy(p RequestPolicy) (RequestPolicy, error) {
 	if p.MaxConcurrent == 0 {
 		p.MaxConcurrent = 16
 	}
-	if p.MaxAttempts < 1 || p.MaxAttempts > 100 || p.Timeout < 0 || p.BaseDelay < 0 || p.MaxDelay < p.BaseDelay || p.MaxConcurrent < 1 || p.MaxConcurrent > 1024 {
+	if p.MaxAttempts < 1 || p.MaxAttempts > 100 || p.Timeout < 0 || p.BaseDelay < 0 || p.MaxDelay < p.BaseDelay || p.MaxConcurrent < 1 || p.MaxConcurrent > 1024 || p.MinimumInterval < 0 {
 		return RequestPolicy{}, ErrRequestPolicy
 	}
 	return p, nil
 }
 
 type requestController struct {
-	settings sessionOptions
-	policy   RequestPolicy
-	slots    chan struct{}
-	now      func() time.Time
-	sleep    func(context.Context, time.Duration) error
-	jitter   func(time.Duration) time.Duration
+	paceMu    sync.Mutex
+	nextStart time.Time
+	settings  sessionOptions
+	policy    RequestPolicy
+	slots     chan struct{}
+	now       func() time.Time
+	sleep     func(context.Context, time.Duration) error
+	jitter    func(time.Duration) time.Duration
+}
+
+func (c *requestController) pace(ctx context.Context) error {
+	if c.policy.MinimumInterval == 0 {
+		return ctx.Err()
+	}
+	c.paceMu.Lock()
+	now := c.now()
+	start := c.nextStart
+	if start.Before(now) {
+		start = now
+	}
+	c.nextStart = start.Add(c.policy.MinimumInterval)
+	c.paceMu.Unlock()
+	if delay := start.Sub(now); delay > 0 {
+		return c.sleep(ctx, delay)
+	}
+	return ctx.Err()
 }
 
 func newRequestController(options []SessionOption) (*requestController, error) {

@@ -11,17 +11,17 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
-	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -32,25 +32,19 @@ const (
 )
 
 // Service composes the bound ConfigAPI backend with lazy forest discovery.
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService performs no I/O. Pass the backend bound to ConfigAPI's audience.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-
-func (s *Service) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
 }
 
 // guid parses the forms .NET Guid accepts for these parameters (32 digits,
 // optionally hyphenated and braced) and returns the lowercase hyphenated form
 // the module sends after binding a System.Guid.
 func guid(value string) (string, bool) {
+
 	text := strings.TrimSuffix(strings.TrimPrefix(value, "{"), "}")
 	if len(text) != len(value) && len(text) != len(value)-2 {
 		return "", false
@@ -86,13 +80,13 @@ func encodeSipURI(value string) string {
 	return strings.NewReplacer(":", "[COLON]", ".", "[DOT]").Replace(value)
 }
 
-func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
-}
+func decodeInstance(response []byte,
 
-func decodeInstance(response *resty.Response) (*ApplicationInstance, error) {
+) (*ApplicationInstance, error) {
 	var value ApplicationInstance
-	if json.Unmarshal(response.Body(), &value) != nil {
+	if json.Unmarshal([]byte(response),
+
+		&value) != nil {
 		return nil, client.ErrDecode
 	}
 	return &value, nil
@@ -154,15 +148,17 @@ func pageQuery(options *ListOptions) url.Values {
 // List reads resource accounts (Get-CsOnlineApplicationInstance without
 // Identity). Nil options read the service's default page.
 func (s *Service) List(ctx context.Context, options *ListOptions) ([]*ApplicationInstance, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{platform, "v2", "Legacy", instances}, Query: pageQuery(options),
-		Header: configapi.CommandHeaders("Get-CsOnlineApplicationInstance"), Replay: client.ReplaySafe}, http.StatusOK)
+
+	var decodedResponse7 requestDecodedDecodeInstances
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{platform, "v2", "Legacy", instances}...).SetQueryValues(pageQuery(options)).SetHeaders(configapi.CommandHeaders("Get-CsOnlineApplicationInstance")).SetResult(&decodedResponse7).Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeInstances(response.Body())
+	values := decodedResponse7.Value
 	if err != nil {
 		return nil, response, err
 	}
@@ -174,36 +170,38 @@ func (s *Service) List(ctx context.Context, options *ListOptions) ([]*Applicatio
 // 404 API error. The service may answer with the account or a one-item array;
 // both are accepted.
 func (s *Service) GetById(ctx context.Context, identity string) (*ApplicationInstance, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(identity) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{platform, "v2", "Legacy", instances}, Query: url.Values{"identity": {identity}},
-		Header: configapi.CommandHeaders("Get-CsOnlineApplicationInstance"), Replay: client.ReplaySafe}, http.StatusOK)
+
+	var result instanceDetail
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{platform,
+		"v2", "Legacy",
+		instances,
+	}...).SetQueryValues(url.Values{"identity": {identity}}).SetHeaders(configapi.
+		CommandHeaders("Get-CsOnlineApplicationInstance")).SetResult(&result).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	if values, err := decodeInstances(response.Body()); err == nil {
-		if len(values) != 1 {
-			return nil, response, client.ErrDecode
-		}
-		return values[0], response, nil
-	}
-	value, err := decodeInstance(response)
-	if err != nil {
-		return nil, response, err
-	}
-	return value, response, nil
+	return (*ApplicationInstance)(&result), response, nil
 }
 
 // Search finds resource accounts by name (Find-CsOnlineApplicationInstance).
 // No match is a non-nil empty slice.
 func (s *Service) Search(ctx context.Context, request SearchRequest) ([]*SearchResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(request.SearchQuery) || (request.MaxResults != nil && *request.MaxResults < 0) {
 		return nil, nil, ErrInput
 	}
@@ -217,13 +215,13 @@ func (s *Service) Search(ctx context.Context, request SearchRequest) ([]*SearchR
 			query.Set(name, map[bool]string{true: "True", false: "False"}[*value])
 		}
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, "applicationinstances"}, Query: query,
-		Header: configapi.CommandHeaders("Find-CsOnlineApplicationInstance"), Replay: client.ReplaySafe}, http.StatusOK)
+	decodedProperty1 := wire.Property[[]*SearchResult]{Name: "ApplicationInstances"}
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, "applicationinstances"}...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Find-CsOnlineApplicationInstance")).SetResult(&decodedProperty1).Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	var values []*SearchResult
-	if envelope(response.Body(), "ApplicationInstances", &values) != nil || values == nil {
+	values := decodedProperty1.Value
+	if values == nil {
 		return nil, response, client.ErrDecode
 	}
 	for _, value := range values {
@@ -239,9 +237,11 @@ func (s *Service) Search(ctx context.Context, request SearchRequest) ([]*SearchR
 // user principal name. The service rejects application (app-only) callers
 // without directory write rights with HTTP 401.
 func (s *Service) Create(ctx context.Context, request CreateRequest) (*ApplicationInstance, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	app, ok := optionalGUID(request.ApplicationID)
 	if !ok || !identifier.Text(request.UserPrincipalName) || (request.DisplayName != nil && strings.ContainsFunc(*request.DisplayName, unicode.IsControl)) {
 		return nil, nil, ErrInput
@@ -253,12 +253,20 @@ func (s *Service) Create(ctx context.Context, request CreateRequest) (*Applicati
 	if request.DisplayName != nil {
 		body["displayName"] = *request.DisplayName
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{platform, "v2", instances},
-		Header: configapi.CommandHeaders("New-CsOnlineApplicationInstance"), Body: body}, http.StatusOK, http.StatusCreated)
+	var decodedResult33 decodeInstanceResult
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{platform,
+		"v2", instances,
+	}...).SetHeaders(configapi.CommandHeaders("New-CsOnlineApplicationInstance")).
+		SetBody(body).SetResult(&decodedResult33).
+		Post("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeInstance(response)
+	value := decodedResult33.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -266,20 +274,24 @@ func (s *Service) Create(ctx context.Context, request CreateRequest) (*Applicati
 }
 
 // optionalResult decodes an account when the service returned a body.
-func optionalResult(response *resty.Response) (*ApplicationInstance, error) {
-	if len(strings.TrimSpace(string(response.Body()))) == 0 {
+func optionalResult(response []byte,
+
+) (*ApplicationInstance, error) {
+	if len(strings.TrimSpace(string([]byte(response)))) == 0 {
 		return nil, nil
 	}
-	return decodeInstance(response)
+	return decodeInstance([]byte(response))
 }
 
 // UpdateById changes a resource account (Set-CsOnlineApplicationInstance).
 // identity is the object ID or user principal name. The result is nil when the
 // service returns no body.
 func (s *Service) UpdateById(ctx context.Context, identity string, request UpdateRequest) (*ApplicationInstance, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	app, appOK := optionalGUID(request.ApplicationID)
 	acs, acsOK := optionalGUID(request.AcsResourceID)
 	if !appOK || !acsOK || !identifier.Segment(identity) {
@@ -298,12 +310,20 @@ func (s *Service) UpdateById(ctx context.Context, identity string, request Updat
 	if acs != nil {
 		body["acsResourceId"] = *acs
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPatch, Path: []string{platform, "v2", instances, identity},
-		Header: configapi.CommandHeaders("Set-CsOnlineApplicationInstance"), Body: body}, http.StatusOK, http.StatusNoContent)
+	var decodedResult34 optionalResultResult
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{platform,
+		"v2", instances,
+		identity,
+	}...).SetHeaders(configapi.CommandHeaders("Set-CsOnlineApplicationInstance")).SetBody(body).SetResult(&decodedResult34).
+		Patch("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := optionalResult(response)
+	value := decodedResult34.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -315,9 +335,11 @@ func (s *Service) UpdateById(ctx context.Context, identity string, request Updat
 // as deprecated in favour of phone number assignment; the method exists for
 // parity and surfaces that HTTP 400 as an API error.
 func (s *Service) UpdateTelephoneNumberById(ctx context.Context, identity string, telephoneNumber *string) (*ApplicationInstance, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(identity) {
 		return nil, nil, ErrInput
 	}
@@ -325,12 +347,21 @@ func (s *Service) UpdateTelephoneNumberById(ctx context.Context, identity string
 	if telephoneNumber != nil {
 		body["telephoneNumber"] = *telephoneNumber
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPatch, Path: []string{platform, "v2", instances, identity, "telephoneNumber"},
-		Header: configapi.CommandHeaders("Set-CsOnlineVoiceApplicationInstance"), Body: body}, http.StatusOK, http.StatusNoContent)
+	var decodedResult35 optionalResultResult
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{platform,
+		"v2", instances,
+		identity,
+
+		"telephoneNumber"}...).SetHeaders(configapi.CommandHeaders("Set-CsOnlineVoiceApplicationInstance")).SetBody(body).SetResult(&decodedResult35).
+		Patch("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := optionalResult(response)
+	value := decodedResult35.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -341,9 +372,11 @@ func (s *Service) UpdateTelephoneNumberById(ctx context.Context, identity string
 // directory into the voice platform (Sync-CsOnlineApplicationInstance).
 // objectID is the account's object ID GUID.
 func (s *Service) SyncById(ctx context.Context, objectID string, request SyncRequest) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	id, idOK := guid(objectID)
 	app, appOK := optionalGUID(request.ApplicationID)
 	acs, acsOK := optionalGUID(request.AcsResourceID)
@@ -357,27 +390,28 @@ func (s *Service) SyncById(ctx context.Context, objectID string, request SyncReq
 	if acs != nil {
 		query.Set("acsResourceId", *acs)
 	}
-	return s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{platform, "v2", instances, id, "sync"}, Query: query,
-		Header: configapi.CommandHeaders("Sync-CsOnlineApplicationInstance")}, http.StatusOK, http.StatusNoContent)
+	return s.client.NewRequest(ctx).SetPathSegments([]string{platform, "v2", instances, id, "sync"}...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Sync-CsOnlineApplicationInstance")).Post("")
 }
 
 // GetAssociationById reads the association of one resource account
 // (Get-CsOnlineApplicationInstanceAssociation). A resource account without an
 // association is an HTTP 404 API error.
 func (s *Service) GetAssociationById(ctx context.Context, identity string) (*Association, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(identity) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, associations, encodeSipURI(identity)},
-		Header: configapi.CommandHeaders("Get-CsOnlineApplicationInstanceAssociation"), Replay: client.ReplaySafe}, http.StatusOK)
+	decodedProperty2 := wire.Property[*Association]{Name: "ApplicationInstanceAssociation"}
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, associations, encodeSipURI(identity)}...).SetHeaders(configapi.CommandHeaders("Get-CsOnlineApplicationInstanceAssociation")).SetResult(&decodedProperty2).Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	var value *Association
-	if envelope(response.Body(), "ApplicationInstanceAssociation", &value) != nil || value == nil {
+	value := decodedProperty2.Value
+	if value == nil {
 		return nil, response, client.ErrDecode
 	}
 	return value, response, nil
@@ -388,19 +422,21 @@ func (s *Service) GetAssociationById(ctx context.Context, identity string) (*Ass
 // An unknown account is reported by the service as HTTP 200 with a failed
 // StatusRecord, not as an HTTP error.
 func (s *Service) GetAssociationStatusById(ctx context.Context, identity string) (*StatusRecord, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(identity) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, associations, identity, "status"},
-		Header: configapi.CommandHeaders("Get-CsOnlineApplicationInstanceAssociationStatus"), Replay: client.ReplaySafe}, http.StatusOK)
+	decodedProperty3 := wire.Property[*StatusRecord]{Name: "StatusRecord"}
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, associations, identity, "status"}...).SetHeaders(configapi.CommandHeaders("Get-CsOnlineApplicationInstanceAssociationStatus")).SetResult(&decodedProperty3).Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	var value *StatusRecord
-	if envelope(response.Body(), "StatusRecord", &value) != nil || value == nil {
+	value := decodedProperty3.Value
+	if value == nil {
 		return nil, response, client.ErrDecode
 	}
 	return value, response, nil
@@ -411,9 +447,11 @@ func (s *Service) GetAssociationStatusById(ctx context.Context, identity string)
 // per account; per-account failures are reported in each StatusRecord with
 // HTTP 200, not as an error. It is never replayed automatically.
 func (s *Service) CreateAssociations(ctx context.Context, request AssociationRequest) ([]*AssociationOperationResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if len(request.EndpointIDs) == 0 || !identifier.Text(request.ConfigurationID) || !identifier.Text(request.ConfigurationType) ||
 		(request.CallPriority != nil && (*request.CallPriority < 0 || *request.CallPriority > 5)) {
 		return nil, nil, ErrInput
@@ -427,12 +465,12 @@ func (s *Service) CreateAssociations(ctx context.Context, request AssociationReq
 	if request.CallPriority != nil {
 		body["CallPriority"] = int32(*request.CallPriority)
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{voiceApps, associations},
-		Header: configapi.CommandHeaders("New-CsOnlineApplicationInstanceAssociation"), Body: body}, http.StatusOK)
+	var decodedResponse8 requestDecodedDecodeResults
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, associations}...).SetHeaders(configapi.CommandHeaders("New-CsOnlineApplicationInstanceAssociation")).SetBody(body).SetResult(&decodedResponse8).Post("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeResults(response.Body())
+	values := decodedResponse8.Value
 	if err != nil {
 		return nil, response, err
 	}
@@ -444,18 +482,20 @@ func (s *Service) CreateAssociations(ctx context.Context, request AssociationReq
 // per identity. A missing association is reported in the StatusRecord with
 // HTTP 200.
 func (s *Service) DeleteAssociationById(ctx context.Context, identity string) ([]*AssociationOperationResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(identity) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{voiceApps, associations, encodeSipURI(identity)},
-		Header: configapi.CommandHeaders("Remove-CsOnlineApplicationInstanceAssociation")}, http.StatusOK)
+	var decodedResponse9 requestDecodedDecodeResults
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, associations, encodeSipURI(identity)}...).SetHeaders(configapi.CommandHeaders("Remove-CsOnlineApplicationInstanceAssociation")).SetResult(&decodedResponse9).Delete("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeResults(response.Body())
+	values := decodedResponse9.Value
 	if err != nil {
 		return nil, response, err
 	}

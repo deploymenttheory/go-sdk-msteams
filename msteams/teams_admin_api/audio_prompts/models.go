@@ -22,7 +22,7 @@ const (
 var ErrInput = errors.New("audio file input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected audio file response")
+var ErrResponse = client.ErrResponse
 
 // AudioFile is the media storage audio file DTO. Content is the decoded audio
 // payload; it is empty in list/detail reads and populated only where the service

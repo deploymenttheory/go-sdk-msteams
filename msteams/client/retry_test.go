@@ -117,7 +117,7 @@ func TestUnitRetrySafeOperationReplaysFrozenJSONAndPreservesMetadata(t *testing.
 	})
 	waits := fakeRetryClock(controls)
 	var result map[string]any
-	response, err := scope.Do(context.Background(), Request{Method: http.MethodPost, Path: []string{"v1.0", "fixture-query"}, Body: inputs, Header: http.Header{"If-Match": {"fixture-etag"}}, Replay: ReplaySafe}, &result)
+	response, err := (scope).NewRequest(context.Background()).SetPathSegments([]string{"v1.0", "fixture-query"}...).SetHeaders(http.Header{"If-Match": {"fixture-etag"}}).SetBody(inputs).SetResult(&result).Get("")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,14 +138,14 @@ func TestUnitRetrySafeOperationReplaysFrozenJSONAndPreservesMetadata(t *testing.
 }
 
 func TestUnitRetryRequiresOperationSafetyAndNeverReplaysStreams(t *testing.T) {
-	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete} {
+	for _, method := range []string{http.MethodPatch, http.MethodPost, http.MethodPut, http.MethodDelete} {
 		t.Run(method, func(t *testing.T) {
 			calls := 0
 			scope, _ := retryScope(t, RequestPolicy{}, nil, func(r *http.Request) (*http.Response, error) {
 				calls++
 				return nil, errors.New("ambiguous mutation; private diagnostic")
 			})
-			_, err := scope.Do(context.Background(), Request{Method: method, Path: []string{"v1.0", "fixture"}}, nil)
+			_, err := (scope).NewRequest(context.Background()).SetPathSegments([]string{"v1.0", "fixture"}...).Execute(method, "")
 			if !errors.Is(err, ErrTransport) || calls != 1 || strings.Contains(err.Error(), "private") {
 				t.Fatalf("calls=%d err=%v", calls, err)
 			}
@@ -153,7 +153,7 @@ func TestUnitRetryRequiresOperationSafetyAndNeverReplaysStreams(t *testing.T) {
 	}
 	provider := &retryProvider{}
 	scope, _ := retryScope(t, RequestPolicy{}, provider, func(*http.Request) (*http.Response, error) { t.Fatal("stream sent"); return nil, nil })
-	_, err := scope.Do(context.Background(), Request{Method: http.MethodPost, Path: []string{"v1.0", "fixture"}, Body: strings.NewReader("non-rewindable"), Replay: ReplaySafe}, nil)
+	_, err := (scope).NewRequest(context.Background()).SetPathSegments([]string{"v1.0", "fixture"}...).SetBody(strings.NewReader("non-rewindable")).Post("")
 	if !errors.Is(err, ErrRequest) || provider.calls.Load() != 0 {
 		t.Fatal("stream must fail before token acquisition")
 	}
@@ -171,7 +171,7 @@ func TestUnitRetryAttemptsAndTotalDelayBudgets(t *testing.T) {
 			calls := 0
 			scope, c := retryScope(t, RequestPolicy{Timeout: tc.budget}, nil, func(r *http.Request) (*http.Response, error) { calls++; return retryResponse(r, 429, tc.after), nil })
 			waits := fakeRetryClock(c)
-			response, err := scope.Do(context.Background(), Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: ReplaySafe}, nil)
+			response, err := (scope).NewRequest(context.Background()).SetPathSegments([]string{"v1.0", "fixture"}...).Get("")
 			var apiError *APIError
 			if !errors.Is(err, ErrRetryBudget) || !errors.As(err, &apiError) || response.StatusCode() != 429 || calls != tc.calls || len(*waits) != tc.waits {
 				t.Fatalf("calls=%d waits=%v err=%v", calls, *waits, err)
@@ -186,7 +186,7 @@ func TestUnitRetryStatusClassification(t *testing.T) {
 			calls := 0
 			scope, c := retryScope(t, RequestPolicy{}, nil, func(r *http.Request) (*http.Response, error) { calls++; return retryResponse(r, status, "0"), nil })
 			fakeRetryClock(c)
-			_, err := scope.Do(context.Background(), Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: ReplaySafe}, nil)
+			_, err := (scope).NewRequest(context.Background()).SetPathSegments([]string{"v1.0", "fixture"}...).Get("")
 			want := 1
 			if status == 408 || status == 429 || status == 502 || status == 503 || status == 504 {
 				want = 3
@@ -224,7 +224,7 @@ func TestUnitRequestCancellationReleasesQueuedInflightAndBackoff(t *testing.T) {
 			defer cancel()
 			done := make(chan error, 1)
 			go func() {
-				_, err := scope.Do(ctx, Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: ReplaySafe}, nil)
+				_, err := (scope).NewRequest(ctx).SetPathSegments([]string{"v1.0", "fixture"}...).Get("")
 				done <- err
 			}()
 			<-started
@@ -258,7 +258,7 @@ func TestUnitRequestBudgetIncludesAuthenticationAndQueue(t *testing.T) {
 	}
 	defer func() { provider.Close(); provider.Wait() }()
 	scope, _ := retryScope(t, RequestPolicy{Timeout: 20 * time.Millisecond}, provider, func(*http.Request) (*http.Response, error) { t.Fatal("backend called"); return nil, nil })
-	_, err = scope.Do(context.Background(), Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, nil)
+	_, err = (scope).NewRequest(context.Background()).SetPathSegments([]string{"v1.0", "fixture"}...).Get("")
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestUnitRequestBudgetIncludesAuthenticationAndQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.release()
-	_, err = scope.Do(context.Background(), Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, nil)
+	_, err = (scope).NewRequest(context.Background()).SetPathSegments([]string{"v1.0", "fixture"}...).Get("")
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal(err)
 	}
@@ -291,7 +291,7 @@ func TestUnitConcurrencySharedAcrossBackendsAndReleasedOnClose(t *testing.T) {
 			target = admin
 		}
 		go func() {
-			_, err := target.Do(context.Background(), Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, nil)
+			_, err := (target).NewRequest(context.Background()).SetPathSegments([]string{"v1.0", "fixture"}...).Get("")
 			done <- err
 		}()
 	}
@@ -316,7 +316,7 @@ func TestUnitConcurrencySharedAcrossBackendsAndReleasedOnClose(t *testing.T) {
 	}
 }
 
-func TestUnitUnauthorizedRefreshIsOptInOnceAndWithinAttemptBudget(t *testing.T) {
+func TestUnitUnauthorizedRefreshIsReadOnlyOnceAndWithinAttemptBudget(t *testing.T) {
 	for _, tc := range []struct {
 		name                                    string
 		safe, refresh, capable                  bool
@@ -356,11 +356,11 @@ func TestUnitUnauthorizedRefreshIsOptInOnceAndWithinAttemptBudget(t *testing.T) 
 				}
 				return retryResponse(r, tc.status, ""), nil
 			})
-			replay := ReplayNever
-			if tc.safe {
-				replay = ReplaySafe
+			method := http.MethodPost
+			if tc.safe && tc.refresh {
+				method = http.MethodGet
 			}
-			_, err = scope.Do(context.Background(), Request{Method: http.MethodPost, Path: []string{"v1.0", "fixture"}, Replay: replay, RefreshOnUnauthorized: tc.refresh}, nil)
+			_, err = scope.NewRequest(context.Background()).SetPathSegments("v1.0", "fixture").Execute(method, "")
 			if tc.name == "success" && err != nil {
 				t.Fatal(err)
 			}
@@ -407,7 +407,7 @@ func TestUnitExpiredQueuedTokenIsReacquiredBeforeSending(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := scope.Do(context.Background(), Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, nil)
+		_, err := (scope).NewRequest(context.Background()).SetPathSegments([]string{"v1.0", "fixture"}...).Get("")
 		done <- err
 	}()
 	<-acquired
@@ -434,7 +434,7 @@ func TestUnitPerAttemptTimeoutRetriesWithinOperationDeadline(t *testing.T) {
 	})
 	scope.session.http.Timeout = 20 * time.Millisecond
 	fakeRetryClock(c)
-	_, err := scope.Do(context.Background(), Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: ReplaySafe}, nil)
+	_, err := (scope).NewRequest(context.Background()).SetPathSegments([]string{"v1.0", "fixture"}...).Get("")
 	if err != nil || calls != 2 {
 		t.Fatalf("calls=%d err=%v", calls, err)
 	}

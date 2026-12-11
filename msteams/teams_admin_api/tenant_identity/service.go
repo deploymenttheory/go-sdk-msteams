@@ -10,7 +10,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -22,7 +21,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyfilter"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -34,33 +33,27 @@ const (
 )
 
 // Service composes the bound ConfigAPI backend with lazy forest discovery.
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService performs no I/O. Pass the backend bound to ConfigAPI's audience.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
 }
 
 func validSegment(value string) bool {
+
 	return identifier.Text(value) && value != "." && value != ".." && !strings.ContainsRune(value, '\\')
 }
 
-func (s *Service) do(ctx context.Context, command string, request client.Request, status int, result any) (*resty.Response, error) {
-	request.Header = configapi.CommandHeaders(command)
-	return client.DoExpected(ctx, s.client, request, result, ErrResponse, status)
-}
-
 func (s *Service) getObject(ctx context.Context, command string, path []string, query url.Values) (*DirectoryObject, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	var value DirectoryObject
-	response, err := s.do(ctx, command, client.Request{Method: http.MethodGet, Path: path, Query: query, Replay: client.ReplaySafe}, http.StatusOK, &value)
+	response, err := s.client.NewRequest(ctx).SetPathSegments(path...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders(command)).SetResult((&value)).Get("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -76,9 +69,11 @@ func (s *Service) getObject(ctx context.Context, command string, path []string, 
 // null generated root returns nil with the response. IDs follow the source
 // public GUID projection while original properties remain in RawFields.
 func (s *Service) SearchGroups(ctx context.Context, request GroupSearchRequest) ([]*Group, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if request.SearchQuery == "" || request.MaxResults != nil && *request.MaxResults > 1<<31-1 {
 		return nil, nil, ErrInput
 	}
@@ -92,11 +87,12 @@ func (s *Service) SearchGroups(ctx context.Context, request GroupSearchRequest) 
 	if request.MailEnabledOnly != nil {
 		query.Set("MailEnabledOnly", dotnetBool(*request.MailEnabledOnly))
 	}
-	response, err := s.do(ctx, "Find-CsGroup_Find", client.Request{Method: http.MethodGet, Path: []string{"Teams.VoiceApps", "groups"}, Query: query, Replay: client.ReplaySafe}, http.StatusOK, nil)
+	var decodedResponse10 requestDecodedGroupNode
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{"Teams.VoiceApps", "groups"}...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders(("Find-CsGroup_Find"))).SetResult(&decodedResponse10).Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	fields, err := groupNode(response.Body())
+	fields := decodedResponse10.Value
 	if err != nil || fields == nil {
 		return nil, response, err
 	}
@@ -130,11 +126,13 @@ func dotnetBool(value bool) string {
 // legacy/flight-selected transport remain separate qualification boundaries.
 // Filter, Identity and ResultSize are not parameters of the Modern helper.
 func (s *Service) GetTenant(ctx context.Context) (*Tenant, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	var value Tenant
-	response, err := s.do(ctx, "Get-CsTenantObou_Get", client.Request{Method: http.MethodGet, Path: []string{"Teams.Tenant", "tenants"}, Query: url.Values{"defaultpropertyset": {"Extended"}}, Replay: client.ReplaySafe}, http.StatusOK, &value)
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{"Teams.Tenant", "tenants"}...).SetQueryValues(url.Values{"defaultpropertyset": {"Extended"}}).SetHeaders(configapi.CommandHeaders(("Get-CsTenantObou_Get"))).SetResult((&value)).Get("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -148,25 +146,31 @@ func (s *Service) GetTenant(ctx context.Context) (*Tenant, *resty.Response, erro
 // dispatches it to Invoke-CsDeprecatedError, so it always fails locally with
 // ErrOnlineDirectoryTenantDeprecated and performs no I/O.
 func (s *Service) GetOnlineDirectoryTenant(ctx context.Context) error {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return err
 	}
+
 	return ErrOnlineDirectoryTenantDeprecated
 }
 
 // GetAadTenant is Get-CsAadTenant (support-only): GET Teams.Tenant/AadTenant.
 func (s *Service) GetAadTenant(ctx context.Context) (*DirectoryObject, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	return s.getObject(ctx, "Get-CsAadTenant", []string{"Teams.Tenant", "AadTenant"}, nil)
 }
 
 // GetAadUser is Get-CsAadUser (support-only): GET Teams.User/AadUser/{identity}.
 func (s *Service) GetAadUser(ctx context.Context, identity string) (*DirectoryObject, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validSegment(identity) {
 		return nil, nil, ErrInput
 	}
@@ -176,18 +180,22 @@ func (s *Service) GetAadUser(ctx context.Context, identity string) (*DirectoryOb
 // GetCloudTenant is Get-CsCloudTenant (support-only): GET
 // Teams.InternalSupport/GetAADTenantData.
 func (s *Service) GetCloudTenant(ctx context.Context) (*DirectoryObject, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	return s.getObject(ctx, "Get-CsCloudTenant", []string{"Teams.InternalSupport", "GetAADTenantData"}, nil)
 }
 
 // GetCloudUser is Get-CsCloudUser (support-only): GET
 // Teams.InternalSupport/GetAADUserData?userId=.
 func (s *Service) GetCloudUser(ctx context.Context, userID string) (*DirectoryObject, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(userID) {
 		return nil, nil, ErrInput
 	}
@@ -203,14 +211,16 @@ func configurationPath(kind, identity string) []string {
 }
 
 func (s *Service) getConfiguration(ctx context.Context, kind, command, identity string) (*Configuration, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validSegment(identity) {
 		return nil, nil, ErrInput
 	}
 	var value Configuration
-	response, err := s.do(ctx, command, client.Request{Method: http.MethodGet, Path: configurationPath(kind, identity), Replay: client.ReplaySafe}, http.StatusOK, &value)
+	response, err := s.client.NewRequest(ctx).SetPathSegments(configurationPath(kind, identity)...).SetHeaders(configapi.CommandHeaders(command)).SetResult((&value)).Get("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -225,11 +235,13 @@ func isGlobal(value *Configuration) bool {
 }
 
 func (s *Service) listConfigurations(ctx context.Context, kind, command string) ([]*Configuration, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	var raw json.RawMessage
-	response, err := s.do(ctx, command, client.Request{Method: http.MethodGet, Path: configurationPath(kind, ""), Replay: client.ReplaySafe}, http.StatusOK, &raw)
+	response, err := s.client.NewRequest(ctx).SetPathSegments(configurationPath(kind, "")...).SetHeaders(configapi.CommandHeaders(command)).SetResult((&raw)).Get("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -258,9 +270,11 @@ func (s *Service) listConfigurations(ctx context.Context, kind, command string) 
 // listFiltered applies the module's local Identity or Tag:Identity wildcard
 // match to the full list. Blank input selects the full list.
 func (s *Service) listFiltered(ctx context.Context, kind, command, pattern string) ([]*Configuration, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if strings.TrimSpace(pattern) == "" {
 		return s.listConfigurations(ctx, kind, command)
 	}
@@ -299,34 +313,64 @@ func (s *Service) listFiltered(ctx context.Context, kind, command, pattern strin
 // ListHostingProviders is Get-CsHostingProvider without parameters, ordered
 // Global first. The LocalStore switch has no service behaviour.
 func (s *Service) ListHostingProviders(ctx context.Context) ([]*Configuration, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.listConfigurations(ctx, hostingProvider, hostingProviderCmd)
 }
 
 // ListHostingProvidersFiltered is Get-CsHostingProvider -Filter.
 func (s *Service) ListHostingProvidersFiltered(ctx context.Context, pattern string) ([]*Configuration, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.listFiltered(ctx, hostingProvider, hostingProviderCmd, pattern)
 }
 
 // GetHostingProviderById is Get-CsHostingProvider -Identity.
 func (s *Service) GetHostingProviderById(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.getConfiguration(ctx, hostingProvider, hostingProviderCmd, identity)
 }
 
 // ListTenantLicensingConfigurations is Get-CsTenantLicensingConfiguration
 // without parameters, ordered Global first.
 func (s *Service) ListTenantLicensingConfigurations(ctx context.Context) ([]*Configuration, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.listConfigurations(ctx, tenantLicensing, tenantLicensingCmd)
 }
 
 // ListTenantLicensingConfigurationsFiltered is
 // Get-CsTenantLicensingConfiguration -Filter.
 func (s *Service) ListTenantLicensingConfigurationsFiltered(ctx context.Context, pattern string) ([]*Configuration, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.listFiltered(ctx, tenantLicensing, tenantLicensingCmd, pattern)
 }
 
 // GetTenantLicensingConfigurationById is
 // Get-CsTenantLicensingConfiguration -Identity.
 func (s *Service) GetTenantLicensingConfigurationById(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.getConfiguration(ctx, tenantLicensing, tenantLicensingCmd, identity)
 }
 
@@ -335,9 +379,11 @@ func (s *Service) GetTenantLicensingConfigurationById(ctx context.Context, ident
 // user's license grace period immediately and is never replayed. This changes
 // licensing state; the SDK's acceptance suite does not call it.
 func (s *Service) RemoveUserLicenseGracePeriod(ctx context.Context, identity string, request GracePeriodRemoval) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !validSegment(identity) || (request.Action != nil && strings.ContainsFunc(*request.Action, unicode.IsControl)) {
 		return nil, ErrInput
 	}
@@ -348,5 +394,5 @@ func (s *Service) RemoveUserLicenseGracePeriod(ctx context.Context, identity str
 	if request.Action != nil {
 		body["action"] = *request.Action
 	}
-	return s.do(ctx, gracePeriodRemoveCmd, client.Request{Method: http.MethodPatch, Path: []string{"Teams.User", "users", identity, "AssignedPlans"}, Body: body, Replay: client.ReplayNever}, http.StatusNoContent, nil)
+	return s.client.NewRequest(ctx).SetPathSegments([]string{"Teams.User", "users", identity, "AssignedPlans"}...).SetHeaders(configapi.CommandHeaders(gracePeriodRemoveCmd)).SetBody(body).SetResult(nil).Patch("")
 }

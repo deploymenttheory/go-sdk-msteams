@@ -153,7 +153,7 @@ func TestUnitOCEGenericSuccessRangePreservesTypedAndDecodeResults(t *testing.T) 
 			}
 			c := testutil.Case{Name: tc.name, Steps: []testutil.Exchange{oceWire(vector.method, vector.url, 206, tc.reply)}, Want: testutil.Expected{Status: 206, Body: []byte(tc.reply), Error: tc.wantErr}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				observed := invokeOCE(tc.operation, ctx, sdk)
-				if !errors.Is(observed.Err, tc.wantErr) || observed.Response == nil || observed.Response.StatusCode() != 206 || string(observed.Response.Body()) != tc.reply {
+				if !errors.Is(observed.Err, tc.wantErr) || observed.Response == nil || observed.Response.StatusCode() != 206 || string(observed.Response.Bytes()) != tc.reply {
 					t.Fatal("source success/error branch lost its response or error")
 				}
 				if tc.wantErr == nil {
@@ -197,7 +197,7 @@ func TestUnitOCEActionDecodeFailuresPreserveAcceptedResponse(t *testing.T) {
 			}
 			c := testutil.Case{Name: "decode-" + operation, Steps: []testutil.Exchange{oceWire(vector.method, vector.url, status, `{}`)}, Want: testutil.Expected{Status: status, Body: []byte(`{}`), Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				observed := invokeOCE(operation, ctx, sdk)
-				if !errors.Is(observed.Err, client.ErrDecode) || observed.Response == nil || observed.Response.StatusCode() != status || string(observed.Response.Body()) != `{}` {
+				if !errors.Is(observed.Err, client.ErrDecode) || observed.Response == nil || observed.Response.StatusCode() != status || string(observed.Response.Bytes()) != `{}` {
 					t.Fatal("accepted malformed action lost decode error or response")
 				}
 				switch value := observed.Value.(type) {

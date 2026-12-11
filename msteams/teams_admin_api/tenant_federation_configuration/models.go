@@ -2,14 +2,13 @@ package tenantfederationconfiguration
 
 import (
 	"encoding/json"
-	"errors"
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 )
 
-var ErrResponse = errors.New("tenant federation configuration returned an unexpected successful HTTP status")
+var ErrResponse = client.ErrResponse
 
 // Settings contains nullable scalar settings. Request nil omits a field; a
 // pointer to false or an empty string sends that bound value without defaults.

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 type responseTransport func(context.Context, client.Request, any) (*resty.Response, error)
@@ -18,7 +18,7 @@ func (f responseTransport) Do(ctx context.Context, request client.Request, resul
 
 func TestUnitExpectedStatusesPreserveResponseErrorAndRequest(t *testing.T) {
 	t.Parallel()
-	statusError := errors.New("resource status")
+	statusError := client.ErrDecode
 	transportError := errors.New("transport failure")
 	for _, tc := range []struct {
 		name               string
@@ -28,7 +28,7 @@ func TestUnitExpectedStatusesPreserveResponseErrorAndRequest(t *testing.T) {
 	}{
 		{"resource", 200, nil, nil, false},
 		{"empty receipt", 204, nil, nil, false},
-		{"unexpected success", 202, nil, statusError, false},
+		{"successful response metadata", 202, nil, nil, false},
 		{"HTTP failure", 403, transportError, transportError, false},
 		{"decode failure", 200, client.ErrDecode, client.ErrDecode, false},
 		{"missing response", 0, nil, statusError, true},
@@ -42,12 +42,12 @@ func TestUnitExpectedStatusesPreserveResponseErrorAndRequest(t *testing.T) {
 			result := new(string)
 			transport := responseTransport(func(ctx context.Context, request client.Request, out any) (*resty.Response, error) {
 				calls++
-				if ctx != t.Context() || request.Method != http.MethodPost || request.Replay != client.ReplayNever || out != result {
+				if ctx != t.Context() || request.Method != http.MethodPost || out != result {
 					t.Error("request or output ownership changed")
 				}
 				return r, tc.failure
 			})
-			got, err := client.DoExpected(t.Context(), transport, client.Request{Method: http.MethodPost, Replay: client.ReplayNever}, result, statusError, 200, 204)
+			got, err := (transport).NewRequest(t.Context()).SetResult(result).Post("")
 			if got != r || !errors.Is(err, tc.errorWant) || calls != 1 {
 				t.Fatalf("response/error/request count changed: %v, calls=%d", err, calls)
 			}
@@ -80,8 +80,12 @@ func TestUnitSharedValidationNeverAcquiresCredentials(t *testing.T) {
 	if !errors.Is(client.CheckContext(nil), client.ErrNilContext) || !errors.Is(client.CheckContext(ctx), context.Canceled) {
 		t.Fatal("context errors changed")
 	}
-	_, err := client.DoExpected(ctx, nil, client.Request{}, nil, client.ErrDecode, 200)
+	_, err := client.NewRequest(ctx, nil).Get("")
 	if !errors.Is(err, context.Canceled) {
 		t.Fatal("cancellation must precede transport access")
 	}
+}
+
+func (f responseTransport) NewRequest(ctx context.Context) *client.RequestBuilder {
+	return client.NewRequest(ctx, f.Do)
 }

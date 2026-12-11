@@ -9,7 +9,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const getCommand = "Get-CsTeamsCustomBannerText"
@@ -24,37 +24,47 @@ type Service struct{ resource *policyrp.Resource[Banner] }
 func NewService(scope *client.Scope) *Service {
 	return &Service{resource: policyrp.New(scope, "CustomBannerText", func(v *Banner) *string { return v.Identity })}
 }
-func (s *Service) ready(ctx context.Context) error {
-	if s == nil {
-		if err := client.CheckContext(ctx); err != nil {
-			return err
-		}
-		return client.ErrClosed
-	}
-	return s.resource.Ready(ctx)
-}
 
 // GetById reads an explicit full identity without normalizing it to an Id.
 func (s *Service) GetById(ctx context.Context, identity string) (*Banner, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
-	return s.resource.Get(ctx, identity, getCommand)
+
+	if !policyrp.ValidIdentity(identity) {
+		return nil, nil, ErrInput
+	}
+	var result *Banner
+	response, err := s.resource.NewRequest(ctx).SetHeader("X-MS-CmdletName", getCommand).SetResult(&result).Get(identity)
+	if err != nil {
+		return nil, response, err
+	}
+	return result, response, nil
 }
 
 // List returns the bare collection, with exact Global identities first.
 func (s *Service) List(ctx context.Context) ([]*Banner, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
-	return s.resource.List(ctx, getCommand)
+
+	var result []*Banner
+	response, err := s.resource.NewRequest(ctx).SetHeader("X-MS-CmdletName", getCommand).SetResult(&result).Get("")
+	if err != nil {
+		return nil, response, err
+	}
+	return result, response, nil
 }
 
 // ListFiltered applies local Identity/Tag wildcard matching; empty is invalid.
 func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]*Banner, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if pattern == "" {
 		return nil, nil, ErrInput
 	}
@@ -63,9 +73,11 @@ func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]*Banner, 
 
 // Create submits one POST using the caller-selected full identity, for example Global/name.
 func (s *Service) Create(ctx context.Context, identity string, input CreateRequest) (*Banner, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if input.Text == "" {
 		return nil, nil, ErrInput
 	}
@@ -85,18 +97,30 @@ func (s *Service) Create(ctx context.Context, identity string, input CreateReque
 	if err := force(body, input.Controls); err != nil {
 		return nil, nil, err
 	}
-	return s.resource.Write(ctx, identity, newCommand, http.MethodPost, body)
+	var result *Banner
+	response, err := s.resource.NewRequest(ctx).SetHeader("X-MS-CmdletName", newCommand).SetBody(body).SetResult(&result).Execute(http.MethodPost, identity)
+	if err != nil {
+		return nil, response, err
+	}
+	return result, response, nil
 }
 
 // DeleteById sends the bound Identity and optional Force body.
 func (s *Service) DeleteById(ctx context.Context, identity string, controls policy.Controls) (*Banner, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.remove(ctx, identity, "Identity", identity, controls)
 }
 
 func (s *Service) remove(ctx context.Context, identity, key, value string, controls policy.Controls) (*Banner, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body := map[string]json.RawMessage{}
 	if err := put(body, key, value); err != nil {
 		return nil, nil, err
@@ -104,14 +128,21 @@ func (s *Service) remove(ctx context.Context, identity, key, value string, contr
 	if err := force(body, controls); err != nil {
 		return nil, nil, err
 	}
-	return s.resource.Write(ctx, identity, removeCommand, http.MethodDelete, body)
+	var result *Banner
+	response, err := s.resource.NewRequest(ctx).SetHeader("X-MS-CmdletName", removeCommand).SetBody(body).SetResult(&result).Execute(http.MethodDelete, identity)
+	if err != nil {
+		return nil, response, err
+	}
+	return result, response, nil
 }
 
 // UpdateById sends one sparse PATCH using the supplied full identity.
 func (s *Service) UpdateById(ctx context.Context, identity string, input UpdateRequest) (*Banner, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body, err := fields(input.Settings)
 	if err != nil {
 		return nil, nil, err
@@ -125,5 +156,10 @@ func (s *Service) UpdateById(ctx context.Context, identity string, input UpdateR
 	if err := force(body, input.Controls); err != nil {
 		return nil, nil, err
 	}
-	return s.resource.Write(ctx, identity, setCommand, http.MethodPatch, body)
+	var result *Banner
+	response, err := s.resource.NewRequest(ctx).SetHeader("X-MS-CmdletName", setCommand).SetBody(body).SetResult(&result).Execute(http.MethodPatch, identity)
+	if err != nil {
+		return nil, response, err
+	}
+	return result, response, nil
 }

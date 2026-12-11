@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // ErrDiscovery means the service did not return a usable routing endpoint.
@@ -27,8 +27,14 @@ type Client struct {
 
 // New performs no I/O. The collection owns one instance per session.
 func New(base client.Client) *Client {
+	if bound, ok := base.(interface{ Underlying() client.Client }); ok {
+		base = bound.Underlying()
+	}
 	if existing, ok := base.(*Client); ok && existing != nil {
 		return existing
+	}
+	if scope, ok := base.(*client.Scope); ok {
+		base = scope.Bind(client.TeamsAdmin)
 	}
 	return &Client{base: base, gate: make(chan struct{}, 1)}
 }
@@ -43,13 +49,18 @@ func (c *Client) Base() client.Client {
 }
 
 // Do discovers on first use and delegates all requests, errors and replay policy.
-func (c *Client) Do(ctx context.Context, request client.Request, result any) (*resty.Response, error) {
-	return c.DoTarget(ctx, "", request, result)
+func (c *Client) execute(ctx context.Context, request client.Request, result any) (*resty.Response, error) {
+	return c.executeTarget(ctx, "", request, result)
 }
 
-// DoTarget is Do with one path segment appended to the discovered forest in
-// X-MS-Target-Uri. The module routes HostedMigration operations this way.
-func (c *Client) DoTarget(ctx context.Context, segment string, request client.Request, result any) (*resty.Response, error) {
+// NewTargetRequest routes requests to a named service within the discovered forest.
+func (c *Client) NewTargetRequest(ctx context.Context, segment string) *client.RequestBuilder {
+	return client.NewRequest(ctx, func(ctx context.Context, request client.Request, result any) (*resty.Response, error) {
+		return c.executeTarget(ctx, segment, request, result)
+	})
+}
+
+func (c *Client) executeTarget(ctx context.Context, segment string, request client.Request, result any) (*resty.Response, error) {
 	if err := client.CheckContext(ctx); err != nil {
 		return nil, err
 	}
@@ -69,7 +80,7 @@ func (c *Client) DoTarget(ctx context.Context, segment string, request client.Re
 	}
 	target += segment
 	request.Header.Set("X-MS-Target-Uri", target)
-	return c.base.Do(ctx, request, result)
+	return (c.base).NewRequest(ctx).SetPathSegments((request).Path...).SetQueryValues((request).Query).SetHeaders((request).Header).SetBody((request).Body).SetResult(result).Execute((request).Method, (request).URL)
 }
 
 func (c *Client) discover(ctx context.Context) (string, *resty.Response, error) {
@@ -97,7 +108,7 @@ func (c *Client) discover(ctx context.Context) (string, *resty.Response, error) 
 	var response struct {
 		Endpoints struct{ AdminServiceEndpoint string }
 	}
-	metadata, err := c.base.Do(ctx, client.Request{Method: http.MethodGet, Path: []string{"Teams.Tenant", "serviceDiscovery"}, Header: http.Header{"Accept": {"application/json"}}, Replay: client.ReplaySafe}, &response)
+	metadata, err := (c.base).NewRequest(ctx).SetPathSegments([]string{"Teams.Tenant", "serviceDiscovery"}...).SetHeaders(http.Header{"Accept": {"application/json"}}).SetResult(&response).Get("")
 	if err != nil {
 		return "", metadata, err
 	}
@@ -122,4 +133,8 @@ func (c *Client) discover(ctx context.Context) (string, *resty.Response, error) 
 	c.target = target
 	c.mu.Unlock()
 	return target, metadata, nil
+}
+
+func (c *Client) NewRequest(ctx context.Context) *client.RequestBuilder {
+	return client.NewRequest(ctx, c.execute)
 }

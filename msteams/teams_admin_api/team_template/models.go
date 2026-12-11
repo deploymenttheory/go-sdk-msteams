@@ -1,6 +1,12 @@
 package teamtemplate
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	"resty.dev/v3"
+)
 
 // Identity models the two selectors used by the PowerShell InputObject sets.
 // Extract ODataID for Get/Update/Delete and Locale for Create. Neither field is
@@ -178,4 +184,24 @@ func (e ErrorEnvelope) MarshalJSON() ([]byte, error) {
 	}
 	type plain ErrorEnvelope
 	return json.Marshal(plain(e))
+}
+
+// UnmarshalResponse retains the template service's partial inventory diagnostics.
+func (r *ListResult) UnmarshalResponse(response *resty.Response) error {
+	fields, ok := object(response.Bytes())
+	if !ok {
+		return client.ErrDecode
+	}
+	var items []TemplateSummary
+	if json.Unmarshal(fields["value"], &items) != nil || items == nil {
+		return client.ErrDecode
+	}
+	*r = ListResult{Items: items, RawFields: fields, Diagnostics: response.Header().Values("X-Teams-TemplateSvc-Diagnostics")}
+	for _, message := range r.Diagnostics {
+		if strings.Contains(strings.ToLower(message), "templatesretrievalfailure") {
+			r.IsIncomplete = true
+			break
+		}
+	}
+	return nil
 }

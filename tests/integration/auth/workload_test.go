@@ -9,7 +9,6 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 )
 
 // TestAccWorkloadIdentity is explicitly enabled only by the manual lab workflow.
@@ -60,7 +59,7 @@ func TestAccWorkloadIdentity(t *testing.T) {
 					t.Fatal("invalid acquired token")
 				}
 			}
-			response, err := sdk.GraphAPI.Scope().Do(ctx, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "organization"}, Query: map[string][]string{"$select": {"id"}}, Replay: client.ReplaySafe}, nil)
+			response, err := (sdk.GraphAPI.Scope()).NewRequest(ctx).SetPathSegments([]string{"v1.0", "organization"}...).SetQueryValues(map[string][]string{"$select": {"id"}}).Get("")
 			if err != nil {
 				t.Fatalf("read-only authorization failed: %v", err)
 			}

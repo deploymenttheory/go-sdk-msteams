@@ -10,7 +10,7 @@ import (
 
 var (
 	ErrInput    = errors.New("invalid policy assignment input")
-	ErrResponse = errors.New("unexpected policy assignment response")
+	ErrResponse = client.ErrResponse
 )
 
 // GroupAssignment retains received rank and timestamps without applying local

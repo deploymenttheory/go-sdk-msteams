@@ -9,7 +9,7 @@ import (
 
 var (
 	// ErrResponse identifies an undeclared successful HTTP status.
-	ErrResponse = errors.New("unexpected custom app settings response")
+	ErrResponse = client.ErrResponse
 	// ErrInput identifies a request the SDK rejects before sending it.
 	ErrInput = errors.New("invalid custom app settings request")
 )

@@ -53,7 +53,7 @@ const (
 var ErrInput = errors.New("call queue input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected call queue response")
+var ErrResponse = client.ErrResponse
 
 // Settings is the call queue create (POST) and update (PUT) body. Nil fields
 // are omitted; a non-nil empty list is sent as []. The service replaces the

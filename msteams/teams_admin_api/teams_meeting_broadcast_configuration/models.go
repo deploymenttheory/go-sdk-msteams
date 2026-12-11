@@ -9,7 +9,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid meeting broadcast configuration input")
-var ErrResponse = errors.New("unexpected meeting broadcast configuration HTTP status")
+var ErrResponse = client.ErrResponse
 
 // ReadOptions selects optional Get-CsTeamsMeetingBroadcastConfiguration switches.
 // ExposeSDNConfigurationJsonBlob appends ?ExposeSDNConfigurationJsonBlob=true so

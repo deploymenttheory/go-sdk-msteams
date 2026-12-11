@@ -38,31 +38,16 @@ func (v *Team) UnmarshalJSON(data []byte) error {
 type Service struct{ scope *client.Scope }
 
 // NewService binds local supporting reads to one Graph scope.
-func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
+func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
 
-func (s *Service) local() error {
-	if s == nil {
-		return client.ErrClosed
-	}
-	return s.scope.ValidateBackend(client.Graph)
-}
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	return s.local()
-}
-
-func decode(data []byte) (client.PageContent[Team], error) {
-	return client.DecodeCollection[Team](data, "value", "@odata.nextLink")
+	return &Service{scope: scope}
 }
 
 // NewPager builds a lazy explicit-user traversal. A current-user view requires
 // the separate NewMinePager operation; empty IDs are not silently substituted.
 func (s *Service) NewPager(userID string, bounds client.PagingOptions) (*client.Pager[Team], error) {
-	if err := s.local(); err != nil {
-		return nil, err
-	}
+
 	if userID == "" {
 		return nil, client.ErrRequest
 	}
@@ -75,12 +60,10 @@ func (s *Service) NewMinePager(bounds client.PagingOptions) (*client.Pager[Team]
 }
 
 func (s *Service) pager(userID string, bounds client.PagingOptions) (*client.Pager[Team], error) {
-	if err := s.local(); err != nil {
-		return nil, err
-	}
+
 	path := []string{"beta", "me", "teamwork", "associatedTeams"}
 	if userID == "" {
-		info, err := s.scope.Session().Info()
+		info, err := s.scope.Info()
 		if err != nil {
 			return nil, err
 		}
@@ -97,16 +80,18 @@ func (s *Service) pager(userID string, bounds client.PagingOptions) (*client.Pag
 		return nil, client.ErrPagination
 	}
 	bounds.Style, bounds.ExpectedStatus = client.LinkPaging, http.StatusOK
-	req := client.Request{Method: http.MethodGet, Path: path, Replay: client.ReplaySafe, Header: http.Header{"Accept": {"application/json"}}}
-	return client.NewPager(s.scope, req, decode, bounds)
+	req := client.Request{Method: http.MethodGet, Path: path, Header: http.Header{"Accept": {"application/json"}}}
+	return client.NewGraphPager[Team](s.scope, req, bounds)
 }
 
 // ListMineAll completely traverses the caller's associated-team view. Application
 // sessions fail locally before credential acquisition or any request.
 func (s *Service) ListMineAll(ctx context.Context, bounds client.PagingOptions) (client.ListResult[Team], error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.ListResult[Team]{}, err
 	}
+
 	pager, err := s.NewMinePager(bounds)
 	if err != nil {
 		return client.ListResult[Team]{}, err
@@ -117,9 +102,11 @@ func (s *Service) ListMineAll(ctx context.Context, bounds client.PagingOptions) 
 // ListForUserAll addresses an explicit directory user UUID in this Graph scope.
 // UUID input establishes a selector, not verified existence or membership.
 func (s *Service) ListForUserAll(ctx context.Context, userID string, bounds client.PagingOptions) (client.ListResult[Team], error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.ListResult[Team]{}, err
 	}
+
 	if userID == "" {
 		return client.ListResult[Team]{}, client.ErrRequest
 	}
@@ -127,9 +114,11 @@ func (s *Service) ListForUserAll(ctx context.Context, userID string, bounds clie
 }
 
 func (s *Service) list(ctx context.Context, userID string, bounds client.PagingOptions) (client.ListResult[Team], error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.ListResult[Team]{}, err
 	}
+
 	pager, err := s.NewPager(userID, bounds)
 	if err != nil {
 		return client.ListResult[Team]{}, err

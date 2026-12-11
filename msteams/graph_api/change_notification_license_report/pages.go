@@ -2,12 +2,11 @@ package licensereport
 
 import (
 	"context"
-	"net/http"
 	"net/url"
 	"strconv"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 type ListPage[T any] struct {
@@ -16,14 +15,7 @@ type ListPage[T any] struct {
 }
 
 func readPage[T any](ctx context.Context, scope *client.Scope, req client.Request) (*ListPage[T], *resty.Response, error) {
-	response, err := scope.Do(ctx, req, nil)
-	if err != nil {
-		return nil, response, err
-	}
-	if response.StatusCode() != http.StatusOK {
-		return nil, response, client.ErrPageStatus
-	}
-	page, err := client.DecodeCollection[T](response.Body(), "value", "@odata.nextLink")
+	page, response, err := client.GetGraphPage[T](ctx, scope, req)
 	if err != nil {
 		return nil, response, err
 	}
@@ -32,9 +24,11 @@ func readPage[T any](ctx context.Context, scope *client.Scope, req client.Reques
 
 // ListActivity reads one activity report page, without directory or license reads.
 func (s *Service) ListActivity(ctx context.Context, period Period) (*ListPage[Activity], *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validPeriod(period) {
 		return nil, nil, ErrInput
 	}
@@ -45,9 +39,11 @@ func (s *Service) ListActivity(ctx context.Context, period Period) (*ListPage[Ac
 
 // ListUsers reads one directory projection page.
 func (s *Service) ListUsers(ctx context.Context) (*ListPage[DirectoryUser], *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	req := readRequest("v1.0", "users")
 	req.Query = url.Values{"$top": {"999"}, "$select": {"id,displayName,userPrincipalName"}}
 	return readPage[DirectoryUser](ctx, s.scope, req)
@@ -55,6 +51,11 @@ func (s *Service) ListUsers(ctx context.Context) (*ListPage[DirectoryUser], *res
 
 // ListLicenseDetailsByUserId reads one native license collection page for the supplied user ID.
 func (s *Service) ListLicenseDetailsByUserId(ctx context.Context, id string) (*ListPage[LicenseDetail], *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	if err := s.licenseMode(ctx); err != nil {
 		return nil, nil, err
 	}

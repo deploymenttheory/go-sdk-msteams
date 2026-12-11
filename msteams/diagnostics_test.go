@@ -142,6 +142,9 @@ func TestUnitRequestDiagnosticsExcludeSecretsAcrossOutcomes(t *testing.T) {
 				ctx = cancelled
 			}
 			request := client.Request{Method: http.MethodPost, Path: []string{"v1.0", secret}, Header: http.Header{"X-Fixture": {secret}}, Body: map[string]string{"password": secret, "assertion": secret, "private_key": secret}}
+			if scenario == "retry" {
+				request.Method = http.MethodGet
+			}
 			scope := sdk.GraphAPI.Scope()
 			switch scenario {
 			case "upload":
@@ -152,13 +155,10 @@ func TestUnitRequestDiagnosticsExcludeSecretsAcrossOutcomes(t *testing.T) {
 				request.Method = http.MethodGet
 				_, _, err = scope.Download(ctx, request, io.Discard, 1024)
 			default:
-				if scenario == "retry" {
-					request.Replay = client.ReplaySafe
-				}
 				if scenario == "invalid-method" {
 					request.Method = secret
 				}
-				_, err = scope.Do(ctx, request, nil)
+				_, err = (scope).NewRequest(ctx).SetPathSegments((request).Path...).SetQueryValues((request).Query).SetHeaders((request).Header).SetBody((request).Body).Execute((request).Method, (request).URL)
 			}
 			wantSuccess := scenario == "json" || scenario == "retry" || scenario == "upload" || scenario == "download"
 			if (err == nil) != wantSuccess {
@@ -198,7 +198,7 @@ func TestUnitDiagnosticsRemainOptInAndBorrowed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sdk.GraphAPI.Scope().Do(t.Context(), client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, nil); err != nil {
+	if _, err := (sdk.GraphAPI.Scope()).NewRequest(t.Context()).SetPathSegments([]string{"v1.0", "fixture"}...).Get(""); err != nil {
 		t.Fatal(err)
 	}
 	if logs.FilterMessage("msteams request attempt").Len() != 0 || logs.FilterMessage("msteams request completed").Len() != 1 {

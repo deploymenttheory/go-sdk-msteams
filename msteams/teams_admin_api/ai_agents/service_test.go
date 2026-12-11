@@ -14,7 +14,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	aiagents "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/ai_agents"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -534,7 +534,7 @@ func TestUnitAIAgentRemoveNullResultsRetainReceiptAndNeverReplay(t *testing.T) {
 				Want:  testutil.Expected{Status: 200, Body: reply},
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 					response, err := sdk.TeamsAdminAPI.AIAgents.DeleteById(ctx, configuration)
-					if response == nil || response.StatusCode() != 200 || string(response.Body()) != item.body {
+					if response == nil || response.StatusCode() != 200 || string(response.Bytes()) != item.body {
 						t.Fatal("accepted Remove receipt was lost")
 					}
 					return testutil.Observation{Response: response, Err: err}

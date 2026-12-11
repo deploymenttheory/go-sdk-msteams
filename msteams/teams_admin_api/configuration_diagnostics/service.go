@@ -12,10 +12,8 @@ package configurationdiagnostics
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"unicode"
 
@@ -24,31 +22,23 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policytransport"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Service composes the bound ConfigAPI backend (with lazy forest discovery)
 // for the generated commands and the direct policy protocol for
 // Set-CsPublishPolicySchemaDefaults.
 type Service struct {
-	client client.Client
+	client client.ServiceClient
 	policy *policytransport.Client
 }
 
 // NewService performs no I/O. Pass the backend and scope bound to ConfigAPI's
 // audience.
 func NewService(base client.Client, scope *client.Scope) *Service {
-	return &Service{client: configapi.New(base), policy: policytransport.New(scope)}
-}
+	base = client.Ensure(base)
 
-func (s *Service) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil || s.policy == nil {
-		return client.ErrClosed
-	}
-	return nil
+	return &Service{client: client.NewServiceClient(configapi.New(base)), policy: policytransport.New(scope)}
 }
 
 func validOptional(value *string) bool {
@@ -77,17 +67,15 @@ func configurationPath(configType, name string) []string {
 	return path
 }
 
-func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
-}
-
 // List returns every instance of a configuration type
 // (Get-CsConfiguration -ConfigType). The order is the service's; the module's
 // wrapper moves Global first, which callers can do on Identity.
 func (s *Service) List(ctx context.Context, configType string, options *ReadOptions) ([]*Configuration, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if options == nil {
 		options = &ReadOptions{}
 	}
@@ -95,15 +83,13 @@ func (s *Service) List(ctx context.Context, configType string, options *ReadOpti
 	if !identifier.Segment(configType) || !ok {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: configurationPath(configType, ""), Query: query,
-		Header: configapi.CommandHeaders("Get-CsConfiguration"), Replay: client.ReplaySafe}, http.StatusOK)
+	values := []*Configuration{}
+	response, err := s.client.NewRequest(ctx).SetPathSegments(configurationPath(configType, "")...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsConfiguration")).SetResult(&values).
+		Execute(http.MethodGet, "")
 	if err != nil {
 		return nil, response, err
 	}
-	values := []*Configuration{}
-	if json.Unmarshal(response.Body(), &values) != nil || values == nil || slices.Contains(values, nil) {
-		return nil, response, client.ErrDecode
-	}
+
 	return values, response, nil
 }
 
@@ -111,9 +97,11 @@ func (s *Service) List(ctx context.Context, configType string, options *ReadOpti
 // "Tag:Name" (Get-CsConfiguration -ConfigType -ConfigName). A missing instance
 // is an *client.APIError with status 404.
 func (s *Service) GetById(ctx context.Context, configType, name string, options *ReadOptions) (*Configuration, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if options == nil {
 		options = &ReadOptions{}
 	}
@@ -121,22 +109,23 @@ func (s *Service) GetById(ctx context.Context, configType, name string, options 
 	if !identifier.Segment(configType) || !identifier.Segment(name) || !ok {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: configurationPath(configType, name), Query: query,
-		Header: configapi.CommandHeaders("Get-CsConfiguration"), Replay: client.ReplaySafe}, http.StatusOK)
+
+	var value *Configuration
+	response, err := s.client.NewRequest(ctx).SetPathSegments(configurationPath(configType, name)...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsConfiguration")).SetResult(&value).
+		Execute(http.MethodGet, "")
 	if err != nil {
 		return nil, response, err
 	}
-	var value *Configuration
-	if json.Unmarshal(response.Body(), &value) != nil || value == nil {
-		return nil, response, client.ErrDecode
-	}
+
 	return value, response, nil
 }
 
 func (s *Service) write(ctx context.Context, method, command, configType, name string, input ConfigurationRequest, options *WriteOptions, status int) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if options == nil {
 		options = &WriteOptions{}
 	}
@@ -146,14 +135,18 @@ func (s *Service) write(ctx context.Context, method, command, configType, name s
 	if !identifier.Segment(configType) || !identifier.Segment(input.Identity) || duplicate || !ok || named != (name != "") || (named && !identifier.Segment(name)) {
 		return nil, ErrInput
 	}
-	return s.do(ctx, client.Request{Method: method, Path: configurationPath(configType, name), Query: query,
-		Header: configapi.CommandHeaders(command), Body: input}, status)
+	return s.client.NewRequest(ctx).SetPathSegments(configurationPath(configType, name)...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders(command)).SetBody(input).Execute(method, "")
 }
 
 // Create creates a new instance of a configuration type
 // (New-CsConfiguration). The service answers 201 with no body; read the
 // instance back with GetById. It is never replayed automatically.
 func (s *Service) Create(ctx context.Context, configType string, input ConfigurationRequest, options *WriteOptions) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	return s.write(ctx, http.MethodPost, "New-CsConfiguration", configType, "", input, options, http.StatusCreated)
 }
 
@@ -163,20 +156,26 @@ func (s *Service) Create(ctx context.Context, configType string, input Configura
 // names the instance by input.Identity; name is the path instance and is
 // normally the same value.
 func (s *Service) UpdateById(ctx context.Context, configType, name string, input ConfigurationRequest, options *WriteOptions) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	return s.write(ctx, http.MethodPut, "Set-CsConfiguration", configType, name, input, options, http.StatusNoContent)
 }
 
 // DeleteById deletes the named instance (Remove-CsConfiguration).
 // It is never replayed automatically.
 func (s *Service) DeleteById(ctx context.Context, configType, name string) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Segment(configType) || !identifier.Segment(name) {
 		return nil, ErrInput
 	}
-	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: configurationPath(configType, name),
-		Header: configapi.CommandHeaders("Remove-CsConfiguration")}, http.StatusNoContent)
+	return s.client.NewRequest(ctx).SetPathSegments(configurationPath(configType, name)...).SetHeaders(configapi.CommandHeaders("Remove-CsConfiguration")).Delete("")
 }
 
 // ClearCache removes keys from the service's caches (Clear-CsCacheOperation).
@@ -184,9 +183,11 @@ func (s *Service) DeleteById(ctx context.Context, configType, name string) (*res
 // could not remove, per region. This is a support operation that affects
 // service-wide caches; it is never replayed automatically.
 func (s *Service) ClearCache(ctx context.Context, input ClearCacheRequest) ([]*CacheClearResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validOptional(input.Region) {
 		return nil, nil, ErrInput
 	}
@@ -195,15 +196,13 @@ func (s *Service) ClearCache(ctx context.Context, input ClearCacheRequest) ([]*C
 			return nil, nil, ErrInput
 		}
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{"Teams.InternalSupport", "CacheClear"},
-		Header: configapi.CommandHeaders("Clear-CsCacheOperation"), Body: input}, http.StatusOK, http.StatusPartialContent)
+	values := []*CacheClearResult{}
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{"Teams.InternalSupport", "CacheClear"}...).SetHeaders(configapi.CommandHeaders("Clear-CsCacheOperation")).SetBody(input).SetResult(&values).
+		Execute(http.MethodPost, "")
 	if err != nil {
 		return nil, response, err
 	}
-	values := []*CacheClearResult{}
-	if json.Unmarshal(response.Body(), &values) != nil || values == nil || slices.Contains(values, nil) {
-		return nil, response, client.ErrDecode
-	}
+
 	return values, response, nil
 }
 
@@ -213,19 +212,15 @@ func (s *Service) ClearCache(ctx context.Context, input ClearCacheRequest) ([]*C
 // forest discovery. It returns the response text, which the cmdlet writes
 // unchanged. Any 2xx status succeeds; it is never replayed automatically.
 func (s *Service) PublishPolicySchemaDefaults(ctx context.Context, policyType string) (string, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return "", nil, err
 	}
+
 	if !identifier.Segment(policyType) {
 		return "", nil, ErrInput
 	}
-	response, err := s.policy.Do(ctx, "Set-CsPublishPolicySchemaDefaults", http.MethodPost,
-		[]string{"Skype.Policy", "schemadefaults", policyType}, nil, nil, client.ReplayNever)
-	if err != nil {
-		return "", response, err
-	}
-	if response == nil || response.StatusCode() < 200 || response.StatusCode() > 299 {
-		return "", response, ErrResponse
-	}
-	return string(response.Body()), response, nil
+	var result string
+	response, err := s.policy.NewRequest(ctx).SetHeader("X-MS-CmdletName", "Set-CsPublishPolicySchemaDefaults").SetPathSegments([]string{"Skype.Policy", "schemadefaults", policyType}...).SetResult(&result).Post("")
+	return result, response, err
 }

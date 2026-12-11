@@ -3,14 +3,13 @@ package teamschannelspolicy
 
 import (
 	"encoding/json"
-	"errors"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 )
 
 var ErrInput = policy.ErrInput
-var ErrResponse = errors.New("unexpected channels policy assignment response")
+var ErrResponse = client.ErrResponse
 
 // Policy preserves nullable known fields and an owned complete received snapshot.
 // Boolean permissions and string creation modes are independently represented.
