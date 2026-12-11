@@ -2,7 +2,6 @@ package appinstallation
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -92,39 +91,13 @@ func (s *Service) GetById(ctx context.Context, target Target, id string) (*Insta
 	if err != nil {
 		return nil, nil, err
 	}
-	var raw json.RawMessage
-	response, err := s.scope.NewRequest(ctx).SetPathSegments(path...).SetQueryValues(url.Values{"$expand": {"teamsAppDefinition"}}).SetHeaders(headers()).SetResult(&raw).Get("")
+	var value Installation
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(path...).SetQueryValues(url.Values{"$expand": {"teamsAppDefinition"}}).SetHeaders(headers()).SetResult(&value).Get("")
 	if err != nil {
 		return nil, response, err
 	}
 
-	var value Installation
-	if json.Unmarshal(raw, &value) != nil {
-		return nil, response, client.ErrDecode
-	}
 	return &value, response, nil
-}
-
-func (s *Service) write(ctx context.Context, target Target, method string, extra []string, body any, statuses ...int) (*resty.Response, error) {
-	if s == nil {
-		_, err := client.NewRequest(ctx, nil).Get("")
-		return nil, err
-	}
-
-	path, err := target.path(extra...)
-	if err != nil {
-		return nil, err
-	}
-	response, err := s.scope.NewRequest(ctx).SetPathSegments(path...).SetHeaders(headers()).SetBody(body).Execute(method, "")
-	if err != nil {
-		return response, err
-	}
-	for _, status := range statuses {
-		if response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
 }
 
 // Create adds an existing catalog app. A lost response remains ambiguous; the
@@ -151,20 +124,15 @@ func (s *Service) Create(ctx context.Context, target Target, input CreateRequest
 	if !validConsent(input.Consent) {
 		return nil, nil, ErrInput
 	}
-	statuses := []int{http.StatusCreated}
-	if target.TeamID != "" {
-		statuses = append(statuses, http.StatusOK)
-	}
-	response, err := s.write(ctx, target, http.MethodPost, nil, body, statuses...)
+	path, err := target.path()
 	if err != nil {
-		return nil, response, err
-	}
-	if len(strings.TrimSpace(string(response.Bytes()))) == 0 {
-		return nil, response, nil
+		return nil, nil, err
 	}
 	var result *Installation
-	if json.Unmarshal(response.Bytes(), &result) != nil {
-		return nil, response, client.ErrDecode
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(path...).
+		SetHeaders(headers()).SetBody(body).SetResult(&result).Post("")
+	if err != nil {
+		return nil, response, err
 	}
 	return result, response, nil
 }
@@ -183,9 +151,13 @@ func (s *Service) UpgradeById(ctx context.Context, target Target, id string, con
 	if !validConsent(consent) {
 		return nil, ErrInput
 	}
-	return s.write(ctx, target, http.MethodPost, []string{id, "upgrade"}, struct {
+	path, err := target.path(id, "upgrade")
+	if err != nil {
+		return nil, err
+	}
+	return s.scope.NewRequest(ctx).SetPathSegments(path...).SetHeaders(headers()).SetBody(struct {
 		Consent *PermissionSet `json:"consentedPermissionSet,omitempty"`
-	}{consent}, http.StatusNoContent)
+	}{consent}).Post("")
 }
 
 // DeleteById removes one installation, never the catalog app.
@@ -198,7 +170,11 @@ func (s *Service) DeleteById(ctx context.Context, target Target, id string) (*re
 	if !validID(id) {
 		return nil, ErrInput
 	}
-	return s.write(ctx, target, http.MethodDelete, []string{id}, nil, http.StatusNoContent)
+	path, err := target.path(id)
+	if err != nil {
+		return nil, err
+	}
+	return s.scope.NewRequest(ctx).SetPathSegments(path...).SetHeaders(headers()).Delete("")
 }
 
 func validConsent(consent *PermissionSet) bool {

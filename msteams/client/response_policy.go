@@ -18,6 +18,9 @@ func (s *Scope) requiresNonNull(request Request) bool {
 		return request.Header.Get("X-MS-CmdletName") != ""
 	}
 	path := strings.Join(request.Path, "/")
+	if request.Method == http.MethodPost && strings.HasSuffix(path, "/installedApps") {
+		return false
+	}
 	return s.serviceBound && s.backend == Graph && !strings.Contains(path, "appCatalogs/")
 }
 
@@ -118,7 +121,7 @@ func (s *Scope) validateResponse(request Request, responseStatus int) error {
 	if strings.Contains(path, "/installedApps") && request.Method == http.MethodPost {
 		if strings.HasSuffix(path, "/upgrade") {
 			expected = http.StatusNoContent
-		} else if responseStatus == http.StatusOK || responseStatus == http.StatusCreated {
+		} else if responseStatus == http.StatusOK && len(request.Path) > 1 && request.Path[1] == "teams" {
 			return nil
 		}
 	}

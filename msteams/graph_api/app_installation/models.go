@@ -120,3 +120,5 @@ type CatalogMutationResult struct {
 	CatalogID      string `json:"catalogId"`
 	InstallationID string `json:"installationId,omitempty"`
 }
+
+func (*Installation) UnmarshalEmptyResponse() error { return client.ErrDecode }
