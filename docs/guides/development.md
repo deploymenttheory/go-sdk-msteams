@@ -1,6 +1,6 @@
 # Go development foundation
 
-The module targets Go **1.27.4**, pinned exactly in `go.mod` and consumed by setup-go.
+The module targets Go **1.27.5**, pinned exactly in `go.mod` and consumed by setup-go.
 This version was verified against the [official Go download metadata](https://go.dev/dl/?mode=json).
 CI uses that installed toolchain with `GOTOOLCHAIN=local` so an unexpected dependency
 cannot silently switch the compiler. Go dependency resolution still checks the public
