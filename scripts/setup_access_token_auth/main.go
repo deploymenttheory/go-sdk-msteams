@@ -25,6 +25,7 @@ const graphScope = auth.GraphAudience + "/.default"
 
 var uuid = regexp.MustCompile(`(?i)^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$`)
 
+// main reports command failures and returns a nonzero exit status after cleanup.
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -32,6 +33,8 @@ func main() {
 	}
 }
 
+// run validates the requested mode, provisions access when requested, and verifies both tokens.
+// It tracks only the password it creates and reports cleanup failures alongside the original error.
 func run() (err error) {
 	tenant := flag.String("tenant", "", "lab tenant ID (required)")
 	appID := flag.String("app-id", "", "client ID of an existing lab app")
@@ -107,6 +110,8 @@ func run() (err error) {
 	return runChild(process, flag.Args(), tenantID, clientID, tokens)
 }
 
+// managementCredential uses the configured management app or the signed-in Azure CLI account.
+// Both modes request the management token for the selected tenant.
 func managementCredential(tenant string) (tokenCredential, error) {
 	id, secret := os.Getenv("MSTEAMS_SETUP_ADMIN_CLIENT_ID"), os.Getenv("MSTEAMS_SETUP_ADMIN_CLIENT_SECRET")
 	if id == "" && secret == "" {
@@ -122,7 +127,8 @@ func managementCredential(tenant string) (tokenCredential, error) {
 	return credential, nil
 }
 
-// tenantMatches checks the tenant claim of a token obtained from a trusted Azure credential.
+// tenantMatches checks the tenant claim of a token already obtained from Azure Identity.
+// It is a tenant guard for that credential flow.
 func tenantMatches(token, tenant string) bool {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
@@ -138,6 +144,8 @@ func tenantMatches(token, tenant string) bool {
 	return json.Unmarshal(data, &claims) == nil && strings.EqualFold(claims.Tenant, tenant)
 }
 
+// verify retries reads while new grants propagate. With a temporary password it
+// also allows a short window for Entra to begin accepting that password.
 func verify(ctx context.Context, tenant, clientID, secret string, waitingForGrant, temporary bool) (map[string]auth.Token, error) {
 	passwordDeadline := time.Now().Add(time.Minute)
 	for {
@@ -167,6 +175,8 @@ func verify(ctx context.Context, tenant, clientID, secret string, waitingForGran
 
 var errPasswordPropagation = errors.New("identity provider has not accepted the client secret")
 
+// acquireTokens requests Graph and Teams Admin tokens separately, checks their
+// tenant, and retains their provider-reported expiration times.
 func acquireTokens(ctx context.Context, credential tokenCredential, tenant string) (map[string]auth.Token, error) {
 	tokens := make(map[string]auth.Token, 2)
 	for _, audience := range []string{auth.GraphAudience, auth.TeamsAdminAudience} {
@@ -186,6 +196,8 @@ func acquireTokens(ctx context.Context, credential tokenCredential, tenant strin
 	return tokens, nil
 }
 
+// probe uses the SDK's supplied-token provider to read the Graph organization
+// and verify that Teams Admin returns the Global messaging policy.
 func probe(ctx context.Context, tenant, clientID string, tokens map[string]auth.Token) error {
 	sdk, err := msteams.NewClient(&auth.Config{
 		Method: auth.SuppliedTokens, TenantID: tenant, IdentityID: clientID,
@@ -209,6 +221,8 @@ func probe(ctx context.Context, tenant, clientID string, tokens map[string]auth.
 	return nil
 }
 
+// runChild passes the token pair and app identity in the child process environment.
+// It excludes the setup and test app passwords from the inherited environment.
 func runChild(ctx context.Context, args []string, tenant, clientID string, tokens map[string]auth.Token) error {
 	//nolint:gosec // The operator explicitly selects the program and arguments after --.
 	child := exec.CommandContext(ctx, args[0], args[1:]...)

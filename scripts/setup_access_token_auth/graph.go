@@ -27,6 +27,8 @@ type graphClient struct {
 	token string
 }
 
+// newGraph binds a Graph management client to the requested tenant and disables
+// HTTP redirects so the management token stays on the Graph origin.
 func newGraph(ctx context.Context, credential tokenCredential, tenant string) (*graphClient, error) {
 	token, err := credential.GetToken(ctx, policy.TokenRequestOptions{Scopes: []string{graphScope}})
 	if err != nil || !tenantMatches(token.Token, tenant) {
@@ -39,8 +41,11 @@ func newGraph(ctx context.Context, credential tokenCredential, tenant string) (*
 
 type graphStatus int
 
+// Error reports the HTTP status without including the Graph response body.
 func (s graphStatus) Error() string { return fmt.Sprintf("HTTP %d", s) }
 
+// call sends a relative Graph v1.0 request and optionally decodes its JSON result.
+// Callers receive status codes for HTTP failures and add their own operation context.
 func (c *graphClient) call(ctx context.Context, method, route string, body, out any) error {
 	var source io.Reader
 	if body != nil {
@@ -72,8 +77,8 @@ func (c *graphClient) call(ctx context.Context, method, route string, body, out 
 	return nil
 }
 
-// Graph may return 404 for a newly created app or service principal while its
-// directory replicas converge. Retry only that explicit rejection.
+// postAfterPropagation retries an explicit 404 while a newly created directory
+// object becomes visible to the endpoint accepting the write.
 func (c *graphClient) postAfterPropagation(ctx context.Context, route string, body, out any) error {
 	for attempt := 1; ; attempt++ {
 		err := c.call(ctx, "POST", route, body, out)
@@ -99,6 +104,8 @@ type collection[T any] struct {
 	Next  string `json:"@odata.nextLink"`
 }
 
+// lookup follows Graph collection next links within the same HTTPS v1.0 origin.
+// It returns a complete result or an error when the page limit is reached.
 func lookup[T any](ctx context.Context, graph *graphClient, route string) ([]T, error) {
 	var result []T
 	for i := 0; i < 100; i++ {
@@ -119,10 +126,13 @@ func lookup[T any](ctx context.Context, graph *graphClient, route string) ([]T, 
 	return nil, errors.New("Graph collection exceeded the page limit")
 }
 
+// filter encodes an OData expression for a route without existing query parameters.
 func filter(route, expression string) string {
 	return route + "?" + url.Values{"$filter": {expression}}.Encode()
 }
 
+// setup creates a single-tenant app or verifies the selected registration, then
+// checks its service principal, Graph grants, and Teams Reader assignment.
 func setup(ctx context.Context, graph, rbac *graphClient, clientID, name string) (application, error) {
 	var app application
 	if name != "" {
@@ -162,6 +172,8 @@ type servicePrincipal struct {
 	AppID string `json:"appId"`
 }
 
+// ensurePrincipal returns the lab app's service principal object ID, creating
+// the principal if Graph reports that it is missing.
 func ensurePrincipal(ctx context.Context, graph *graphClient, clientID string) (string, error) {
 	var principal servicePrincipal
 	err := graph.call(ctx, "GET", "servicePrincipals(appId='"+clientID+"')?$select=id,appId", nil, &principal)
@@ -184,6 +196,8 @@ type appRole struct {
 	AllowedMemberTypes []string `json:"allowedMemberTypes"`
 }
 
+// ensureGraphPermissions resolves the two read permissions from Microsoft's
+// service principal and grants only those missing from the lab app.
 func ensureGraphPermissions(ctx context.Context, graph *graphClient, principal string) error {
 	var resource struct {
 		ID    string    `json:"id"`
@@ -232,6 +246,8 @@ func ensureGraphPermissions(ctx context.Context, graph *graphClient, principal s
 	return nil
 }
 
+// ensureTeamsReader assigns the built-in read-only Teams role at tenant scope
+// when the lab service principal does not already have that assignment.
 func ensureTeamsReader(ctx context.Context, graph *graphClient, principal string) error {
 	type definition struct {
 		ID      string `json:"id"`
@@ -270,6 +286,7 @@ type password struct {
 	SecretText string `json:"secretText"`
 }
 
+// createPassword obtains a one-hour app password and its key ID for cleanup.
 func createPassword(ctx context.Context, graph *graphClient, id string) (password, error) {
 	var result password
 	body := map[string]any{"passwordCredential": map[string]string{
@@ -285,6 +302,8 @@ func createPassword(ctx context.Context, graph *graphClient, id string) (passwor
 	return result, nil
 }
 
+// removePassword deletes the password identified by keyID and waits for Graph
+// to reflect its removal on the app registration.
 func removePassword(ctx context.Context, graph *graphClient, appID, keyID string) error {
 	path := "applications/" + appID
 	if err := graph.call(ctx, "POST", path+"/removePassword", map[string]string{"keyId": keyID}, nil); err != nil {
