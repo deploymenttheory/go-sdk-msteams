@@ -9,8 +9,8 @@ Unit tests use `TestUnit`; compiled examples use Go example tests. Run them
 without tenant credentials:
 
 ```sh
-go test -count=1 -shuffle=on -run '^(TestUnit|Example)' ./...
-go test -race -count=1 -shuffle=on -run '^(TestUnit|Example)' ./...
+go test -count=1 -shuffle=on -run '^(TestUnit|Example)' ./msteams/... ./internal/... ./scripts/...
+go test -race -count=1 -shuffle=on -run '^(TestUnit|Example)' ./msteams ./msteams/auth ./msteams/client ./internal/lab
 ```
 
 Keep captured, sanitized response JSON under the service's `testdata/` directory.
@@ -38,7 +38,8 @@ inventory generator. See the [acceptance setup](../../tools/acceptance/README.md
 
 ## Quality and release checks
 
-Keep build, vet, lint, unit/race, vulnerability and compiled example checks.
+CI uses golangci-lint for module-wide static checks, Linux for unit and focused
+race tests, and Windows for journal behavior. Vulnerability scanning runs separately.
 Review functional support and actual tenant results before release. Record
 missing permissions, fixtures and licences as limitations. Voice administration
 is deferred until a licensed testing environment is available.

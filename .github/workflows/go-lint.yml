@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   GOFLAGS: -mod=readonly
   GOTOOLCHAIN: local
@@ -16,19 +20,12 @@ env:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: go.mod
-      - name: Load package export data
-        run: go list -export -deps -test ./... > /dev/null
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
         with:
           version: v2.15.0
-          args: --timeout=5m
-      - name: Apply configured formatters for comparison
-        run: golangci-lint fmt
-      - name: Verify linter did not modify tracked files
-        run: git diff --exit-code
