@@ -13,7 +13,7 @@ import (
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func groupTemplate(value GroupTemplate) (GroupTemplate, error) {
@@ -73,6 +73,11 @@ func groupCreation(value CreateRequest, alias, owner string) group.CreateRequest
 // Create resolves an owner, creates a group and teamifies it once. The created
 // group remains in the result if teamification fails; recovery belongs to callers.
 func (s *Service) Create(ctx context.Context, input CreateRequest) (*ManagedTeam, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	ctx, stop, err := s.start(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -120,6 +125,11 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*ManagedTeam
 // MigrateGroup reads an existing group and teamifies it once, retaining the group
 // on failure. It performs no waiting, deletion or automatic compensation.
 func (s *Service) MigrateGroup(ctx context.Context, id string) (*ManagedTeam, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	ctx, stop, err := s.begin(ctx, id)
 	if err != nil {
 		return nil, nil, err

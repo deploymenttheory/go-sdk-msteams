@@ -22,7 +22,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/serviceprofile"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -35,7 +35,7 @@ const (
 // Service composes the bound ConfigAPI backend with lazy forest discovery and
 // the MCPS knowledge scope.
 type Service struct {
-	client    client.Client
+	client    client.ServiceClient
 	knowledge *client.Scope
 }
 
@@ -43,17 +43,11 @@ type Service struct {
 // audience; knowledge is a scope for the client.AIGeneratedKnowledge backend
 // and may be nil when the knowledge methods are not used.
 func NewService(base client.Client, knowledge *client.Scope) *Service {
-	return &Service{client: configapi.New(base), knowledge: knowledge}
-}
+	knowledge = knowledge.Bind(client.AIGeneratedKnowledge)
 
-func (s *Service) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
+	base = client.Ensure(base)
+
+	return &Service{client: client.NewServiceClient(configapi.New(base)), knowledge: knowledge}
 }
 
 // dotnetBool is the .NET Boolean.ToString spelling the module sends.
@@ -74,11 +68,6 @@ func accept(response *resty.Response, err error, statuses ...int) (*resty.Respon
 		}
 	}
 	return response, ErrResponse
-}
-
-func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.client.Do(ctx, request, nil)
-	return accept(response, err, statuses...)
 }
 
 // decodeAgent follows the wrapper projection: an absent/null AIAgent in an
@@ -114,9 +103,11 @@ func agentBody(request AgentRequest, replacement bool) (map[string]string, bool)
 // send no query, as the module does. An object response without configurations
 // has a non-nil empty list; a null generated response has a nil model.
 func (s *Service) List(ctx context.Context, options *ListOptions) (*AgentList, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	query := url.Values{}
 	if options != nil {
 		for name, value := range map[string]*int32{"First": options.First, "Skip": options.Skip} {
@@ -135,40 +126,45 @@ func (s *Service) List(ctx context.Context, options *ListOptions) (*AgentList, *
 			}
 		}
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, agents}, Query: query,
-		Header: configapi.CommandHeaders("Get-CsAgent_Get"), Replay: client.ReplaySafe}, http.StatusOK)
-	if err != nil {
-		return nil, response, err
-	}
-	fields, err := generatedNode(response.Body())
-	if err != nil {
-		return nil, response, err
-	}
-	if fields == nil {
-		return nil, response, nil
-	}
-	var value AgentList
-	if json.Unmarshal(response.Body(), &value) != nil {
-		return nil, response, client.ErrDecode
-	}
-	return &value, response, nil
+
+	var decodedWire0 listResponse
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{voiceApps,
+		agents}...,
+	).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsAgent_Get")).SetResult(&decodedWire0).
+		Execute(http.MethodGet, "")
+
+	return decodedWire0.Value, response, err
 }
 
 // GetById reads one AI agent configuration (Get-CsAgent -Id). A missing
 // configuration is an HTTP 404 API error.
 func (s *Service) GetById(ctx context.Context, id string) (*Agent, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{voiceApps, agents, id},
-		Header: configapi.CommandHeaders("Get-CsAgent_Get1"), Replay: client.ReplaySafe}, http.StatusOK)
+	var decodedResult16 decodeAgentResult
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{voiceApps,
+		agents, id,
+	}...).SetHeaders(configapi.CommandHeaders("Get-CsAgent_Get1")).SetResult(&decodedResult16).
+		Execute(http.MethodGet,
+
+			"")
+
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeAgent(response.Body())
+	value := decodedResult16.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -179,19 +175,32 @@ func (s *Service) GetById(ctx context.Context, id string) (*Agent, *resty.Respon
 // HTTP 201 with the new configuration. It is never replayed automatically;
 // reconcile a lost response with List.
 func (s *Service) Create(ctx context.Context, request AgentRequest) (*Agent, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body, ok := agentBody(request, false)
 	if !ok {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{voiceApps, agents},
-		Header: configapi.CommandHeaders("New-CsAgent_New"), Body: body}, http.StatusCreated)
+	var decodedResult17 decodeAgentResult
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{voiceApps,
+		agents}...,
+	).SetHeaders(configapi.
+		CommandHeaders("New-CsAgent_New")).SetBody(body).SetResult(&decodedResult17).
+		Execute(http.
+			MethodPost,
+			"")
+
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeAgent(response.Body())
+	value := decodedResult17.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -201,19 +210,29 @@ func (s *Service) Create(ctx context.Context, request AgentRequest) (*Agent, *re
 // UpdateById replaces an AI agent configuration (Set-CsAgent). The request is a
 // full replacement: the module sends every field of the instance it was given.
 func (s *Service) UpdateById(ctx context.Context, id string, request AgentRequest) (*Agent, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body, ok := agentBody(request, true)
 	if !ok || !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPut, Path: []string{voiceApps, agents, id},
-		Header: configapi.CommandHeaders("Set-CsAgent_SetExpanded"), Body: body}, http.StatusOK)
+	var decodedResult18 decodeAgentResult
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{voiceApps,
+		agents, id,
+	}...).SetHeaders(configapi.CommandHeaders("Set-CsAgent_SetExpanded")).SetBody(body).SetResult(&decodedResult18).
+		Execute(http.MethodPut, "")
+
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeAgent(response.Body())
+	value := decodedResult18.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -223,28 +242,37 @@ func (s *Service) UpdateById(ctx context.Context, id string, request AgentReques
 // DeleteById removes an AI agent configuration (Remove-CsAgent). A missing
 // configuration is an HTTP 404 API error.
 func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Segment(id) {
 		return nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{voiceApps, agents, id}, Header: configapi.CommandHeaders("Remove-CsAgent_Remove")}, http.StatusOK)
-	if err != nil {
-		return response, err
-	}
-	if _, err = generatedNode(response.Body()); err != nil {
-		return response, err
-	}
-	return response, nil
+	var decodedWire4 deleteByIdResponse
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments([]string{voiceApps,
+		agents,
+		id}...).
+		SetHeaders(
+			configapi.
+				CommandHeaders("Remove-CsAgent_Remove")).SetResult(&decodedWire4).Execute(http.
+		MethodDelete,
+
+		"")
+
+	return response, err
 }
 
 // QueryPlatformAgents reads the platform AI agent catalog for one provider
 // (Get-CsAiAgents). Pass QueryResult.ContinuationToken back to read the next page.
 func (s *Service) QueryPlatformAgents(ctx context.Context, request QueryRequest) (*QueryResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if request.ProviderID == "" {
 		return nil, nil, ErrInput
 	}
@@ -263,30 +291,25 @@ func (s *Service) QueryPlatformAgents(ctx context.Context, request QueryRequest)
 	if request.MaxResults != nil {
 		query.Set("maxResults", strconv.FormatInt(int64(*request.MaxResults), 10))
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{platform, catalog}, Query: query,
-		Header: configapi.CommandHeaders("Get-CsAiAgents_Get"), Replay: client.ReplaySafe}, http.StatusOK)
-	if err != nil {
-		return nil, response, err
-	}
-	fields, err := generatedNode(response.Body())
-	if err != nil {
-		return nil, response, err
-	}
-	if fields == nil {
-		return nil, response, nil
-	}
-	var value QueryResult
-	if json.Unmarshal(response.Body(), &value) != nil {
-		return nil, response, client.ErrDecode
-	}
-	return &value, response, nil
+
+	var decodedWire1 queryPlatformAgentsResponse
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{platform,
+		catalog}...,
+	).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsAiAgents_Get")).SetResult(&decodedWire1).
+		Execute(http.MethodGet, "")
+
+	return decodedWire1.Value, response, err
 }
 
 // knowledgeRequest builds an MCPS request under the profile's fixed prefix.
 func (s *Service) knowledgeRequest(ctx context.Context, request KnowledgeRequest, method string, parts ...string) (client.Request, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.Request{}, err
 	}
+
 	if s.knowledge == nil || s.knowledge.Session() == nil {
 		return client.Request{}, client.ErrClosed
 	}
@@ -320,16 +343,22 @@ func (s *Service) knowledgeRequest(ctx context.Context, request KnowledgeRequest
 // meeting's or call's AI-generated knowledge (Get-AIGeneratedKnowledgeContainer).
 // The module prints them in batches for Purview import; this returns them all.
 func (s *Service) ListKnowledgeContainers(ctx context.Context, request KnowledgeRequest) ([]*string, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	req, err := s.knowledgeRequest(ctx, request, http.MethodGet, "mkb", "crux", "container-urls")
 	if err != nil {
 		return nil, nil, err
 	}
-	req.Replay = client.ReplaySafe
-	response, err := s.knowledge.Do(ctx, req, nil)
+
+	var decodedResponse3 requestDecodedKnowledgeStrings
+	response, err := s.knowledge.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedResponse3).Execute(req.Method, req.URL)
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := knowledgeStrings(response.Body())
+	values := decodedResponse3.Value
 	return values, response, err
 }
 
@@ -337,10 +366,15 @@ func (s *Service) ListKnowledgeContainers(ctx context.Context, request Knowledge
 // knowledge (Remove-AIGeneratedKnowledge). It cannot be undone and is never
 // replayed automatically.
 func (s *Service) DeleteKnowledge(ctx context.Context, request KnowledgeRequest) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	req, err := s.knowledgeRequest(ctx, request, http.MethodDelete, "mkb", "crux")
 	if err != nil {
 		return nil, err
 	}
-	response, err := s.knowledge.Do(ctx, req, nil)
+	response, err := s.knowledge.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).Execute(req.Method, req.URL)
 	return response, err
 }

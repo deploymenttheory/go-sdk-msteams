@@ -6,7 +6,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	migration "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_migration_configuration"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func migrationSingleton(sdk *msteams.Client) labkit.SingletonConfiguration {

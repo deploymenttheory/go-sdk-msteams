@@ -32,6 +32,7 @@ compiled examples. SDK use requires no PowerShell installation.
 - [Client and service composition](decisions/0001-client-and-service-composition.md)
 - [Portable authentication](decisions/0002-portable-authentication.md)
 - [Backend routing, retries and testing](decisions/0003-backend-routing-and-testing.md)
+- [Jamf client alignment and Resty v3 code-impact report](research/client-alignment-jamfpro-v2.md)
 
 Current delivery covers CALL, CORE, EXT, POL and LAB. Voice administration remains
 deferred because licensing is unavailable. Commercial tenant results do not prove

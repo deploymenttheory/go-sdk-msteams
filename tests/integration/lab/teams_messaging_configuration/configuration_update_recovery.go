@@ -7,7 +7,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	messaging "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_messaging_configuration"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func messagingSingleton(sdk *msteams.Client) labkit.SingletonConfiguration {

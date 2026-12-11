@@ -28,6 +28,11 @@ type ListOptions struct {
 // ListAll discovers and hydrates teams within explicit paging bounds. A failed
 // read returns the completed prefix and error. This workflow does not poll.
 func (s *Service) ListAll(ctx context.Context, options ListOptions, limits client.PagingOptions) (client.ListResult[ManagedTeam], error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return client.ListResult[ManagedTeam]{}, err
+	}
+
 	result := client.ListResult[ManagedTeam]{Items: []ManagedTeam{}}
 	ctx, stop, err := s.start(ctx)
 	if err != nil {

@@ -135,7 +135,7 @@ func TestUnitGeneratedReadDecodeFailureRetainsHTTPResponse(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: "malformed-read-" + tc.name, Steps: []testutil.Exchange{discovery(t), wire("GET", origin+tc.path, "Get-CsGroupPolicyAssignment", nil, 200, tc.reply)}, Want: testutil.Expected{Body: []byte(tc.reply), Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				observed := invoke(tc.name, ctx, sdk)
-				if !errors.Is(observed.Err, client.ErrDecode) || observed.Response == nil || observed.Response.StatusCode() != 200 || string(observed.Response.Body()) != tc.reply {
+				if !errors.Is(observed.Err, client.ErrDecode) || observed.Response == nil || observed.Response.StatusCode() != 200 || string(observed.Response.Bytes()) != tc.reply {
 					t.Fatal("read decode failure lost its actual accepted response or error")
 				}
 				switch value := observed.Value.(type) {

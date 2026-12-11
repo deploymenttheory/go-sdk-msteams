@@ -43,7 +43,7 @@ const (
 var ErrInput = errors.New("unified app input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected unified app response")
+var ErrResponse = client.ErrResponse
 
 // ErrPendingAppNotFound means the supplied ID is not in the pending custom app list,
 // so no review was sent.

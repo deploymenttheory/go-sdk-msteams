@@ -7,7 +7,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
 	ma "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/mainline_attendants"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Journal kinds and fixture labels for the three owned resource types.

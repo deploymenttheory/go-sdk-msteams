@@ -1,26 +1,29 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Client is the request boundary injected into typed resource services.
 // Implementations bind a backend and choose its token audience independently of requests.
 type Client interface {
-	Do(context.Context, Request, any) (*resty.Response, error)
+	NewRequest(context.Context) *RequestBuilder
 }
 
 // Request describes one JSON API operation. Path contains unescaped segments,
@@ -35,14 +38,6 @@ type Request struct {
 	URL    string
 	Header http.Header
 	Body   any
-	Replay ReplaySafety
-	// MinimumRetryDelay is an operation-specific floor between retry attempts.
-	// It can only increase shared backoff/Retry-After delays. Zero adds no floor.
-	MinimumRetryDelay time.Duration
-	// RefreshOnUnauthorized permits one noninteractive token replacement and replay
-	// on 401. It also requires ReplaySafe and a capable provider. Claims challenges
-	// and interactive consent are left to the caller.
-	RefreshOnUnauthorized bool
 }
 
 // MaxResponseBytes bounds buffered API responses, including decompressed JSON.
@@ -51,7 +46,7 @@ const MaxResponseBytes = 8 << 20
 var (
 	ErrTransport        = errors.New("backend request failed")
 	ErrResponseTooLarge = errors.New("backend response exceeds the buffering limit")
-	ErrDecode           = errors.New("backend response is not valid for the result model")
+	ErrDecode           = fmt.Errorf("backend response is not valid for the result model: %w", ErrResponse)
 )
 
 var _ Client = (*Scope)(nil)
@@ -61,11 +56,17 @@ var _ Client = (*Scope)(nil)
 // result, when non-nil, receives JSON from nonempty successful responses. Raw
 // responses may contain tenant data; callers must not log them indiscriminately.
 // Errors deliberately omit response messages, URLs, bodies and credentials.
-func (s *Scope) Do(ctx context.Context, request Request, result any) (response *resty.Response, err error) {
+func (s *Scope) execute(ctx context.Context, request Request, result any) (response *resty.Response, err error) {
 	ctx, observed := s.observe(ctx, request.Method)
 	defer func() { observed.finish(response, err) }()
 	if s == nil || s.session == nil {
 		return nil, ErrClosed
+	}
+	if s.bindingError != nil {
+		if err := CheckContext(ctx); err != nil {
+			return nil, err
+		}
+		return nil, s.bindingError
 	}
 	operation, cancel, err := s.session.Begin(ctx)
 	if err != nil {
@@ -76,9 +77,10 @@ func (s *Scope) Do(ctx context.Context, request Request, result any) (response *
 	operation, stop := context.WithTimeout(operation, controls.policy.Timeout)
 	defer stop()
 	expires := controls.now().Add(controls.policy.Timeout)
-	if (request.Replay != ReplayNever && request.Replay != ReplaySafe) || request.MinimumRetryDelay < 0 {
-		return nil, ErrRequest
+	if err := normalizeDestination(&request); err != nil {
+		return nil, err
 	}
+	safe, floor := s.retryPolicy(request)
 	profile, err := s.profile()
 	if err != nil {
 		return nil, err
@@ -126,6 +128,9 @@ func (s *Scope) Do(ctx context.Context, request Request, result any) (response *
 	}
 	refreshed := false
 	for attempt := 1; ; attempt++ {
+		if err = controls.pace(operation); err != nil {
+			return response, err
+		}
 		if err = operation.Err(); err != nil {
 			return response, err
 		}
@@ -152,18 +157,45 @@ func (s *Scope) Do(ctx context.Context, request Request, result any) (response *
 			return response, operation.Err()
 		}
 		if err == nil {
-			if result != nil && len(response.Body()) != 0 {
-				if json.Unmarshal(response.Body(), result) != nil {
-					return response, ErrDecode
+			if policyErr := s.validateResponse(request, response.StatusCode()); policyErr != nil {
+				return response, policyErr
+			}
+			emptyBody := len(bytes.TrimSpace(response.Bytes())) == 0
+			allowEmpty := s.backend == TeamsAdmin && (request.Header.Get("X-MS-CmdletName") == "Set-CsAutoAttendant" || request.Header.Get("X-MS-CmdletName") == "Set-CsCallQueue")
+			if !(emptyBody && allowEmpty) {
+				if err := decodeResult(response, result); err != nil {
+					return response, err
+				}
+			}
+			if result != nil && !emptyBody {
+				if s.requiresNonNull(request) {
+					value := reflect.ValueOf(result)
+					if value.Kind() == reflect.Pointer && !value.IsNil() {
+						value = value.Elem()
+						switch value.Kind() {
+						case reflect.Pointer, reflect.Map, reflect.Slice:
+							if value.IsNil() {
+								return response, ErrDecode
+							}
+						}
+						if value.Kind() == reflect.Slice {
+							for i := 0; i < value.Len(); i++ {
+								item := value.Index(i)
+								if item.Kind() == reflect.Pointer && item.IsNil() {
+									return response, ErrDecode
+								}
+							}
+						}
+					}
 				}
 				response.Request.Result = result
 			}
 			return response, nil
 		}
-		if request.Replay != ReplaySafe {
+		if !safe {
 			return response, err
 		}
-		unauthorized := response != nil && response.StatusCode() == http.StatusUnauthorized && request.RefreshOnUnauthorized && !refreshed
+		unauthorized := response != nil && response.StatusCode() == http.StatusUnauthorized && !refreshed
 		transient := errors.Is(err, ErrTransport) || response != nil && retryableStatus(response.StatusCode()) && !errors.Is(err, ErrResponseTooLarge)
 		if !unauthorized && !transient {
 			return response, err
@@ -198,7 +230,7 @@ func (s *Scope) Do(ctx context.Context, request Request, result any) (response *
 				delay = server
 			}
 		}
-		delay = max(delay, request.MinimumRetryDelay)
+		delay = max(delay, floor)
 		remaining := expires.Sub(controls.now())
 		if deadline, ok := operation.Deadline(); ok {
 			remaining = min(remaining, time.Until(deadline))
@@ -229,18 +261,23 @@ func (s *Scope) attempt(operation context.Context, profile routeProfile, method,
 	httpClient.Jar = nil
 	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	restyClient := resty.NewWithClient(&httpClient).SetLogger(quietLogger{}).
-		SetRetryCount(0).SetResponseBodyLimit(MaxResponseBytes).SetAllowGetMethodPayload(true)
+		SetRetryCount(0).SetRetryDefaultConditions(false).
+		SetResponseBodyLimit(0).SetMethodGetAllowPayload(true).SetMethodDeleteAllowPayload(true).
+		SetResponseMiddlewares(bufferResponse)
 	r := restyClient.R().SetContext(operation)
 	r.Header = headers.Clone()
 	if hasBody {
 		r.SetBody(body)
 	}
 	response, err := r.Execute(method, destination)
+	if response != nil && response.Body != nil {
+		defer response.Body.Close()
+	}
 	if operation.Err() != nil {
 		return response, operation.Err()
 	}
 	if err != nil {
-		if errors.Is(err, resty.ErrResponseBodyTooLarge) {
+		if errors.Is(err, ErrResponseTooLarge) {
 			return response, ErrResponseTooLarge
 		}
 		if errors.Is(err, context.DeadlineExceeded) {
@@ -251,10 +288,27 @@ func (s *Scope) attempt(operation context.Context, profile routeProfile, method,
 		}
 		return response, ErrTransport
 	}
-	if !response.IsSuccess() {
+	if !response.IsStatusSuccess() {
 		return response, normalizeError(s.backend, response)
 	}
 	return response, nil
+}
+
+// bufferResponse owns the decompressed response stream. A one-byte probe keeps
+// the SDK's inclusive limit independent of Resty's threshold-reader semantics.
+func bufferResponse(_ *resty.Client, response *resty.Response) error {
+	body := response.Body
+	defer body.Close()
+	content, err := io.ReadAll(io.LimitReader(body, MaxResponseBytes+1))
+	if len(content) > MaxResponseBytes {
+		err = ErrResponseTooLarge
+	}
+	if err != nil {
+		content = nil
+	}
+	response.Body = io.NopCloser(bytes.NewReader(content))
+	response.Bytes()
+	return err
 }
 
 // Credentials are attached only to the transport's private request clone. Resty's

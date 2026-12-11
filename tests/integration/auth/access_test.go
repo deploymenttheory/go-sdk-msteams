@@ -12,7 +12,6 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 )
 
 // TestAccApplicationAccess uses only the explicitly selected dedicated lab app.
@@ -75,13 +74,11 @@ func TestAccApplicationAccess(t *testing.T) {
 					t.Fatal("invalid acquired credential")
 				}
 			}
-			response, err := scope.Do(ctx, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "organization"},
-				Query: map[string][]string{"$select": {"id"}}}, nil)
+			response, err := (scope).NewRequest(ctx).SetPathSegments([]string{"v1.0", "organization"}...).SetQueryValues(map[string][]string{"$select": {"id"}}).Get("")
 			if err != nil || response == nil || response.StatusCode() != http.StatusOK {
 				t.Fatal("expected permitted organization read")
 			}
-			response, err = scope.Do(ctx, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "users"},
-				Query: map[string][]string{"$select": {"id"}, "$top": {"1"}}}, nil)
+			response, err = (scope).NewRequest(ctx).SetPathSegments([]string{"v1.0", "users"}...).SetQueryValues(map[string][]string{"$select": {"id"}, "$top": {"1"}}).Get("")
 			if response == nil || response.StatusCode() != expectedUsersStatus {
 				t.Fatal("user read differs from the explicit lab access profile")
 			}
@@ -113,8 +110,7 @@ func TestAccApplicationAccess(t *testing.T) {
 		})
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
-		response, err := sdk.GraphAPI.Scope().Do(ctx, client.Request{Method: http.MethodGet,
-			Path: []string{"v1.0", "organization"}, Query: map[string][]string{"$select": {"id"}}}, nil)
+		response, err := (sdk.GraphAPI.Scope()).NewRequest(ctx).SetPathSegments([]string{"v1.0", "organization"}...).SetQueryValues(map[string][]string{"$select": {"id"}}).Get("")
 		if response == nil || response.StatusCode() != http.StatusUnauthorized || !errors.Is(err, auth.ErrUnauthenticated) {
 			t.Fatal("expected unauthenticated result for invalid supplied token")
 		}

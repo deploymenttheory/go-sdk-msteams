@@ -77,11 +77,11 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 					create, chosen = service.Create, identity
 				}
 				value, response, err := create(ctx, chosen, input)
-				if err != nil || value != nil || response == nil || response.StatusCode() != 201 || len(response.Body()) != 0 {
+				if err != nil || value != nil || response == nil || response.StatusCode() != 201 || len(response.Bytes()) != 0 {
 					t.Fatal("empty captured create acceptance became a snapshot")
 				}
 				beforeValue, response, err := service.GetById(ctx, identity)
-				if err != nil || beforeValue == nil || len(beforeValue.RawFields["ConfigMetadata"]) == 0 || beforeValue.Description == nil || *beforeValue.Description != "Fixture description" || !bytes.Equal(response.Body(), before) {
+				if err != nil || beforeValue == nil || len(beforeValue.RawFields["ConfigMetadata"]) == 0 || beforeValue.Description == nil || *beforeValue.Description != "Fixture description" || !bytes.Equal(response.Bytes(), before) {
 					t.Fatal("captured initial snapshot lost response or description")
 				}
 				if beforeValue.Text == nil || *beforeValue.Text != "SDK lab non-default initial description" {
@@ -97,7 +97,7 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 					t.Fatal("direct update returned an unexpected resource")
 				}
 				afterValue, response, err := service.GetById(ctx, "Global/"+id)
-				if err != nil || afterValue == nil || len(afterValue.RawFields["ConfigMetadata"]) == 0 || afterValue.Description == nil || *afterValue.Description != "Fixture description" || !bytes.Equal(response.Body(), after) {
+				if err != nil || afterValue == nil || len(afterValue.RawFields["ConfigMetadata"]) == 0 || afterValue.Description == nil || *afterValue.Description != "Fixture description" || !bytes.Equal(response.Bytes(), after) {
 					t.Fatal("captured update lost omitted description or response")
 				}
 				if afterValue.Text == nil || *afterValue.Text != "SDK lab non-default updated description" || beforeValue.Text == nil || *beforeValue.Text != "SDK lab non-default initial description" {
@@ -117,7 +117,7 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 				}
 				_, response, err = service.GetById(ctx, identity)
 				var api *client.APIError
-				if !errors.As(err, &api) || api.StatusCode != 404 || !slices.Equal(api.ServiceErrorCodes, []int{40407}) || response == nil || !bytes.Equal(response.Body(), missing) {
+				if !errors.As(err, &api) || api.StatusCode != 404 || !slices.Equal(api.ServiceErrorCodes, []int{40407}) || response == nil || !bytes.Equal(response.Bytes(), missing) {
 					t.Fatal("captured absence lost typed status, service code or receipt")
 				}
 				return testutil.Observation{}

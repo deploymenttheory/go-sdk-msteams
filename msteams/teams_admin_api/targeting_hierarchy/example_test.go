@@ -6,7 +6,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	hierarchy "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/targeting_hierarchy"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func ExampleService_UploadCSV() {

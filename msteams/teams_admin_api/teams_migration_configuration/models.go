@@ -9,7 +9,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid migration configuration input")
-var ErrResponse = errors.New("unexpected migration configuration HTTP status")
+var ErrResponse = client.ErrResponse
 
 type Configuration struct {
 	Identity                  *string                    `json:"Identity"`

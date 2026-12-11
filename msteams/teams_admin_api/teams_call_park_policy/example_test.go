@@ -5,7 +5,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_call_park_policy"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Supply an authenticated service and record the original assignment first.

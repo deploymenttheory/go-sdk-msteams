@@ -10,7 +10,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func TestUnitCreateBindsUsersAndTemplatesToSelectedCloud(t *testing.T) {

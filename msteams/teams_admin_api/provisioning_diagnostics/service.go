@@ -19,7 +19,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -31,23 +31,15 @@ const (
 // OCE operations use the bound backend directly, without discovery.
 type Service struct {
 	client *configapi.Client
-	base   client.Client
+	base   client.ServiceClient
 }
 
 // NewService performs no I/O. Pass the backend bound to ConfigAPI's audience.
 func NewService(base client.Client) *Service {
-	generated := configapi.New(base)
-	return &Service{client: generated, base: generated.Base()}
-}
+	base = client.Ensure(base)
 
-func (s *Service) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil || s.base == nil {
-		return client.ErrClosed
-	}
-	return nil
+	generated := configapi.New(base)
+	return &Service{client: generated, base: client.NewServiceClient(generated.Base())}
 }
 
 // guid parses the forms .NET Guid accepts for these parameters (32 digits,
@@ -89,17 +81,6 @@ func accepted(response *resty.Response, statuses []int) bool {
 	return false
 }
 
-func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.client.Do(ctx, request, nil)
-	if err != nil {
-		return response, err
-	}
-	if !accepted(response, statuses) {
-		return response, ErrResponse
-	}
-	return response, nil
-}
-
 // decodeList decodes a JSON array of objects, rejecting null and null items.
 func decodeList[T any](raw []byte) ([]*T, error) {
 	var values []*T
@@ -125,9 +106,11 @@ func decodeObject[T any](raw []byte) (*T, error) {
 // GetDirectoryDiagnosticData reads Business Voice Directory table entities
 // (Get-CsBusinessVoiceDirectoryDiagnosticData).
 func (s *Service) GetDirectoryDiagnosticData(ctx context.Context, query DirectoryDiagnosticQuery) ([]*DirectoryDiagnosticEntity, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(query.Table) || !identifier.Segment(query.Region) || !identifier.Segment(query.PartitionKey) || (query.RowKey != nil && !identifier.Text(*query.RowKey)) {
 		return nil, nil, ErrInput
 	}
@@ -138,12 +121,24 @@ func (s *Service) GetDirectoryDiagnosticData(ctx context.Context, query Director
 	if query.ResultSize != nil {
 		values.Set("resultSize", strconv.FormatInt(int64(*query.ResultSize), 10))
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{"Teams.Cpc", "bvdDiagnosticData", query.Table, query.Region, query.PartitionKey},
-		Query: values, Header: configapi.CommandHeaders("Get-CsBusinessVoiceDirectoryDiagnosticData"), Replay: client.ReplaySafe}, http.StatusOK)
+	var decodedResult2 decodeListResult[DirectoryDiagnosticEntity]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{"Teams.Cpc",
+		"bvdDiagnosticData",
+
+		query.
+			Table, query.Region, query.PartitionKey}...).SetQueryValues(
+		values,
+	).SetHeaders(configapi.CommandHeaders("Get-CsBusinessVoiceDirectoryDiagnosticData")).SetResult(&decodedResult2).
+		Execute(http.MethodGet, "")
+
 	if err != nil {
 		return nil, response, err
 	}
-	entities, err := decodeList[DirectoryDiagnosticEntity](response.Body())
+	entities := decodedResult2.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -161,19 +156,29 @@ func optionalQuery(values url.Values, name, value string) bool {
 // ListObjectChangelog reads MAS object change history
 // (Get-CsMasObjectChangelog).
 func (s *Service) ListObjectChangelog(ctx context.Context, query ObjectChangelogQuery) ([]*ChangelogItem, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	values := url.Values{}
 	if !optionalQuery(values, "Identity", query.Identity) || !optionalQuery(values, "SchemaNames", query.SchemaName) || !optionalQuery(values, "Versions", query.Version) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{tenantRoute, "GetMASObjectChangelog"}, Query: values,
-		Header: configapi.CommandHeaders("Get-CsMasObjectChangelog"), Replay: client.ReplaySafe}, http.StatusOK)
+	var decodedResult3 decodeListResult[ChangelogItem]
+
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{tenantRoute, "GetMASObjectChangelog"}...).
+		SetQueryValues(values).
+		SetHeaders(configapi.
+			CommandHeaders("Get-CsMasObjectChangelog")).
+		SetResult(&decodedResult3).
+		Execute(http.MethodGet, "")
+
 	if err != nil {
 		return nil, response, err
 	}
-	items, err := decodeList[ChangelogItem](response.Body())
+	items := decodedResult3.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -184,28 +189,21 @@ func (s *Service) ListObjectChangelog(ctx context.Context, query ObjectChangelog
 // (Get-CsMasVersionedSchemaData). Each item keeps every service field, as the
 // module outputs each item's properties unchanged.
 func (s *Service) ListVersionedSchemaData(ctx context.Context, query VersionedSchemaQuery) ([]map[string]json.RawMessage, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	values := url.Values{}
 	if !identifier.Text(query.SchemaName) || !optionalQuery(values, "SchemaName", query.SchemaName) || !optionalQuery(values, "Identity", query.Identity) || !optionalQuery(values, "Versions", query.Version) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{tenantRoute, "GetSchemaDataFromMAS"}, Query: values,
-		Header: configapi.CommandHeaders("Get-CsMasVersionedSchemaData"), Replay: client.ReplaySafe}, http.StatusOK)
-	if err != nil {
-		return nil, response, err
-	}
-	var items []map[string]json.RawMessage
-	if json.Unmarshal(response.Body(), &items) != nil || items == nil {
-		return nil, response, client.ErrDecode
-	}
-	for _, item := range items {
-		if item == nil {
-			return nil, response, client.ErrDecode
-		}
-	}
-	return items, response, nil
+	var decodedWire0 listVersionedSchemaDataResponse
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{tenantRoute,
+		"GetSchemaDataFromMAS",
+	}...).SetQueryValues(values).SetHeaders(configapi.CommandHeaders("Get-CsMasVersionedSchemaData")).SetResult(&decodedWire0).Execute(http.MethodGet, "")
+
+	return decodedWire0.Value, response, err
 }
 
 func settingPath(tenantID, userID string, name ...string) ([]string, bool) {
@@ -218,73 +216,87 @@ func settingPath(tenantID, userID string, name ...string) ([]string, bool) {
 // GetUserSetting reads one user setting from the user settings service
 // (Get-CsUssUserSettings) and returns the response text.
 func (s *Service) GetUserSetting(ctx context.Context, tenantID, userID, name string) (string, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return "", nil, err
 	}
+
 	path, ok := settingPath(tenantID, userID)
 	if !ok || !identifier.Text(name) {
 		return "", nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: path, Query: url.Values{"name": {name}},
-		Header: configapi.CommandHeaders("Get-CsUssUserSettings"), Replay: client.ReplaySafe}, http.StatusOK)
-	if err != nil {
-		return "", response, err
-	}
-	return string(response.Body()), response, nil
+	var result string
+	response, err := s.client.NewRequest(ctx).SetPathSegments(path...).SetQueryValues(url.Values{
+		"name": {name}}).SetHeaders(configapi.CommandHeaders("Get-CsUssUserSettings")).SetResult(&result).Execute(http.MethodGet, "")
+
+	return result, response, err
 }
 
 // SetUserSetting patches one user setting (Set-CsUssUserSettings) with a JSON
 // body and returns the response text. It is never replayed automatically.
 func (s *Service) SetUserSetting(ctx context.Context, tenantID, userID, name string, body json.RawMessage) (string, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return "", nil, err
 	}
+
 	path, ok := settingPath(tenantID, userID, name)
 	if !ok || !identifier.Segment(name) || !validBody(body) {
 		return "", nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPatch, Path: path, Body: body, Header: configapi.CommandHeaders("Set-CsUssUserSettings")}, http.StatusOK, http.StatusCreated)
-	if err != nil {
-		return "", response, err
-	}
-	return string(response.Body()), response, nil
+	var result string
+	response, err := s.client.NewRequest(ctx).SetPathSegments(path...).SetHeaders(configapi.
+		CommandHeaders("Set-CsUssUserSettings")).SetBody(body).SetResult(&result).Execute(http.
+		MethodPatch,
+
+		"")
+
+	return result, response, err
 }
 
 // InvokeCustomHandlerCallback runs a management operation on a provisioning
 // custom handler instance (Invoke-CsCustomHandlerCallBackNgtprov). The result
 // keeps every service field.
 func (s *Service) InvokeCustomHandlerCallback(ctx context.Context, request CustomHandlerCallbackRequest) (map[string]json.RawMessage, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	values := url.Values{"id": {request.ID}, "operation": {string(request.Operation)}}
 	if !identifier.Text(request.ID) || !identifier.Text(string(request.Operation)) || !optionalQuery(values, "eventname", request.EventName) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{tenantRoute, "CustomHandlerCallback"}, Query: values,
-		Header: configapi.CommandHeaders("Invoke-CsCustomHandlerCallBackNgtprov")}, http.StatusOK)
-	if err != nil {
-		return nil, response, err
-	}
-	var result map[string]json.RawMessage
-	if json.Unmarshal(response.Body(), &result) != nil || result == nil {
-		return nil, response, client.ErrDecode
-	}
-	return result, response, nil
+	var decodedWire10 invokeCustomHandlerCallbackResponse
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{tenantRoute,
+		"CustomHandlerCallback",
+	}...).SetQueryValues(values).SetHeaders(configapi.CommandHeaders("Invoke-CsCustomHandlerCallBackNgtprov")).SetResult(&decodedWire10).Execute(http.MethodPost, "")
+
+	return decodedWire10.Value, response, err
 }
 
 // InvokeCustomHandler starts a provisioning custom handler
 // (Invoke-CsCustomHandlerNgtprov). It is never replayed automatically.
 func (s *Service) InvokeCustomHandler(ctx context.Context, payload CustomHandlerPayload) (*CustomHandlerResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{tenantRoute, "CustomHandler"}, Body: payload,
-		Header: configapi.CommandHeaders("Invoke-CsCustomHandlerNgtprov")}, http.StatusOK)
+	var decodedResult4 decodeObjectResult[CustomHandlerResult]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{tenantRoute,
+		"CustomHandler",
+	}...).
+		SetHeaders(configapi.CommandHeaders("Invoke-CsCustomHandlerNgtprov")).SetBody(payload).SetResult(&decodedResult4).
+		Execute(http.MethodPost, "")
+
 	if err != nil {
 		return nil, response, err
 	}
-	result, err := decodeObject[CustomHandlerResult](response.Body())
+	result := decodedResult4.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -295,55 +307,84 @@ func (s *Service) InvokeCustomHandler(ctx context.Context, payload CustomHandler
 // (Invoke-CsDirectObjectSync). Set IsValidationRequest to validate without
 // syncing. It is never replayed automatically.
 func (s *Service) SyncDirectObjects(ctx context.Context, request DirectObjectSyncRequest) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
-	return s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{internalRoute, "ProvisioningOperations", "DsRequest"}, Body: request,
-		Header: configapi.CommandHeaders("Invoke-CsDirectObjectSync")}, http.StatusOK)
+
+	return s.client.NewRequest(ctx).SetPathSegments([]string{internalRoute,
+		"ProvisioningOperations",
+
+		"DsRequest"}...).SetHeaders(configapi.CommandHeaders("Invoke-CsDirectObjectSync")).SetBody(request).Execute(http.MethodPost, "")
+
 }
 
 // SyncMsodsObjects asks the tenant service to resynchronize objects from the
 // directory (Invoke-CsMsodsSync). Set IsValidationRequest to validate without
 // syncing. It is never replayed automatically.
 func (s *Service) SyncMsodsObjects(ctx context.Context, request MsodsSyncRequest) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Text(request.TenantID) || !identifier.Text(request.ObjectClass) {
 		return nil, ErrInput
 	}
-	return s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{tenantRoute, "MsodsSync"}, Body: request,
-		Header: configapi.CommandHeaders("Invoke-CsMsodsSync")}, http.StatusOK)
+	return s.client.NewRequest(ctx).SetPathSegments([]string{tenantRoute,
+		"MsodsSync",
+	}...,
+	).SetHeaders(configapi.CommandHeaders("Invoke-CsMsodsSync")).
+		SetBody(request).Execute(http.MethodPost, "")
+
 }
 
 // RehomeUser moves a user to another home (Invoke-CsRehomeuser) with the JSON
 // body the caller supplies. It is never replayed automatically.
 func (s *Service) RehomeUser(ctx context.Context, userID string, body json.RawMessage) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Segment(userID) || !validBody(body) {
 		return nil, ErrInput
 	}
-	return s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{"Teams.User", "RehomeUser", userID, "moveUser"}, Body: body,
-		Header: configapi.CommandHeaders("Invoke-CsRehomeuser")}, http.StatusNoContent)
+	return s.client.NewRequest(ctx).SetPathSegments([]string{"Teams.User",
+		"RehomeUser",
+
+		userID, "moveUser"}...).SetHeaders(configapi.CommandHeaders(
+		"Invoke-CsRehomeuser",
+	)).SetBody(body).Execute(http.MethodPost, "")
+
 }
 
 // SetTenantUserBackfill publishes a tenant user backfill operation
 // (Set-CsTenantUserBackfill). It is never replayed automatically.
 func (s *Service) SetTenantUserBackfill(ctx context.Context, operation string, body json.RawMessage) (*OperationResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(operation) || !validBody(body) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{internalRoute, "SetBackfillToPubsub"}, Query: url.Values{"operation": {operation}},
-		Body: body, Header: configapi.CommandHeaders("Set-CsTenantUserBackfill")}, http.StatusOK)
+	var decodedResult5 decodeObjectResult[OperationResult]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments([]string{internalRoute,
+		"SetBackfillToPubsub",
+	}...).SetQueryValues(url.Values{"operation": {operation}}).SetHeaders(configapi.
+		CommandHeaders("Set-CsTenantUserBackfill")).SetBody(body).SetResult(&decodedResult5).
+		Execute(http.MethodPost, "")
+
 	if err != nil {
 		return nil, response, err
 	}
-	result, err := decodeObject[OperationResult](response.Body())
+	result := decodedResult5.Value
+
 	if err != nil {
 		return nil, response, err
 	}

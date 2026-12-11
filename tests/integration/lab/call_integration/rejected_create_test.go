@@ -14,7 +14,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	aa "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/auto_attendants"
 	aaacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/auto_attendants"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func confirmedCreateRejection(response *resty.Response, err error) bool {

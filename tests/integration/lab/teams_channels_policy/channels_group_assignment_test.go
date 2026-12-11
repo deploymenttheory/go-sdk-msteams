@@ -177,7 +177,7 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 	}
 	result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.CreateGroup(ctx, fixture.GroupID, "TeamsChannelsPolicy", settings(names[0]))
 	labkit.WriteResponseFixture(t, "policy_assignments", "group_channels_create", response, replacements)
-	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
+	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Bytes()) != 0 && result == nil) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group assignment create failed")
 	}
@@ -215,7 +215,7 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 	t.Log("group policy create/read-back: passed")
 	result, response, err = sdk.TeamsAdminAPI.PolicyAssignments.UpdateGroupById(ctx, fixture.GroupID, "TeamsChannelsPolicy", settings(names[1]))
 	labkit.WriteResponseFixture(t, "policy_assignments", "group_channels_update", response, replacements)
-	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
+	if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Bytes()) != 0 && result == nil) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group assignment update failed")
 	}
@@ -225,7 +225,7 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 		t.Helper()
 		result, response, err := sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroupById(ctx, fixture.GroupID, "TeamsChannelsPolicy")
 		labkit.WriteResponseFixture(t, "policy_assignments", label+"_delete", response, replacements)
-		if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Body()) != 0 && result == nil) {
+		if err != nil || response == nil || response.StatusCode() < 200 || response.StatusCode() >= 300 || (len(response.Bytes()) != 0 && result == nil) {
 			labkit.LogAccessResponse(t, response, err)
 			t.Fatal("owned group assignment delete failed")
 		}
@@ -256,7 +256,7 @@ func TestAccChannelsPolicyGroupAssignment(t *testing.T) {
 	}
 	rank := int32(1)
 	grant, response, err := sdk.TeamsAdminAPI.TeamsChannelsPolicies.AssignToGroup(ctx, fixture.GroupID, names[0], &rank)
-	if err != nil || response == nil || response.Request == nil || response.Request.Method != "POST" || (response.StatusCode() != 202 && response.StatusCode() != 204) || (grant != nil) != (response.StatusCode() == 202) || (response.StatusCode() == 204 && len(response.Body()) != 0) {
+	if err != nil || response == nil || response.Request == nil || response.Request.Method != "POST" || (response.StatusCode() != 202 && response.StatusCode() != 204) || (grant != nil) != (response.StatusCode() == 202) || (response.StatusCode() == 204 && len(response.Bytes()) != 0) {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("owned group grant failed")
 	}

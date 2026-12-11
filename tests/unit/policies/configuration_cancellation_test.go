@@ -74,7 +74,7 @@ func TestUnitConfigurationCanceledPatchRetainsResponseAndAllowsIndependentRead(t
 	if !errors.Is(err, context.Canceled) || calls != 1 || result != nil || response == nil {
 		t.Fatal("canceled update lost the read receipt or sent another request")
 	}
-	if response.StatusCode() != http.StatusOK || string(response.Body()) != string(before) {
+	if response.StatusCode() != http.StatusOK || string(response.Bytes()) != string(before) {
 		t.Fatal("canceled mutation lost its HTTP response")
 	}
 	value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.GetById(t.Context(), "Global")

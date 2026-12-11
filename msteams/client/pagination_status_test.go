@@ -18,7 +18,7 @@ func TestUnitPagerExpectedStatusRejectsUnexpectedPageBeforeDecode(t *testing.T) 
 				calls++
 				return paginationResponse(r, status, `{"value":[2]}`), nil
 			})}, "commercial")
-			pager, err := client.NewPager(scope, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: client.ReplaySafe}, func(body []byte) (client.PageContent[int], error) {
+			pager, err := client.NewPager(scope, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, func(body []byte) (client.PageContent[int], error) {
 				decodes++
 				return client.DecodeCollection[int](body, "value", "@odata.nextLink")
 			}, client.PagingOptions{Style: client.LinkPaging, ExpectedStatus: http.StatusOK})
@@ -46,7 +46,7 @@ func TestUnitPagerExpectedStatusRetainsEarlierItemsAndLastResponse(t *testing.T)
 		}
 		return paginationResponse(r, 206, `{"value":[2]}`), nil
 	})}, "commercial")
-	pager, err := client.NewPager(scope, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: client.ReplaySafe}, func(body []byte) (client.PageContent[int], error) {
+	pager, err := client.NewPager(scope, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, func(body []byte) (client.PageContent[int], error) {
 		return client.DecodeCollection[int](body, "value", "@odata.nextLink")
 	}, client.PagingOptions{Style: client.LinkPaging, ExpectedStatus: 200})
 	if err != nil {
@@ -73,7 +73,7 @@ func TestUnitPagerStatusOptionPreservesGenericAndHTTPFailureBehavior(t *testing.
 			scope, _, _ := transportScope(t, client.Graph, &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
 				return paginationResponse(r, tc.status, `{"value":[],"error":{"code":"Forbidden"}}`), nil
 			})}, "commercial")
-			pager, err := client.NewPager(scope, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: client.ReplaySafe}, func(body []byte) (client.PageContent[int], error) {
+			pager, err := client.NewPager(scope, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, func(body []byte) (client.PageContent[int], error) {
 				return client.DecodeCollection[int](body, "value", "@odata.nextLink")
 			}, client.PagingOptions{Style: client.LinkPaging, ExpectedStatus: tc.expected})
 			if err != nil {
@@ -94,7 +94,7 @@ func TestUnitPagerExpectedStatusValidationIsCredentialFree(t *testing.T) {
 		return nil, client.ErrRequest
 	})}, "commercial")
 	for _, status := range []int{-1, 100, 199, 300, 403, 999} {
-		if _, err := client.NewPager(scope, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: client.ReplaySafe}, func(body []byte) (client.PageContent[int], error) {
+		if _, err := client.NewPager(scope, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, func(body []byte) (client.PageContent[int], error) {
 			return client.DecodeCollection[int](body, "value", "@odata.nextLink")
 		}, client.PagingOptions{Style: client.LinkPaging, ExpectedStatus: status}); !errors.Is(err, client.ErrPagination) {
 			t.Fatal("non-success expected status accepted")

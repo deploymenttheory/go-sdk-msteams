@@ -15,7 +15,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
@@ -23,7 +23,7 @@ var (
 	ErrAmbiguous        = errors.New("directory user resolution found multiple identities")
 	ErrCurrentUser      = errors.New("current-user lookup requires delegated authentication")
 	ErrPending          = errors.New("directory user lookup was accepted but remains pending")
-	ErrUnexpectedStatus = errors.New("directory user lookup returned an unexpected successful HTTP status")
+	ErrUnexpectedStatus = client.ErrUnexpectedStatus
 )
 
 // User is a supporting read snapshot. Nullable/future fields remain available;
@@ -85,20 +85,10 @@ type ReadOptions struct{ Select []string }
 type Service struct{ scope *client.Scope }
 
 // NewService binds supporting reads to an existing Graph scope without I/O.
-func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
+func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
 
-func (r *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if r == nil || r.scope == nil || r.scope.Session() == nil {
-		return client.ErrClosed
-	}
-	if r.scope.Backend() != client.Graph {
-		return client.ErrDestination
-	}
-	_, err := r.scope.Session().Info()
-	return err
+	return &Service{scope: scope}
 }
 
 func validSelector(value string) bool {
@@ -106,7 +96,7 @@ func validSelector(value string) bool {
 }
 
 func request(path ...string) client.Request {
-	return client.Request{Method: http.MethodGet, Path: append([]string{"v1.0"}, path...), Replay: client.ReplaySafe, Header: http.Header{"Accept": {"application/json"}}}
+	return client.Request{Method: http.MethodGet, Path: append([]string{"v1.0"}, path...), Header: http.Header{"Accept": {"application/json"}}}
 }
 
 func selectQuery(options ReadOptions) (url.Values, error) {
@@ -124,37 +114,25 @@ func selectQuery(options ReadOptions) (url.Values, error) {
 }
 
 func (r *Service) read(ctx context.Context, req client.Request) (*User, *resty.Response, error) {
-	response, err := r.scope.Do(ctx, req, nil)
-	if err != nil {
-		return nil, response, err
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
 	}
-	if response.StatusCode() != 200 && response.StatusCode() != 202 {
-		return nil, response, ErrUnexpectedStatus
-	}
-	var value *User
-	if len(response.Body()) != 0 {
-		var decoded User
-		if json.Unmarshal(response.Body(), &decoded) != nil {
-			return nil, response, client.ErrDecode
-		}
-		value = &decoded
-	}
-	if response.StatusCode() == 202 {
-		return value, response, ErrPending
-	}
-	if value == nil {
-		return nil, response, client.ErrDecode
-	}
-	return value, response, nil
+
+	var decodedWire2 readResponse
+	response, err := r.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedWire2).Execute(req.Method, req.URL)
+	return decodedWire2.Value, response, err
 }
 
 // Get reads by directory ID or UPN. It uses the documented OData key form for
 // a leading-$ UPN; other selectors are escaped as one path segment. It never
 // falls back to mail implicitly. A 202 retains metadata/snapshot with ErrPending.
 func (r *Service) GetById(ctx context.Context, selector string, options ReadOptions) (*User, *resty.Response, error) {
-	if err := r.ready(ctx); err != nil {
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validSelector(selector) {
 		return nil, nil, client.ErrRequest
 	}
@@ -173,10 +151,12 @@ func (r *Service) GetById(ctx context.Context, selector string, options ReadOpti
 // Current reads /me only in configured delegated mode, without prompting or
 // changing credentials. Applications must supply an explicit owner/user identity.
 func (r *Service) Current(ctx context.Context, options ReadOptions) (*User, *resty.Response, error) {
-	if err := r.ready(ctx); err != nil {
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
-	info, err := r.scope.Session().Info()
+
+	info, err := r.scope.Info()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -196,9 +176,11 @@ func (r *Service) Current(ctx context.Context, options ReadOptions) (*User, *res
 // UPN read; only a received 404 starts the canonical mail-filter lookup. It does
 // not use the pinned myorganization alias or pick an arbitrary first mail match.
 func (r *Service) Resolve(ctx context.Context, selector string, options ResolveOptions) (Resolution, *resty.Response, error) {
-	if err := r.ready(ctx); err != nil {
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return Resolution{}, nil, err
 	}
+
 	if options.MaxPages < 0 {
 		return Resolution{}, nil, client.ErrPagination
 	}
@@ -250,6 +232,11 @@ func resolution(source Source, user *User) (Resolution, error) {
 }
 
 func (r *Service) byMail(ctx context.Context, selector string, maxPages int) (Resolution, *resty.Response, error) {
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return Resolution{}, nil, err
+	}
+
 	if maxPages == 0 {
 		maxPages = 16
 	}

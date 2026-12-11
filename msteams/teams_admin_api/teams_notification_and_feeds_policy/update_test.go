@@ -27,7 +27,7 @@ func TestUnitUpdateReturnsResourceAndResponseWithoutRead(t *testing.T) {
 				compiledWire("PATCH", selected, "Set-CsTeamsNotificationAndFeedsPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"SDK lab non-default updated description"}`), 200, tc.body),
 			}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				value, response, err := sdk.TeamsAdminAPI.TeamsNotificationAndFeedsPolicies.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Set("SDK lab non-default updated description")}})
-				if response == nil || response.StatusCode() != 200 || string(response.Body()) != tc.body {
+				if response == nil || response.StatusCode() != 200 || string(response.Bytes()) != tc.body {
 					t.Fatal("update lost its HTTP response")
 				}
 				if tc.decodeError {

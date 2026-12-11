@@ -43,7 +43,7 @@ func TestUnitConfigurationAcceptedMalformedWriteRetainsEarlierSuccessAndCallerRe
 				t.Fatal("earlier successful update lost its separate preparation/acceptance")
 			}
 			failed, response, err := sdk.TeamsAdminAPI.OnlineVoicemailValidationConfigurations.UpdateById(ctx, "Global", validation.UpdateRequest{Settings: validation.Settings{AudioFileValidationEnabled: policy.Set(false)}})
-			if !errors.Is(err, client.ErrDecode) || response == nil || response.StatusCode() != 200 || string(response.Body()) != string(malformed) || failed != nil {
+			if !errors.Is(err, client.ErrDecode) || response == nil || response.StatusCode() != 200 || string(response.Bytes()) != string(malformed) || failed != nil {
 				t.Fatal("accepted malformed write response became a typed snapshot, PATCH or silent success")
 			}
 			independent, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.GetById(ctx, "Global")

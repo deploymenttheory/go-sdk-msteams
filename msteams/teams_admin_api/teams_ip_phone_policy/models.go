@@ -10,7 +10,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid IP phone policy input")
-var ErrResponse = errors.New("unexpected IP phone policy response")
+var ErrResponse = client.ErrResponse
 
 // Policy retains arbitrary modern configuration fields and exact original JSON.
 // Known fields project independently; unprojectable future shapes remain raw.

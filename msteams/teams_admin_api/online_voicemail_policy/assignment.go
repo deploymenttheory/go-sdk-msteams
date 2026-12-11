@@ -3,7 +3,6 @@ package onlinevoicemailpolicy
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,10 +12,10 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
-var ErrResponse = errors.New("unexpected voicemail assignment response")
+var ErrResponse = client.ErrResponse
 
 type UserAssignment struct{ Identity string }
 type TenantAssignment struct{ Force bool }
@@ -46,12 +45,14 @@ func (AssignmentResult) String() string     { return "voicemail assignment resul
 func (v AssignmentResult) GoString() string { return v.String() }
 
 func (s *Service) generated(ctx context.Context, command string, request client.Request, statuses ...int) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	request.Header = configapi.CommandHeaders(command)
 
-	environment, err := s.scope.Session().Environment()
+	environment, err := s.scope.Environment()
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +62,7 @@ func (s *Service) generated(ctx context.Context, command string, request client.
 	}
 	request.URL = environment.Endpoints.TeamsAdmin + "/" + strings.Join(segments, "/")
 	request.Path = nil
-	r, err := s.assignments.Do(ctx, request, nil)
+	r, err := s.assignments.NewRequest(ctx).SetPathSegments(request.Path...).SetQueryValues(request.Query).SetHeaders(request.Header).SetBody(request.Body).Execute(request.Method, request.URL)
 	if err != nil {
 		return r, err
 	}
@@ -76,9 +77,11 @@ func (s *Service) generated(ctx context.Context, command string, request client.
 // Assign uses the selected modern generated protocol, including forest discovery.
 // It does not reuse compiled CRUD/Grant DTOs or replay a mutation automatically.
 func (s *Service) Assign(ctx context.Context, input Assignment) (*AssignmentResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	count := 0
 	if input.User != nil {
 		count++
@@ -96,7 +99,7 @@ func (s *Service) Assign(ctx context.Context, input Assignment) (*AssignmentResu
 	if value, ok := input.PolicyName.Value(); ok {
 		body["policyName"] = value
 	}
-	request := client.Request{Method: http.MethodPatch, Body: body, Replay: client.ReplayNever}
+	request := client.Request{Method: http.MethodPatch, Body: body}
 	statuses := []int{http.StatusOK}
 	switch {
 	case input.User != nil:
@@ -126,7 +129,7 @@ func (s *Service) Assign(ctx context.Context, input Assignment) (*AssignmentResu
 		return nil, r, nil
 	}
 	result := &AssignmentResult{}
-	if json.Unmarshal(r.Body(), &result.RawFields) != nil || result.RawFields == nil {
+	if json.Unmarshal(r.Bytes(), &result.RawFields) != nil || result.RawFields == nil {
 		return nil, r, client.ErrDecode
 	}
 	if value, present := result.RawFields["OperationId"]; present && json.Unmarshal(value, &result.OperationID) != nil {
@@ -136,11 +139,26 @@ func (s *Service) Assign(ctx context.Context, input Assignment) (*AssignmentResu
 }
 
 func (s *Service) AssignUser(ctx context.Context, id string, name policy.Field[string]) (*AssignmentResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.Assign(ctx, Assignment{PolicyName: name, User: &UserAssignment{Identity: id}})
 }
 func (s *Service) AssignTenantDefault(ctx context.Context, name policy.Field[string], force bool) (*AssignmentResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.Assign(ctx, Assignment{PolicyName: name, Tenant: &TenantAssignment{Force: force}})
 }
 func (s *Service) AssignGroup(ctx context.Context, id string, name policy.Field[string], priority *int32) (*AssignmentResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.Assign(ctx, Assignment{PolicyName: name, Group: &GroupAssignment{ID: id, Priority: priority}})
 }

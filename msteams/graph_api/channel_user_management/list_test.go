@@ -15,7 +15,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_user_management"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func usersPath(ids ...string) string {

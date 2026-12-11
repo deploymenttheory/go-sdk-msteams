@@ -13,7 +13,7 @@ import (
 	graphapi "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api"
 	graphbatch "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/batch"
 	teamsadminapi "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func TestUnitTeamsBatchReturnsServerFailureDetails(t *testing.T) {

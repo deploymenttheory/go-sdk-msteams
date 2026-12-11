@@ -68,11 +68,11 @@ func TestUnitFirstPartyTemplateDirectWriteFailureRetainsReceiptsAndCallerRecover
 						t.Fatal("accepted first update lost preparation or invented a typed write result")
 					}
 					failed, response, err := service.UpdateById(ctx, "Global", firstparty.UpdateRequest{Settings: firstparty.Settings{ScalarSettings: firstparty.ScalarSettings{Description: policy.Set(rejected)}}})
-					if !errors.Is(err, tc.want) || response == nil || response.StatusCode() != tc.status || !bytes.Equal(response.Body(), tc.reply) || failed != nil {
+					if !errors.Is(err, tc.want) || response == nil || response.StatusCode() != tc.status || !bytes.Equal(response.Bytes(), tc.reply) || failed != nil {
 						t.Fatal("later write failure lost typed preparation, raw receipt or actual acceptance state")
 					}
 					other, response, err := sdk.TeamsAdminAPI.TeamsMeetingTemplateConfigurations.GetById(ctx, "Global")
-					if err != nil || response == nil || response.StatusCode() != 200 || other == nil || other.Identity == nil || *other.Identity != "Global" || !bytes.Equal(response.Body(), independent) || !bytes.Equal(other.RawJSON, bytes.TrimSpace(independent)) {
+					if err != nil || response == nil || response.StatusCode() != 200 || other == nil || other.Identity == nil || *other.Identity != "Global" || !bytes.Equal(response.Bytes(), independent) || !bytes.Equal(other.RawJSON, bytes.TrimSpace(independent)) {
 						t.Fatal("independent same-Global family read was unusable or crossed response state")
 					}
 					// Recovery is caller-selected from the original preparation. Update never

@@ -13,7 +13,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/audio_conferencing_prompts"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const getCommand = "Get-CsTeamsAudioConferencingCustomPromptsConfiguration"
@@ -91,7 +91,7 @@ func TestUnitPromptsPatchTypedAndMalformedAcceptedReplies(t *testing.T) {
 		}
 		run(t, testutil.Case{Name: "authored-accepted-patch", Steps: []testutil.Exchange{wire("PATCH", item, setCommand, json.RawMessage(`{"Identity":"Global","Prompts":[]}`), 200, body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			v, r, e := sdk.TeamsAdminAPI.AudioConferencingCustomPrompts.UpdateById(ctx, "Global", resource.UpdateRequest{Settings: resource.Settings{Prompts: policy.Set[[]*resource.Prompt](nil)}})
-			if r == nil || r.StatusCode() != 200 || string(r.Body()) != body {
+			if r == nil || r.StatusCode() != 200 || string(r.Bytes()) != body {
 				t.Fatal("accepted PATCH lost raw receipt")
 			}
 			if malformed {

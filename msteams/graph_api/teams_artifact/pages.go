@@ -7,7 +7,7 @@ import (
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // DriveTarget selects one drive or one user's default drive explicitly.
@@ -38,30 +38,23 @@ func childRequest(target DriveTarget, itemID string) (client.Request, error) {
 	if !valid(itemID) {
 		return client.Request{}, ErrInput
 	}
-	return client.Request{Method: http.MethodGet, Path: append(path, "items", itemID, "children"), Replay: client.ReplaySafe, Header: http.Header{"Accept": {"application/json"}}}, nil
+	return client.Request{Method: http.MethodGet, Path: append(path, "items", itemID, "children"), Header: http.Header{"Accept": {"application/json"}}}, nil
 }
 
 // ListChildren reads one selected folder, without traversing descendant folders.
 func (s *Service) ListChildren(ctx context.Context, target DriveTarget, itemID string) (*ChildrenPage, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	req, err := childRequest(target, itemID)
 	if err != nil {
 		return nil, nil, err
 	}
-	response, err := s.scope.Do(ctx, req, nil)
-	if err != nil {
-		return nil, response, err
-	}
-	if response.StatusCode() != http.StatusOK {
-		return nil, response, client.ErrPageStatus
-	}
-	page, err := client.DecodeCollection[DriveItem](response.Body(), "value", "@odata.nextLink")
-	if err != nil {
-		return nil, response, err
-	}
-	return &ChildrenPage{Items: page.Items, NextLink: page.Next}, response, nil
+	var decodedWire3 listChildrenResponse
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedWire3).Execute(req.Method, req.URL)
+	return decodedWire3.Value, response, err
 }
 
 // NewChildrenPager explicitly traverses pages of one folder's native children.
@@ -72,7 +65,7 @@ func (s *Service) NewChildrenPager(target DriveTarget, itemID string, limits cli
 	if s.scope.Backend() != client.Graph {
 		return nil, client.ErrDestination
 	}
-	if _, err := s.scope.Session().Info(); err != nil {
+	if _, err := s.scope.Info(); err != nil {
 		return nil, err
 	}
 	req, err := childRequest(target, itemID)
@@ -90,9 +83,11 @@ func (s *Service) NewChildrenPager(target DriveTarget, itemID string, limits cli
 
 // ListChildrenAll explicitly reads every page of the selected folder's children.
 func (s *Service) ListChildrenAll(ctx context.Context, target DriveTarget, itemID string, limits client.PagingOptions) (client.ListResult[DriveItem], error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.ListResult[DriveItem]{}, err
 	}
+
 	pager, err := s.NewChildrenPager(target, itemID, limits)
 	if err != nil {
 		return client.ListResult[DriveItem]{}, err

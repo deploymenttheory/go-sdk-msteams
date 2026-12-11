@@ -15,7 +15,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/migration"
 	policyassignments "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy_assignments"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (

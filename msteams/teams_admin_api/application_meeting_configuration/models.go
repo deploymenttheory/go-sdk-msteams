@@ -13,7 +13,7 @@ import (
 
 var (
 	ErrInput    = errors.New("invalid application meeting configuration input")
-	ErrResponse = errors.New("application meeting configuration returned an unexpected successful HTTP status")
+	ErrResponse = client.ErrResponse
 )
 
 // Configuration retains the complete received object, including omitted/null

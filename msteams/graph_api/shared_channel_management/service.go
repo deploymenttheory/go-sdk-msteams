@@ -13,7 +13,7 @@ import (
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
 	sharedchannel "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/shared_channel"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 type Service struct {
@@ -25,6 +25,8 @@ type Service struct {
 
 // NewService constructs same-scope dependencies without credential acquisition.
 func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
+
 	return &Service{scope: scope, shares: sharedchannel.NewService(scope), associated: associatedteam.NewService(scope), users: directoryuser.NewService(scope)}
 }
 
@@ -38,7 +40,7 @@ func (s *Service) begin(ctx context.Context) (context.Context, context.CancelFun
 	if s.scope.Backend() != client.Graph {
 		return nil, nil, client.ErrDestination
 	}
-	return s.scope.Session().Begin(ctx)
+	return s.scope.Begin(ctx)
 }
 
 // SharedTeamsOptions selects a single sharing identity or the complete list.
@@ -51,6 +53,11 @@ type SharedTeamsOptions struct {
 // ListSharedWithTeams preserves collection output for both command branches.
 // A supplied identity is one native Get, without an unnecessary list/pre-read.
 func (s *Service) ListSharedWithTeams(ctx context.Context, hostTeamID, channelID string, options SharedTeamsOptions) (client.ListResult[sharedchannel.SharedWithTeam], error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return client.ListResult[sharedchannel.SharedWithTeam]{}, err
+	}
+
 	ctx, stop, err := s.begin(ctx)
 	if err != nil {
 		return client.ListResult[sharedchannel.SharedWithTeam]{}, err
@@ -71,6 +78,11 @@ func (s *Service) ListSharedWithTeams(ctx context.Context, hostTeamID, channelID
 // UnshareWithTeam names the native relationship delete explicitly. It does not
 // delete a team/channel, initiate sharing or repeat an ambiguous write.
 func (s *Service) UnshareWithTeam(ctx context.Context, hostTeamID, channelID, sharedTeamID string) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	ctx, stop, err := s.begin(ctx)
 	if err != nil {
 		return nil, err
@@ -97,6 +109,11 @@ func (r AssociatedResult) GoString() string { return r.String() }
 // current-user view, or resolves an explicit UUID/UPN for the user route. The
 // shared resolver uses its complete unique canonical mail fallback after 404.
 func (s *Service) ListAssociatedTeams(ctx context.Context, user string, options AssociatedOptions) (AssociatedResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return AssociatedResult{}, nil, err
+	}
+
 	var result AssociatedResult
 	var lastResponse *resty.Response
 	ctx, stop, err := s.begin(ctx)
@@ -194,6 +211,11 @@ func roleOrder(role Role) int {
 // directory reads. The pinned command allows only Owner/Member role filters;
 // unfiltered future read data remains preserved in native membership records.
 func (s *Service) ListAllowedUsers(ctx context.Context, hostTeamID, channelID, sharedTeamID string, options AllowedUsersOptions) (AllowedUsersResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return AllowedUsersResult{}, nil, err
+	}
+
 	var result AllowedUsersResult
 	var lastResponse *resty.Response
 	ctx, stop, err := s.begin(ctx)

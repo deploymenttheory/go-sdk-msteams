@@ -11,7 +11,7 @@ import (
 var ErrInput = errors.New("shifts connection input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected shifts connection response")
+var ErrResponse = client.ErrResponse
 
 // Connector is a workforce management system the Shifts connector supports
 // (Get-CsTeamsShiftsConnectionConnector). SupportedSyncScenarios keeps the

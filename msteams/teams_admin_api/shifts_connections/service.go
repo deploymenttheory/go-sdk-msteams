@@ -14,7 +14,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -24,22 +24,16 @@ const (
 )
 
 // Service composes the bound ConfigAPI backend with lazy forest discovery.
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService performs no I/O. Pass the backend bound to ConfigAPI's audience.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-
-func (s *Service) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
 }
 
 func optionalText(value *string) bool {
+
 	return value == nil || !strings.ContainsFunc(*value, unicode.IsControl)
 }
 
@@ -53,25 +47,29 @@ func headers(command string, ifMatch *string) http.Header {
 
 func path(parts ...string) []string { return append([]string{root, "api", "v2"}, parts...) }
 
-func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
-}
-
 // decodeOne decodes a non-null JSON object into a new T.
-func decodeOne[T any](response *resty.Response) (*T, error) {
+func decodeOne[T any](response []byte,
+
+) (*T, error) {
 	var value *T
-	if json.Unmarshal(response.Body(), &value) != nil || value == nil {
+	if json.Unmarshal([]byte(response),
+
+		&value) != nil || value == nil {
 		return nil, client.ErrDecode
 	}
 	return value, nil
 }
 
 // decodeList decodes the service's {"value":[...]} collection envelope.
-func decodeList[T any](response *resty.Response) ([]*T, error) {
+func decodeList[T any](response []byte,
+
+) ([]*T, error) {
 	var envelope struct {
 		Value []*T `json:"value"`
 	}
-	if json.Unmarshal(response.Body(), &envelope) != nil || envelope.Value == nil {
+	if json.Unmarshal([]byte(response),
+
+		&envelope) != nil || envelope.Value == nil {
 		return nil, client.ErrDecode
 	}
 	for _, value := range envelope.Value {
@@ -82,21 +80,27 @@ func decodeList[T any](response *resty.Response) ([]*T, error) {
 	return envelope.Value, nil
 }
 
-func (s *Service) read(ctx context.Context, command string, parts ...string) (*resty.Response, error) {
-	return s.do(ctx, client.Request{Method: http.MethodGet, Path: path(parts...), Header: headers(command, nil), Replay: client.ReplaySafe}, http.StatusOK)
-}
-
 // ListConnectors reads the supported WFM connectors
 // (Get-CsTeamsShiftsConnectionConnector).
 func (s *Service) ListConnectors(ctx context.Context) ([]*Connector, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
-	response, err := s.read(ctx, "Get-CsTeamsShiftsConnectionConnector", "connectors")
+	var decodedResult8 decodeListResult[Connector]
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments(path([]string{
+		"connectors",
+	}...)...).
+		SetHeaders(headers("Get-CsTeamsShiftsConnectionConnector", nil)).
+		SetResult(&decodedResult8).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeList[Connector](response)
+	values := decodedResult8.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -105,14 +109,23 @@ func (s *Service) ListConnectors(ctx context.Context) ([]*Connector, *resty.Resp
 
 // ListConnections reads every WFM connection (Get-CsTeamsShiftsConnection).
 func (s *Service) ListConnections(ctx context.Context) ([]*Connection, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
-	response, err := s.read(ctx, "Get-CsTeamsShiftsConnection", connections)
+	var decodedResult9 decodeListResult[Connection]
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments(path([]string{
+		connections,
+	}...)...).
+		SetHeaders(headers("Get-CsTeamsShiftsConnection", nil)).SetResult(&decodedResult9).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeList[Connection](response)
+	values := decodedResult9.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -122,17 +135,27 @@ func (s *Service) ListConnections(ctx context.Context) ([]*Connection, *resty.Re
 // GetConnectionById reads one WFM connection
 // (Get-CsTeamsShiftsConnection -ConnectionId).
 func (s *Service) GetConnectionById(ctx context.Context, id string) (*Connection, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.read(ctx, "Get-CsTeamsShiftsConnection", connections, id)
+	var decodedResult10 decodeOneResult[Connection]
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments(path([]string{
+		connections,
+		id}...)...,
+	).SetHeaders(headers("Get-CsTeamsShiftsConnection", nil)).SetResult(&decodedResult10).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[Connection](response)
+	value := decodedResult10.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -155,19 +178,29 @@ func connectionBody(name, connectorID, state *string, etag *string, settings Set
 // CreateConnection creates a WFM connection (New-CsTeamsShiftsConnection).
 // It is never replayed automatically.
 func (s *Service) CreateConnection(ctx context.Context, request CreateConnectionRequest) (*Connection, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(request.Name) || !identifier.Text(request.ConnectorID) || !identifier.Text(request.State) || request.ConnectorSpecificSettings == nil {
 		return nil, nil, ErrInput
 	}
 	body := connectionBody(&request.Name, &request.ConnectorID, &request.State, nil, request.ConnectorSpecificSettings)
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: path(connections), Header: headers("New-CsTeamsShiftsConnection", nil), Body: body},
-		http.StatusOK, http.StatusCreated)
+	var decodedResult20 decodeOneResult[Connection]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments(path(connections)...,
+	).SetHeaders(headers("New-CsTeamsShiftsConnection",
+
+		nil)).SetBody(body).SetResult(&decodedResult20).
+		Post("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[Connection](response)
+	value := decodedResult20.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -175,18 +208,26 @@ func (s *Service) CreateConnection(ctx context.Context, request CreateConnection
 }
 
 func (s *Service) writeConnection(ctx context.Context, method, command, id string, update ConnectionUpdate) (*Connection, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(id) || !optionalText(update.IfMatch) || !optionalText(update.Etag) || !optionalText(update.Name) || !optionalText(update.ConnectorID) || !optionalText(update.State) {
 		return nil, nil, ErrInput
 	}
 	body := connectionBody(update.Name, update.ConnectorID, update.State, update.Etag, update.ConnectorSpecificSettings)
-	response, err := s.do(ctx, client.Request{Method: method, Path: path(connections, id), Header: headers(command, update.IfMatch), Body: body}, http.StatusOK)
+	var decodedResult21 decodeOneResult[Connection]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments(path(connections, id)...).SetHeaders(headers(command, update.IfMatch)).SetBody(body).SetResult(&decodedResult21).
+		Execute(method, "")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[Connection](response)
+	value := decodedResult21.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -195,40 +236,65 @@ func (s *Service) writeConnection(ctx context.Context, method, command, id strin
 
 // ReplaceConnectionById replaces a WFM connection (Set-CsTeamsShiftsConnection, PUT).
 func (s *Service) ReplaceConnectionById(ctx context.Context, id string, update ConnectionUpdate) (*Connection, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.writeConnection(ctx, http.MethodPut, "Set-CsTeamsShiftsConnection", id, update)
 }
 
 // UpdateConnectionById changes fields of a WFM connection
 // (Update-CsTeamsShiftsConnection, PATCH).
 func (s *Service) UpdateConnectionById(ctx context.Context, id string, update ConnectionUpdate) (*Connection, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.writeConnection(ctx, http.MethodPatch, "Update-CsTeamsShiftsConnection", id, update)
 }
 
 func (s *Service) remove(ctx context.Context, command, collection, id string) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Segment(id) {
 		return nil, ErrInput
 	}
-	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: path(collection, id), Header: headers(command, nil)}, http.StatusOK, http.StatusNoContent)
+	return s.client.NewRequest(ctx).SetPathSegments(path(collection, id)...).SetHeaders(headers(command, nil)).Delete("")
 }
 
 // DeleteConnectionById removes a WFM connection (Remove-CsTeamsShiftsConnection).
 func (s *Service) DeleteConnectionById(ctx context.Context, id string) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	return s.remove(ctx, "Remove-CsTeamsShiftsConnection", connections, id)
 }
 
 // ListInstances reads every connector instance (Get-CsTeamsShiftsConnectionInstance).
 func (s *Service) ListInstances(ctx context.Context) ([]*Instance, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
-	response, err := s.read(ctx, "Get-CsTeamsShiftsConnectionInstance", instances)
+	var decodedResult11 decodeListResult[Instance]
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments(path([]string{
+		instances}...)...).SetHeaders(headers("Get-CsTeamsShiftsConnectionInstance", nil)).
+		SetResult(&decodedResult11).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeList[Instance](response)
+	values := decodedResult11.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -238,17 +304,29 @@ func (s *Service) ListInstances(ctx context.Context) ([]*Instance, *resty.Respon
 // GetInstanceById reads one connector instance
 // (Get-CsTeamsShiftsConnectionInstance -ConnectorInstanceId).
 func (s *Service) GetInstanceById(ctx context.Context, id string) (*Instance, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.read(ctx, "Get-CsTeamsShiftsConnectionInstance", instances, id)
+	var decodedResult12 decodeOneResult[Instance]
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments(path([]string{
+		instances,
+		id}...)...,
+	).
+		SetHeaders(headers("Get-CsTeamsShiftsConnectionInstance", nil)).
+		SetResult(&decodedResult12).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[Instance](response)
+	value := decodedResult12.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -285,19 +363,29 @@ func instanceBody(request InstanceRequest, etag *string) (map[string]any, bool) 
 // CreateInstance creates a connector instance
 // (New-CsTeamsShiftsConnectionInstance). It is never replayed automatically.
 func (s *Service) CreateInstance(ctx context.Context, request InstanceRequest) (*Instance, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body, ok := instanceBody(request, nil)
 	if !ok {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost, Path: path(instances), Header: headers("New-CsTeamsShiftsConnectionInstance", nil), Body: body},
-		http.StatusOK, http.StatusCreated)
+	var decodedResult22 decodeOneResult[Instance]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments(path(instances)...).
+		SetHeaders(headers("New-CsTeamsShiftsConnectionInstance",
+
+			nil)).SetBody(body).SetResult(&decodedResult22).
+		Post("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[Instance](response)
+	value := decodedResult22.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -305,18 +393,27 @@ func (s *Service) CreateInstance(ctx context.Context, request InstanceRequest) (
 }
 
 func (s *Service) writeInstance(ctx context.Context, method, command, id string, update InstanceUpdate) (*Instance, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	body, ok := instanceBody(update.InstanceRequest, update.Etag)
 	if !ok || !identifier.Segment(id) || !identifier.Text(update.IfMatch) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: method, Path: path(instances, id), Header: headers(command, &update.IfMatch), Body: body}, http.StatusOK)
+	var decodedResult23 decodeOneResult[Instance]
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments(path(instances, id)...).SetHeaders(headers(command,
+		&update.IfMatch)).SetBody(body).SetResult(&decodedResult23).
+		Execute(method, "")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[Instance](response)
+	value := decodedResult23.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -326,18 +423,33 @@ func (s *Service) writeInstance(ctx context.Context, method, command, id string,
 // ReplaceInstanceById replaces a connector instance
 // (Set-CsTeamsShiftsConnectionInstance, PUT). IfMatch is required.
 func (s *Service) ReplaceInstanceById(ctx context.Context, id string, update InstanceUpdate) (*Instance, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.writeInstance(ctx, http.MethodPut, "Set-CsTeamsShiftsConnectionInstance", id, update)
 }
 
 // UpdateInstanceById changes fields of a connector instance
 // (Update-CsTeamsShiftsConnectionInstance, PATCH). IfMatch is required.
 func (s *Service) UpdateInstanceById(ctx context.Context, id string, update InstanceUpdate) (*Instance, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.writeInstance(ctx, http.MethodPatch, "Update-CsTeamsShiftsConnectionInstance", id, update)
 }
 
 // DeleteInstanceById removes a connector instance
 // (Remove-CsTeamsShiftsConnectionInstance).
 func (s *Service) DeleteInstanceById(ctx context.Context, id string) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	return s.remove(ctx, "Remove-CsTeamsShiftsConnectionInstance", instances, id)
 }
 
@@ -345,13 +457,14 @@ func (s *Service) DeleteInstanceById(ctx context.Context, id string) (*resty.Res
 // settings without saving them (Test-CsTeamsShiftsConnectionValidate). It
 // sends credentials to the WFM system and is never replayed automatically.
 func (s *Service) Validate(ctx context.Context, request ValidateRequest) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Text(request.Name) || !identifier.Text(request.ConnectorID) || request.ConnectorSpecificSettings == nil {
 		return nil, ErrInput
 	}
 	body := connectionBody(&request.Name, &request.ConnectorID, nil, nil, request.ConnectorSpecificSettings)
-	return s.do(ctx, client.Request{Method: http.MethodPost, Path: []string{root, "api", "v1", "connect"}, Header: headers("Test-CsTeamsShiftsConnectionValidate", nil), Body: body},
-		http.StatusOK, http.StatusNoContent)
+	return s.client.NewRequest(ctx).SetPathSegments([]string{root, "api", "v1", "connect"}...).SetHeaders(headers("Test-CsTeamsShiftsConnectionValidate", nil)).SetBody(body).Post("")
 }

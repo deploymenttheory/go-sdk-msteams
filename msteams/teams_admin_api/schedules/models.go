@@ -17,7 +17,7 @@ const (
 var ErrInput = errors.New("schedule input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected schedule response")
+var ErrResponse = client.ErrResponse
 
 // DateTimeRange is a fixed-schedule interval in the attendant's time zone.
 // Requests use yyyy-MM-ddTHH:mm:ss; pinned module reply projections parse

@@ -64,14 +64,14 @@ func TestUnitDefaultHeadersPreservePrecedenceAcrossRequestKinds(t *testing.T) {
 				}
 				switch kind {
 				case "json":
-					_, err = scope.Do(t.Context(), request, nil)
+					_, err = (scope).NewRequest(t.Context()).SetPathSegments((request).Path...).SetQueryValues((request).Query).SetHeaders((request).Header).SetBody((request).Body).Execute((request).Method, (request).URL)
 				case "upload":
 					request.Method = http.MethodPost
 					_, err = scope.Upload(t.Context(), request, io.NopCloser(strings.NewReader("fixture")), "application/octet-stream", 1024, nil)
 				case "download":
 					_, _, err = scope.Download(t.Context(), request, io.Discard, 1024)
 				case "pager":
-					request.Replay = client.ReplaySafe
+
 					var pager *client.Pager[string]
 					pager, err = client.NewPager(scope, request, func([]byte) (client.PageContent[string], error) { return client.PageContent[string]{}, nil }, client.PagingOptions{Style: client.LinkPaging})
 					if err == nil {
@@ -147,7 +147,7 @@ func TestUnitManagementHeadersNeverReachIdentityExchange(t *testing.T) {
 		t.Fatal(err)
 	}
 	closeClient(t, sdk)
-	if _, err := sdk.GraphAPI.Scope().Do(t.Context(), client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, nil); err != nil {
+	if _, err := (sdk.GraphAPI.Scope()).NewRequest(t.Context()).SetPathSegments([]string{"v1.0", "fixture"}...).Get(""); err != nil {
 		t.Fatal(err)
 	}
 	if identity < 2 || backend != 1 {
@@ -238,7 +238,7 @@ func TestUnitTLSAndProxyOptionsReachVerifiedBackendWithoutMutatingTransport(t *t
 	}
 	closeClient(t, sdk)
 	tlsConfig.ServerName = "mutated.invalid"
-	if _, err := sdk.GraphAPI.Scope().Do(t.Context(), client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, nil); err != nil {
+	if _, err := (sdk.GraphAPI.Scope()).NewRequest(t.Context()).SetPathSegments([]string{"v1.0", "fixture"}...).Get(""); err != nil {
 		t.Fatalf("verified proxy/TLS request failed: %v", err)
 	}
 	if proxyCalls.Load() != 1 || backendCalls.Load() != 1 || borrowed.Proxy != nil || borrowed.TLSClientConfig.MinVersion != tls.VersionTLS13 || borrowed.TLSClientConfig.RootCAs != nil {
@@ -261,7 +261,7 @@ func TestUnitZeroSessionDiagnosticsReturnClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}
-	if _, err := scope.Do(context.Background(), request, nil); !errors.Is(err, client.ErrClosed) {
+	if _, err := (scope).NewRequest(context.Background()).SetPathSegments((request).Path...).SetQueryValues((request).Query).SetHeaders((request).Header).SetBody((request).Body).Execute((request).Method, (request).URL); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("zero session JSON did not fail closed")
 	}
 	if _, _, err := scope.Download(context.Background(), request, &bytes.Buffer{}, 1024); !errors.Is(err, client.ErrClosed) {

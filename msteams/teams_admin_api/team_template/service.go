@@ -1,22 +1,20 @@
 package teamtemplate
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // ErrResponse identifies an undeclared successful HTTP status. Error responses
 // preserve their actual status through Error and the shared client.APIError.
-var ErrResponse = errors.New("unexpected team template response")
+var ErrResponse = client.ErrResponse
 
 // Error adds the template error envelope to the shared classified HTTP error.
 // Envelope is nil for an empty/malformed/non-object error body. Raw bytes remain
@@ -45,23 +43,17 @@ func (e Error) String() string   { return (&e).Error() }
 func (e Error) GoString() string { return (&e).Error() }
 
 // Service composes the bound ConfigAPI backend with lazy forest discovery.
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService performs no I/O. Pass the backend bound to ConfigAPI's audience.
 // The root collection supplies a discovery adapter shared by its resources.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-
-func (s *Service) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(&templateClient{base: configapi.New(base)})}
 }
 
 func validPart(value string) bool {
+
 	if value == "" || strings.ContainsRune(value, '\\') || strings.ContainsFunc(value, unicode.IsControl) {
 		return false
 	}
@@ -74,51 +66,24 @@ func validPart(value string) bool {
 	return true
 }
 
-func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	response, err := s.client.Do(ctx, request, nil)
-	if err != nil {
-		var apiError *client.APIError
-		if response != nil && errors.As(err, &apiError) && apiError != nil {
-			templateError := &Error{APIError: apiError}
-			var envelope ErrorEnvelope
-			if json.Unmarshal(response.Body(), &envelope) == nil {
-				templateError.Envelope = &envelope
-			}
-			return response, templateError
-		}
-		return response, err
-	}
-	for _, status := range statuses {
-		if response != nil && response.StatusCode() == status {
-			return response, nil
-		}
-	}
-	return response, ErrResponse
-}
-
 // GetById treats the returned @odata.id as opaque data and escapes it once as a
 // complete path segment. It never follows a URL from the template object.
 func (s *Service) GetById(ctx context.Context, odataID string) (*Template, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validPart(odataID) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet, Path: []string{"Teams.Templates", odataID},
-		Header: configapi.CommandHeaders("Get-CsTeamTemplate"), Replay: client.ReplaySafe}, http.StatusOK)
-	if err != nil {
-		return nil, response, err
-	}
-	fields, ok := object(response.Body())
-	if !ok {
-		return nil, response, client.ErrDecode
-	}
-	var value Template
-	if json.Unmarshal(fields["value"], &value) != nil || value.RawFields == nil {
-		return nil, response, client.ErrDecode
-	}
-	return &value, response, nil
+	var decodedWire11 getByIdResponse
+	response, err := s.client.NewRequest(ctx).
+		SetPathSegments([]string{"Teams.Templates",
+
+			odataID}...).SetHeaders(configapi.CommandHeaders("Get-CsTeamTemplate")).SetResult(&decodedWire11).Execute(http.MethodGet, "")
+
+	return decodedWire11.Value, response, err
 }
 
 // List reads the immediate value envelope. Nil options/locale use en-US; an
@@ -126,9 +91,11 @@ func (s *Service) GetById(ctx context.Context, odataID string) (*Template, *rest
 // Locale selects Microsoft templates; tenant custom templates remain included.
 // Check IsIncomplete and Diagnostics before treating the collection as complete.
 func (s *Service) List(ctx context.Context, options *ListOptions) (*ListResult, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	locale := "en-US"
 	if options != nil && options.PublicTemplateLocale != nil {
 		locale = *options.PublicTemplateLocale
@@ -136,43 +103,34 @@ func (s *Service) List(ctx context.Context, options *ListOptions) (*ListResult, 
 	if strings.TrimSpace(locale) == "" || !validPart(locale) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodGet,
-		Path:   []string{"Teams.Templates", "api", "TeamTemplates", "v1.0", locale},
-		Header: configapi.CommandHeaders("Get-CsTeamTemplateList"), Replay: client.ReplaySafe}, http.StatusOK)
-	if err != nil {
-		return nil, response, err
-	}
-	fields, ok := object(response.Body())
-	if !ok {
-		return nil, response, client.ErrDecode
-	}
-	items := []TemplateSummary{}
-	if json.Unmarshal(fields["value"], &items) != nil || items == nil {
-		return nil, response, client.ErrDecode
-	}
-	diagnostics := response.Header().Values("X-Teams-TemplateSvc-Diagnostics")
-	incomplete := false
-	for _, value := range diagnostics {
-		if strings.Contains(strings.ToLower(value), "templatesretrievalfailure") {
-			incomplete = true
-		}
-	}
-	return &ListResult{Items: items, IsIncomplete: incomplete, Diagnostics: diagnostics, RawFields: fields}, response, nil
+	var decodedWire1 listResponse
+	response, err := s.client.NewRequest(ctx).
+		SetPathSegments([]string{"Teams.Templates",
+
+			"api", "TeamTemplates", "v1.0", locale}...).SetHeaders(configapi.CommandHeaders("Get-CsTeamTemplateList")).SetResult(&decodedWire1).Execute(http.MethodGet, "")
+
+	return decodedWire1.Value, response, err
 }
 
 // Create adds the evidenced General channel on a copy, then returns the
 // immediate create receipt. It does not invent a polling/read-back operation.
 // Use a returned @odata.id (or reconcile the owned fixture via List) for GetById.
 func (s *Service) Create(ctx context.Context, locale string, definition Definition) (*TemplateSummary, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validPart(locale) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPost,
-		Path:   []string{"Teams.Templates", "api", "TeamTemplates", "v1.0", "Tenant", locale},
-		Header: configapi.CommandHeaders("New-CsTeamTemplate"), Body: withGeneral(definition)}, http.StatusCreated)
+	response, err := s.client.NewRequest(ctx).
+		SetPathSegments([]string{"Teams.Templates",
+
+			"api", "TeamTemplates", "v1.0", "Tenant", locale}...).SetHeaders(configapi.
+		CommandHeaders("New-CsTeamTemplate")).SetBody(withGeneral(definition)).Execute(http.
+		MethodPost, "")
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -182,14 +140,20 @@ func (s *Service) Create(ctx context.Context, locale string, definition Definiti
 // UpdateById sends the supplied flat definition as PUT. It performs no General
 // channel insertion and never implicitly retries the mutation or polls a task.
 func (s *Service) UpdateById(ctx context.Context, odataID string, definition Definition) (*TemplateSummary, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !validPart(odataID) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodPut,
-		Path: []string{"Teams.Templates", odataID}, Header: configapi.CommandHeaders("Update-CsTeamTemplate"), Body: definition}, http.StatusOK, http.StatusCreated)
+	response, err := s.client.NewRequest(ctx).
+		SetPathSegments([]string{"Teams.Templates",
+
+			odataID}...).SetHeaders(configapi.CommandHeaders("Update-CsTeamTemplate")).
+		SetBody(definition).Execute(http.MethodPut, "")
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -200,26 +164,27 @@ func (s *Service) UpdateById(ctx context.Context, odataID string, definition Def
 // a genuinely empty 204 succeeds. Malformed nonempty JSON preserves metadata and
 // returns ErrDecode. This method never replays a deletion automatically.
 func (s *Service) DeleteById(ctx context.Context, odataID string) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !validPart(odataID) {
 		return nil, ErrInput
 	}
-	response, err := s.do(ctx, client.Request{Method: http.MethodDelete,
-		Path: []string{"Teams.Templates", odataID}, Header: configapi.CommandHeaders("Remove-CsTeamTemplate")}, http.StatusOK, http.StatusNoContent)
-	if err != nil {
-		return response, err
-	}
-	if response.StatusCode() == http.StatusOK && len(bytes.TrimSpace(response.Body())) != 0 && !json.Valid(response.Body()) {
-		return response, client.ErrDecode
-	}
-	return response, nil
+	var decodedWire12 deleteByIdResponse
+	response, err := s.client.NewRequest(ctx).
+		SetPathSegments([]string{"Teams.Templates",
+
+			odataID}...).SetHeaders(configapi.CommandHeaders("Remove-CsTeamTemplate")).SetResult(&decodedWire12).
+		Execute(http.MethodDelete, "")
+
+	return response, err
 }
 
 func decodeSummary(response *resty.Response) (*TemplateSummary, *resty.Response, error) {
 	var value TemplateSummary
-	if json.Unmarshal(response.Body(), &value) != nil || value.RawFields == nil {
+	if json.Unmarshal(response.Bytes(), &value) != nil || value.RawFields == nil {
 		return nil, response, client.ErrDecode
 	}
 	return &value, response, nil

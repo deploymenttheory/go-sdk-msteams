@@ -6,7 +6,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	relation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func listRole(value Role) (Role, error) {
@@ -60,6 +60,11 @@ func project(owners, members []relation.DirectoryObject, role Role) []UserSummar
 // skips members. The compatibility projection classifies nil userType as member,
 // while preserving its unknown native directory data in each summary.
 func (s *Service) List(ctx context.Context, groupID string, options ListOptions) (ListResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return ListResult{}, nil, err
+	}
+
 	var result ListResult
 	var lastResponse *resty.Response
 	ctx, stop, err := s.begin(ctx, groupID)

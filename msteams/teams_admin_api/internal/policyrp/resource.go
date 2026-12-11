@@ -16,7 +16,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyfilter"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policytransport"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 type Resource[T any] struct {
@@ -26,6 +26,8 @@ type Resource[T any] struct {
 }
 
 func New[T any](scope *client.Scope, name string, identity func(*T) *string) *Resource[T] {
+	scope = scope.Bind(client.TeamsAdmin)
+
 	return &Resource[T]{scope: scope, name: name, identity: identity}
 }
 
@@ -74,22 +76,57 @@ func (s *Resource[T]) path(identity string) ([]string, error) {
 	return append(p, identity), nil
 }
 
-func (s *Resource[T]) Do(ctx context.Context, command, method string, path []string, body any, replay client.ReplaySafety) (*resty.Response, error) {
-	if err := s.Ready(ctx); err != nil {
-		return nil, err
-	}
-	return policytransport.New(s.scope).Do(ctx, command, method, path, nil, body, replay)
+func (s *Resource[T]) NewRequest(ctx context.Context) *client.RequestBuilder {
+	return client.NewRequest(ctx, func(ctx context.Context, request client.Request, result any) (*resty.Response, error) {
+		if err := s.Ready(ctx); err != nil {
+			return nil, err
+		}
+		if len(request.Path) == 0 || request.Path[0] != "Skype.Policy" {
+			identity := strings.Join(request.Path, "/")
+			if request.URL != "" {
+				identity = request.URL
+			}
+			if request.Method == http.MethodPost {
+				identity = ""
+			}
+			path, err := s.path(identity)
+			if err != nil {
+				return nil, err
+			}
+			request.Path = path
+			request.URL = ""
+		}
+		response, err := policytransport.New(s.scope).NewRequest(ctx).SetHeader("X-MS-CmdletName", request.Header.Get("X-MS-CmdletName")).SetPathSegments(request.Path...).SetQueryValues(request.Query).SetBody(request.Body).SetResult(result).Execute(request.Method, request.URL)
+		if err == nil {
+			if values, ok := result.(*[]*T); ok {
+				s.sortGlobal(*values)
+			}
+		}
+		return response, err
+	})
 }
 
-func Decode[T any](response *resty.Response) (*T, error) {
-	if response == nil {
-		return nil, client.ErrDecode
+func (s *Resource[T]) sortGlobal(values []*T) {
+	global := func(v *T) bool {
+		return v != nil && s.identity != nil && s.identity(v) != nil && *s.identity(v) == "Global"
 	}
-	if len(bytes.TrimSpace(response.Body())) == 0 {
+	slices.SortStableFunc(values, func(a, b *T) int {
+		if global(a) == global(b) {
+			return 0
+		}
+		if global(a) {
+			return -1
+		}
+		return 1
+	})
+}
+
+func Decode[T any](raw []byte) (*T, error) {
+	if len(bytes.TrimSpace(raw)) == 0 {
 		return nil, nil
 	}
 	var value *T
-	if json.Unmarshal(response.Body(), &value) != nil {
+	if json.Unmarshal(raw, &value) != nil {
 		return nil, client.ErrDecode
 	}
 	return value, nil
@@ -106,11 +143,17 @@ func (s *Resource[T]) Get(ctx context.Context, identity, command string) (*T, *r
 	if err != nil {
 		return nil, nil, err
 	}
-	r, err := s.Do(ctx, command, http.MethodGet, p, nil, client.ReplaySafe)
+	var decodedResult30 DecodeResult[T]
+
+	r, err := s.NewRequest(ctx).SetHeader("X-MS-CmdletName",
+
+		command).SetPathSegments(p...).SetResult(&decodedResult30).
+		Get("")
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := Decode[T](r)
+	v := decodedResult30.Value
+
 	return v, r, err
 }
 
@@ -122,12 +165,12 @@ func (s *Resource[T]) List(ctx context.Context, command string) ([]*T, *resty.Re
 	if err != nil {
 		return nil, nil, err
 	}
-	r, err := s.Do(ctx, command, http.MethodGet, p, nil, client.ReplaySafe)
+	r, err := s.NewRequest(ctx).SetHeader("X-MS-CmdletName", command).SetPathSegments(p...).Get("")
 	if err != nil {
 		return nil, r, err
 	}
 	var values []*T
-	if len(bytes.TrimSpace(r.Body())) > 0 && json.Unmarshal(r.Body(), &values) != nil {
+	if len(bytes.TrimSpace(r.Bytes())) > 0 && json.Unmarshal(r.Bytes(), &values) != nil {
 		return nil, r, client.ErrDecode
 	}
 	global := func(v *T) bool {
@@ -211,6 +254,9 @@ func Fields(value any) (map[string]json.RawMessage, error) {
 }
 
 func Identity(body map[string]json.RawMessage, identity string, override policy.Field[string], controls policy.Controls) error {
+	if !ValidIdentity(identity) {
+		return policy.ErrInput
+	}
 	var value any = identity
 	if override.IsSet() {
 		if override.IsNull() {
@@ -254,10 +300,16 @@ func (s *Resource[T]) Write(ctx context.Context, identity, command, method strin
 	if err != nil {
 		return nil, nil, err
 	}
-	r, err := s.Do(ctx, command, method, p, body, client.ReplayNever)
+	var decodedResult31 DecodeResult[T]
+
+	r, err := s.NewRequest(ctx).SetHeader("X-MS-CmdletName",
+
+		command).SetPathSegments(p...).SetBody(body).SetResult(&decodedResult31).
+		Execute(method, "")
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := Decode[T](r)
+	v := decodedResult31.Value
+
 	return v, r, err
 }

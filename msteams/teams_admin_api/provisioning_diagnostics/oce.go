@@ -12,7 +12,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // The OCE commands (Get-CsUserProvHistory, Invoke-CsGenericNgtProvCommand,
@@ -39,7 +39,12 @@ func oceHeaders(tenantID string) (http.Header, error) {
 
 // oce sends one attempt, as the module's direct sender does.
 func (s *Service) oce(ctx context.Context, request client.Request) (*resty.Response, error) {
-	response, err := s.base.Do(ctx, request, nil)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
+	response, err := s.base.NewRequest(ctx).SetPathSegments(request.Path...).SetQueryValues(request.Query).SetHeaders(request.Header).SetBody(request.Body).Execute(request.Method, request.URL)
 	if err != nil {
 		return response, err
 	}
@@ -52,9 +57,11 @@ func (s *Service) oce(ctx context.Context, request client.Request) (*resty.Respo
 // GetUserProvisioningHistory reads a user's provisioning version and order
 // history (Get-CsUserProvHistory). The module's -Mode only formats output.
 func (s *Service) GetUserProvisioningHistory(ctx context.Context, tenantID, userID string, region DeploymentRegion) (*UserHistory, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	user, ok := guid(userID)
 	if !ok || (region != RegionNOAM && region != RegionEMEA && region != RegionAPAC) {
 		return nil, nil, ErrInput
@@ -67,7 +74,7 @@ func (s *Service) GetUserProvisioningHistory(ctx context.Context, tenantID, user
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeObject[UserHistory](response.Body())
+	value, err := decodeObject[UserHistory](response.Bytes())
 	if err != nil {
 		return nil, response, err
 	}
@@ -81,9 +88,11 @@ func (s *Service) GetUserProvisioningHistory(ctx context.Context, tenantID, user
 // handler=NAME?tenant=ID?target=TARGET?serviceInstance=INSTANCE; the SDK sends
 // that same decoded handler value percent-encoded.
 func (s *Service) InvokeNgtProvHandler(ctx context.Context, request NgtProvHandlerRequest) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if _, ok := index(deployments, request.Region); !ok || !identifier.Text(request.HandlerName) || !identifier.Text(request.Target) || !validBody(request.Payload) ||
 		(request.ServiceInstance != "" && !serviceInstance.MatchString(request.ServiceInstance)) {
 		return nil, ErrInput
@@ -102,9 +111,11 @@ func (s *Service) InvokeNgtProvHandler(ctx context.Context, request NgtProvHandl
 // whole tenant (Invoke-CsDirectoryObjectSync). Set IsValidationRequest to
 // validate without syncing. It is never replayed automatically.
 func (s *Service) SyncDirectoryObject(ctx context.Context, request DirectoryObjectSyncRequest) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	deployment, okDeployment := index(deployments, request.Deployment)
 	class, okClass := index(objectClasses, request.ObjectClass)
 	if !okDeployment || !okClass || !serviceInstance.MatchString(request.ServiceInstance) ||

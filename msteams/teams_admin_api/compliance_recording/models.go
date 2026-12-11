@@ -4,7 +4,6 @@ package compliancerecording
 
 import (
 	"encoding/json"
-	"errors"
 	"regexp"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
@@ -15,7 +14,7 @@ import (
 var ErrInput = policy.ErrInput
 
 // ErrResponse identifies an undeclared successful grant status.
-var ErrResponse = errors.New("unexpected compliance recording assignment response")
+var ErrResponse = client.ErrResponse
 
 // guidPattern is the model setter rule for application and paired IDs.
 var guidPattern = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$`)

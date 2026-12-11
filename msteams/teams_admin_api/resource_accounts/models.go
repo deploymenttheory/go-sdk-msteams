@@ -24,7 +24,7 @@ const (
 var ErrInput = errors.New("resource account input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected resource account response")
+var ErrResponse = client.ErrResponse
 
 // ApplicationInstance is a resource account as returned by the platform
 // service (Get/New/Set-CsOnlineApplicationInstance). Absent and null fields stay

@@ -63,7 +63,7 @@ func NewApplicationProvider(cfg *Config, httpClient *http.Client) (*ApplicationP
 	if !validApplicationTenant(binding.TenantID) {
 		return nil, &ConfigError{Field: "tenant_id", Reason: "requires a tenant GUID or DNS domain"}
 	}
-	if httpClient == nil || (httpClient.Transport != nil && nilDependency(httpClient.Transport)) {
+	if httpClient == nil || httpClient.Transport != nil && nilDependency(httpClient.Transport) {
 		return nil, &ConfigError{Field: "http_client", Reason: "requires a non-nil client and transport value"}
 	}
 	p := &ApplicationProvider{config: cfg.Clone(), binding: binding, environment: environment, http: *httpClient}

@@ -26,10 +26,13 @@ func copyListOption[T any](value *T) *T {
 // defaults of 1,000 pages and 100,000 items. Partial items and the last HTTP response
 // survive failure; a non-nil error means the inventory is incomplete.
 func (s *Service) ListAll(ctx context.Context, options *ListOptions, limits client.PagingOptions) (client.ListResult[*AutoAttendant], error) {
-	result := client.ListResult[*AutoAttendant]{Items: []*AutoAttendant{}}
-	if err := s.check(ctx); err != nil {
-		return result, err
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return client.ListResult[*AutoAttendant]{}, err
 	}
+
+	result := client.ListResult[*AutoAttendant]{Items: []*AutoAttendant{}}
+
 	if limits.Style != 0 && limits.Style != client.OffsetPaging || limits.Parameter != "" || limits.ExpectedStatus != 0 && limits.ExpectedStatus != http.StatusOK || limits.MaxPages < 0 || limits.MaxItems < 0 {
 		return result, client.ErrPagination
 	}

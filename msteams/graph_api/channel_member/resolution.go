@@ -8,7 +8,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
@@ -21,13 +21,15 @@ var (
 // the host tenant; multiple matching users are ambiguous. A selected tenant
 // requires a matching returned tenantId. No private membership ID is synthesized.
 func (s *Service) ResolveByUser(ctx context.Context, teamID, channelID string, userID DirectoryUserID, tenantID *string, limits client.PagingOptions) (*Member, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.UUID(string(userID)) || tenantID != nil && !identifier.UUID(*tenantID) {
 		return nil, nil, client.ErrRequest
 	}
-	ctx, stop, err := s.scope.Session().Begin(ctx)
+	ctx, stop, err := s.scope.Begin(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

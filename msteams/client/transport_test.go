@@ -126,7 +126,7 @@ func TestUnitBackendRoutingEscapingAndResponseMetadata(t *testing.T) {
 			var result struct {
 				ID string `json:"id"`
 			}
-			response, err := scope.Do(t.Context(), client.Request{Method: http.MethodGet, Path: tc.path, Query: query, Header: headers}, &result)
+			response, err := (scope).NewRequest(t.Context()).SetPathSegments(tc.path...).SetQueryValues(query).SetHeaders(headers).SetResult(&result).Get("")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -181,7 +181,7 @@ func TestUnitRejectedDestinationsAndRequestsNeverAcquireCredentials(t *testing.T
 		return nil, errors.New("unexpected")
 	})}, "commercial")
 	for _, request := range requests {
-		if _, err := scope.Do(t.Context(), request, nil); err == nil {
+		if _, err := (scope).NewRequest(t.Context()).SetPathSegments((request).Path...).SetQueryValues((request).Query).SetHeaders((request).Header).SetBody((request).Body).Execute((request).Method, (request).URL); err == nil {
 			t.Errorf("accepted invalid request: method %s", request.Method)
 		}
 	}
@@ -197,7 +197,7 @@ func TestUnitRejectedDestinationsAndRequestsNeverAcquireCredentials(t *testing.T
 		{"commercial", "https://api.interfaces.records.gov.teams.microsoft.us/fixture"},
 	} {
 		s, _, p := transportScope(t, client.TeamsAdmin, &http.Client{}, tc.cloud)
-		if _, err := s.Do(t.Context(), client.Request{Method: http.MethodGet, URL: tc.destination}, nil); !errors.Is(err, client.ErrDestination) {
+		if _, err := (s).NewRequest(t.Context()).Get(tc.destination); !errors.Is(err, client.ErrDestination) {
 			t.Fatal("unsupported profile accepted")
 		}
 		if len(p.requests) != 0 {
@@ -216,7 +216,7 @@ func TestUnitContinuationURLPreservesOpaqueQuery(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}, nil)
 	scope, _, _ := transportScope(t, client.Graph, httpClient, "commercial")
-	if _, err := scope.Do(t.Context(), client.Request{Method: http.MethodGet, URL: "https://graph.microsoft.com/beta/teams?" + rawQuery}, nil); err != nil {
+	if _, err := (scope).NewRequest(t.Context()).Get("https://graph.microsoft.com/beta/teams?" + rawQuery); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -245,7 +245,7 @@ func TestUnitRedirectsAndBorrowedCookiesAreNotForwarded(t *testing.T) {
 	httpClient.Jar = jar
 	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { t.Error("borrowed redirect callback used"); return nil }
 	scope, _, _ := transportScope(t, client.Graph, httpClient, "commercial")
-	response, err := scope.Do(t.Context(), client.Request{Method: http.MethodPost, Path: []string{"v1.0", "teams"}, Body: map[string]string{"id": "fixture"}}, nil)
+	response, err := (scope).NewRequest(t.Context()).SetPathSegments([]string{"v1.0", "teams"}...).SetBody(map[string]string{"id": "fixture"}).Post("")
 	var apiErr *client.APIError
 	if !errors.As(err, &apiErr) || apiErr.StatusCode != 307 || response.Header().Get("Location") == "" || hits.Load() != 1 {
 		t.Fatal("redirect was not returned as one HTTP failure")
@@ -282,7 +282,7 @@ func TestUnitNormalizedErrorEnvelopes(t *testing.T) {
 				_, _ = io.WriteString(w, tc.body)
 			}, nil)
 			scope, _, _ := transportScope(t, tc.backend, httpClient, "commercial")
-			response, err := scope.Do(t.Context(), client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, nil)
+			response, err := (scope).NewRequest(t.Context()).SetPathSegments([]string{"v1.0", "fixture"}...).Get("")
 			var apiErr *client.APIError
 			if !errors.As(err, &apiErr) {
 				t.Fatalf("missing typed error: %v", err)
@@ -296,7 +296,7 @@ func TestUnitNormalizedErrorEnvelopes(t *testing.T) {
 			if tc.name == "teams-default" && !reflect.DeepEqual(apiErr.DiagnosticSubCodes, []int{7}) {
 				t.Fatal("diagnostic subcode lost")
 			}
-			if string(response.Body()) != tc.body {
+			if string(response.Bytes()) != tc.body {
 				t.Fatal("raw response body lost")
 			}
 			for _, format := range []string{"%s", "%v", "%+v", "%#v"} {
@@ -328,7 +328,7 @@ func TestUnitWrongAudienceHasNoFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := scope.Do(t.Context(), client.Request{Method: http.MethodGet, Path: []string{"fixture"}}, nil); !errors.Is(err, auth.ErrTokenMissing) {
+	if _, err := (scope).NewRequest(t.Context()).SetPathSegments([]string{"fixture"}...).Get(""); !errors.Is(err, auth.ErrTokenMissing) {
 		t.Fatalf("wrong audience did not fail: %v", err)
 	}
 }
@@ -349,7 +349,7 @@ func TestUnitConcurrentRequestsKeepHeadersAndResultsIsolated(t *testing.T) {
 			var result struct {
 				ID string `json:"id"`
 			}
-			_, err := scope.Do(t.Context(), client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Header: http.Header{"X-Fixture-Id": {identity}}}, &result)
+			_, err := (scope).NewRequest(t.Context()).SetPathSegments([]string{"v1.0", "fixture"}...).SetHeaders(http.Header{"X-Fixture-Id": {identity}}).SetResult(&result).Get("")
 			if err != nil || result.ID != identity {
 				t.Errorf("concurrent request lost its result: %v", err)
 			}
@@ -391,7 +391,7 @@ func TestUnitJSONBodiesSuccessDecodingAndEmptyResponses(t *testing.T) {
 				Enabled bool `json:"enabled"`
 				Count   int  `json:"count"`
 			}
-			_, err := scope.Do(t.Context(), client.Request{Method: http.MethodPatch, Path: []string{"v1.0", "fixture"}, Body: map[string]any{"enabled": false, "count": 0, "list": []string{}}}, &result)
+			_, err := (scope).NewRequest(t.Context()).SetPathSegments([]string{"v1.0", "fixture"}...).SetBody(map[string]any{"enabled": false, "count": 0, "list": []string{}}).SetResult(&result).Patch("")
 			if !errors.Is(err, tc.wantError) {
 				t.Fatalf("got %v, want %v", err, tc.wantError)
 			}
@@ -410,11 +410,11 @@ func TestUnitJSONMediaTypeIsPreservedAndNonJSONRejected(t *testing.T) {
 	}, nil)
 	scope, _, provider := transportScope(t, client.Graph, httpClient, "commercial")
 	request := client.Request{Method: http.MethodPatch, Path: []string{"v1.0", "fixture"}, Body: map[string]bool{"enabled": false}, Header: http.Header{"Content-Type": {contentType}}}
-	if _, err := scope.Do(t.Context(), request, nil); err != nil {
+	if _, err := (scope).NewRequest(t.Context()).SetPathSegments((request).Path...).SetQueryValues((request).Query).SetHeaders((request).Header).SetBody((request).Body).Execute((request).Method, (request).URL); err != nil {
 		t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", "application/octet-stream")
-	if _, err := scope.Do(t.Context(), request, nil); !errors.Is(err, client.ErrRequest) {
+	if _, err := (scope).NewRequest(t.Context()).SetPathSegments((request).Path...).SetQueryValues((request).Query).SetHeaders((request).Header).SetBody((request).Body).Execute((request).Method, (request).URL); !errors.Is(err, client.ErrRequest) {
 		t.Fatal("non-JSON body contract accepted")
 	}
 	if len(provider.requests) != 1 {
@@ -444,7 +444,7 @@ func TestUnitBodiesClosedForSuccessFailureAndSizeLimit(t *testing.T) {
 			scope, _, _ := transportScope(t, client.Graph, &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
 				return &http.Response{StatusCode: tc.status, Header: make(http.Header), Body: body, Request: r}, nil
 			})}, "commercial")
-			_, err := scope.Do(t.Context(), client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, nil)
+			_, err := (scope).NewRequest(t.Context()).SetPathSegments([]string{"v1.0", "fixture"}...).Get("")
 			if tc.want != nil && !errors.Is(err, tc.want) {
 				t.Fatalf("unexpected error %v", err)
 			}
@@ -467,7 +467,7 @@ func TestUnitCancellationReachesBackendAndCloseCancelsRequest(t *testing.T) {
 			defer cancel()
 			done := make(chan error, 1)
 			go func() {
-				_, err := scope.Do(ctx, client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}}, nil)
+				_, err := (scope).NewRequest(ctx).SetPathSegments([]string{"v1.0", "fixture"}...).Get("")
 				done <- err
 			}()
 			select {
@@ -503,7 +503,7 @@ func TestUnitTransportErrorsDoNotExposeCredentialsOrURLs(t *testing.T) {
 	scope, _, _ := transportScope(t, client.Graph, &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 502, Body: responseBody, Header: make(http.Header)}, fmt.Errorf("fixture-secret %s", r.Header.Get("Authorization"))
 	})}, "commercial")
-	_, err := scope.Do(t.Context(), client.Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture-secret"}}, nil)
+	_, err := (scope).NewRequest(t.Context()).SetPathSegments([]string{"v1.0", "fixture-secret"}...).Get("")
 	if !errors.Is(err, client.ErrTransport) || errors.Unwrap(err) != nil || strings.Contains(fmt.Sprintf("%#v", err), "fixture-secret") {
 		t.Fatal("unsafe transport error retained")
 	}

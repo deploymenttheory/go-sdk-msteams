@@ -12,7 +12,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Service binds package operations to one identity-bound session. The documented
@@ -25,30 +25,24 @@ type Service struct {
 
 // backend is the collection's shared generated ConfigAPI transport.
 func NewService(scope *client.Scope, backend client.Client) *Service {
+	scope = scope.Bind(client.TeamsAdmin)
+
+	backend = client.Ensure(backend)
+
 	return &Service{scope: scope, backend: configapi.New(backend)}
-}
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.scope == nil || s.scope.Session() == nil {
-		return client.ErrClosed
-	}
-	if s.scope.Backend() != client.TeamsAdmin {
-		return client.ErrDestination
-	}
-	return nil
 }
 
 func (s *Service) request(ctx context.Context, command string, request client.Request, statuses ...int) (*resty.Response, bool, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, false, err
 	}
-	info, err := s.scope.Session().Info()
+
+	info, err := s.scope.Info()
 	if err != nil {
 		return nil, false, err
 	}
-	environment, err := s.scope.Session().Environment()
+	environment, err := s.scope.Environment()
 	if err != nil {
 		return nil, false, err
 	}
@@ -73,7 +67,7 @@ func (s *Service) request(ctx context.Context, command string, request client.Re
 	if err := s.scope.ValidateRequest(request); err != nil {
 		return nil, false, err
 	}
-	r, err := s.backend.Do(ctx, request, nil)
+	r, err := s.backend.NewRequest(ctx).SetPathSegments(request.Path...).SetQueryValues(request.Query).SetHeaders(request.Header).SetBody(request.Body).Execute(request.Method, request.URL)
 	operation := r != nil && r.Request != nil && r.Request.Method == request.Method && r.Request.URL == request.URL
 	if err != nil {
 		return r, operation, err
@@ -92,43 +86,56 @@ func (s *Service) request(ctx context.Context, command string, request client.Re
 func packagePath(parts ...string) []string {
 	return append([]string{"Teams.VerticalPackaging", "package"}, parts...)
 }
-func object[T any](r *resty.Response) (*T, error) {
+func object[T any](r []byte,
+
+) (*T, error) {
 	var value *T
-	if r == nil || json.Unmarshal(r.Body(), &value) != nil || value == nil {
+	if r == nil || json.Unmarshal([]byte(r),
+
+		&value) != nil || value == nil {
 		return nil, client.ErrDecode
 	}
 	return value, nil
 }
 
 func (s *Service) List(ctx context.Context) ([]*Package, *resty.Response, error) {
-	r, _, err := s.request(ctx, "Get-CsPolicyPackage", client.Request{Method: http.MethodGet, Path: packagePath(), Replay: client.ReplaySafe}, http.StatusOK)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
+	r, _, err := s.request(ctx, "Get-CsPolicyPackage", client.Request{Method: http.MethodGet, Path: packagePath()}, http.StatusOK)
 	if err != nil {
 		return nil, r, err
 	}
 	var values []*Package
-	if json.Unmarshal(r.Body(), &values) != nil || values == nil {
+	if json.Unmarshal(r.Bytes(), &values) != nil || values == nil {
 		return nil, r, client.ErrDecode
 	}
 	return values, r, nil
 }
 func (s *Service) GetById(ctx context.Context, name string) (*Package, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !policyrp.ValidIdentity(name) {
 		return nil, nil, ErrInput
 	}
-	r, _, err := s.request(ctx, "Get-CsPolicyPackage", client.Request{Method: http.MethodGet, Path: packagePath(name), Replay: client.ReplaySafe}, http.StatusOK)
+	r, _, err := s.request(ctx, "Get-CsPolicyPackage", client.Request{Method: http.MethodGet, Path: packagePath(name)}, http.StatusOK)
 	if err != nil {
 		return nil, r, err
 	}
-	v, err := object[Package](r)
+	v, err := object[Package](r.Bytes())
 	return v, r, err
 }
 func (s *Service) userRead(ctx context.Context, identity string, recommendations bool) (*Package, []*Package, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, nil, err
 	}
+
 	if strings.TrimSpace(identity) == "" || strings.ContainsFunc(identity, unicode.IsControl) {
 		return nil, nil, nil, ErrInput
 	}
@@ -136,33 +143,45 @@ func (s *Service) userRead(ctx context.Context, identity string, recommendations
 	if recommendations {
 		command, path = "Get-CsUserPolicyPackageRecommendation", packagePath()
 	}
-	r, _, err := s.request(ctx, command, client.Request{Method: http.MethodGet, Path: path, Header: http.Header{"user": {identity}}, Replay: client.ReplaySafe}, http.StatusOK)
+	r, _, err := s.request(ctx, command, client.Request{Method: http.MethodGet, Path: path, Header: http.Header{"user": {identity}}}, http.StatusOK)
 	if err != nil {
 		return nil, nil, r, err
 	}
 	if recommendations {
 		var values []*Package
-		if json.Unmarshal(r.Body(), &values) != nil || values == nil {
+		if json.Unmarshal(r.Bytes(), &values) != nil || values == nil {
 			return nil, nil, r, client.ErrDecode
 		}
 		return nil, values, r, nil
 	}
-	v, err := object[Package](r)
+	v, err := object[Package](r.Bytes())
 	return v, nil, r, err
 }
 func (s *Service) GetForUser(ctx context.Context, identity string) (*Package, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	v, _, r, err := s.userRead(ctx, identity, false)
 	return v, r, err
 }
 func (s *Service) RecommendationsForUser(ctx context.Context, identity string) ([]*Package, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	_, v, r, err := s.userRead(ctx, identity, true)
 	return v, r, err
 }
 
 func (s *Service) customWrite(ctx context.Context, method, command string, input CustomPackageRequest, status int) (*MessageResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if input.Name == nil || *input.Name == "" || input.Policies == nil {
 		return nil, nil, ErrInput
 	}
@@ -170,7 +189,7 @@ func (s *Service) customWrite(ctx context.Context, method, command string, input
 	if err != nil {
 		return nil, nil, ErrInput
 	}
-	r, sent, err := s.request(ctx, command, client.Request{Method: method, Path: packagePath("custompackage"), Body: json.RawMessage(body), Replay: client.ReplayNever}, status)
+	r, sent, err := s.request(ctx, command, client.Request{Method: method, Path: packagePath("custompackage"), Body: json.RawMessage(body)}, status)
 	if !sent {
 		return nil, r, err
 	}
@@ -181,23 +200,35 @@ func (s *Service) customWrite(ctx context.Context, method, command string, input
 	return result, r, decodeErr
 }
 func (s *Service) Create(ctx context.Context, input CustomPackageRequest) (*MessageResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.customWrite(ctx, http.MethodPost, "New-CsCustomPolicyPackage", input, http.StatusCreated)
 }
 
 // UpdateById uses collection PUT with PackageName in the body, preserving complete
 // list/empty/omission semantics instead of fabricating a sparse PATCH endpoint.
 func (s *Service) UpdateById(ctx context.Context, id string, input CustomPackageRequest) (*MessageResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	input.Name = &id
 	return s.customWrite(ctx, http.MethodPut, "Update-CsCustomPolicyPackage", input, http.StatusOK)
 }
 func (s *Service) DeleteById(ctx context.Context, name string) (*MessageResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !policyrp.ValidIdentity(name) {
 		return nil, nil, ErrInput
 	}
-	r, sent, err := s.request(ctx, "Remove-CsCustomPolicyPackage", client.Request{Method: http.MethodDelete, Path: packagePath("custompackage", name), Replay: client.ReplayNever}, http.StatusNoContent)
+	r, sent, err := s.request(ctx, "Remove-CsCustomPolicyPackage", client.Request{Method: http.MethodDelete, Path: packagePath("custompackage", name)}, http.StatusNoContent)
 	if !sent {
 		return nil, r, err
 	}
@@ -212,7 +243,7 @@ func message(r *resty.Response, accepted bool) (*MessageResult, error) {
 	if accepted && r.StatusCode() == http.StatusNoContent {
 		return nil, nil
 	}
-	err := json.Unmarshal(r.Body(), result)
+	err := json.Unmarshal(r.Bytes(), result)
 	if err != nil {
 		return result, client.ErrDecode
 	}
@@ -220,16 +251,21 @@ func message(r *resty.Response, accepted bool) (*MessageResult, error) {
 }
 
 func (s *Service) assignment(ctx context.Context, command string, path []string, input any, status int) (*AssignmentResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	body, err := json.Marshal(input)
 	if err != nil {
 		return nil, nil, ErrInput
 	}
-	r, sent, err := s.request(ctx, command, client.Request{Method: http.MethodPost, Path: path, Body: json.RawMessage(body), Replay: client.ReplayNever}, status)
+	r, sent, err := s.request(ctx, command, client.Request{Method: http.MethodPost, Path: path, Body: json.RawMessage(body)}, status)
 	if !sent {
 		return nil, r, err
 	}
 	result := &AssignmentResult{}
-	decodeErr := json.Unmarshal(r.Body(), result)
+	decodeErr := json.Unmarshal(r.Bytes(), result)
 	if err != nil {
 		return result, r, err
 	}
@@ -239,9 +275,11 @@ func (s *Service) assignment(ctx context.Context, command string, path []string,
 	return result, r, nil
 }
 func (s *Service) AssignGroup(ctx context.Context, input GroupAssignmentRequest) (*AssignmentResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if input.GroupID == "" {
 		return nil, nil, ErrInput
 	}
@@ -256,18 +294,22 @@ func (s *Service) AssignGroup(ctx context.Context, input GroupAssignmentRequest)
 // AssignUsers invokes the synchronous route and retains per-user/policy failures
 // even on a successful HTTP status. It does not infer success from message text.
 func (s *Service) AssignUsers(ctx context.Context, input UserAssignmentRequest) (*AssignmentResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if input.UserIDs == nil {
 		return nil, nil, ErrInput
 	}
 	return s.assignment(ctx, "Grant-CsUserPolicyPackage", packagePath("batch"), input, http.StatusCreated)
 }
 func (s *Service) SubmitBatch(ctx context.Context, input UserAssignmentRequest) (*AssignmentResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if input.UserIDs == nil {
 		return nil, nil, ErrInput
 	}

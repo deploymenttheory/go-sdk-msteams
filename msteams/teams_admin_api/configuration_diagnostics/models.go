@@ -13,7 +13,7 @@ var ErrInput = errors.New("configuration diagnostics input is invalid")
 
 // ErrResponse reports a success status the module does not declare for the
 // operation.
-var ErrResponse = errors.New("unexpected configuration diagnostics response")
+var ErrResponse = client.ErrResponse
 
 // ReadOptions selects the optional apiVersion and schemaVersion query values
 // of Get-CsConfiguration. Nil fields are omitted from the request.

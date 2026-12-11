@@ -11,12 +11,12 @@ import (
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
 	ErrRequest  = errors.New("invalid Graph batch request")
-	ErrResponse = errors.New("incomplete or invalid Graph batch response")
+	ErrResponse = client.ErrResponse
 	ErrItems    = errors.New("one or more Graph batch operations failed")
 )
 
@@ -99,18 +99,20 @@ func Execute(ctx context.Context, scope *client.Scope, version string, requests 
 	if !validBatchDependencies(requests, ids) {
 		return nil, nil, ErrRequest
 	}
-	response, err := scope.Do(ctx, client.Request{Method: http.MethodPost, Path: []string{version, "$batch"}, Body: struct {
-		Requests []Request `json:"requests"`
-	}{requests}, Replay: client.ReplayNever}, nil)
-	if err != nil {
-		return nil, response, err
-	}
+
 	var envelope struct {
 		Responses []json.RawMessage `json:"responses"`
 	}
-	if json.Unmarshal(response.Body(), &envelope) != nil || envelope.Responses == nil {
-		return nil, response, ErrResponse
+	response, err := scope.NewRequest(ctx).SetPathSegments([]string{version, "$batch"}...).SetBody(struct {
+		Requests []Request `json:"requests"`
+	}{requests}).
+		SetResult(
+			&envelope).
+		Post("")
+	if err != nil {
+		return nil, response, err
 	}
+
 	results := make([]Response, 0, len(envelope.Responses))
 	seen := make(map[string]bool, len(ids))
 	var outcome error

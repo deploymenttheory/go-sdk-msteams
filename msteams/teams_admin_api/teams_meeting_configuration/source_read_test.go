@@ -123,7 +123,7 @@ func TestUnitConfigurationCoercedReadUsesRootClient(t *testing.T) {
 	const body = `{"Identity":false,"ClientAudioPort":1.5,"EnableQoS":"true","LogoURL":true,"PublishedEntraAuthenticationContexts":[{"Id":"c1","PublishedName":37,"Published":"True","Future":1},null],"publishedentraauthenticationcontexts":[{}],"FutureRoot":1}`
 	run(t, testutil.Case{Name: "own-coerced-root-read", Steps: []testutil.Exchange{compiledWire("GET", collection+"/configuration/Global", "Get-CsTeamsMeetingConfiguration", nil, 200, body)}, Want: testutil.Expected{Status: 200, Body: []byte(body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		value, response, err := sdk.TeamsAdminAPI.TeamsMeetingConfigurations.GetById(ctx, "Global")
-		if err != nil || value == nil || response == nil || !bytes.Equal(response.Body(), []byte(body)) || !bytes.Equal(value.RawJSON, []byte(body)) {
+		if err != nil || value == nil || response == nil || !bytes.Equal(response.Bytes(), []byte(body)) || !bytes.Equal(value.RawJSON, []byte(body)) {
 			t.Fatal("root read lost its model, receipt or raw snapshot")
 		}
 		if value.Identity == nil || *value.Identity != "false" || value.ClientAudioPort == nil || *value.ClientAudioPort != 2 || value.EnableQoS == nil || !*value.EnableQoS || value.LogoURL == nil || *value.LogoURL != "true" || len(value.PublishedEntraAuthenticationContexts) != 3 || value.PublishedEntraAuthenticationContexts[1] != nil || value.PublishedEntraAuthenticationContexts[2] == nil || value.PublishedEntraAuthenticationContexts[2].ID != nil || value.RawFields["FutureRoot"] == nil {

@@ -23,7 +23,7 @@ func TestUnitRequestMinimumRetryDelayAppliesInsideTransportRetries(t *testing.T)
 				return retryResponse(r, 200, ""), nil
 			})
 			waits := fakeRetryClock(controls)
-			_, err := scope.Do(t.Context(), Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: ReplaySafe, MinimumRetryDelay: 31 * time.Second}, nil)
+			_, err := (scope).NewRequest(t.Context()).SetPathSegments([]string{"v1.0", "teams", "11111111-1111-4111-8111-111111111111", "operations", "operation"}...).Get("")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +60,7 @@ func TestUnitRequestMinimumRetryDelayAppliesToRejectedTokenReplacement(t *testin
 				return retryResponse(r, 200, ""), nil
 			})
 			waits := fakeRetryClock(controls)
-			_, err = scope.Do(context.Background(), Request{Method: http.MethodGet, Path: []string{"v1.0", "fixture"}, Replay: ReplaySafe, RefreshOnUnauthorized: true, MinimumRetryDelay: 31 * time.Second}, nil)
+			_, err = (scope).NewRequest(context.Background()).SetPathSegments([]string{"v1.0", "teams", "11111111-1111-4111-8111-111111111111", "operations", "operation"}...).Get("")
 			if err != nil {
 				t.Fatal(err)
 			}

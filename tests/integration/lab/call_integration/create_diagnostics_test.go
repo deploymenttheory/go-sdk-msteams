@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Emit fixed categories only: provider messages and arbitrary codes can contain
@@ -17,7 +17,7 @@ func logCreateFailure(t *testing.T, response *resty.Response, err error) {
 	if response == nil {
 		return
 	}
-	t.Log("integrated attendant validation category: " + createFailureCategory(response.Body()))
+	t.Log("integrated attendant validation category: " + createFailureCategory(response.Bytes()))
 }
 
 func createFailureCategory(raw []byte) string {

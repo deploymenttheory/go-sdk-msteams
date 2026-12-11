@@ -85,7 +85,7 @@ const (
 var ErrInput = errors.New("auto attendant input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected auto attendant response")
+var ErrResponse = client.ErrResponse
 
 // AudioFile references an uploaded audio file (see the audio prompts service).
 type AudioFile struct {

@@ -6,32 +6,42 @@ import (
 	"net/http"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
+	"resty.dev/v3"
 )
 
 // AssignToUser requires a policy name argument; empty sends the captured clear form.
 func (s *Service) AssignToUser(ctx context.Context, user, policyName string) (*resty.Response, error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, e
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
 	}
+
 	if !validIdentity(user) {
 		return nil, ErrInput
 	}
-	return s.do(ctx, grantCommand, client.Request{Method: http.MethodPatch, Path: []string{"Skype.Policy", "users", user, "policies", resourceName}, Body: map[string]any{"policyName": policyName}, Replay: client.ReplayNever}, nil, http.StatusOK)
+	return s.client.NewRequest(ctx).SetPathSegments([]string{"Skype.Policy", "users", user, "policies", resourceName}...).SetHeaders(configapi.CommandHeaders(grantCommand)).SetBody(map[string]any{"policyName": policyName}).SetResult(nil).Patch("")
 }
 
 // AssignTenantDefault submits the native tenant grant. The source mapped helper
 // can send forceSwitchPresent; the public family wrapper does not expose Force.
 func (s *Service) AssignTenantDefault(ctx context.Context, policyName string, force bool) (*resty.Response, error) {
-	return s.do(ctx, grantCommand, client.Request{Method: http.MethodPatch, Path: []string{"Skype.Policy", "tenants", "policies", resourceName}, Body: map[string]any{"policyName": policyName, "forceSwitchPresent": force}, Replay: client.ReplayNever}, nil, http.StatusOK)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
+	return s.client.NewRequest(ctx).SetPathSegments([]string{"Skype.Policy", "tenants", "policies", resourceName}...).SetHeaders(configapi.CommandHeaders(grantCommand)).SetBody(map[string]any{"policyName": policyName, "forceSwitchPresent": force}).SetResult(nil).Patch("")
 }
 
 // AssignToGroup returns the native operation receipt on 202 and nil on 204.
 // A nonnil priority explicitly sends zero; Assign applies source Rank-zero omission.
 func (s *Service) AssignToGroup(ctx context.Context, group, policyName string, priority *int32) (*GroupAssignment, *resty.Response, error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, nil, e
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
 	}
+
 	if !validIdentity(group) {
 		return nil, nil, ErrInput
 	}
@@ -40,7 +50,7 @@ func (s *Service) AssignToGroup(ctx context.Context, group, policyName string, p
 		body["priority"] = *priority
 	}
 	var raw json.RawMessage
-	r, e := s.do(ctx, grantCommand, client.Request{Method: http.MethodPost, Path: []string{"Skype.Policy", "groupPolicyAssignments", group, "policyTypes", resourceName}, Body: body, Replay: client.ReplayNever}, &raw, http.StatusAccepted, http.StatusNoContent)
+	r, e := s.client.NewRequest(ctx).SetPathSegments([]string{"Skype.Policy", "groupPolicyAssignments", group, "policyTypes", resourceName}...).SetHeaders(configapi.CommandHeaders(grantCommand)).SetBody(body).SetResult((&raw)).Post("")
 	if e != nil {
 		return nil, r, e
 	}
@@ -61,9 +71,11 @@ func (s *Service) AssignToGroup(ctx context.Context, group, policyName string, p
 
 // Assign selects one source scope. It omits zero group Rank like the wrapper.
 func (s *Service) Assign(ctx context.Context, input Assignment) (*GroupAssignment, *resty.Response, error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, nil, e
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
 	}
+
 	count := 0
 	if input.User != nil {
 		count++

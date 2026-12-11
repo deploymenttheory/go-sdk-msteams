@@ -4,7 +4,6 @@ package teamscallholdpolicy
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
@@ -12,7 +11,7 @@ import (
 )
 
 var ErrInput = policy.ErrInput
-var ErrResponse = errors.New("unexpected call hold assignment response")
+var ErrResponse = client.ErrResponse
 
 // Policy preserves nullable source strings and the complete received snapshot.
 type Policy struct {

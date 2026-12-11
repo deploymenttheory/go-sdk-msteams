@@ -402,7 +402,7 @@ func TestAccAutoRecordingTemplateCreateDenied(t *testing.T) {
 	labkit.WriteResponseFixture(t, fixtureService, "recording_create", response, map[string]string{fixture: "fixture-template", owner: missingID})
 	var apiErr *client.APIError
 	if !labkit.IsHTTP(err, 401) || !errors.As(err, &apiErr) || len(apiErr.Codes) == 0 || apiErr.Codes[0] != "100012" ||
-		!strings.Contains(string(response.Body()), "SharePointClient_Unauthorized") {
+		!strings.Contains(string(response.Bytes()), "SharePointClient_Unauthorized") {
 		t.Fatal("auto recording create was not the SharePoint authorization denial; journal recovery removes any created template")
 	}
 	t.Log("auto recording create denial: verified")

@@ -13,7 +13,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -221,14 +221,14 @@ func TestUnitResolverValidationAndCurrentModeAreLocal(t *testing.T) {
 			case "cancelled":
 				cancelled, cancel := context.WithCancel(ctx)
 				cancel()
-				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(cancelled, userID, directoryuser.ResolveOptions{})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(cancelled, "fixture@example.invalid", directoryuser.ResolveOptions{})
 			case "closed":
 				if e := sdk.Close(); e != nil {
 					return testutil.Observation{Err: e}
 				}
-				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(ctx, userID, directoryuser.ResolveOptions{})
+				_, _, err = sdk.GraphAPI.DirectoryUsers.Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
 			case "wrong-backend":
-				_, _, err = directoryuser.NewService(sdk.TeamsAdminAPI.Scope()).Resolve(ctx, userID, directoryuser.ResolveOptions{})
+				_, _, err = directoryuser.NewService(sdk.TeamsAdminAPI.Scope()).Resolve(ctx, "fixture@example.invalid", directoryuser.ResolveOptions{})
 			case "nil-resolver":
 				var r *directoryuser.Service
 				_, _, err = r.Resolve(ctx, userID, directoryuser.ResolveOptions{})

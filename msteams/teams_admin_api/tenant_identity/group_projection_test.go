@@ -76,7 +76,7 @@ func TestUnitFindGroupRootClientProjectionRetainsEveryReceipt(t *testing.T) {
 				Steps: []testutil.Exchange{discovery(t), wire("GET", "/Teams.VoiceApps/groups?SearchQuery=abc", "Find-CsGroup", nil, 200, []byte(item.JSON))}, Want: want,
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 					value, response, err := sdk.TeamsAdminAPI.TenantIdentity.SearchGroups(ctx, ti.GroupSearchRequest{SearchQuery: "abc"})
-					if response == nil || response.StatusCode() != 200 || string(response.Body()) != item.JSON {
+					if response == nil || response.StatusCode() != 200 || string(response.Bytes()) != item.JSON {
 						t.Fatal("projection lost accepted receipt")
 					}
 					if err != nil && value != nil {

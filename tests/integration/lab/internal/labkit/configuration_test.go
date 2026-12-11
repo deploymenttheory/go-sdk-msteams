@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func TestUnitConfigurationRecoveryRejectsForeignTargetsAndSnapshots(t *testing.T) {

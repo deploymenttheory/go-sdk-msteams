@@ -12,7 +12,7 @@ import (
 
 var (
 	ErrInput    = errors.New("invalid targeting policy input")
-	ErrResponse = errors.New("targeting policy returned an unexpected successful HTTP status")
+	ErrResponse = client.ErrResponse
 )
 
 // Policy retains optional known settings and the complete received object.

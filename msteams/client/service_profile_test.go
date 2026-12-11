@@ -43,7 +43,7 @@ func TestUnitHierarchyProfilesMatchPinnedOriginAudienceAndCloudMaps(t *testing.T
 				if calls != 0 || len(provider.requests) != 0 {
 					t.Fatal("profile construction acquired credentials")
 				}
-				_, err := scope.Do(t.Context(), client.Request{Method: "GET", Path: tc.path}, nil)
+				_, err := (scope).NewRequest(t.Context()).SetPathSegments(tc.path...).Execute("GET", "")
 				if origin == "" {
 					if !errors.Is(err, client.ErrDestination) || calls != 0 || len(provider.requests) != 0 {
 						t.Fatal("unqualified cloud fell back or acquired credentials")
@@ -54,7 +54,7 @@ func TestUnitHierarchyProfilesMatchPinnedOriginAudienceAndCloudMaps(t *testing.T
 					t.Fatal("pinned profile route failed")
 				}
 				for _, destination := range []string{origin + "/outside", origin + "/api/v1/hierarchies-foreign/fixture", origin + ".foreign.invalid/" + strings.Join(tc.path, "/"), "https://api.interfaces.records.teams.microsoft.com/Skype.Policy/fixture"} {
-					if _, err := scope.Do(t.Context(), client.Request{Method: "GET", URL: destination}, nil); !errors.Is(err, client.ErrDestination) {
+					if _, err := (scope).NewRequest(t.Context()).Execute("GET", destination); !errors.Is(err, client.ErrDestination) {
 						t.Fatal("foreign namespace or origin accepted")
 					}
 				}

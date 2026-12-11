@@ -4,8 +4,9 @@ import (
 	"context"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyfilter"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // ListFiltered composes the bare configuration list with the pinned wrapper's local
@@ -14,9 +15,11 @@ import (
 // UTF-16 wildcard positions and portable case folding match the established
 // SDK policy; locale-specific PowerShell collation remains separately qualified.
 func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]Configuration, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if strings.TrimSpace(pattern) == "" {
 		return s.List(ctx)
 	}

@@ -13,7 +13,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	cq "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/call_queues"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (

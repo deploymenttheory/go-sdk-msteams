@@ -178,7 +178,7 @@ func (c *Config) Validate() error {
 		// An empty client ID selects the environment's system-assigned identity.
 	case WorkloadIdentity:
 		required["client_id"] = strings.TrimSpace(c.ClientID) != ""
-		if (c.AssertionFile == "") == (c.Assertion == nil) {
+		if c.AssertionFile == "" == (c.Assertion == nil) {
 			return &ConfigError{Field: "assertion", Reason: "select exactly one assertion file or callback"}
 		}
 		allowed["assertion_file"], allowed["assertion"] = true, true

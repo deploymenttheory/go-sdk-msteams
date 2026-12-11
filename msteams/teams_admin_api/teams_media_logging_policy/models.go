@@ -9,7 +9,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid media logging policy input")
-var ErrResponse = errors.New("unexpected media logging policy response")
+var ErrResponse = client.ErrResponse
 
 // Policy retains arbitrary modern configuration fields and exact original JSON.
 // Known fields project independently; unprojectable future shapes remain raw.

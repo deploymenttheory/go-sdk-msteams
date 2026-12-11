@@ -103,15 +103,14 @@ func TestUnitUploadFailuresCloseSourceAndNeverReplay(t *testing.T) {
 		source io.Reader
 		limit  int64
 		status int
-		replay client.ReplaySafety
+
 		target string
 		want   error
 	}{
-		{"oversize", strings.NewReader("four"), 3, 200, client.ReplayNever, "", client.ErrUploadTooLarge},
-		{"read", failingReader{}, 8, 200, client.ReplayNever, "", client.ErrUploadRead},
-		{"throttled", strings.NewReader("body"), 8, 429, client.ReplayNever, "", nil},
-		{"unsafe-replay", strings.NewReader("body"), 8, 200, client.ReplaySafe, "", client.ErrRequest},
-		{"foreign", strings.NewReader("body"), 8, 200, client.ReplayNever, "https://foreign.test/v1.0/fixture", client.ErrDestination},
+		{"oversize", strings.NewReader("four"), 3, 200, "", client.ErrUploadTooLarge},
+		{"read", failingReader{}, 8, 200, "", client.ErrUploadRead},
+		{"throttled", strings.NewReader("body"), 8, 429, "", nil},
+		{"foreign", strings.NewReader("body"), 8, 200, "https://foreign.test/v1.0/fixture", client.ErrDestination},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
@@ -123,7 +122,7 @@ func TestUnitUploadFailuresCloseSourceAndNeverReplay(t *testing.T) {
 				}
 				return &http.Response{StatusCode: tc.status, Header: http.Header{"Retry-After": {"0"}}, Body: io.NopCloser(strings.NewReader(`{"error":{"code":"fixture"}}`)), Request: r}, nil
 			})}, "")
-			request := client.Request{Method: http.MethodPost, Path: []string{"v1.0", "fixture"}, Replay: tc.replay}
+			request := client.Request{Method: http.MethodPost, Path: []string{"v1.0", "fixture"}}
 			if tc.target != "" {
 				request.Path = nil
 				request.URL = tc.target
@@ -216,7 +215,7 @@ func TestUnitDownloadLimitsTruncationAndPartialWrites(t *testing.T) {
 			} else if body.closes.Load() != 1 {
 				t.Fatal("response body leaked")
 			}
-			if name == "forbidden" && len(response.Body()) == 0 {
+			if name == "forbidden" && len(response.Bytes()) == 0 {
 				t.Fatal("failure metadata lost")
 			}
 			if strings.Contains(err.Error(), "private-") {

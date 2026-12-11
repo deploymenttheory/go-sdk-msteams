@@ -2,13 +2,12 @@ package cloudcalldata
 
 import (
 	"encoding/json"
-	"errors"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 )
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected cloud call data connection response")
+var ErrResponse = client.ErrResponse
 
 // Connection is one returned cloud call data connection model. Token is the
 // credential an on-premises deployment uses to upload call data; it is secret

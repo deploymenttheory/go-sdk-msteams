@@ -4,14 +4,15 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"runtime/debug"
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
-	"github.com/go-resty/resty/v2"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
+	"resty.dev/v3"
 )
 
 var ErrSessionOption = errors.New("invalid session configuration option")
@@ -71,7 +72,26 @@ func (s *Session) requestHeaders(headers http.Header) (http.Header, error) {
 	if combined.Get("Accept") == "" {
 		combined.Set("Accept", "application/json")
 	}
+	if combined.Get("User-Agent") == "" {
+		combined.Set("User-Agent", sdkUserAgent())
+	}
 	return combined, nil
+}
+
+func sdkUserAgent() string {
+	version := "devel"
+	if build, ok := debug.ReadBuildInfo(); ok {
+		if build.Main.Path == "github.com/deploymenttheory/go-sdk-msteams" && build.Main.Version != "" {
+			version = build.Main.Version
+		}
+		for _, dep := range build.Deps {
+			if dep.Path == "github.com/deploymenttheory/go-sdk-msteams" {
+				version = dep.Version
+				break
+			}
+		}
+	}
+	return "go-sdk-msteams/" + version
 }
 
 type observation struct {
@@ -109,6 +129,9 @@ func (o *observation) attempt(response *resty.Response, err error) {
 		return
 	}
 	o.attempts++
+	if response != nil && (response.Header().Get("Deprecation") != "" || response.Header().Get("Sunset") != "") {
+		o.logger.Warn("msteams endpoint lifecycle notice", zap.String("backend", o.backend), zap.String("method", o.method), zap.Bool("deprecation", response.Header().Get("Deprecation") != ""), zap.Bool("sunset", response.Header().Get("Sunset") != ""))
+	}
 	status := responseStatus(response)
 	if o.debug {
 		o.logger.Debug("msteams request attempt", zap.String("backend", o.backend), zap.String("method", o.method), zap.Int("attempt", o.attempts), zap.Int("status", status), zap.String("outcome", safeOutcome(err)))

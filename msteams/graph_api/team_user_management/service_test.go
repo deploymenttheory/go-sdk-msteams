@@ -11,7 +11,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_user_management"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (

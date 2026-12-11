@@ -20,7 +20,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -34,26 +34,16 @@ const (
 )
 
 // Service composes the bound ConfigAPI backend with lazy forest discovery.
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService performs no I/O. Pass the backend bound to ConfigAPI's audience.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-
-func (s *Service) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
-}
-
-func (s *Service) do(ctx context.Context, request client.Request, statuses ...int) (*resty.Response, error) {
-	return client.DoExpected(ctx, s.client, request, nil, ErrResponse, statuses...)
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
 }
 
 func decodeList[T any](raw []byte, name string) ([]*T, error) {
+
 	var values []*T
 	if err := client.DecodeProperty(raw, name, &values); err != nil || values == nil {
 		return nil, client.ErrDecode
@@ -103,31 +93,28 @@ func (o *ListOptions) valid() bool {
 	return o == nil || (o.First == nil || *o.First >= 0) && (o.Skip == nil || *o.Skip >= 0)
 }
 
-func (s *Service) list(ctx context.Context, segments []string, query url.Values, command string) (*resty.Response, error) {
-	if len(query) == 0 {
-		query = nil
-	}
-	return s.do(ctx, client.Request{Method: http.MethodGet, Path: segments, Query: query, Header: configapi.CommandHeaders(command), Replay: client.ReplaySafe}, http.StatusOK)
-}
-
-func (s *Service) get(ctx context.Context, segments []string, command string) (*resty.Response, error) {
-	return s.do(ctx, client.Request{Method: http.MethodGet, Path: segments, Header: configapi.CommandHeaders(command), Replay: client.ReplaySafe}, http.StatusOK)
-}
-
 // GetTenantInformation reads the mainline attendant tenant information: the
 // default language, voice and time zone and the supported languages and
 // voices (Get-CsMainlineAttendantTenantInformation,
 // Get-CsMainlineAttendantSupportedLanguages and
 // Get-CsMainlineAttendantSupportedVoices all read this one response).
 func (s *Service) GetTenantInformation(ctx context.Context) (*TenantInformation, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
-	response, err := s.get(ctx, []string{root, "information"}, "Get-CsMainlineAttendantTenantInformation")
+	decodedResult0 := decodeOneResult[TenantInformation]{Argument1: "MainlineAttendantTenantInformation"}
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments([]string{root,
+		"information",
+	}...).SetHeaders(configapi.CommandHeaders("Get-CsMainlineAttendantTenantInformation")).SetResult(&decodedResult0).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[TenantInformation](response.Body(), "MainlineAttendantTenantInformation")
+	value := decodedResult0.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -136,9 +123,11 @@ func (s *Service) GetTenantInformation(ctx context.Context) (*TenantInformation,
 
 // ListFlows reads mainline attendant flows of every type (Get-CsMainlineAttendantFlow).
 func (s *Service) ListFlows(ctx context.Context, options *FlowListOptions) ([]*Flow, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	var query url.Values
 	if options != nil {
 		if !options.valid() || options.Type != nil && !identifier.Text(*options.Type) ||
@@ -154,11 +143,18 @@ func (s *Service) ListFlows(ctx context.Context, options *FlowListOptions) ([]*F
 		}
 		query = options.query(query)
 	}
-	response, err := s.list(ctx, []string{root, flows}, query, "Get-CsMainlineAttendantFlow")
+	decodedResult1 := decodeListResult[Flow]{Argument1: "MainlineAttendantFlowResponses"}
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments([]string{root,
+		flows}...,
+	).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("Get-CsMainlineAttendantFlow")).SetResult(&decodedResult1).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeList[Flow](response.Body(), "MainlineAttendantFlowResponses")
+	values := decodedResult1.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -167,21 +163,34 @@ func (s *Service) ListFlows(ctx context.Context, options *FlowListOptions) ([]*F
 
 // GetFlowById reads one flow of any type (Get-CsMainlineAttendantFlow -Identity).
 func (s *Service) GetFlowById(ctx context.Context, id string) (*Flow, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.getFlow(ctx, []string{root, flows, id}, id, "Get-CsMainlineAttendantFlow")
 }
 
 func (s *Service) getFlow(ctx context.Context, segments []string, id, command string) (*Flow, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.get(ctx, segments, command)
+	decodedResult2 := decodeOneResult[Flow]{Argument1: "MainlineAttendantFlowResponse"}
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments(segments...).SetHeaders(
+		configapi.CommandHeaders(command)).SetResult(&decodedResult2).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[Flow](response.Body(), "MainlineAttendantFlowResponse")
+	value := decodedResult2.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -189,17 +198,26 @@ func (s *Service) getFlow(ctx context.Context, segments []string, id, command st
 }
 
 func (s *Service) listFlows(ctx context.Context, kind string, options *ListOptions, command string) ([]*Flow, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !options.valid() {
 		return nil, nil, ErrInput
 	}
-	response, err := s.list(ctx, []string{root, flows, kind}, options.query(nil), command)
+	decodedResult3 := decodeListResult[Flow]{Argument1: "MainlineAttendantFlowResponses"}
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments([]string{root,
+		flows, kind,
+	}...).SetQueryValues(options.query(nil)).SetHeaders(configapi.CommandHeaders(command)).SetResult(&decodedResult3).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeList[Flow](response.Body(), "MainlineAttendantFlowResponses")
+	values := decodedResult3.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -207,11 +225,22 @@ func (s *Service) listFlows(ctx context.Context, kind string, options *ListOptio
 }
 
 func (s *Service) writeFlow(ctx context.Context, method string, segments []string, body map[string]any, command, property string, statuses ...int) (*Flow, *resty.Response, error) {
-	response, err := s.do(ctx, client.Request{Method: method, Path: segments, Header: configapi.CommandHeaders(command), Body: body}, statuses...)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+	decodedResult0 := decodeOneResult[Flow]{Argument1: property}
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments(segments...).SetHeaders(configapi.
+		CommandHeaders(command)).SetBody(body).SetResult(&decodedResult0).
+		Execute(method, "")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[Flow](response.Body(), property)
+	value := decodedResult0.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -219,13 +248,15 @@ func (s *Service) writeFlow(ctx context.Context, method string, segments []strin
 }
 
 func (s *Service) remove(ctx context.Context, kind, id, command string) (*resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Segment(id) {
 		return nil, ErrInput
 	}
-	return s.do(ctx, client.Request{Method: http.MethodDelete, Path: []string{root, flows, kind, id}, Header: configapi.CommandHeaders(command)}, http.StatusOK, http.StatusNoContent)
+	return s.client.NewRequest(ctx).SetPathSegments([]string{root, flows, kind, id}...).SetHeaders(configapi.CommandHeaders(command)).Delete("")
 }
 
 func related(values []RelatedConfiguration) []map[string]any {
@@ -264,11 +295,21 @@ func setOptional(body map[string]any, name string, value any) {
 // ListAppointmentBookingFlows reads appointment booking flows
 // (Get-CsMainlineAttendantAppointmentBookingFlow).
 func (s *Service) ListAppointmentBookingFlows(ctx context.Context, options *ListOptions) ([]*Flow, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.listFlows(ctx, appointmentBooking, options, "Get-CsMainlineAttendantAppointmentBookingFlow")
 }
 
 // GetAppointmentBookingFlowById reads one appointment booking flow.
 func (s *Service) GetAppointmentBookingFlowById(ctx context.Context, id string) (*Flow, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.getFlow(ctx, []string{root, flows, appointmentBooking, id}, id, "Get-CsMainlineAttendantAppointmentBookingFlow")
 }
 
@@ -276,9 +317,11 @@ func (s *Service) GetAppointmentBookingFlowById(ctx context.Context, id string) 
 // (New-CsMainlineAttendantAppointmentBookingFlow). It is never replayed
 // automatically; reconcile a lost response by listing for the name.
 func (s *Service) CreateAppointmentBookingFlow(ctx context.Context, request CreateAppointmentBookingFlowRequest) (*Flow, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(request.Name) || !identifier.Text(request.Description) || !validAPIDefinitions(request.APIDefinitions) {
 		return nil, nil, ErrInput
 	}
@@ -295,9 +338,11 @@ func (s *Service) CreateAppointmentBookingFlow(ctx context.Context, request Crea
 // UpdateAppointmentBookingFlowById replaces an appointment booking flow
 // (Set-CsMainlineAttendantAppointmentBookingFlow).
 func (s *Service) UpdateAppointmentBookingFlowById(ctx context.Context, id string, request UpdateAppointmentBookingFlowRequest) (*Flow, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(id) || !validAPIDefinitions(request.APIDefinitions) {
 		return nil, nil, ErrInput
 	}
@@ -319,6 +364,11 @@ func (s *Service) UpdateAppointmentBookingFlowById(ctx context.Context, id strin
 // DeleteAppointmentBookingFlowById removes an appointment booking flow
 // (Remove-CsMainlineAttendantAppointmentBookingFlow).
 func (s *Service) DeleteAppointmentBookingFlowById(ctx context.Context, id string) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	return s.remove(ctx, appointmentBooking, id, "Remove-CsMainlineAttendantAppointmentBookingFlow")
 }
 
@@ -366,11 +416,21 @@ func EncodeKnowledgeBase(value KnowledgeBase) (string, error) {
 // ListQuestionAnswerFlows reads question and answer flows
 // (Get-CsMainlineAttendantQuestionAnswerFlow).
 func (s *Service) ListQuestionAnswerFlows(ctx context.Context, options *ListOptions) ([]*Flow, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.listFlows(ctx, questionAnswer, options, "Get-CsMainlineAttendantQuestionAnswerFlow")
 }
 
 // GetQuestionAnswerFlowById reads one question and answer flow.
 func (s *Service) GetQuestionAnswerFlowById(ctx context.Context, id string) (*Flow, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.getFlow(ctx, []string{root, flows, questionAnswer, id}, id, "Get-CsMainlineAttendantQuestionAnswerFlow")
 }
 
@@ -378,9 +438,11 @@ func (s *Service) GetQuestionAnswerFlowById(ctx context.Context, id string) (*Fl
 // (New-CsMainlineAttendantQuestionAnswerFlow). The service indexes the
 // knowledge base asynchronously. It is never replayed automatically.
 func (s *Service) CreateQuestionAnswerFlow(ctx context.Context, request CreateQuestionAnswerFlowRequest) (*Flow, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(request.Name) || !identifier.Text(request.Description) {
 		return nil, nil, ErrInput
 	}
@@ -397,9 +459,11 @@ func (s *Service) CreateQuestionAnswerFlow(ctx context.Context, request CreateQu
 // UpdateQuestionAnswerFlowById replaces a question and answer flow
 // (Set-CsMainlineAttendantQuestionAnswerFlow).
 func (s *Service) UpdateQuestionAnswerFlowById(ctx context.Context, id string, request UpdateQuestionAnswerFlowRequest) (*Flow, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
@@ -418,23 +482,39 @@ func (s *Service) UpdateQuestionAnswerFlowById(ctx context.Context, id string, r
 // DeleteQuestionAnswerFlowById removes a question and answer flow
 // (Remove-CsMainlineAttendantQuestionAnswerFlow).
 func (s *Service) DeleteQuestionAnswerFlowById(ctx context.Context, id string) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	return s.remove(ctx, questionAnswer, id, "Remove-CsMainlineAttendantQuestionAnswerFlow")
 }
 
 // ListSpamDetectionTemplates reads spam detection templates
 // (Get-CsMainlineAttendantSpamDetectionTemplate).
 func (s *Service) ListSpamDetectionTemplates(ctx context.Context, options *ListOptions) ([]*SpamDetectionTemplate, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !options.valid() {
 		return nil, nil, ErrInput
 	}
-	response, err := s.list(ctx, []string{root, flows, spamTemplate}, options.query(nil), "Get-CsMainlineAttendantSpamDetectionTemplate")
+	decodedResult4 := decodeListResult[SpamDetectionTemplate]{
+		Argument1: "SpamDetectionTemplates"}
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments([]string{root,
+		flows, spamTemplate,
+	}...,
+	).SetQueryValues(options.query(nil)).SetHeaders(configapi.CommandHeaders("Get-CsMainlineAttendantSpamDetectionTemplate")).SetResult(&decodedResult4).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	values, err := decodeList[SpamDetectionTemplate](response.Body(), "SpamDetectionTemplates")
+	values := decodedResult4.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -443,17 +523,28 @@ func (s *Service) ListSpamDetectionTemplates(ctx context.Context, options *ListO
 
 // GetSpamDetectionTemplateById reads one spam detection template.
 func (s *Service) GetSpamDetectionTemplateById(ctx context.Context, id string) (*SpamDetectionTemplate, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(id) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.get(ctx, []string{root, flows, spamTemplate, id}, "Get-CsMainlineAttendantSpamDetectionTemplate")
+	decodedResult5 := decodeOneResult[SpamDetectionTemplate]{
+		Argument1: "SpamDetectionTemplate"}
+
+	response, err := s.client.NewRequest(
+		ctx).SetPathSegments([]string{root,
+		flows, spamTemplate,
+
+		id}...).SetHeaders(configapi.CommandHeaders("Get-CsMainlineAttendantSpamDetectionTemplate")).SetResult(&decodedResult5).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[SpamDetectionTemplate](response.Body(), "SpamDetectionTemplate")
+	value := decodedResult5.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -483,11 +574,22 @@ func spamBody(body map[string]any, target *CallTarget, inclusion, exclusion []st
 }
 
 func (s *Service) writeTemplate(ctx context.Context, method string, segments []string, body map[string]any, command string, statuses ...int) (*SpamDetectionTemplate, *resty.Response, error) {
-	response, err := s.do(ctx, client.Request{Method: method, Path: segments, Header: configapi.CommandHeaders(command), Body: body}, statuses...)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+	decodedResult1 := decodeOneResult[SpamDetectionTemplate]{Argument1: "SpamDetectionTemplate"}
+
+	response, err := s.client.NewRequest(
+		ctx,
+	).SetPathSegments(segments...).SetHeaders(configapi.
+		CommandHeaders(command)).SetBody(body).SetResult(&decodedResult1).
+		Execute(method, "")
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeOne[SpamDetectionTemplate](response.Body(), "SpamDetectionTemplate")
+	value := decodedResult1.Value
+
 	if err != nil {
 		return nil, response, err
 	}
@@ -499,9 +601,11 @@ func (s *Service) writeTemplate(ctx context.Context, method string, segments []s
 // and limited to 500 characters, as in the module. It is never replayed
 // automatically; reconcile a lost response by listing for the name.
 func (s *Service) CreateSpamDetectionTemplate(ctx context.Context, request CreateSpamDetectionTemplateRequest) (*SpamDetectionTemplate, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Text(request.Name) || !identifier.Text(request.Description) || !validDescription(request.Description) {
 		return nil, nil, ErrInput
 	}
@@ -526,9 +630,11 @@ func (s *Service) CreateSpamDetectionTemplate(ctx context.Context, request Creat
 // UpdateSpamDetectionTemplateById replaces a spam detection template
 // (Set-CsMainlineAttendantSpamDetectionTemplate).
 func (s *Service) UpdateSpamDetectionTemplateById(ctx context.Context, id string, request UpdateSpamDetectionTemplateRequest) (*SpamDetectionTemplate, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Segment(id) || request.Description != nil && !validDescription(*request.Description) {
 		return nil, nil, ErrInput
 	}
@@ -550,5 +656,10 @@ func (s *Service) UpdateSpamDetectionTemplateById(ctx context.Context, id string
 // DeleteSpamDetectionTemplateById removes a spam detection template
 // (Remove-CsMainlineAttendantSpamDetectionTemplate).
 func (s *Service) DeleteSpamDetectionTemplateById(ctx context.Context, id string) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	return s.remove(ctx, spamTemplate, id, "Remove-CsMainlineAttendantSpamDetectionTemplate")
 }

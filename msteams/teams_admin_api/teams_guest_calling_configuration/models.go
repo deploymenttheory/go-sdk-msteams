@@ -9,7 +9,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid guest calling configuration input")
-var ErrResponse = errors.New("unexpected guest calling configuration HTTP status")
+var ErrResponse = client.ErrResponse
 
 type Configuration struct {
 	Identity            *string                    `json:"Identity"`

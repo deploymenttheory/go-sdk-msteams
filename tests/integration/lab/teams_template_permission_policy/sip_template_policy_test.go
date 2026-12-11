@@ -7,7 +7,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	permission "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_template_permission_policy"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func templatePermissionProjection(v *permission.Policy) map[string]any {

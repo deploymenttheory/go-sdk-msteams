@@ -3,7 +3,6 @@ package teamsmedialoggingpolicy
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"slices"
 	"strings"
 
@@ -12,7 +11,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyfilter"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const resourceName = "TeamsMediaLoggingPolicy"
@@ -20,45 +19,36 @@ const getCommand = "Get-CsTeamsMediaLoggingPolicy"
 const grantCommand = "Grant-CsTeamsMediaLoggingPolicy"
 
 // Service uses the injected Teams ConfigAPI client and its forest discovery.
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService performs no I/O. The backend must use the Teams ConfigAPI audience.
 // The root client supplies its shared, identity-bound ConfigAPI backend.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-func (s *Service) ready(ctx context.Context) error {
-	if e := client.CheckContext(ctx); e != nil {
-		return e
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
 }
+
 func path(id string) []string {
+
 	p := []string{"Skype.Policy", "configurations", resourceName}
 	if id != "" {
 		p = append(p, "configuration", id)
 	}
 	return p
 }
-func (s *Service) do(ctx context.Context, command string, request client.Request, result any, statuses ...int) (*resty.Response, error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, e
-	}
-	request.Header = configapi.CommandHeaders(command)
-	return client.DoExpected(ctx, s.client, request, result, ErrResponse, statuses...)
-}
 
 // GetById reads one explicit identity, escaped as one whole route segment.
 func (s *Service) GetById(ctx context.Context, id string) (*Policy, *resty.Response, error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, nil, e
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
 	}
+
 	if !identifier.Opaque(id) {
 		return nil, nil, ErrInput
 	}
 	var v Policy
-	r, e := s.do(ctx, getCommand, client.Request{Method: http.MethodGet, Path: path(id), Replay: client.ReplaySafe}, &v, http.StatusOK)
+	r, e := s.client.NewRequest(ctx).SetPathSegments(path(id)...).SetHeaders(configapi.CommandHeaders(getCommand)).SetResult((&v)).Get("")
 	if e != nil {
 		return nil, r, e
 	}
@@ -70,8 +60,13 @@ func (s *Service) GetById(ctx context.Context, id string) (*Policy, *resty.Respo
 
 // List reads a bare collection with a stable, case-insensitive Global-first partition.
 func (s *Service) List(ctx context.Context) ([]Policy, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	var raw json.RawMessage
-	r, e := s.do(ctx, getCommand, client.Request{Method: http.MethodGet, Path: path(""), Replay: client.ReplaySafe}, &raw, http.StatusOK)
+	r, e := s.client.NewRequest(ctx).SetPathSegments(path("")...).SetHeaders(configapi.CommandHeaders(getCommand)).SetResult((&raw)).Get("")
 	if e != nil {
 		return nil, r, e
 	}
@@ -95,9 +90,11 @@ func (s *Service) List(ctx context.Context) ([]Policy, *resty.Response, error) {
 // ListFiltered applies local Identity/Tag wildcard selection. Whitespace selects
 // the complete collection as in the mapped modern helper.
 func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]Policy, *resty.Response, error) {
-	if e := s.ready(ctx); e != nil {
-		return nil, nil, e
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
 	}
+
 	if strings.TrimSpace(pattern) == "" {
 		return s.List(ctx)
 	}

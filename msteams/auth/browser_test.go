@@ -196,7 +196,7 @@ func TestUnitBrowserCallbackRequiresStateBeforeErrorOrCode(t *testing.T) {
 			request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			response := httptest.NewRecorder()
 			browserCallback("localhost:1234", "expected", results).ServeHTTP(response, request)
-			if response.Code != tc.want || (len(results) == 1) != tc.publish || strings.Contains(response.Body.String(), "fixture-secret") {
+			if response.Code != tc.want || len(results) == 1 != tc.publish || strings.Contains(response.Body.String(), "fixture-secret") {
 				t.Fatal("callback accepted invalid state or exposed diagnostic text")
 			}
 		})

@@ -23,7 +23,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
@@ -412,7 +412,7 @@ func compareObservation(want Expected, got Observation) []Difference {
 	if got.Response != nil {
 		status = got.Response.StatusCode()
 		differences = append(differences, compareHeaders(want.Headers, got.Response.Header(), "result.headers")...)
-		if want.Body != nil && !slices.Equal(want.Body, got.Response.Body()) {
+		if want.Body != nil && !slices.Equal(want.Body, got.Response.Bytes()) {
 			differences = append(differences, Difference{Path: "result.body", Kind: "different-value"})
 		}
 	} else if want.Body != nil || len(want.Headers) != 0 {

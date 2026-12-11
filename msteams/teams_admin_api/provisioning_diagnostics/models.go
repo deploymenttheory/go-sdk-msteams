@@ -11,7 +11,7 @@ import (
 var ErrInput = errors.New("provisioning diagnostics input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected provisioning diagnostics response")
+var ErrResponse = client.ErrResponse
 
 // DirectoryDiagnosticQuery selects Business Voice Directory diagnostic rows
 // (Get-CsBusinessVoiceDirectoryDiagnosticData). Table, Region and PartitionKey

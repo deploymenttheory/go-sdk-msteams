@@ -118,7 +118,7 @@ func TestUnitConfigurationCoercedReadUsesRootClient(t *testing.T) {
 	const body = `{"Identity":37,"AllowIPVideo":"False","ScreenSharingMode":9007199254740993,"AllowMeetNow":1,"Future":{"keep":true}}`
 	run(t, testutil.Case{Name: "own-coerced-root-read", Steps: []testutil.Exchange{compiledWire("GET", collection+"/configuration/Global", "Get-CsTeamsGuestMeetingConfiguration", nil, 200, body)}, Want: testutil.Expected{Status: 200, Body: []byte(body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		value, response, err := sdk.TeamsAdminAPI.TeamsGuestMeetingConfigurations.GetById(ctx, "Global")
-		if err != nil || value == nil || response == nil || !bytes.Equal(response.Body(), []byte(body)) || !bytes.Equal(value.RawJSON, []byte(body)) {
+		if err != nil || value == nil || response == nil || !bytes.Equal(response.Bytes(), []byte(body)) || !bytes.Equal(value.RawJSON, []byte(body)) {
 			t.Fatal("root read lost its model, receipt or raw snapshot")
 		}
 		if value.Identity == nil || *value.Identity != "37" || value.AllowIPVideo == nil || *value.AllowIPVideo || value.AllowMeetNow == nil || !*value.AllowMeetNow || value.ScreenSharingMode == nil || *value.ScreenSharingMode != "9007199254740993" || value.RawFields["Future"] == nil {

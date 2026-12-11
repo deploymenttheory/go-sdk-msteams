@@ -15,7 +15,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	sc "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/shifts_connections"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -377,7 +377,7 @@ func TestUnitShiftsConnectionsNilContextServiceAndSecretsAreGuarded(t *testing.T
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := sc.NewService(nil).Validate(ctx, sc.ValidateRequest{}); !errors.Is(err, context.Canceled) {
+	if _, _, err := sc.NewService(nil).ListConnectors(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled context accepted")
 	}
 	secret := sc.Settings{"clientSecret": "do-not-print"}

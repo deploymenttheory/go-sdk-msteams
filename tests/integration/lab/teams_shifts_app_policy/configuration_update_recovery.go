@@ -6,7 +6,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	shiftsApp "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_shifts_app_policy"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func shiftsAppSingleton(sdk *msteams.Client) labkit.SingletonConfiguration {

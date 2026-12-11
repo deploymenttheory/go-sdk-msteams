@@ -147,7 +147,7 @@ func TestUnitTenantIdentityEscapingAndMutationErrors(t *testing.T) {
 		run(t, testutil.Case{Name: fmt.Sprint("denied-", status), Mode: auth.Application, Steps: []testutil.Exchange{discovery(t), wire("PUT", collection+"/configuration/Global", setCommand, json.RawMessage(`{"Identity":"Global"}`), status, `{"Code":"FutureDenied","Message":"fixture private text"}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			r, e := sdk.TeamsAdminAPI.TenantFederationConfigurations.UpdateById(ctx, "Global", configuration.UpdateRequest{})
 			var api *client.APIError
-			if !errors.As(e, &api) || api.StatusCode != status || r == nil || !strings.Contains(string(r.Body()), "fixture private text") || strings.Contains(fmt.Sprint(e), "fixture private text") {
+			if !errors.As(e, &api) || api.StatusCode != status || r == nil || !strings.Contains(string(r.Bytes()), "fixture private text") || strings.Contains(fmt.Sprint(e), "fixture private text") {
 				return testutil.Observation{Err: errors.New("error classification/metadata/redaction differs")}
 			}
 			return testutil.Observation{Response: r}

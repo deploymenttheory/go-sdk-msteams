@@ -11,12 +11,15 @@ import (
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 type Client struct{ scope *client.Scope }
 
-func New(scope *client.Scope) *Client { return &Client{scope: scope} }
+func New(scope *client.Scope) *Client {
+	scope = scope.Bind(client.TeamsAdmin)
+	return &Client{scope: scope}
+}
 func (s *Client) Ready(ctx context.Context) error {
 	if err := client.CheckContext(ctx); err != nil {
 		return err
@@ -29,7 +32,11 @@ func (s *Client) Ready(ctx context.Context) error {
 	}
 	return nil
 }
-func (s *Client) Do(ctx context.Context, command, method string, path []string, query url.Values, body any, replay client.ReplaySafety) (*resty.Response, error) {
+func (s *Client) NewRequest(ctx context.Context) *client.RequestBuilder {
+	return client.NewRequest(ctx, s.execute)
+}
+func (s *Client) execute(ctx context.Context, request client.Request, result any) (*resty.Response, error) {
+	command, method, path, query, body := request.Header.Get("X-MS-CmdletName"), request.Method, request.Path, request.Query, request.Body
 	if err := s.Ready(ctx); err != nil {
 		return nil, err
 	}
@@ -59,9 +66,9 @@ func (s *Client) Do(ctx context.Context, command, method string, path []string, 
 	if encoded := query.Encode(); encoded != "" {
 		destination += "?" + encoded
 	}
-	response, err := s.scope.Do(ctx, client.Request{Method: method, URL: destination, Header: h, Body: body, Replay: replay}, nil)
+	response, err := (s.scope).NewRequest(ctx).SetHeaders(h).SetBody(body).SetResult(result).Execute(method, destination)
 	if response != nil {
-		err = classifyError(err, response.StatusCode(), response.Body())
+		err = classifyError(err, response.StatusCode(), response.Bytes())
 	}
 	return response, err
 }

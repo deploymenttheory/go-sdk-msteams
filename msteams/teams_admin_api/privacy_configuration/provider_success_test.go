@@ -36,7 +36,7 @@ func TestUnitPrivacyPatchTypedSuccessAndMalformedResponse(t *testing.T) {
 					value, response, err := sdk.TeamsAdminAPI.PrivacyConfigurations.UpdateById(ctx, "Global", resource.UpdateRequest{
 						Settings: resource.Settings{EnablePrivacyMode: policy.Set(false), AutoInitiateContacts: policy.Null[bool]()},
 					})
-					if response == nil || response.StatusCode() != 200 || string(response.Body()) != tc.response {
+					if response == nil || response.StatusCode() != 200 || string(response.Bytes()) != tc.response {
 						t.Fatal("patch lost the received HTTP response")
 					}
 					if tc.wantError != nil {

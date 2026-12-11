@@ -36,7 +36,7 @@ func TestUnitPrivateMigrationRejectsOtherCloudPrefixesOnSameHost(t *testing.T) {
 			wrong = "https://teams.microsoft.com/fabric/templates/api/channels/privateChannelMigrationStatus"
 		}
 		for _, url := range []string{wrong, "https://teams.microsoft.com/fabric/templates/api-foreign/channels/privateChannelMigrationStatus", "https://foreign.invalid/fabric/templates/api/channels/privateChannelMigrationStatus"} {
-			if _, err := scope.Do(t.Context(), client.Request{Method: "GET", URL: url}, nil); !errors.Is(err, client.ErrDestination) {
+			if _, err := (scope).NewRequest(t.Context()).Execute("GET", url); !errors.Is(err, client.ErrDestination) {
 				t.Fatal("foreign namespace accepted")
 			}
 		}
@@ -82,7 +82,7 @@ func TestUnitRegionScopeSurvivesRejectedTokenRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err := scope.Do(t.Context(), client.Request{Method: "GET", Path: []string{"api", "tms", "prod", "users", "fixture", "region"}, Replay: client.ReplaySafe, RefreshOnUnauthorized: true}, nil)
+	response, err := (scope).NewRequest(t.Context()).SetPathSegments([]string{"api", "tms", "prod", "users", "fixture", "region"}...).Execute("GET", "")
 	if err != nil || response.StatusCode() != 200 || calls != 2 || exchanges.Load() != 2 {
 		t.Fatal("scoped rejected-token refresh failed")
 	}

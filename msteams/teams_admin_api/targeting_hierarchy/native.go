@@ -13,7 +13,7 @@ import (
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var tenantID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -40,16 +40,13 @@ func ready(ctx context.Context, scope *client.Scope, backend client.Backend) err
 	_, err := scope.Session().Info()
 	return err
 }
-func (s *V1Service) ready(ctx context.Context) error {
-	if s == nil {
-		return ready(ctx, nil, client.Targeting)
-	}
-	if err := ready(ctx, s.scope, client.Targeting); err != nil {
-		return err
-	}
-	return s.scope.ValidateRequest(request(http.MethodGet, "api", "rest", "v1", "nodes", "upload", "status"))
-}
+
 func (s *V2Service) tenant(ctx context.Context) (string, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return "", err
+	}
+
 	var scope *client.Scope
 	if s != nil {
 		scope = s.scope
@@ -69,7 +66,7 @@ func (s *V2Service) tenant(ctx context.Context) (string, error) {
 func request(method string, parts ...string) client.Request {
 	r := client.Request{Method: method, Path: parts, Header: http.Header{"Accept": {"application/json"}}}
 	if method == http.MethodGet {
-		r.Replay = client.ReplaySafe
+
 	}
 	return r
 }
@@ -83,46 +80,60 @@ func validOperationID(value string) bool {
 // GetOperation performs one native status read. Blank requestID selects latest;
 // a supplied selector is encoded as a query value, never interpolated into a URL.
 func (s *V1Service) GetOperationById(ctx context.Context, requestID string) (*RetailOperation, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	req := request(http.MethodGet, "api", "rest", "v1", "nodes", "upload", "status")
 	if strings.TrimSpace(requestID) != "" {
 		req.Query = url.Values{"requestId": {requestID}}
 	}
-	response, err := s.scope.Do(ctx, req, nil)
+
+	var value RetailOperation
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&value).
+		Execute(req.Method, req.URL)
 	if err != nil {
 		return nil, response, err
 	}
-	var value RetailOperation
-	if json.Unmarshal(response.Body(), &value) != nil {
-		return nil, response, client.ErrDecode
-	}
+
 	return &value, response, nil
 }
 
 // Delete sends one native singleton delete. It does not pre-read, replay or
 // manufacture an inverse operation for this tenant-wide mutation.
 func (s *V1Service) Delete(ctx context.Context) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
-	return s.scope.Do(ctx, request(http.MethodDelete, "api", "rest", "v1", "nodes", "hierarchy"), nil)
+
+	return s.scope.NewRequest(ctx).SetPathSegments(request(http.MethodDelete, "api", "rest", "v1", "nodes", "hierarchy").Path...).SetQueryValues(request(http.MethodDelete, "api", "rest", "v1", "nodes", "hierarchy").Query).SetHeaders(request(http.MethodDelete, "api", "rest", "v1", "nodes", "hierarchy").Header).SetBody(request(http.MethodDelete, "api", "rest", "v1", "nodes", "hierarchy").Body).Execute(request(http.MethodDelete, "api", "rest", "v1", "nodes", "hierarchy").Method, request(http.MethodDelete, "api", "rest", "v1", "nodes", "hierarchy").URL)
 }
 
 // GetHierarchy returns status-bearing opaque response data. No complete hierarchy
 // response schema is established by the pinned upload's existence probe.
 func (s *V2Service) GetHierarchy(ctx context.Context) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	tenant, err := s.tenant(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return s.scope.Do(ctx, request(http.MethodGet, v2Path(tenant)...), nil)
+	return s.scope.NewRequest(ctx).SetPathSegments(request(http.MethodGet, v2Path(tenant)...).Path...).SetQueryValues(request(http.MethodGet, v2Path(tenant)...).Query).SetHeaders(request(http.MethodGet, v2Path(tenant)...).Header).SetBody(request(http.MethodGet, v2Path(tenant)...).Body).Execute(request(http.MethodGet, v2Path(tenant)...).Method, request(http.MethodGet, v2Path(tenant)...).URL)
 }
 
 // CreateHierarchy sends the evidenced singleton body with the bound tenant ID
 // and Operational Hierarchy name. Response data remains opaque/status-bearing.
 func (s *V2Service) CreateHierarchy(ctx context.Context) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	tenant, err := s.tenant(ctx)
 	if err != nil {
 		return nil, err
@@ -132,10 +143,15 @@ func (s *V2Service) CreateHierarchy(ctx context.Context) (*resty.Response, error
 		ID          string `json:"id"`
 		DisplayName string `json:"displayName"`
 	}{tenant, "Operational Hierarchy"}
-	return s.scope.Do(ctx, req, nil)
+	return s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).Execute(req.Method, req.URL)
 }
 
 func (s *V2Service) GetOperationById(ctx context.Context, operationID string) (*HierarchyOperation, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	tenant, err := s.tenant(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -146,23 +162,40 @@ func (s *V2Service) GetOperationById(ctx context.Context, operationID string) (*
 	if !validOperationID(operationID) {
 		return nil, nil, client.ErrRequest
 	}
-	response, err := s.scope.Do(ctx, request(http.MethodGet, v2Path(tenant, "operations", operationID)...), nil)
+
+	var value HierarchyOperation
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(request(
+		http.MethodGet, v2Path(tenant,
+			"operations",
+			operationID,
+		)...,
+	).Path...,
+	).SetQueryValues(request(http.MethodGet,
+
+		v2Path(tenant, "operations", operationID)...).Query).
+		SetHeaders(request(
+			http.MethodGet, v2Path(tenant, "operations", operationID)...).Header).SetBody(request(http.MethodGet, v2Path(tenant,
+
+		"operations", operationID)...).Body).SetResult(&value).
+		Execute(request(http.MethodGet, v2Path(tenant, "operations", operationID)...).Method, request(http.MethodGet, v2Path(tenant, "operations", operationID)...).URL)
 	if err != nil {
 		return nil, response, err
 	}
-	var value HierarchyOperation
-	if json.Unmarshal(response.Body(), &value) != nil {
-		return nil, response, client.ErrDecode
-	}
+
 	return &value, response, nil
 }
 
 func (s *V2Service) Delete(ctx context.Context) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	tenant, err := s.tenant(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return s.scope.Do(ctx, request(http.MethodDelete, v2Path(tenant)...), nil)
+	return s.scope.NewRequest(ctx).SetPathSegments(request(http.MethodDelete, v2Path(tenant)...).Path...).SetQueryValues(request(http.MethodDelete, v2Path(tenant)...).Query).SetHeaders(request(http.MethodDelete, v2Path(tenant)...).Header).SetBody(request(http.MethodDelete, v2Path(tenant)...).Body).Execute(request(http.MethodDelete, v2Path(tenant)...).Method, request(http.MethodDelete, v2Path(tenant)...).URL)
 }
 
 func csvPart(input CSV) (client.MultipartPart, error) {
@@ -194,9 +227,13 @@ func rejectCSV(ctx context.Context, input CSV, reason error) error {
 	return reason
 }
 
-func decodeImport(response *resty.Response, version Version) (*ImportResult, error) {
+func decodeImport(response []byte,
+
+	version Version) (*ImportResult, error) {
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(response.Body(), &fields) != nil || fields == nil {
+	if json.Unmarshal([]byte(response),
+
+		&fields) != nil || fields == nil {
 		return nil, client.ErrDecode
 	}
 	result := &ImportResult{RawFields: fields}
@@ -217,9 +254,11 @@ func decodeImport(response *resty.Response, version Version) (*ImportResult, err
 // ImportCSV streams one multipart request and always owns/closes Body, including
 // validation failure. It never parses/converts CSV, creates a hierarchy or polls.
 func (s *V1Service) ImportCSV(ctx context.Context, input CSV) (*ImportResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
-		return nil, nil, rejectCSV(ctx, input, err)
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
 	}
+
 	part, err := csvPart(input)
 	if err != nil {
 		return nil, nil, rejectCSV(ctx, input, err)
@@ -228,10 +267,17 @@ func (s *V1Service) ImportCSV(ctx context.Context, input CSV) (*ImportResult, *r
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeImport(response, V1)
+	value, err := decodeImport(response.Bytes(),
+
+		V1)
 	return value, response, err
 }
 func (s *V2Service) ImportCSV(ctx context.Context, input CSV) (*ImportResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	tenant, err := s.tenant(ctx)
 	if err != nil {
 		return nil, nil, rejectCSV(ctx, input, err)
@@ -244,6 +290,8 @@ func (s *V2Service) ImportCSV(ctx context.Context, input CSV) (*ImportResult, *r
 	if err != nil {
 		return nil, response, err
 	}
-	value, err := decodeImport(response, V2)
+	value, err := decodeImport(response.Bytes(),
+
+		V2)
 	return value, response, err
 }

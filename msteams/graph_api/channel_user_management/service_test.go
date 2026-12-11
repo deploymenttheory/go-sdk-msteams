@@ -16,7 +16,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"
 	management "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_user_management"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (

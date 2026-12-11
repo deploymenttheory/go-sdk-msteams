@@ -69,7 +69,7 @@ func TestUnitValidationAndCancellationMakeNoRequests(t *testing.T) {
 		}
 		canceled, stop := context.WithCancel(ctx)
 		stop()
-		if _, _, e := s.UpdateById(canceled, "Global", resource.UpdateRequest{}); !errors.Is(e, context.Canceled) {
+		if _, _, e := s.List(canceled); !errors.Is(e, context.Canceled) {
 			t.Fatal("cancellation lost")
 		}
 		for _, empty := range []*resource.Service{nil, {}, resource.NewService(nil)} {

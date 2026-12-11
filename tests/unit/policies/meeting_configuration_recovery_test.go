@@ -70,11 +70,11 @@ func TestUnitMeetingAndGuestConfigurationFailuresKeepCallerRecoveryIndependent(t
 						t.Fatal("meeting acceptance lost typed preparation or fabricated persistence")
 					}
 					failed, response, err := guests.UpdateById(ctx, "Global", guest.UpdateRequest{Settings: guest.Settings{AllowMeetNow: policy.Set(false)}})
-					if !errors.Is(err, tc.want) || response == nil || response.StatusCode() != tc.status || !bytes.Equal(response.Body(), tc.reply) || failed != nil {
+					if !errors.Is(err, tc.want) || response == nil || response.StatusCode() != tc.status || !bytes.Equal(response.Bytes(), tc.reply) || failed != nil {
 						t.Fatal("later guest failure confused families or lost its actual receipt/acceptance")
 					}
 					observed, response, err := guests.GetById(ctx, "Global")
-					if err != nil || response == nil || observed == nil || observed.AllowMeetNow == nil || *observed.AllowMeetNow != tc.observedEnabled || !bytes.Equal(response.Body(), tc.observed) {
+					if err != nil || response == nil || observed == nil || observed.AllowMeetNow == nil || *observed.AllowMeetNow != tc.observedEnabled || !bytes.Equal(response.Bytes(), tc.observed) {
 						t.Fatal("explicit reconciliation read lost its own observed state")
 					}
 					value, response, err := guests.UpdateById(ctx, "Global", guest.UpdateRequest{Settings: guest.Settings{AllowMeetNow: policy.Set(*guestBefore.AllowMeetNow)}})

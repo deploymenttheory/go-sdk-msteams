@@ -11,7 +11,7 @@ import (
 var ErrInput = errors.New("call template input is invalid")
 
 // ErrResponse identifies an undeclared successful HTTP status.
-var ErrResponse = errors.New("unexpected call template response")
+var ErrResponse = client.ErrResponse
 
 // AgentViewPermission values for auto recording templates (wire integers).
 const (

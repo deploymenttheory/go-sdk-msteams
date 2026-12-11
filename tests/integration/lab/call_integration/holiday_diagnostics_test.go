@@ -7,7 +7,7 @@ import (
 
 	sched "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/schedules"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func logHolidayFailure(t *testing.T, response *resty.Response, values []*sched.HolidayRecord, err error) {

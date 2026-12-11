@@ -104,7 +104,7 @@ func TestUnitTeamsTokenPaginationPreservesQueryBodyAndTreatsNextLinkAsToken(t *t
 		return paginationResponse(r, 200, `{"users":[3],"@nextLink":null}`), nil
 	})}, "commercial")
 	body := map[string]string{"query": "original"}
-	pager, err := teamsadminapi.NewTokenPager[int](scope, client.Request{Method: http.MethodPost, Path: []string{"fixture", "users"}, Query: url.Values{"filter": {"name eq 'A & B'"}, "pageSize": {"2"}}, Body: body, Replay: client.ReplaySafe}, teamsadminapi.TokenPageFormat{ItemsField: "users", TokenField: "@nextLink", QueryParameter: "$skiptoken"}, client.PagingOptions{})
+	pager, err := teamsadminapi.NewTokenPager[int](scope, client.Request{Method: http.MethodPost, Path: []string{"fixture", "users"}, Query: url.Values{"filter": {"name eq 'A & B'"}, "pageSize": {"2"}}, Body: body}, teamsadminapi.TokenPageFormat{ItemsField: "users", TokenField: "@nextLink", QueryParameter: "$skiptoken"}, client.PagingOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestUnitOffsetPaginationContinuesAfterShortPages(t *testing.T) {
 		}
 		return paginationResponse(r, 200, []string{`[1,2]`, `[3]`, `[]`}[calls-1]), nil
 	})}, "commercial")
-	pager, err := teamsadminapi.NewOffsetPager[int](scope, client.Request{Method: http.MethodGet, Path: []string{"fixture", "instances"}, Query: url.Values{"skip": {"5"}, "top": {"10"}, "filter": {"stable"}}, Replay: client.ReplaySafe}, "", "skip", client.PagingOptions{})
+	pager, err := teamsadminapi.NewOffsetPager[int](scope, client.Request{Method: http.MethodGet, Path: []string{"fixture", "instances"}, Query: url.Values{"skip": {"5"}, "top": {"10"}, "filter": {"stable"}}}, "", "skip", client.PagingOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestUnitTeamsTokenLoopsStopBeforeAnotherCredentialRequest(t *testing.T) {
 		calls++
 		return paginationResponse(r, 200, `{"agents":[1],"continuationToken":"repeat"}`), nil
 	})}, "commercial")
-	pager, err := teamsadminapi.NewTokenPager[int](scope, client.Request{Method: http.MethodGet, Path: []string{"fixture", "agents"}, Replay: client.ReplaySafe}, teamsadminapi.TokenPageFormat{ItemsField: "agents", TokenField: "continuationToken", QueryParameter: "continuationToken"}, client.PagingOptions{})
+	pager, err := teamsadminapi.NewTokenPager[int](scope, client.Request{Method: http.MethodGet, Path: []string{"fixture", "agents"}}, teamsadminapi.TokenPageFormat{ItemsField: "agents", TokenField: "continuationToken", QueryParameter: "continuationToken"}, client.PagingOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +337,7 @@ func TestUnitPaginationConfigurationAndOffsetOverflow(t *testing.T) {
 	t.Parallel()
 	calls := 0
 	scope, _, _ := transportScope(t, client.TeamsAdmin, &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) { calls++; return paginationResponse(r, 200, `[1]`), nil })}, "commercial")
-	request := client.Request{Method: http.MethodGet, Path: []string{"fixture"}, Replay: client.ReplaySafe}
+	request := client.Request{Method: http.MethodGet, Path: []string{"fixture"}}
 	for _, query := range []url.Values{{"skip": {"-1"}}, {"skip": {"0", "1"}}, {"skip": {"not-an-offset"}}} {
 		r := request
 		r.Query = query
@@ -346,7 +346,8 @@ func TestUnitPaginationConfigurationAndOffsetOverflow(t *testing.T) {
 		}
 	}
 	unsafe := request
-	unsafe.Replay = client.ReplayNever
+	unsafe.Method = http.MethodPatch
+
 	if _, err := teamsadminapi.NewOffsetPager[int](scope, unsafe, "", "skip", client.PagingOptions{}); !errors.Is(err, client.ErrPagination) {
 		t.Fatal("unsafe operation accepted")
 	}

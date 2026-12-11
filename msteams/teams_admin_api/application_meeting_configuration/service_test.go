@@ -313,7 +313,7 @@ func TestUnitIdentityEscapingAndMutationDenialPreserveMetadata(t *testing.T) {
 		run(t, testutil.Case{Name: fmt.Sprint("denied-", status), Mode: auth.Application, Steps: []testutil.Exchange{discovery(t), wire("PUT", collection+"/configuration/Global", setCommand, json.RawMessage(`{"Identity":"Global"}`), status, `{"code":"FutureDenied","message":"fixture private text"}`)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			r, e := sdk.TeamsAdminAPI.ApplicationMeetingConfigurations.UpdateById(ctx, "Global", configuration.UpdateRequest{})
 			var api *client.APIError
-			if !errors.As(e, &api) || r == nil || r.StatusCode() != status || !strings.Contains(string(r.Body()), "fixture private text") {
+			if !errors.As(e, &api) || r == nil || r.StatusCode() != status || !strings.Contains(string(r.Bytes()), "fixture private text") {
 				return testutil.Observation{Err: errors.New("denial metadata lost")}
 			}
 			if strings.Contains(fmt.Sprint(e), "fixture private text") {

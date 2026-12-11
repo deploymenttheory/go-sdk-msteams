@@ -2,7 +2,6 @@ package channel
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -12,11 +11,11 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
-	ErrUnexpectedStatus = errors.New("channel returned an unexpected successful HTTP status")
+	ErrUnexpectedStatus = client.ErrUnexpectedStatus
 	ErrProjection       = errors.New("channel host identity is unavailable or inconsistent")
 )
 
@@ -25,20 +24,10 @@ var (
 type Service struct{ scope *client.Scope }
 
 // NewService binds the resource to one root client's Graph scope.
-func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
+func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.Graph)
 
-func (s *Service) local() error {
-	if s == nil {
-		return client.ErrClosed
-	}
-	return s.scope.ValidateBackend(client.Graph)
-}
-
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	return s.local()
+	return &Service{scope: scope}
 }
 
 func request(method, teamID, channelID string, collection Collection) (client.Request, error) {
@@ -60,7 +49,7 @@ func request(method, teamID, channelID string, collection Collection) (client.Re
 	}
 	req := client.Request{Method: method, Path: path, Header: http.Header{"Accept": {"application/json"}}}
 	if method == http.MethodGet {
-		req.Replay = client.ReplaySafe
+
 	}
 	return req, nil
 }
@@ -81,16 +70,14 @@ func readOptions(req *client.Request, options ReadOptions) error {
 	return nil
 }
 
-func (s *Service) do(ctx context.Context, req client.Request, status int) (*resty.Response, error) {
-	return client.DoExpected(ctx, s.scope, req, nil, ErrUnexpectedStatus, status)
-}
-
 // GetById reads one native channel. Its opaque ID is escaped as one segment;
 // response web/OData URLs are retained as data and are never followed.
 func (s *Service) GetById(ctx context.Context, teamID, channelID string, options ReadOptions) (*Channel, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if channelID == "" {
 		return nil, nil, client.ErrRequest
 	}
@@ -101,32 +88,45 @@ func (s *Service) GetById(ctx context.Context, teamID, channelID string, options
 	if err := readOptions(&req, options); err != nil {
 		return nil, nil, err
 	}
-	response, err := s.do(ctx, req, http.StatusOK)
+
+	var value Channel
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(
+		req.Body).SetResult(&value).
+		Execute(req.Method, req.URL)
 	if err != nil {
 		return nil, response, err
 	}
-	var value Channel
-	if json.Unmarshal(response.Body(), &value) != nil {
-		return nil, response, client.ErrDecode
-	}
+
 	return &value, response, nil
 }
 
 // UpdateById sends exactly the selected writable fields once. An empty patch
 // remains {}, as observed in the pinned client; Graph decides its acceptance.
 func (s *Service) UpdateById(ctx context.Context, teamID, channelID string, value UpdateRequest) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	return s.mutate(ctx, http.MethodPatch, teamID, channelID, value)
 }
 
 // DeleteById removes only this channel. It never deletes its backing team.
 func (s *Service) DeleteById(ctx context.Context, teamID, channelID string) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	return s.mutate(ctx, http.MethodDelete, teamID, channelID, nil)
 }
 
 func (s *Service) mutate(ctx context.Context, method, teamID, channelID string, value any) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if channelID == "" {
 		return nil, client.ErrRequest
 	}
@@ -135,7 +135,7 @@ func (s *Service) mutate(ctx context.Context, method, teamID, channelID string, 
 		return nil, err
 	}
 	req.Body = value
-	return s.do(ctx, req, http.StatusNoContent)
+	return s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).Execute(req.Method, req.URL)
 }
 
 func listRequest(teamID string, options ListOptions) (client.Request, error) {
@@ -161,34 +161,30 @@ func decodePage(data []byte) (client.PageContent[Channel], error) {
 
 // List reads one hosted/all/incoming page, preserving the untrusted next link.
 func (s *Service) List(ctx context.Context, teamID string, options ListOptions) (*ListPage, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	req, err := listRequest(teamID, options)
 	if err != nil {
 		return nil, nil, err
 	}
-	response, err := s.do(ctx, req, http.StatusOK)
+	var page ListPage
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(
+		req.Body).SetResult(&page).
+		Execute(req.Method, req.URL)
 	if err != nil {
 		return nil, response, err
 	}
-	content, err := decodePage(response.Body())
-	if err != nil {
-		return nil, response, err
-	}
-	page := &ListPage{Items: content.Items, NextLink: content.Next}
-	if json.Unmarshal(response.Body(), &page.RawFields) != nil {
-		return nil, response, client.ErrDecode
-	}
-	return page, response, nil
+
+	return &page, response, nil
 }
 
 // NewPager constructs a lazy origin-validated traversal. Only link paging and
 // MaxPages/MaxItems bounds are allowed; it performs no token acquisition.
 func (s *Service) NewPager(teamID string, options ListOptions, limits client.PagingOptions) (*client.Pager[Channel], error) {
-	if err := s.local(); err != nil {
-		return nil, err
-	}
+
 	req, err := listRequest(teamID, options)
 	if err != nil {
 		return nil, err
@@ -203,9 +199,11 @@ func (s *Service) NewPager(teamID string, options ListOptions, limits client.Pag
 // ListAll collects a bounded complete collection. On failure the result
 // retains partial items and the last response; a nonnil error means incomplete.
 func (s *Service) ListAll(ctx context.Context, teamID string, options ListOptions, limits client.PagingOptions) (client.ListResult[Channel], error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.ListResult[Channel]{}, err
 	}
+
 	pager, err := s.NewPager(teamID, options, limits)
 	if err != nil {
 		return client.ListResult[Channel]{}, err
@@ -215,11 +213,21 @@ func (s *Service) ListAll(ctx context.Context, teamID string, options ListOption
 
 // ListIncoming reads one page of channels shared into this team.
 func (s *Service) ListIncoming(ctx context.Context, teamID string, options ReadOptions) (*ListPage, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.List(ctx, teamID, ListOptions{ReadOptions: options, Collection: Incoming})
 }
 
 // ListIncomingAll explicitly traverses incoming-channel pages within the bounds.
 func (s *Service) ListIncomingAll(ctx context.Context, teamID string, options ReadOptions, limits client.PagingOptions) (client.ListResult[Channel], error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return client.ListResult[Channel]{}, err
+	}
+
 	return s.ListAll(ctx, teamID, ListOptions{ReadOptions: options, Collection: Incoming}, limits)
 }
 

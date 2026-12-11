@@ -11,7 +11,7 @@ import (
 	agentsacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/ai_agents"
 	templatesacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/call_templates"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var errAgentIdentity = errors.New("agent read-back changed the created configuration identity")

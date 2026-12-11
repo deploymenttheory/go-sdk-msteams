@@ -15,7 +15,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	sdg "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/sip_devices_gateway"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const (
@@ -277,7 +277,7 @@ func TestUnitSIPDevicesGatewayNilContextAndServiceAreRejected(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := sdg.NewService(nil).CreateDeviceTransferRequest(ctx, sdg.DeviceTransferRequest{}); !errors.Is(err, context.Canceled) {
+	if _, _, err := sdg.NewService(nil).ListBulkSignInRequests(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled context accepted")
 	}
 }

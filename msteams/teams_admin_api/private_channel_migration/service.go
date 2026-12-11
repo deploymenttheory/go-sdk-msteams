@@ -10,7 +10,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/serviceprofile"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Status keeps nullable timestamps as received text rather than inventing a
@@ -53,7 +53,11 @@ func (s Status) DecodeDetails() (map[string]json.RawMessage, error) {
 
 type Service struct{ scope *client.Scope }
 
-func NewService(scope *client.Scope) *Service { return &Service{scope: scope} }
+func NewService(scope *client.Scope) *Service {
+	scope = scope.Bind(client.PrivateChannelMigration)
+
+	return &Service{scope: scope}
+}
 
 // Get performs one native singleton read with no caller tenant or destination
 // parameter. No mutation/list/cancel contract is established by this command.
@@ -67,7 +71,7 @@ func (s *Service) Get(ctx context.Context) (*Status, *resty.Response, error) {
 	if s.scope.Backend() != client.PrivateChannelMigration {
 		return nil, nil, client.ErrDestination
 	}
-	environment, err := s.scope.Session().Environment()
+	environment, err := s.scope.Environment()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -76,13 +80,13 @@ func (s *Service) Get(ctx context.Context) (*Status, *resty.Response, error) {
 		return nil, nil, client.ErrDestination
 	}
 	path := append(strings.Split(strings.TrimPrefix(profile.PathPrefix, "/"), "/"), "channels", "privateChannelMigrationStatus")
-	response, err := s.scope.Do(ctx, client.Request{Method: http.MethodGet, Path: path, Header: http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {"Get-TenantPrivateChannelMigrationStatus"}}, Replay: client.ReplaySafe}, nil)
+
+	var value Status
+	response, err := s.scope.NewRequest(ctx).SetPathSegments(path...).SetHeaders(http.Header{"Accept": {"application/json"}, "X-MS-CmdletName": {"Get-TenantPrivateChannelMigrationStatus"}}).SetResult(&value).
+		Get("")
 	if err != nil {
 		return nil, response, err
 	}
-	var value Status
-	if json.Unmarshal(response.Body(), &value) != nil {
-		return nil, response, client.ErrDecode
-	}
+
 	return &value, response, nil
 }

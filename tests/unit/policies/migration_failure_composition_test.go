@@ -53,7 +53,7 @@ func TestUnitPolicyCompositionMigrationDecodeFailureKeepsIndependentReadUsable(t
 						submit = s.ClearDirectAssignments
 					}
 					accepted, response, err := submit(ctx, input)
-					if accepted != nil || response == nil || response.StatusCode() != 200 || string(response.Body()) != `{"State":` || !errors.Is(err, client.ErrDecode) || string(before.RawFields["Future"]) != "false" || *names[0].PolicyName != "fixture-policy" {
+					if accepted != nil || response == nil || response.StatusCode() != 200 || string(response.Bytes()) != `{"State":` || !errors.Is(err, client.ErrDecode) || string(before.RawFields["Future"]) != "false" || *names[0].PolicyName != "fixture-policy" {
 						t.Fatal("malformed submission fabricated a handle or erased earlier evidence")
 					}
 					// Explicit read, never automatic retry, clear, deletion or polling.

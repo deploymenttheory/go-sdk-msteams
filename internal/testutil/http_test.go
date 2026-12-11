@@ -33,7 +33,7 @@ func graphCase() Case {
 			JSON: json.RawMessage(`{"id":"fixture","unknown":{"enabled":false}}`)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) Observation {
 			value := json.RawMessage{}
-			response, err := sdk.GraphAPI.Scope().Do(ctx, request, &value)
+			response, err := (sdk.GraphAPI.Scope()).NewRequest(ctx).SetPathSegments((request).Path...).SetQueryValues((request).Query).SetHeaders((request).Header).SetBody((request).Body).SetResult(&value).Execute((request).Method, (request).URL)
 			return Observation{Value: value, Response: response, Err: err}
 		}}
 }
@@ -62,7 +62,7 @@ func TestUnitReplyBodyCloseEventRunsOnceThroughRealSDK(t *testing.T) {
 		if observed.Err != nil {
 			return observed
 		}
-		if closes.Load() != 1 || observed.Response == nil || observed.Response.RawResponse == nil || observed.Response.RawResponse.Body == nil || !bytes.Equal(observed.Response.Body(), c.Steps[0].Reply.Body) {
+		if closes.Load() != 1 || observed.Response == nil || observed.Response.RawResponse == nil || observed.Response.RawResponse.Body == nil || !bytes.Equal(observed.Response.Bytes(), c.Steps[0].Reply.Body) {
 			t.Fatal("real SDK did not drain/close the reply body exactly once")
 		}
 		for range 2 {

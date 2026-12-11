@@ -11,7 +11,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 type discoveryTransport func(*http.Request) (*http.Response, error)

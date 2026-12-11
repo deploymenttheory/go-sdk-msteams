@@ -9,7 +9,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // PrincipalNamesOptions bounds each opaque user-query traversal. Zero MaxPages
@@ -22,9 +22,11 @@ type PrincipalNamesOptions struct{ MaxPages int }
 // UPN; a missing key means no directory match. Empty input performs no HTTP.
 // On failure, only names from earlier fully validated groups are retained.
 func (r *Service) LookupPrincipalNames(ctx context.Context, userIDs []string, options PrincipalNamesOptions) (map[string]*string, *resty.Response, error) {
-	if err := r.ready(ctx); err != nil {
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if options.MaxPages < 0 {
 		return nil, nil, client.ErrPagination
 	}
@@ -40,7 +42,7 @@ func (r *Service) LookupPrincipalNames(ctx context.Context, userIDs []string, op
 			seen[id] = true
 		}
 	}
-	ctx, stop, err := r.scope.Session().Begin(ctx)
+	ctx, stop, err := r.scope.Begin(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -55,7 +57,7 @@ func (r *Service) LookupPrincipalNames(ctx context.Context, userIDs []string, op
 			selected[id] = true
 			clauses = append(clauses, "id eq '"+id+"'")
 		}
-		req := client.Request{Method: http.MethodGet, Path: []string{"beta", "users"}, Replay: client.ReplaySafe, Header: http.Header{"Accept": {"application/json"}}, Query: url.Values{"$select": {"id,userPrincipalName"}, "$filter": {strings.Join(clauses, " or ")}}}
+		req := client.Request{Method: http.MethodGet, Path: []string{"beta", "users"}, Header: http.Header{"Accept": {"application/json"}}, Query: url.Values{"$select": {"id,userPrincipalName"}, "$filter": {strings.Join(clauses, " or ")}}}
 		pager, err := client.NewPager(r.scope, req, decodePrincipalNameUsers, client.PagingOptions{Style: client.LinkPaging, MaxPages: options.MaxPages, ExpectedStatus: http.StatusOK})
 		if err != nil {
 			return names, last, err

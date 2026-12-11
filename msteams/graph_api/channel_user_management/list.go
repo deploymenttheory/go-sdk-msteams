@@ -10,7 +10,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"
 	directoryuser "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/directory_user"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func projectedRole(roles []member.Role) Role {
@@ -44,6 +44,11 @@ func roleOrder(role Role) int {
 // enrichment is a failed/incomplete workflow; initial email values are not
 // silently reported as a successful final result.
 func (s *Service) List(ctx context.Context, teamID, name string, options ListOptions) (ListResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return ListResult{}, nil, err
+	}
+
 	var result ListResult
 	var lastResponse *resty.Response
 	ctx, stop, err := s.begin(ctx, teamID, name, options.Traversal)
@@ -89,6 +94,11 @@ func (s *Service) List(ctx context.Context, teamID, name string, options ListOpt
 }
 
 func (s *Service) enrich(ctx context.Context, items []UserSummary, maxPages int) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	ids := make([]string, 0, len(items))
 	for _, value := range items {
 		if value.UserID == nil {

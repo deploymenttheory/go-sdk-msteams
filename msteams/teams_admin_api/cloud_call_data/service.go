@@ -12,45 +12,40 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const getCommand = "Get-CsCloudCallDataConnectionModern_Get"
 const newCommand = "New-CsCloudCallDataConnectionModern_New"
 
 // Service composes the bound ConfigAPI backend with lazy forest discovery.
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService performs no I/O. Pass the backend bound to ConfigAPI's audience.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-
-func (s *Service) check(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
 }
 
 func request(method, command string) client.Request {
+
 	return client.Request{Method: method, Path: []string{"Teams.InternalSupport", "CloudCallDataConnection"},
 		Header: configapi.CommandHeaders(command)}
 }
 
 func (s *Service) call(ctx context.Context, req client.Request) ([]*Connection, *resty.Response, error) {
-	if err := s.check(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
-	response, err := s.client.Do(ctx, req, nil)
+
+	var decodedResponse6 requestDecodedDecodeConnections
+	response, err := s.client.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedResponse6).Execute(req.Method, req.URL)
 	if err != nil {
 		return nil, response, err
 	}
-	if response == nil || response.StatusCode() != http.StatusOK {
-		return nil, response, ErrResponse
-	}
-	values, err := decodeConnections(response.Body())
+
+	values := decodedResponse6.Value
 	return values, response, err
 }
 
@@ -87,13 +82,23 @@ func decodeConnections(raw []byte) ([]*Connection, error) {
 // List reads all returned connections using the Modern Get route. It preserves
 // source cardinality and null entries without selecting an arbitrary item.
 func (s *Service) List(ctx context.Context) ([]*Connection, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	req := request(http.MethodGet, getCommand)
-	req.Replay = client.ReplaySafe
+
 	return s.call(ctx, req)
 }
 
 // Create submits one POST and returns every connection in the server response.
 // Returned connections are not presumed newly created or owned.
 func (s *Service) Create(ctx context.Context) ([]*Connection, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.call(ctx, request(http.MethodPost, newCommand))
 }

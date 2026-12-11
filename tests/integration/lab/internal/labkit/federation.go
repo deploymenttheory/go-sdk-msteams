@@ -15,7 +15,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func federationReadOnly(t *testing.T) lab.Config {

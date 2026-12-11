@@ -11,7 +11,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 type UserAssignment struct{ Identity, PolicyName string }
@@ -43,18 +43,18 @@ func New(transport client.Client, resource, command string, inputError, statusEr
 
 func (c *Client) do(ctx context.Context, request client.Request, result any, statuses ...int) (*resty.Response, error) {
 	request.Header = configapi.CommandHeaders(c.command)
-	return client.DoExpected(ctx, c.transport, request, result, c.statusError, statuses...)
+	return (c.transport).NewRequest(ctx).SetPathSegments((request).Path...).SetQueryValues((request).Query).SetHeaders((request).Header).SetBody((request).Body).SetResult(result).Execute((request).Method, (request).URL)
 }
 
 func (c *Client) User(ctx context.Context, user, policyName string) (*resty.Response, error) {
 	if !identifier.Opaque(user) {
 		return nil, c.inputError
 	}
-	return c.do(ctx, client.Request{Method: http.MethodPatch, Path: []string{"Skype.Policy", "users", user, "policies", c.resource}, Body: map[string]any{"policyName": policyName}, Replay: client.ReplayNever}, nil, http.StatusOK)
+	return c.do(ctx, client.Request{Method: http.MethodPatch, Path: []string{"Skype.Policy", "users", user, "policies", c.resource}, Body: map[string]any{"policyName": policyName}}, nil, http.StatusOK)
 }
 
 func (c *Client) Tenant(ctx context.Context, policyName string, force bool) (*resty.Response, error) {
-	return c.do(ctx, client.Request{Method: http.MethodPatch, Path: []string{"Skype.Policy", "tenants", "policies", c.resource}, Body: map[string]any{"policyName": policyName, "forceSwitchPresent": force}, Replay: client.ReplayNever}, nil, http.StatusOK)
+	return c.do(ctx, client.Request{Method: http.MethodPatch, Path: []string{"Skype.Policy", "tenants", "policies", c.resource}, Body: map[string]any{"policyName": policyName, "forceSwitchPresent": force}}, nil, http.StatusOK)
 }
 
 func (c *Client) Group(ctx context.Context, group, policyName string, priority *int32) (*Receipt, *resty.Response, error) {
@@ -66,7 +66,7 @@ func (c *Client) Group(ctx context.Context, group, policyName string, priority *
 		body["priority"] = *priority
 	}
 	var raw json.RawMessage
-	r, err := c.do(ctx, client.Request{Method: http.MethodPost, Path: []string{"Skype.Policy", "groupPolicyAssignments", group, "policyTypes", c.resource}, Body: body, Replay: client.ReplayNever}, &raw, http.StatusAccepted, http.StatusNoContent)
+	r, err := c.do(ctx, client.Request{Method: http.MethodPost, Path: []string{"Skype.Policy", "groupPolicyAssignments", group, "policyTypes", c.resource}, Body: body}, &raw, http.StatusAccepted, http.StatusNoContent)
 	if err != nil {
 		return nil, r, err
 	}

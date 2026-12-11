@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // Service composes version selection and the v2 existence/create/import flow.
@@ -68,6 +68,11 @@ func selectedVersion(value Version) (Version, error) {
 // Version zero selects v1. It does not require a preceding read or accept a caller
 // tenant ID, and never restores the tenant's prior hierarchy automatically.
 func (s *Service) Delete(ctx context.Context, version Version) (*resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, err
+	}
+
 	ctx, stop, err := s.begin(ctx)
 	if err != nil {
 		return nil, err
@@ -87,6 +92,11 @@ func (s *Service) Delete(ctx context.Context, version Version) (*resty.Response,
 // then submits the CSV once. It returns the native import receipt and last response.
 // The caller owns any follow-up status reads or recovery after partial failure.
 func (s *Service) UploadCSV(ctx context.Context, input CSV, version Version) (*ImportResult, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	callCtx, stop, err := s.begin(ctx)
 	if err != nil {
 		return nil, nil, rejectCSV(ctx, input, err)
@@ -115,6 +125,11 @@ func (s *Service) UploadCSV(ctx context.Context, input CSV, version Version) (*I
 
 // GetOperationById reads one native operation from the selected protocol.
 func (s *Service) GetOperationById(ctx context.Context, requestID string, version Version) (*Operation, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	ctx, stop, err := s.begin(ctx)
 	if err != nil {
 		return nil, nil, err

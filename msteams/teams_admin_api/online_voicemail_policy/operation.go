@@ -7,7 +7,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // AssignmentStatus is a generated operation snapshot. Status names/timestamps
@@ -50,18 +50,20 @@ func (v AssignmentStatus) GoString() string { return v.String() }
 // GetAssignmentOperation reads one opaque operation ID through the generated
 // route. It does not poll, retry submissions, delete jobs or infer completion.
 func (s *Service) GetAssignmentOperation(ctx context.Context, id string) (*AssignmentStatus, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !policyrp.ValidIdentity(id) {
 		return nil, nil, ErrInput
 	}
-	r, err := s.generated(ctx, "Get-CsBatchPolicyAssignmentOperation", client.Request{Method: http.MethodGet, Path: []string{"Skype.Policy", "assignments", "operations", id}, Replay: client.ReplaySafe}, http.StatusOK)
+	r, err := s.generated(ctx, "Get-CsBatchPolicyAssignmentOperation", client.Request{Method: http.MethodGet, Path: []string{"Skype.Policy", "assignments", "operations", id}}, http.StatusOK)
 	if err != nil {
 		return nil, r, err
 	}
 	var value *AssignmentStatus
-	if json.Unmarshal(r.Body(), &value) != nil || value == nil {
+	if json.Unmarshal(r.Bytes(), &value) != nil || value == nil {
 		return nil, r, client.ErrDecode
 	}
 	return value, r, nil

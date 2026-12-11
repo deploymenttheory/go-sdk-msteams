@@ -9,7 +9,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid guest messaging configuration input")
-var ErrResponse = errors.New("unexpected guest messaging configuration HTTP status")
+var ErrResponse = client.ErrResponse
 
 // Configuration is one tenant guest messaging configuration. Every public
 // setting is nullable so an absent or JSON null read value stays distinct.

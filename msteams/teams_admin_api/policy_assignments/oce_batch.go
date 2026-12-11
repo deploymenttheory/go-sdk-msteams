@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 func selectedRegions(call *oceCall, region *Region) ([]Region, error) {
@@ -42,7 +42,7 @@ func regionalLookup[T any](ctx context.Context, call *oceCall, id, kind string, 
 			failures = append(failures, e)
 			continue
 		}
-		value, e := object[T](r)
+		value, e := object[T](r.Bytes())
 		if e != nil {
 			return result, last, errors.Join(errors.Join(failures...), e)
 		}
@@ -58,9 +58,11 @@ func regionalLookup[T any](ctx context.Context, call *oceCall, id, kind string, 
 // Decode errors
 // on a successful response stop the search; they do not become a different job.
 func (s *Service) getOCEBatchStatus(ctx context.Context, input OCEContext, id string, region *Region) (*OCEBatchStatus, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	identity, ok := canonicalGUID(id)
 	if !ok {
 		return nil, nil, ErrInput
@@ -73,9 +75,11 @@ func (s *Service) getOCEBatchStatus(ctx context.Context, input OCEContext, id st
 }
 
 func (s *Service) getOCEBatchDefinition(ctx context.Context, input OCEContext, id string, region *Region) (*OCEBatchDefinition, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	identity, ok := canonicalGUID(id)
 	if !ok {
 		return nil, nil, ErrInput
@@ -91,6 +95,11 @@ func (s *Service) getOCEBatchDefinition(ctx context.Context, input OCEContext, i
 // survive failures elsewhere; errors are joined.
 // Nil region selects the complete environment region list, not a single default.
 func (s *Service) listOCEBatchStatuses(ctx context.Context, input OCEContext, region *Region) ([]*OCEBatchStatus, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	call, err := s.prepareOCE(ctx, input)
 	if err != nil {
 		return nil, nil, err
@@ -114,7 +123,7 @@ func (s *Service) listOCEBatchStatuses(ctx context.Context, input OCEContext, re
 			failures = append(failures, e)
 			continue
 		}
-		values, e := array[OCEBatchStatus](r)
+		values, e := array[OCEBatchStatus](r.Bytes())
 		if e == nil {
 			for _, value := range values {
 				if value == nil {
@@ -135,9 +144,11 @@ func (s *Service) listOCEBatchStatuses(ctx context.Context, input OCEContext, re
 // ReprocessOCEBatch submits once to an explicit region. HTTP 202 and the returned
 // Guid do not imply completed processing, user success or effective convergence.
 func (s *Service) ReprocessOCEBatch(ctx context.Context, input OCEContext, id string, region Region) (*OCEBatchReprocessResult, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	identity, validID := canonicalGUID(id)
 	selected, validRegion := normalizeRegion(region)
 	if !validID || !validRegion {
@@ -154,7 +165,7 @@ func (s *Service) ReprocessOCEBatch(ctx context.Context, input OCEContext, id st
 	result := &OCEBatchReprocessResult{}
 	// The pinned command trims surrounding quotes before Guid construction,
 	// accepting a bare canonical Guid as well as the usual JSON string reply.
-	body := strings.Trim(string(r.Body()), `"`)
+	body := strings.Trim(string(r.Bytes()), `"`)
 	value, ok := canonicalGUID(strings.TrimSpace(body))
 	if !ok {
 		return result, r, client.ErrDecode
@@ -165,30 +176,60 @@ func (s *Service) ReprocessOCEBatch(ctx context.Context, input OCEContext, id st
 
 // GetOCEBatchStatusById reads one batch in the caller-selected region.
 func (s *Service) GetOCEBatchStatusById(ctx context.Context, input OCEContext, id string, region Region) (*OCEBatchStatus, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.getOCEBatchStatus(ctx, input, id, &region)
 }
 
 // FindOCEBatchStatus searches the environment's regions, stopping at the first successful read.
 func (s *Service) FindOCEBatchStatus(ctx context.Context, input OCEContext, id string) (*OCEBatchStatus, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.getOCEBatchStatus(ctx, input, id, nil)
 }
 
 // GetOCEBatchDefinitionById reads one batch in the caller-selected region.
 func (s *Service) GetOCEBatchDefinitionById(ctx context.Context, input OCEContext, id string, region Region) (*OCEBatchDefinition, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.getOCEBatchDefinition(ctx, input, id, &region)
 }
 
 // FindOCEBatchDefinition searches the environment's regions, stopping at the first successful read.
 func (s *Service) FindOCEBatchDefinition(ctx context.Context, input OCEContext, id string) (*OCEBatchDefinition, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.getOCEBatchDefinition(ctx, input, id, nil)
 }
 
 // ListOCEBatchStatuses reads the batch statuses from one region.
 func (s *Service) ListOCEBatchStatuses(ctx context.Context, input OCEContext, region Region) ([]*OCEBatchStatus, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.listOCEBatchStatuses(ctx, input, &region)
 }
 
 // ListOCEBatchStatusesAllRegions explicitly aggregates the environment's regions.
 func (s *Service) ListOCEBatchStatusesAllRegions(ctx context.Context, input OCEContext) ([]*OCEBatchStatus, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	return s.listOCEBatchStatuses(ctx, input, nil)
 }

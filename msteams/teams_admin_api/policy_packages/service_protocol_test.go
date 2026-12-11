@@ -253,7 +253,7 @@ func TestUnitPackageReadDecodeFailureRetainsHTTPResponse(t *testing.T) {
 			requestCommand := commandHeader(vector.Name)
 			run(t, testutil.Case{Name: "malformed-read-" + vector.Name, Mode: auth.Delegated, Steps: []testutil.Exchange{discovery(t), wire(vector, requestCommand)}, Want: testutil.Expected{Body: []byte(vector.Reply), Error: client.ErrDecode}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				observed := invoke(vector.Name, ctx, sdk)
-				if !errors.Is(observed.Err, client.ErrDecode) || observed.Response == nil || observed.Response.StatusCode() != 200 || string(observed.Response.Body()) != vector.Reply {
+				if !errors.Is(observed.Err, client.ErrDecode) || observed.Response == nil || observed.Response.StatusCode() != 200 || string(observed.Response.Bytes()) != vector.Reply {
 					t.Fatal("package decode failure lost its accepted response or error")
 				}
 				switch value := observed.Value.(type) {

@@ -3,7 +3,6 @@ package applicationmeetingconfiguration
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"slices"
 	"strings"
 
@@ -11,25 +10,19 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService constructs local discovery/routing dependencies without I/O.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
 }
 
 func path(identity string) []string {
+
 	p := []string{"Skype.Policy", "configurations", "ApplicationMeetingConfiguration"}
 	if identity != "" {
 		p = append(p, "configuration", identity)
@@ -37,25 +30,19 @@ func path(identity string) []string {
 	return p
 }
 
-func (s *Service) do(ctx context.Context, command string, request client.Request, status int, result any) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
-		return nil, err
-	}
-	request.Header = configapi.CommandHeaders(command)
-	return client.DoExpected(ctx, s.client, request, result, ErrResponse, status)
-}
-
 // GetById reads one explicit configuration, escaping the identity as one
 // segment. The documented Global-only contract is not an invented local enum.
 func (s *Service) GetById(ctx context.Context, identity string) (*Configuration, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if !identifier.Opaque(identity) {
 		return nil, nil, ErrInput
 	}
 	var value Configuration
-	response, err := s.do(ctx, "Get-CsApplicationMeetingConfiguration", client.Request{Method: http.MethodGet, Path: path(identity), Replay: client.ReplaySafe}, http.StatusOK, &value)
+	response, err := s.client.NewRequest(ctx).SetPathSegments(path(identity)...).SetHeaders(configapi.CommandHeaders(("Get-CsApplicationMeetingConfiguration"))).SetResult((&value)).Get("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -68,8 +55,13 @@ func (s *Service) GetById(ctx context.Context, identity string) (*Configuration,
 // List reads the bare array, retaining stable Global-first ordering. The pinned
 // command has no pagination/nextLink contract or server Filter parameter.
 func (s *Service) List(ctx context.Context) ([]Configuration, *resty.Response, error) {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
+		return nil, nil, err
+	}
+
 	var raw json.RawMessage
-	response, err := s.do(ctx, "Get-CsApplicationMeetingConfiguration", client.Request{Method: http.MethodGet, Path: path(""), Replay: client.ReplaySafe}, http.StatusOK, &raw)
+	response, err := s.client.NewRequest(ctx).SetPathSegments(path("")...).SetHeaders(configapi.CommandHeaders(("Get-CsApplicationMeetingConfiguration"))).SetResult((&raw)).Get("")
 	if err != nil {
 		return nil, response, err
 	}
@@ -93,9 +85,11 @@ func (s *Service) List(ctx context.Context) ([]Configuration, *resty.Response, e
 // UpdateById sends one sparse PUT including Identity, requiring HTTP 204.
 // It never substitutes PATCH, replays a mutation or inserts setting defaults.
 func (s *Service) UpdateById(ctx context.Context, identity string, input UpdateRequest) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
 	}
+
 	if !identifier.Opaque(identity) {
 		return nil, ErrInput
 	}
@@ -107,5 +101,5 @@ func (s *Service) UpdateById(ctx context.Context, identity string, input UpdateR
 		}
 		body["AllowRemoveParticipantAppIds"] = json.RawMessage(encoded)
 	}
-	return s.do(ctx, "Set-CsApplicationMeetingConfiguration", client.Request{Method: http.MethodPut, Path: path(identity), Body: body}, http.StatusNoContent, nil)
+	return s.client.NewRequest(ctx).SetPathSegments(path(identity)...).SetHeaders(configapi.CommandHeaders(("Set-CsApplicationMeetingConfiguration"))).SetBody(body).SetResult(nil).Put("")
 }

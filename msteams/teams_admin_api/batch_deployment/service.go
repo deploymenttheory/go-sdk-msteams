@@ -10,12 +10,12 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 var (
 	ErrInput    = errors.New("invalid batch deployment input")
-	ErrResponse = errors.New("batch deployment returned an unexpected successful HTTP status")
+	ErrResponse = client.ErrResponse
 )
 
 type CreateRequest struct {
@@ -41,35 +41,23 @@ type Status struct{ Text string }
 func (Status) String() string     { return "batch deployment status (redacted)" }
 func (s Status) GoString() string { return s.String() }
 
-type Service struct{ client client.Client }
+type Service struct{ client client.ServiceClient }
 
 // NewService injects the selected ConfigAPI backend/discovery adapter locally.
-func NewService(base client.Client) *Service { return &Service{client: configapi.New(base)} }
-
-func (s *Service) ready(ctx context.Context) error {
-	if err := client.CheckContext(ctx); err != nil {
-		return err
-	}
-	if s == nil || s.client == nil {
-		return client.ErrClosed
-	}
-	return nil
-}
-func (s *Service) do(ctx context.Context, command string, request client.Request) (*resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
-		return nil, err
-	}
-	request.Header = configapi.CommandHeaders(command)
-	return s.client.Do(ctx, request, nil)
+func NewService(base client.Client) *Service {
+	base = client.Ensure(base)
+	return &Service{client: client.NewServiceClient(configapi.New(base))}
 }
 
 // Create sends one Base64 ZIP submission and requires 202. It does not replay,
 // poll or synthesize a successful deployment. Decoding failure after acceptance
 // preserves partial response fields and HTTP metadata for reconciliation.
 func (s *Service) Create(ctx context.Context, input CreateRequest) (*Submission, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if len(input.Archive.data) == 0 || strings.TrimSpace(input.UsersToNotify) == "" {
 		return nil, nil, ErrInput
 	}
@@ -77,39 +65,32 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*Submission,
 		DeploymentCSVs string `json:"DeploymentCsvs"`
 		UsersToNotify  string `json:"UsersToNotify"`
 	}{input.Archive.Encoded(), input.UsersToNotify}
-	response, err := s.do(ctx, "New-CsBatchTeamsDeployment", client.Request{Method: http.MethodPost, Path: []string{"Teams.FLWOrchestrator", "orchestration", "v1.0", "batchflwdeployment"}, Body: body})
-	if err != nil {
-		return nil, response, err
-	}
-	if response == nil || response.StatusCode() != http.StatusAccepted {
-		return nil, response, ErrResponse
-	}
-	var value Submission
-	if json.Unmarshal(response.Body(), &value) != nil || json.Unmarshal(response.Body(), &value.RawFields) != nil || value.RawFields == nil {
-		return nil, response, client.ErrDecode
-	}
-	if value.InstanceID == nil || strings.TrimSpace(*value.InstanceID) == "" {
-		return &value, response, client.ErrDecode
-	}
-	return &value, response, nil
+	var decodedWire5 createResponse
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{"Teams.FLWOrchestrator", "orchestration",
+		"v1.0", "batchflwdeployment"}...).SetBody(body).SetHeader("X-MS-CmdletName",
+		"New-CsBatchTeamsDeployment").SetResult(&decodedWire5).Execute(http.MethodPost,
+		"")
+
+	return decodedWire5.Value, response, err
 }
 
 // GetById performs one raw status read. Named 400/404/500 responses remain Go
 // errors, with original text/status available in response.Body/metadata. No JSON
 // status grammar, list, mutation or waiter is invented from display strings.
 func (s *Service) GetById(ctx context.Context, orchestrationID string) (*Status, *resty.Response, error) {
-	if err := s.ready(ctx); err != nil {
+	if s == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	if strings.TrimSpace(orchestrationID) == "" || orchestrationID == "." || orchestrationID == ".." || strings.ContainsRune(orchestrationID, '\\') || strings.ContainsFunc(orchestrationID, unicode.IsControl) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.do(ctx, "Get-CsBatchTeamsDeploymentStatus", client.Request{Method: http.MethodGet, Path: []string{"Teams.FLWOrchestrator", "orchestration", "v1.0", "scenarios", orchestrationID}, Replay: client.ReplaySafe})
-	if err != nil {
-		return nil, response, err
-	}
-	if response == nil || response.StatusCode() != http.StatusOK {
-		return nil, response, ErrResponse
-	}
-	return &Status{Text: string(response.Body())}, response, nil
+	var decodedWire6 getByIdResponse
+	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{"Teams.FLWOrchestrator", "orchestration",
+		"v1.0", "scenarios", orchestrationID}...).SetHeader("X-MS-CmdletName",
+		"Get-CsBatchTeamsDeploymentStatus").SetResult(&decodedWire6).Execute(http.MethodGet,
+		"")
+
+	return decodedWire6.Value, response, err
 }

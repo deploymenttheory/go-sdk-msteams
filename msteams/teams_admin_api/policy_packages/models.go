@@ -10,7 +10,7 @@ import (
 
 var (
 	ErrInput    = errors.New("invalid policy package input")
-	ErrResponse = errors.New("unexpected policy package response")
+	ErrResponse = client.ErrResponse
 )
 
 // Package covers the generated package, summary and recommendation projections.

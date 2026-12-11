@@ -123,7 +123,7 @@ func TestUnitTenantWireReadRetainsMixedMapsAndMalformedReceipt(t *testing.T) {
 		t.Run(item.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: "tenant-wire-" + item.name, Steps: []testutil.Exchange{discovery(t), wire("GET", "/Teams.Tenant/tenants?defaultpropertyset=Extended", "Get-CsTenantObou_Get", nil, 200, item.reply)}, Want: testutil.Expected{Status: 200, Body: item.reply, Error: item.want}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				value, response, err := sdk.TeamsAdminAPI.TenantIdentity.GetTenant(ctx)
-				if response == nil || string(response.Body()) != string(item.reply) {
+				if response == nil || string(response.Bytes()) != string(item.reply) {
 					t.Fatal("accepted receipt lost")
 				}
 				if item.want == nil && (value == nil || string(value.LastPublishTimeStamps["number"]) != "9007199254740993") {
@@ -149,7 +149,7 @@ func TestUnitTenantModernHeaderRetainsDenialReceipt(t *testing.T) {
 		Want:  testutil.Expected{Status: 401, Body: body, APIError: apiError(401, body)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			value, response, err := sdk.TeamsAdminAPI.TenantIdentity.GetTenant(ctx)
-			if value != nil || response == nil || string(response.Body()) != string(body) {
+			if value != nil || response == nil || string(response.Bytes()) != string(body) {
 				t.Fatal("denied Modern tenant read lost its receipt or invented a model")
 			}
 			return testutil.Observation{Response: response, Err: err}

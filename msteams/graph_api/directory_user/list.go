@@ -8,7 +8,7 @@ import (
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 type ListOptions struct {
@@ -47,25 +47,18 @@ func (r *Service) listRequest(options ListOptions) (client.Request, error) {
 
 // List reads one directory collection page with caller-supplied select/filter options.
 func (r *Service) List(ctx context.Context, options ListOptions) (*ListPage, *resty.Response, error) {
-	if err := r.ready(ctx); err != nil {
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, nil, err
 	}
+
 	req, err := r.listRequest(options)
 	if err != nil {
 		return nil, nil, err
 	}
-	response, err := r.scope.Do(ctx, req, nil)
-	if err != nil {
-		return nil, response, err
-	}
-	if response.StatusCode() != http.StatusOK {
-		return nil, response, ErrUnexpectedStatus
-	}
-	page, err := client.DecodeCollection[User](response.Body(), "value", "@odata.nextLink")
-	if err != nil {
-		return nil, response, err
-	}
-	return &ListPage{Items: page.Items, NextLink: page.Next}, response, nil
+	var decodedWire1 listResponse
+	response, err := r.scope.NewRequest(ctx).SetPathSegments(req.Path...).SetQueryValues(req.Query).SetHeaders(req.Header).SetBody(req.Body).SetResult(&decodedWire1).Execute(req.Method, req.URL)
+	return decodedWire1.Value, response, err
 }
 
 // NewPager constructs a lazy, explicitly requested directory collection traversal.
@@ -76,7 +69,7 @@ func (r *Service) NewPager(options ListOptions, limits client.PagingOptions) (*c
 	if r.scope.Backend() != client.Graph {
 		return nil, client.ErrDestination
 	}
-	if _, err := r.scope.Session().Info(); err != nil {
+	if _, err := r.scope.Info(); err != nil {
 		return nil, err
 	}
 	req, err := r.listRequest(options)
@@ -94,9 +87,11 @@ func (r *Service) NewPager(options ListOptions, limits client.PagingOptions) (*c
 
 // ListAll explicitly traverses directory collection pages, retaining partial results on failure.
 func (r *Service) ListAll(ctx context.Context, options ListOptions, limits client.PagingOptions) (client.ListResult[User], error) {
-	if err := r.ready(ctx); err != nil {
+	if r == nil {
+		_, err := client.NewRequest(ctx, nil).Get("")
 		return client.ListResult[User]{}, err
 	}
+
 	pager, err := r.NewPager(options, limits)
 	if err != nil {
 		return client.ListResult[User]{}, err

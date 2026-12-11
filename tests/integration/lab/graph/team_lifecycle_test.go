@@ -25,7 +25,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
 	teamoperation "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_operation"
 	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 const lifecycleFixtureKind = "team-lifecycle"

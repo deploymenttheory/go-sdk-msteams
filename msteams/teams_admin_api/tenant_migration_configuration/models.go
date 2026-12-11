@@ -10,7 +10,7 @@ import (
 )
 
 var ErrInput = errors.New("invalid tenant migration configuration input")
-var ErrResponse = errors.New("unexpected tenant migration configuration HTTP status")
+var ErrResponse = client.ErrResponse
 
 // Configuration is one tenant migration configuration. MeetingMigrationEnabled
 // reports whether the Meeting Migration Service (MMS) is enabled. It is

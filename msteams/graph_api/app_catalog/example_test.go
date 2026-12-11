@@ -7,7 +7,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	appcatalog "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/app_catalog"
-	"github.com/go-resty/resty/v2"
+	"resty.dev/v3"
 )
 
 // This example compiles a real SDK workflow. It performs no network operation
