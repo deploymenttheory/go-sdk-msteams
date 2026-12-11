@@ -29,9 +29,9 @@ func (s *Service) UploadPicture(ctx context.Context, id string, source io.ReadCl
 	if !identifier.UUID(id) {
 		return nil, rejectPicture(ctx, source, client.ErrRequest)
 	}
-	response, err := s.scope.Upload(ctx, request(http.MethodPut, "groups", id, "photo", "$value"), source, "image/jpeg", MaxPictureBytes, nil)
-
-	return response, err
+	return s.scope.NewRequest(ctx).SetHeader("Accept", "application/json").
+		SetPathSegments("v1.0", "groups", id, "photo", "$value").
+		Upload(http.MethodPut, "", source, "image/jpeg", MaxPictureBytes)
 }
 
 func rejectPicture(ctx context.Context, source io.ReadCloser, reason error) error {

@@ -50,12 +50,17 @@ func (c *Client) Base() client.Client {
 
 // Do discovers on first use and delegates all requests, errors and replay policy.
 func (c *Client) execute(ctx context.Context, request client.Request, result any) (*resty.Response, error) {
-	return c.DoTarget(ctx, "", request, result)
+	return c.executeTarget(ctx, "", request, result)
 }
 
-// DoTarget is Do with one path segment appended to the discovered forest in
-// X-MS-Target-Uri. The module routes HostedMigration operations this way.
-func (c *Client) DoTarget(ctx context.Context, segment string, request client.Request, result any) (*resty.Response, error) {
+// NewTargetRequest routes requests to a named service within the discovered forest.
+func (c *Client) NewTargetRequest(ctx context.Context, segment string) *client.RequestBuilder {
+	return client.NewRequest(ctx, func(ctx context.Context, request client.Request, result any) (*resty.Response, error) {
+		return c.executeTarget(ctx, segment, request, result)
+	})
+}
+
+func (c *Client) executeTarget(ctx context.Context, segment string, request client.Request, result any) (*resty.Response, error) {
 	if err := client.CheckContext(ctx); err != nil {
 		return nil, err
 	}

@@ -173,7 +173,7 @@ func TestUnitTargetSegmentExtendsForestAndRejectsPathText(t *testing.T) {
 	})
 	adapter := configapi.New(base)
 	for _, segment := range []string{"HostedMigration", ""} {
-		if _, err := adapter.DoTarget(t.Context(), segment, client.Request{Method: http.MethodPost, Path: []string{"Teams.HostedMigrationService", "ValidateUser"}}, nil); err != nil {
+		if _, err := adapter.NewTargetRequest(t.Context(), segment).SetPathSegments("Teams.HostedMigrationService", "ValidateUser").Post(""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -181,7 +181,7 @@ func TestUnitTargetSegmentExtendsForestAndRejectsPathText(t *testing.T) {
 		t.Fatalf("target segment differs: %q", targets)
 	}
 	for _, segment := range []string{"a/b", `a\b`, "a?b", "a#b", "%2f", "a b", "..", ".", "a\x7f"} {
-		if _, err := adapter.DoTarget(t.Context(), segment, client.Request{Method: http.MethodPost, Path: []string{"x"}}, nil); !errors.Is(err, client.ErrRequest) {
+		if _, err := adapter.NewTargetRequest(t.Context(), segment).SetPathSegments("x").Post(""); !errors.Is(err, client.ErrRequest) {
 			t.Fatalf("segment %q was accepted", segment)
 		}
 	}

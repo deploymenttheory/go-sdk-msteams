@@ -2,8 +2,9 @@ package provisioningdiagnostics
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
+
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
@@ -31,7 +32,7 @@ func (m UserMove) header() (http.Header, bool) {
 	return h, true
 }
 
-func (s *Service) move(ctx context.Context, m UserMove, operation string, body any) (*resty.Response, error) {
+func (s *Service) move(ctx context.Context, m UserMove, operation string, body, result any) (*resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
@@ -41,14 +42,8 @@ func (s *Service) move(ctx context.Context, m UserMove, operation string, body a
 	if !ok {
 		return nil, ErrInput
 	}
-	response, err := s.client.DoTarget(ctx, migrationTarget, client.Request{Method: http.MethodPost, Path: []string{migrationRoute, operation}, Body: body, Header: h}, nil)
-	if err != nil {
-		return response, err
-	}
-	if !accepted(response, []int{http.StatusOK}) {
-		return response, ErrResponse
-	}
-	return response, nil
+	return s.client.NewTargetRequest(ctx, migrationTarget).
+		SetPathSegments(migrationRoute, operation).SetHeaders(h).SetBody(body).SetResult(result).Post("")
 }
 
 type sipBody struct {
@@ -58,19 +53,6 @@ type sipBody struct {
 type versionBody struct {
 	UserSipURI   string `json:"userSipUri"`
 	MajorVersion string `json:"majorVersion"`
-}
-
-// envelope decodes a required object property from a HostedMigration response.
-func envelope(raw []byte, name string, out any) error {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil || fields == nil {
-		return client.ErrDecode
-	}
-	value, ok := fields[name]
-	if !ok || json.Unmarshal(value, out) != nil {
-		return client.ErrDecode
-	}
-	return nil
 }
 
 // ValidateUserMove checks whether a user can move between on-premises and
@@ -93,15 +75,12 @@ func (s *Service) ValidateUserMove(ctx context.Context, request ValidateUserMove
 		Force               bool            `json:"force"`
 		CmdletVersion       string          `json:"cmdletVersion"`
 	}{request.LocalDeployment, request.TeamsData, request.UserSipURI, request.MoveToCloud, request.Force, request.CmdletVersion}
-	response, err := s.move(ctx, request.UserMove, "ValidateUser", body)
+	result := wire.Property[*DeploymentInfo]{Name: "ValidateUserResult"}
+	response, err := s.move(ctx, request.UserMove, "ValidateUser", body, &result)
 	if err != nil {
 		return nil, response, err
 	}
-	var value *DeploymentInfo
-	if envelope(response.Bytes(), "ValidateUserResult", &value) != nil || value == nil {
-		return nil, response, client.ErrDecode
-	}
-	return value, response, nil
+	return result.Value, response, nil
 }
 
 // BeginUserMove starts a user move (Move-CsInternalHelper -ActionType
@@ -115,15 +94,12 @@ func (s *Service) BeginUserMove(ctx context.Context, request UserMoveVersionRequ
 	if !identifier.Text(request.MajorVersion) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.move(ctx, request.UserMove, "BeginMove", versionBody{request.UserSipURI, request.MajorVersion})
+	result := wire.Property[*MigrationData]{Name: "BeginMoveResult"}
+	response, err := s.move(ctx, request.UserMove, "BeginMove", versionBody{request.UserSipURI, request.MajorVersion}, &result)
 	if err != nil {
 		return nil, response, err
 	}
-	var value *MigrationData
-	if envelope(response.Bytes(), "BeginMoveResult", &value) != nil || value == nil {
-		return nil, response, client.ErrDecode
-	}
-	return value, response, nil
+	return result.Value, response, nil
 }
 
 // CompleteUserMove completes a user move (Move-CsInternalHelper -ActionType
@@ -137,7 +113,7 @@ func (s *Service) CompleteUserMove(ctx context.Context, request UserMoveVersionR
 	if !identifier.Text(request.MajorVersion) {
 		return nil, ErrInput
 	}
-	return s.move(ctx, request.UserMove, "CompleteMove", versionBody{request.UserSipURI, request.MajorVersion})
+	return s.move(ctx, request.UserMove, "CompleteMove", versionBody{request.UserSipURI, request.MajorVersion}, nil)
 }
 
 // GetUserMovePolicies reads the policies a moving user carries
@@ -149,20 +125,12 @@ func (s *Service) GetUserMovePolicies(ctx context.Context, user UserMove) ([]*Ke
 		return nil, nil, err
 	}
 
-	response, err := s.move(ctx, user, "GetPolicies", sipBody{user.UserSipURI})
+	result := wire.Property[[]*KeyValue]{Name: "GetPoliciesResult"}
+	response, err := s.move(ctx, user, "GetPolicies", sipBody{user.UserSipURI}, &result)
 	if err != nil {
 		return nil, response, err
 	}
-	var values []*KeyValue
-	if envelope(response.Bytes(), "GetPoliciesResult", &values) != nil || values == nil {
-		return nil, response, client.ErrDecode
-	}
-	for _, value := range values {
-		if value == nil {
-			return nil, response, client.ErrDecode
-		}
-	}
-	return values, response, nil
+	return result.Value, response, nil
 }
 
 // RollbackUserMove rolls back a user move (Move-CsInternalHelper -ActionType
@@ -173,7 +141,7 @@ func (s *Service) RollbackUserMove(ctx context.Context, user UserMove) (*resty.R
 		return nil, err
 	}
 
-	return s.move(ctx, user, "Rollback", sipBody{user.UserSipURI})
+	return s.move(ctx, user, "Rollback", sipBody{user.UserSipURI}, nil)
 }
 
 // RehomeUserMove rehomes a moving user (Move-CsInternalHelper -ActionType
@@ -189,7 +157,7 @@ func (s *Service) RehomeUserMove(ctx context.Context, request RehomeUserMoveRequ
 		UserSipURI  string    `json:"userSipUri"`
 		MoveToCloud bool      `json:"moveToCloud"`
 	}{request.TeamsData, request.UserSipURI, request.MoveToCloud}
-	return s.move(ctx, request.UserMove, "RehomeUser", body)
+	return s.move(ctx, request.UserMove, "RehomeUser", body, nil)
 }
 
 // SetMovedResourceData stores a moved user's resource data
@@ -213,5 +181,5 @@ func (s *Service) SetMovedResourceData(ctx context.Context, request MovedResourc
 		MajorVersion string    `json:"majorVersion"`
 	}{TeamsData: request.TeamsData, UserSipURI: request.UserSipURI, MajorVersion: request.MajorVersion}
 	body.ResourceData.Datastr = request.ResourceData
-	return s.move(ctx, request.UserMove, "SetMovedResourceData", body)
+	return s.move(ctx, request.UserMove, "SetMovedResourceData", body, nil)
 }
