@@ -23,11 +23,15 @@ func decodeResult(response *resty.Response, result any) error {
 	// object destinations continue through the typed JSON decoder below.
 	switch value := result.(type) {
 	case *string:
-		if value == nil { return ErrDecode }
+		if value == nil {
+			return ErrDecode
+		}
 		*value = string(response.Bytes())
 		return nil
 	case *[]byte:
-		if value == nil { return ErrDecode }
+		if value == nil {
+			return ErrDecode
+		}
 		*value = bytes.Clone(response.Bytes())
 		return nil
 	}

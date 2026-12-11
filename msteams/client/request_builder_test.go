@@ -9,7 +9,10 @@ import (
 
 func TestUnitRequestBuilderTextResultsPreservePayload(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct { name, contentType, body string; status int }{
+	for _, tc := range []struct {
+		name, contentType, body string
+		status                  int
+	}{
 		{"plain", "text/plain", "published\r\n", http.StatusOK},
 		{"json", "application/json", `{"published":true}`, http.StatusCreated},
 		{"quoted", "application/json", `"published"`, http.StatusOK},
