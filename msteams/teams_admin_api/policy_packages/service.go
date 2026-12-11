@@ -32,15 +32,12 @@ func (s *Service) List(ctx context.Context) ([]*Package, *resty.Response, error)
 		return nil, nil, err
 	}
 
-	var result []*Package
+	var result packageList
 	r, err := s.client.NewRequest(ctx).SetPathSegments(packagePath()...).SetHeaders(configapi.CommandHeaders("Get-CsPolicyPackage")).SetResult(&result).Get("")
 	if err != nil {
 		return nil, r, err
 	}
-	if result == nil {
-		return nil, r, client.ErrDecode
-	}
-	return result, r, nil
+	return result.values, r, nil
 }
 func (s *Service) GetById(ctx context.Context, name string) (*Package, *resty.Response, error) {
 	if s == nil {
@@ -85,15 +82,12 @@ func (s *Service) RecommendationsForUser(ctx context.Context, identity string) (
 	if !validUser(identity) {
 		return nil, nil, ErrInput
 	}
-	var result []*Package
+	var result packageList
 	r, err := s.client.NewRequest(ctx).SetPathSegments(packagePath()...).SetHeaders(configapi.CommandHeaders("Get-CsUserPolicyPackageRecommendation")).SetHeader("user", identity).SetResult(&result).Get("")
 	if err != nil {
 		return nil, r, err
 	}
-	if result == nil {
-		return nil, r, client.ErrDecode
-	}
-	return result, r, nil
+	return result.values, r, nil
 }
 
 func validUser(identity string) bool {

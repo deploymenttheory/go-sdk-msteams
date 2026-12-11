@@ -25,6 +25,20 @@ type Package struct {
 	RawFields          map[string]json.RawMessage `json:"-"`
 }
 
+// packageList preserves nullable entries in a policy package collection.
+type packageList struct{ values []*Package }
+
+// UnmarshalJSON requires an array and keeps null elements at their original positions.
+func (v *packageList) UnmarshalJSON(raw []byte) error {
+	if err := json.Unmarshal(raw, &v.values); err != nil || v.values == nil {
+		return client.ErrDecode
+	}
+	return nil
+}
+
+// UnmarshalEmptyResponse rejects a package collection read without a JSON array.
+func (*packageList) UnmarshalEmptyResponse() error { return client.ErrDecode }
+
 // UserErrors retains the known generated LegacyUser projection and future keys.
 type UserErrors struct {
 	LegacyUser []*string                  `json:"LegacyUser"`
