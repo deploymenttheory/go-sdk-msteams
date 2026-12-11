@@ -3,6 +3,11 @@ package client
 // These commands use parameterized resource helpers, so their contracts are
 // recorded explicitly alongside the generated command contracts.
 var adminProtocolCodes = map[string][]int{
+	"POST New-CsCustomPolicyPackage":                          {201},
+	"PUT Update-CsCustomPolicyPackage":                        {200},
+	"POST Grant-CsGroupPolicyPackageAssignment":               {200},
+	"POST Grant-CsUserPolicyPackage":                          {201},
+	"POST New-CsBatchPolicyPackageAssignmentOperation":        {202},
 	"POST Move-CsInternalHelper":                              {200},
 	"POST New-CsBatchTeamsDeployment":                         {202},
 	"PATCH Update-M365TeamsApp":                               {200, 202, 204},

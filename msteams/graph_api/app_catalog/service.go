@@ -121,7 +121,8 @@ func (s *Service) ListAll(ctx context.Context, options ListOptions) (client.List
 	return pager.Collect(ctx)
 }
 
-func (s *Service) upload(ctx context.Context, method string, segments []string, pkg []byte) (*resty.Response, error) {
+// upload binds a ZIP package and its optional result to the Graph request builder.
+func (s *Service) upload(ctx context.Context, method string, segments []string, pkg []byte, result any) (*resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
@@ -130,8 +131,8 @@ func (s *Service) upload(ctx context.Context, method string, segments []string, 
 	if pkg == nil {
 		return nil, ErrInput
 	}
-	req := client.Request{Method: method, Path: path(segments...), Header: headers()}
-	return s.scope.Upload(ctx, req, io.NopCloser(bytes.NewReader(pkg)), zipType, int64(max(1, len(pkg))), nil)
+	return s.scope.NewRequest(ctx).SetPathSegments(path(segments...)...).SetHeaders(headers()).SetResult(result).
+		Upload(method, "", io.NopCloser(bytes.NewReader(pkg)), zipType, int64(max(1, len(pkg))))
 }
 
 // Create is New-TeamsApp: it uploads an app package to the organization
@@ -149,16 +150,10 @@ func (s *Service) Create(ctx context.Context, value CreateRequest) (*TeamsApp, *
 	if !strings.EqualFold(value.DistributionMethod, OrganizationDistribution) {
 		return nil, nil, ErrInput
 	}
-	response, err := s.upload(ctx, http.MethodPost, nil, value.Package)
+	var app *TeamsApp
+	response, err := s.upload(ctx, http.MethodPost, nil, value.Package, &app)
 	if err != nil {
 		return nil, response, err
-	}
-	if len(bytes.TrimSpace(response.Bytes())) == 0 {
-		return nil, response, nil
-	}
-	var app *TeamsApp
-	if json.Unmarshal(response.Bytes(), &app) != nil {
-		return nil, response, client.ErrDecode
 	}
 	return app, response, nil
 }
@@ -175,7 +170,7 @@ func (s *Service) UpdateById(ctx context.Context, id string, pkg []byte) (*resty
 	if !validID(id) {
 		return nil, ErrInput
 	}
-	return s.upload(ctx, http.MethodPut, []string{id}, pkg)
+	return s.upload(ctx, http.MethodPut, []string{id}, pkg, nil)
 }
 
 // DeleteById is Remove-TeamsApp: any 2xx succeeds. It is not replayed automatically.

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 
@@ -34,6 +33,7 @@ type AppDefinition struct {
 	RawFields       map[string]json.RawMessage `json:"-"`
 }
 
+// UnmarshalJSON keeps the raw version properties alongside their typed values.
 func (v *AppDefinition) UnmarshalJSON(raw []byte) error {
 	type plain AppDefinition
 	var value plain
@@ -62,13 +62,16 @@ func (s *Service) SubmitVersion(ctx context.Context, id string, value VersionReq
 	if err := s.delegatedVersionMode(); err != nil {
 		return nil, nil, err
 	}
-	review := false
-	request := client.Request{Method: http.MethodPost, Path: path(id, "appDefinitions"), Header: headers()}
+	request := s.scope.NewRequest(ctx).SetPathSegments(path(id, "appDefinitions")...).SetHeaders(headers())
 	if value.RequiresReview != nil {
-		review = *value.RequiresReview
-		request.Query = url.Values{"requiresReview": {strconv.FormatBool(review)}}
+		request.SetQueryParam("requiresReview", strconv.FormatBool(*value.RequiresReview))
 	}
-	response, err := s.scope.Upload(ctx, request, io.NopCloser(bytes.NewReader(value.Package)), zipType, int64(max(1, len(value.Package))), nil)
+	var definition *AppDefinition
+	review := value.RequiresReview != nil && *value.RequiresReview
+	if review {
+		request.SetResult(&definition)
+	}
+	response, err := request.Upload(http.MethodPost, "", io.NopCloser(bytes.NewReader(value.Package)), zipType, int64(max(1, len(value.Package))))
 	if err != nil {
 		return nil, response, err
 	}
@@ -76,8 +79,7 @@ func (s *Service) SubmitVersion(ctx context.Context, id string, value VersionReq
 	if !review {
 		return nil, response, nil
 	}
-	var definition *AppDefinition
-	if json.Unmarshal(response.Bytes(), &definition) != nil || definition == nil {
+	if definition == nil {
 		return nil, response, client.ErrDecode
 	}
 	if definition.ID == nil || strings.TrimSpace(*definition.ID) == "" {
@@ -86,6 +88,7 @@ func (s *Service) SubmitVersion(ctx context.Context, id string, value VersionReq
 	return definition, response, nil
 }
 
+// delegatedVersionMode checks that app version operations have a signed-in user.
 func (s *Service) delegatedVersionMode() error {
 	info, err := s.scope.Info()
 	if err != nil {

@@ -117,3 +117,6 @@ func (AssignmentResult) String() string     { return "policy package assignment 
 func (v AssignmentResult) GoString() string { return v.String() }
 func (MessageResult) String() string        { return "policy package operation result (redacted)" }
 func (v MessageResult) GoString() string    { return v.String() }
+
+// UnmarshalEmptyResponse rejects a package read without a JSON object.
+func (*Package) UnmarshalEmptyResponse() error { return client.ErrDecode }
