@@ -121,7 +121,7 @@ func (s *Service) GetById(ctx context.Context, configType, name string, options 
 	return value, response, nil
 }
 
-func (s *Service) write(ctx context.Context, method, command, configType, name string, input ConfigurationRequest, options *WriteOptions, status int) (*resty.Response, error) {
+func (s *Service) write(ctx context.Context, method, command, configType, name string, input ConfigurationRequest, options *WriteOptions, result any) (*resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
@@ -136,30 +136,19 @@ func (s *Service) write(ctx context.Context, method, command, configType, name s
 	if !identifier.Segment(configType) || !identifier.Segment(input.Identity) || duplicate || !ok || named != (name != "") || (named && !identifier.Segment(name)) {
 		return nil, ErrInput
 	}
-	return s.client.NewRequest(ctx).SetPathSegments(configurationPath(configType, name)...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders(command)).SetBody(input).Execute(method, "")
+	return s.client.NewRequest(ctx).SetPathSegments(configurationPath(configType, name)...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders(command)).SetBody(input).SetResult(result).Execute(method, "")
 }
 
-// Create creates a new instance of a configuration type
-// (New-CsConfiguration). The service answers 201 with no body; read the
-// instance back with CreateAndGet when the saved settings are needed.
-func (s *Service) Create(ctx context.Context, configType string, input ConfigurationRequest, options *WriteOptions) (*resty.Response, error) {
-	if s == nil {
-		_, err := client.NewRequest(ctx, nil).Get("")
-		return nil, err
-	}
-
-	return s.write(ctx, http.MethodPost, "New-CsConfiguration", configType, "", input, options, http.StatusCreated)
-}
-
-// CreateAndGet creates a named configuration and returns the saved resource
-// alongside the original POST receipt.
-func (s *Service) CreateAndGet(ctx context.Context, configType string, input ConfigurationRequest, options *WriteOptions) (*Configuration, *resty.Response, error) {
-	receipt, err := s.Create(ctx, configType, input, options)
+// Create sends New-CsConfiguration once and returns the configuration and the
+// original POST response. An empty response triggers read-back.
+func (s *Service) Create(ctx context.Context, configType string, input ConfigurationRequest, options *WriteOptions) (*Configuration, *resty.Response, error) {
+	var value *Configuration
+	receipt, err := s.write(ctx, http.MethodPost, "New-CsConfiguration", configType, "", input, options, &value)
 	var readOptions *ReadOptions
 	if options != nil {
 		readOptions = &ReadOptions{APIVersion: options.APIVersion, SchemaVersion: options.SchemaVersion}
 	}
-	return wire.ReadCreated(ctx, nil, receipt, err, input.Identity,
+	return wire.ReadCreated(ctx, value, receipt, err, input.Identity,
 		func(ctx context.Context) ([]*Configuration, *resty.Response, error) {
 			return s.List(ctx, configType, readOptions)
 		},
@@ -186,7 +175,7 @@ func (s *Service) UpdateById(ctx context.Context, configType, name string, input
 		return nil, err
 	}
 
-	return s.write(ctx, http.MethodPut, "Set-CsConfiguration", configType, name, input, options, http.StatusNoContent)
+	return s.write(ctx, http.MethodPut, "Set-CsConfiguration", configType, name, input, options, nil)
 }
 
 // DeleteById deletes the named instance (Remove-CsConfiguration).

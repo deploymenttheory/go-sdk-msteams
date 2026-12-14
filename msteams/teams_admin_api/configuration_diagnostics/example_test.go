@@ -33,7 +33,7 @@ func ExampleService_Create() {
 	lifecycle := func(ctx context.Context, sdk *msteams.Client) error {
 		s := sdk.TeamsAdminAPI.ConfigurationDiagnostics
 		name := "Tag:Example"
-		if _, err := s.Create(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: name,
+		if _, _, err := s.Create(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: name,
 			Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil); err != nil {
 			return err
 		}

@@ -111,7 +111,7 @@ func TestAccGenericTypedConfigurationComposition(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	generic, typed := sdk.TeamsAdminAPI.ConfigurationDiagnostics, sdk.TeamsAdminAPI.TeamsFeedbackPolicies
-	response, err := generic.Create(ctx, configType, cd.ConfigurationRequest{Identity: name, Settings: map[string]any{"UserInitiatedMode": "Disabled", "ReceiveSurveysMode": "Disabled", "AllowLogCollection": true, "EnableFeatureSuggestions": false}}, nil)
+	_, response, err := generic.Create(ctx, configType, cd.ConfigurationRequest{Identity: name, Settings: map[string]any{"UserInitiatedMode": "Disabled", "ReceiveSurveysMode": "Disabled", "AllowLogCollection": true, "EnableFeatureSuggestions": false}}, nil)
 	if err != nil || response == nil || response.StatusCode() != 201 {
 		t.Fatal("owned generic configuration create failed; journal retained")
 	}

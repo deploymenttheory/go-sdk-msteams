@@ -97,6 +97,8 @@ func TestUnitGenericAndTypedConfigurationShareIdentityAndPresence(t *testing.T) 
 	replaced := `{"Identity":"Tag:` + fixture + `","UserInitiatedMode":"Enabled","ReceiveSurveysMode":"","AllowLogCollection":false}`
 	run(t, "generic-typed-configuration", []testutil.Exchange{
 		exchange(false, "POST", configPath, "New-CsConfiguration", `{"Identity":"`+fixture+`","UserInitiatedMode":"Disabled","AllowLogCollection":true}`, 201, ""),
+		exchange(false, "GET", configPath, "Get-CsConfiguration", "", 200, "["+initial+"]"),
+		exchange(false, "GET", taggedPath, "Get-CsConfiguration", "", 200, initial),
 		exchange(true, "GET", taggedPath, "Get-CsTeamsFeedbackPolicy", "", 200, initial),
 		exchange(true, "PATCH", taggedPath, "Set-CsTeamsFeedbackPolicy", `{"Identity":"Tag:`+fixture+`","AllowLogCollection":false}`, 204, ""),
 		exchange(false, "GET", taggedPath, "Get-CsConfiguration", "", 200, patched),
@@ -104,7 +106,7 @@ func TestUnitGenericAndTypedConfigurationShareIdentityAndPresence(t *testing.T) 
 		exchange(true, "GET", taggedPath, "Get-CsTeamsFeedbackPolicy", "", 200, replaced),
 	}, nil, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		generic, typed := sdk.TeamsAdminAPI.ConfigurationDiagnostics, sdk.TeamsAdminAPI.TeamsFeedbackPolicies
-		if _, err := generic.Create(ctx, configType, cd.ConfigurationRequest{Identity: fixture, Settings: map[string]any{"UserInitiatedMode": "Disabled", "AllowLogCollection": true}}, nil); err != nil {
+		if _, _, err := generic.Create(ctx, configType, cd.ConfigurationRequest{Identity: fixture, Settings: map[string]any{"UserInitiatedMode": "Disabled", "AllowLogCollection": true}}, nil); err != nil {
 			return testutil.Observation{Err: err}
 		}
 		value, _, err := typed.GetById(ctx, "Tag:"+fixture)
@@ -139,12 +141,14 @@ func TestUnitTypedUpdateDenialRetainsErrorAndGenericCleanup(t *testing.T) {
 	t.Parallel()
 	run(t, "typed-denial-generic-recovery", []testutil.Exchange{
 		exchange(false, "POST", configPath, "New-CsConfiguration", `{"Identity":"`+fixture+`","UserInitiatedMode":"Disabled"}`, 201, ""),
+		exchange(false, "GET", configPath, "Get-CsConfiguration", "", 200, "["+`{"Identity":"Tag:`+fixture+`","UserInitiatedMode":"Disabled"}`+"]"),
+		exchange(false, "GET", taggedPath, "Get-CsConfiguration", "", 200, `{"Identity":"Tag:`+fixture+`","UserInitiatedMode":"Disabled"}`),
 		exchange(true, "PATCH", taggedPath, "Set-CsTeamsFeedbackPolicy", `{"Identity":"Tag:`+fixture+`","AllowLogCollection":false}`, 403, `{"code":"Forbidden"}`),
 		exchange(false, "DELETE", taggedPath, "Remove-CsConfiguration", "", 204, ""),
 		exchange(false, "GET", taggedPath, "Get-CsConfiguration", "", 404, `{"code":"NotFound"}`),
 		exchange(false, "GET", configPath, "Get-CsConfiguration", "", 200, `[]`),
 	}, auth.ErrForbidden, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		if _, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.Create(ctx, configType, cd.ConfigurationRequest{Identity: fixture, Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil); err != nil {
+		if _, _, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.Create(ctx, configType, cd.ConfigurationRequest{Identity: fixture, Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil); err != nil {
 			return testutil.Observation{Err: err}
 		}
 		result, response, operationErr := sdk.TeamsAdminAPI.TeamsFeedbackPolicies.UpdateById(ctx, "Tag:"+fixture, feedback.UpdateRequest{Settings: feedback.Settings{AllowLogCollection: policy.Set(false)}})

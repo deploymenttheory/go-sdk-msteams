@@ -114,11 +114,11 @@ func TestUnitNativeStatusRoutesAndIndependentHierarchyPrimitives(t *testing.T) {
 		})
 	}
 	run(t, testutil.Case{Name: "v2-opaque-get", Steps: []testutil.Exchange{wire(hierarchy.V2, "GET", hierarchyPath(), 403, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		r, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV2().GetHierarchy(ctx)
+		_, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV2().GetById(ctx)
 		return testutil.Observation{Response: r, Err: err}
 	}, Want: testutil.Expected{Status: 403, Error: auth.ErrForbidden}})
 	run(t, testutil.Case{Name: "v2-native-create", Steps: []testutil.Exchange{createWire(403, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		r, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV2().CreateHierarchy(ctx)
+		_, r, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV2().Create(ctx)
 		return testutil.Observation{Response: r, Err: err}
 	}, Want: testutil.Expected{Status: 403, Error: auth.ErrForbidden}})
 	for _, version := range []hierarchy.Version{hierarchy.V1, hierarchy.V2} {
@@ -255,14 +255,14 @@ func TestUnitHierarchySuccessfulPreparationImportStatusAndDelete(t *testing.T) {
 	}
 }
 
-func TestUnitHierarchyCreateAndGetReadsTheKnownTenant(t *testing.T) {
+func TestUnitHierarchyCreateReadsBackTheKnownTenant(t *testing.T) {
 	t.Parallel()
 	const detail = `{"id":"` + tenant + `","displayName":"Operational Hierarchy"}`
 	run(t, testutil.Case{Name: "singleton-create-read-back", Steps: []testutil.Exchange{
 		createWire(201, ""), wire(hierarchy.V2, "GET", hierarchyPath(), 200, detail),
 	}, Want: testutil.Expected{Status: 201, JSON: json.RawMessage(detail)},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			value, receipt, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV2().CreateHierarchyAndGet(ctx)
+			value, receipt, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV2().Create(ctx)
 			return testutil.Observation{Value: value, Response: receipt, Err: err}
 		},
 	})

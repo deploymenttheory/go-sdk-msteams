@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -32,9 +33,12 @@ func run() error {
 	defer cancel()
 	configType := "REPLACE_CONFIG_TYPE"
 	request := resource.ConfigurationRequest{Identity: "REPLACE_CONFIG_ID", Settings: map[string]any{"REPLACE_PROPERTY": "REPLACE_VALUE"}}
-	response, callErr := sdk.TeamsAdminAPI.ConfigurationDiagnostics.Create(ctx, configType, request, nil)
+	value, response, callErr := sdk.TeamsAdminAPI.ConfigurationDiagnostics.Create(ctx, configType, request, nil)
 	if response != nil {
 		fmt.Printf("HTTP status: %d\n", response.StatusCode())
 	}
-	return callErr
+	if callErr != nil {
+		return callErr
+	}
+	return json.NewEncoder(os.Stdout).Encode(value)
 }

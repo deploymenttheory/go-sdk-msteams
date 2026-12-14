@@ -85,7 +85,7 @@ func (s *Service) Delete(ctx context.Context, version Version) (*resty.Response,
 	if version == V1 {
 		return s.v1.Delete(ctx)
 	}
-	return s.v2.Delete(ctx)
+	return s.v2.DeleteById(ctx)
 }
 
 // UploadCSV explicitly checks for a v2 hierarchy, creates it after a 404,
@@ -112,10 +112,10 @@ func (s *Service) UploadCSV(ctx context.Context, input CSV, version Version) (*I
 	if version == V1 {
 		return s.v1.ImportCSV(callCtx, input)
 	}
-	response, err := s.v2.GetHierarchy(callCtx)
+	response, err := s.v2.get(callCtx)
 	var apiError *client.APIError
 	if errors.As(err, &apiError) && apiError.StatusCode == http.StatusNotFound {
-		response, err = s.v2.CreateHierarchy(callCtx)
+		response, err = s.v2.create(callCtx)
 	}
 	if err != nil {
 		return nil, response, rejectCSV(callCtx, input, err)

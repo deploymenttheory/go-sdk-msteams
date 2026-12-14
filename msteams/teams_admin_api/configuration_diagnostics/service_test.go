@@ -175,7 +175,7 @@ func TestUnitConfigurationLifecycleUsesAcceptanceResponses(t *testing.T) {
 		Want: testutil.Expected{Status: 204},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.ConfigurationDiagnostics
-			value, receipt, err := s.CreateAndGet(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: fixture,
+			value, receipt, err := s.Create(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: fixture,
 				Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil)
 			if err != nil || receipt == nil || receipt.StatusCode() != 201 || text(value, "UserInitiatedMode") != "Disabled" {
 				t.Fatal("created read-back changed")
@@ -308,7 +308,7 @@ func TestUnitConfigurationMalformedResponsesFailDecode(t *testing.T) {
 		wire("POST", feedback, "New-CsConfiguration", json.RawMessage(`{"Identity":"x"}`), 200, nil)},
 		Want: testutil.Expected{Status: 200, Error: cd.ErrResponse},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-			response, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.Create(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: "x"}, nil)
+			_, response, err := sdk.TeamsAdminAPI.ConfigurationDiagnostics.Create(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: "x"}, nil)
 			return testutil.Observation{Response: response, Err: err}
 		}})
 	run(t, testutil.Case{Name: "undeclared-remove-status", Steps: []testutil.Exchange{discovery(t),
@@ -345,15 +345,15 @@ func TestUnitConfigurationInvalidInputFailsBeforeIO(t *testing.T) {
 			return e
 		},
 		"create-blank-identity": func(ctx context.Context, s *cd.Service) error {
-			_, e := s.Create(ctx, "T", cd.ConfigurationRequest{}, nil)
+			_, _, e := s.Create(ctx, "T", cd.ConfigurationRequest{}, nil)
 			return e
 		},
 		"create-duplicate-identity": func(ctx context.Context, s *cd.Service) error {
-			_, e := s.Create(ctx, "T", cd.ConfigurationRequest{Identity: "x", Settings: map[string]any{"Identity": "y"}}, nil)
+			_, _, e := s.Create(ctx, "T", cd.ConfigurationRequest{Identity: "x", Settings: map[string]any{"Identity": "y"}}, nil)
 			return e
 		},
 		"create-backslash-type": func(ctx context.Context, s *cd.Service) error {
-			_, e := s.Create(ctx, `a\b`, valid, nil)
+			_, _, e := s.Create(ctx, `a\b`, valid, nil)
 			return e
 		},
 		"set-blank-name": func(ctx context.Context, s *cd.Service) error {

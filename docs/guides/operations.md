@@ -44,8 +44,8 @@ response. A failed, missing or ambiguous read returns an error alongside that
 same response. The SDK sends the create once.
 
 Known singleton or composite identities can be read directly, as with group
-policy assignments, teamification and the operational hierarchy. The raw
-configuration and hierarchy writes also have typed read-back entry points.
+policy assignments, teamification and the operational hierarchy.
+`Create` performs any read-back before returning the saved resource and response.
 Asynchronous team and shared-channel creates return operation receipts.
 Associations and batch submissions keep their native response contracts.
 When a request has no stable resource selector, callers need a returned
