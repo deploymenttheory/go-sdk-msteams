@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	branding "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/meeting_branding"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 // TestAccMeetingBrandingPolicyCRUD manages one uniquely named unassigned policy.

@@ -17,10 +17,10 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
 

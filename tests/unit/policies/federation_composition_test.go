@@ -21,8 +21,8 @@ import (
 // writes and denials to test independent preparation and partial receipts.
 func TestUnitPolicyCompositionFederationProfilesPreserveIndependentPreparation(t *testing.T) {
 	t.Parallel()
-	beforeACS := policyCompositionFixture(t, "acs_federation_configuration", "get_global.json")
-	beforeExternal := policyCompositionFixture(t, "teams_external_access_configuration", "get_global.json")
+	beforeACS := policyCompositionFixture(t, "msteams/teams_admin_api/acs_federation_configuration", "get_global.json")
+	beforeExternal := policyCompositionFixture(t, "msteams/teams_admin_api/teams_external_access_configuration", "get_global.json")
 	discovery := policyCompositionFixture(t, "internal/configapi", "service_discovery.json")
 	var acsSnapshot, externalSnapshot map[string]json.RawMessage
 	if json.Unmarshal(beforeACS, &acsSnapshot) != nil || json.Unmarshal(beforeExternal, &externalSnapshot) != nil {

@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"io"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 )
 
 type packageManifest struct {

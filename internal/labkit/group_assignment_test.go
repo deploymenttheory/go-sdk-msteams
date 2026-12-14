@@ -11,11 +11,11 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	assignments "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy_assignments"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const recoveryGroup = "00000000-0000-4000-8000-000000000020"
@@ -114,7 +114,7 @@ func recoverySnapshot(label string) json.RawMessage {
 
 func TestUnitGroupRecoveryUsesSameOwnedSnapshotInterfaceForBothFamilies(t *testing.T) {
 	t.Parallel()
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func (*cleanupReceipt) Restore(context.Context, lab.Entry) error           { ret
 
 func TestUnitGroupAbsenceAndParentDeletionRefuseIncompleteForeignOrUncertainLists(t *testing.T) {
 	t.Parallel()
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestUnitGroupAbsenceAndParentDeletionRefuseIncompleteForeignOrUncertainList
 
 func TestUnitGroupRecoveryRetainsDeleteAndConfirmationDenialIdentity(t *testing.T) {
 	t.Parallel()
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +284,7 @@ func TestUnitGroupRecoveryRetainsDeleteAndConfirmationDenialIdentity(t *testing.
 
 func TestUnitGroupRecoveryCanResumeWithCallerOwnedFreshContext(t *testing.T) {
 	t.Parallel()
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

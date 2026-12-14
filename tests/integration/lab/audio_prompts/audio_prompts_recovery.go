@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	audio "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/audio_prompts"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 var audioID = regexp.MustCompile(`^[0-9a-f]{32}$`)

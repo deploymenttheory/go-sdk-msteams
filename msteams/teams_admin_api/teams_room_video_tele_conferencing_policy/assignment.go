@@ -3,8 +3,8 @@ package teamsroomvideoteleconferencingpolicy
 import (
 	"context"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/policygrant"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policygrant"
 
 	"resty.dev/v3"
 )

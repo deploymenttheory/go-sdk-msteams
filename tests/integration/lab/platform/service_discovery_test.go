@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 )
 
 func TestAccTeamsServiceDiscovery(t *testing.T) {

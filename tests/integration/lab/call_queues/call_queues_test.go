@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	cq "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/call_queues"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const (

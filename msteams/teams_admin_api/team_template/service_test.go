@@ -46,7 +46,7 @@ func requestFixture(t *testing.T, name string) requestVector {
 
 func serviceDiscoveryFixture(t *testing.T) []byte {
 	t.Helper()
-	body, err := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	body, err := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

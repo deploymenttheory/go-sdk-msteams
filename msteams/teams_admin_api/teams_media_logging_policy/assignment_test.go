@@ -18,7 +18,7 @@ import (
 
 func grantSteps(t *testing.T, method, path, body string, status int, reply []byte) []testutil.Exchange {
 	t.Helper()
-	discovery, e := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	discovery, e := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if e != nil {
 		t.Fatal(e)
 	}

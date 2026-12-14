@@ -9,7 +9,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/serviceprofile"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/serviceprofile"
 )
 
 // ErrDestination means a route is not approved for this backend and cloud.

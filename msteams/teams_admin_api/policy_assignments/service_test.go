@@ -38,7 +38,7 @@ func run(t *testing.T, c testutil.Case) testutil.Result {
 
 func discovery(t *testing.T) testutil.Exchange {
 	t.Helper()
-	body, err := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	body, err := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

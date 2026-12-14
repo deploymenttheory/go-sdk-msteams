@@ -7,9 +7,9 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
 

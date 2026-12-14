@@ -20,9 +20,9 @@ import (
 	banner "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_custom_banner_text"
 )
 
-func policyCompositionFixture(t *testing.T, family, name string) []byte {
+func policyCompositionFixture(t *testing.T, packagePath, name string) []byte {
 	t.Helper()
-	directory, err := os.OpenRoot("../../../msteams/teams_admin_api")
+	directory, err := os.OpenRoot("../../..")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func policyCompositionFixture(t *testing.T, family, name string) []byte {
 			t.Error(err)
 		}
 	}()
-	raw, err := directory.ReadFile(family + "/testdata/" + name)
+	raw, err := directory.ReadFile(packagePath + "/testdata/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,11 +117,11 @@ func policyCompositionWire(method, family, id, command string, body json.RawMess
 // different read identities (fixture-policy versus Tag:fixture-policy).
 func TestUnitPolicyCompositionPreservesReceiptsAndIndependentRecovery(t *testing.T) {
 	t.Parallel()
-	external := policyCompositionFixture(t, "external_access_policy", "create_readback.json")
-	before := policyCompositionFixture(t, "meeting_branding", "create_readback.json")
-	created := policyCompositionFixture(t, "meeting_branding", "create_201.body")
-	deleted := policyCompositionFixture(t, "meeting_branding", "delete_204.body")
-	missing := policyCompositionFixture(t, "meeting_branding", "get_deleted_404.json")
+	external := policyCompositionFixture(t, "msteams/teams_admin_api/external_access_policy", "create_readback.json")
+	before := policyCompositionFixture(t, "msteams/teams_admin_api/meeting_branding", "create_readback.json")
+	created := policyCompositionFixture(t, "msteams/teams_admin_api/meeting_branding", "create_201.body")
+	deleted := policyCompositionFixture(t, "msteams/teams_admin_api/meeting_branding", "delete_204.body")
+	missing := policyCompositionFixture(t, "msteams/teams_admin_api/meeting_branding", "get_deleted_404.json")
 	var externalRaw, brandingRaw map[string]json.RawMessage
 	if json.Unmarshal(external, &externalRaw) != nil || json.Unmarshal(before, &brandingRaw) != nil {
 		t.Fatal("invalid retained response")

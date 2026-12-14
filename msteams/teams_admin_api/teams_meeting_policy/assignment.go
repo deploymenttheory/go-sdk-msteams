@@ -3,7 +3,7 @@ package teamsmeetingpolicy
 import (
 	"context"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policygrant"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/policygrant"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"resty.dev/v3"

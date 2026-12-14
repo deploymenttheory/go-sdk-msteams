@@ -17,12 +17,12 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/policytransport"
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policytransport"
 	"resty.dev/v3"
 )
 

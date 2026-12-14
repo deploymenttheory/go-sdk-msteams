@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	assignments "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy_assignments"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const baselineTenant = "00000000-0000-4000-8000-000000000001"
@@ -164,7 +164,7 @@ func TestUnitCallingUserBaselineOracleRejectsForeignOrIncompleteReports(t *testi
 
 func TestUnitCallingUserBaselineUsesOnlyBoundTypedRead(t *testing.T) {
 	t.Parallel()
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

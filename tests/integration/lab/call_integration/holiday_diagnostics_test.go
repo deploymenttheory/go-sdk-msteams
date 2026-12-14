@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	sched "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/schedules"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 	"resty.dev/v3"
 )
 

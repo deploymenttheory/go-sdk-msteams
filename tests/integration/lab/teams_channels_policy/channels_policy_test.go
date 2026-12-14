@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_channels_policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 var channelsPolicyScalars = []string{"Description", "AllowOrgWideTeamCreation", "EnablePrivateTeamDiscovery", "AllowPrivateChannelCreation", "AllowSharedChannelCreation", "AllowChannelSharingToExternalUser", "AllowUserToParticipateInExternalSharedChannel", "ThreadedChannelCreation", "AllowCreateChannel", "AllowCreateClassicChannel", "AllowCreatePrivateChannel", "AllowCreateSharedChannel", "CreateSharedChannelsByDefault", "AllowUsersFromOutsideTeam", "AllowGuestsFromOutsideTeam", "AllowUsersFromOutsideTeamInPrivateChannel", "AllowGuestsFromOutsideTeamInPrivateChannel", "AllowSharingWithTeamInOrg", "AllowSharingPrivateChannelWithTeamInOrg", "DefaultChannelTypeOnCreation"}

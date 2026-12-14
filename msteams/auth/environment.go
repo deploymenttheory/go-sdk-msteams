@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/serviceprofile"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/serviceprofile"
 )
 
 // Endpoints selects explicit HTTPS service origins and a Teams token audience.

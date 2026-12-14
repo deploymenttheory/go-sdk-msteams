@@ -5,7 +5,7 @@ import (
 
 	"resty.dev/v3"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 )

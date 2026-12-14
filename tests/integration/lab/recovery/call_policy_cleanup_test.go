@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	teamscallholdpolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_call_hold_policy"
 	teamscallparkpolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_call_park_policy"
 	teamschannelspolicyacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/teams_channels_policy"
@@ -91,7 +91,7 @@ func TestUnitCallPolicyCleanupRequiresIndependentAbsence(t *testing.T) {
 				t.Run(scenario, func(t *testing.T) {
 					steps := []testutil.Exchange{}
 					if tc.modern {
-						discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+						discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 						if err != nil {
 							t.Fatal(err)
 						}

@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/listchange"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/listchange"
 )
 
 var ErrInput = errors.New("invalid audio conferencing policy input")

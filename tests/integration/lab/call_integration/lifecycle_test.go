@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	aa "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/auto_attendants"
 	sched "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/schedules"
 	aaacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/auto_attendants"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 	schedacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/schedules"
 )
 

@@ -22,7 +22,7 @@ func compiledWire(method, path, command string, body json.RawMessage, status int
 }
 func discovery(t *testing.T) testutil.Exchange {
 	t.Helper()
-	raw, e := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	raw, e := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if e != nil {
 		t.Fatal(e)
 	}

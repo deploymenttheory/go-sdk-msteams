@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_calling_policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 var callingPolicyScalars = []string{"Description", "AllowPrivateCalling", "AllowWebPSTNCalling", "AllowSIPDevicesCalling", "AllowVoicemail", "AllowCallGroups", "AllowDelegation", "AllowCallForwardingToUser", "AllowCallForwardingToPhone", "PreventTollBypass", "BusyOnBusyEnabledType", "MusicOnHoldEnabledType", "AllowCloudRecordingForCalls", "ExplicitRecordingConsent", "PreventComplianceRecording", "EnableRecordingAndTranscriptionCustomMessage", "RecordingAndTranscriptionCustomMessageIdentifier", "AllowMeetingKnowledgeGeneration", "AllowTranscriptionForCalling", "RecordingAndTranscriptionAudioNotification", "PopoutForIncomingPstnCalls", "PopoutAppPathForIncomingPstnCalls", "LiveCaptionsEnabledTypeForCalling", "AutoAnswerEnabledType", "SpamFilteringEnabledType", "CallRecordingExpirationDays", "AllowCallRedirect", "InboundPstnCallRoutingTreatment", "InboundFederatedCallRoutingTreatment", "EnableWebPstnMediaBypass", "EnableSpendLimits", "CallingSpendUserLimit", "Copilot", "ShowTeamsCallsInCallLog", "RealTimeText", "AIInterpreter", "VoiceSimulationInInterpreter", "ReportCall", "VoicePhishingDetection"}

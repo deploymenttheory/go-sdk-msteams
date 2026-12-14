@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 	"resty.dev/v3"
 )
 

@@ -11,11 +11,11 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	assignments "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy_assignments"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const callingUserPolicyFixture = "msteams-sdk-aaaaaaaaaaaaaaaaaaaaaaaaaa-calling-user-policy"
@@ -80,7 +80,7 @@ func TestUnitCallingUserNativeNameAndNullClearPreserveEmptyReceipts(t *testing.T
 
 func TestUnitCallingUserRecoveryClearsOnlySoleJournalOwnedDirectSource(t *testing.T) {
 	t.Parallel()
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestUnitCallingUserSnapshotAndForeignTargetRejectBeforeHTTP(t *testing.T) {
 
 func TestUnitCallingUserPolicyDeletionRequiresVerifiedEmptyProjection(t *testing.T) {
 	t.Parallel()
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestUnitCallingUserPolicyDeletionRequiresVerifiedEmptyProjection(t *testing
 
 func TestUnitCallingUserRecoveryResumesWithCallerOwnedFreshContext(t *testing.T) {
 	t.Parallel()
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestUnitCallingUserRecoveryResumesWithCallerOwnedFreshContext(t *testing.T)
 
 func TestUnitCallingUserPolicyDeletionFollowsIndependentEmptyRead(t *testing.T) {
 	t.Parallel()
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestUnitCallingUserFixtureRecoveryRegistrationUsesStrictBoundUser(t *testin
 	}
 	t.Setenv("MSTEAMS_LAB_USER_FIXTURE_FILE", path)
 	t.Setenv("MSTEAMS_LAB_GROUP_FIXTURE_FILE", "")
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

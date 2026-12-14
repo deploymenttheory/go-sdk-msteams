@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	ra "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/resource_accounts"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const (

@@ -13,12 +13,12 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	assignments "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy_assignments"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const ownedUserA = "msteams-sdk-aaaaaaaaaaaaaaaaaaaaaaaaaa-calling-baseline-a"
@@ -46,7 +46,7 @@ func TestUnitCallingOwnedUserReopenedOuterIntentPreservesOriginalEmpty(t *testin
 	}
 	t.Setenv("MSTEAMS_LAB_USER_FIXTURE_FILE", fixtureFile)
 	t.Setenv("MSTEAMS_LAB_GROUP_FIXTURE_FILE", "")
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestUnitCallingOwnedUserReopenedOuterIntentPreservesOriginalEmpty(t *testin
 }
 
 func TestUnitCallingOwnedNonemptyBaselineUsesNativeGrantAndIndependentRead(t *testing.T) {
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +214,7 @@ func TestUnitCallingOwnedNonemptyBaselineUsesNativeGrantAndIndependentRead(t *te
 }
 
 func TestUnitCallingOwnedBaselineRefusesUnprovenReplacementBeforeWrite(t *testing.T) {
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 )
 
 const fixtureService = "teams_remote_log_collection_configuration"

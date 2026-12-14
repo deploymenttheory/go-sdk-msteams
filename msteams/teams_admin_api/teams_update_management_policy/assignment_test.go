@@ -19,7 +19,7 @@ import (
 
 func TestUnitModernGrantsUseSeparateDiscoveryAndWrapperRankRules(t *testing.T) {
 	t.Parallel()
-	discovery, e := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	discovery, e := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if e != nil {
 		t.Fatal(e)
 	}

@@ -991,9 +991,9 @@ func TestAccRead(t *testing.T) {
         edited['services']['platform']['steps'][0]['tests'].append('TestAccOther')
         self.assertEqual(ci.changed_services(fixture, ['tools/acceptance/suites.json'], edited), ['platform'])
         self.assertEqual(ci.changed_services(fixture, ['tools/acceptance/suites.json'], {}), ['platform', 'schedules', 'region'])
-        for shared in ['go.mod', 'internal/policyrp/resource.go', 'tests/integration/lab/internal/labkit/fixtures.go',
+        for shared in ['go.mod', 'internal/policyrp/resource.go', 'internal/labkit/fixtures.go',
                        'msteams/client.go', 'msteams/client/request.go', 'msteams/teams_admin_api/batch.go',
-                       'msteams/teams_admin_api/internal/configapi/client.go', 'msteams/teams_admin_api/policy/service.go',
+                       'internal/configapi/client.go', 'msteams/teams_admin_api/policy/service.go',
                        'tests/integration/auth/helpers.go']:
             self.assertEqual(changed(shared), ['platform', 'schedules', 'region'], shared)
         with tempfile.TemporaryDirectory() as directory:

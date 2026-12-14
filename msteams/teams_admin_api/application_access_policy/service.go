@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
 

@@ -43,7 +43,7 @@ func responseFixtureSteps(t *testing.T, path string, status int, body []byte) []
 	t.Helper()
 	const origin = "https://api.interfaces.records.teams.microsoft.com"
 	var steps []testutil.Exchange
-	raw, err := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	raw, err := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

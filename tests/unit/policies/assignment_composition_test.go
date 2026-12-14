@@ -114,7 +114,7 @@ func TestUnitPolicyCompositionKeepsGroupMigrationAndCleanupIdentitiesDistinct(t 
 
 func TestUnitPolicyCompositionPackageModeRefusalDoesNotPoisonIndependentService(t *testing.T) {
 	t.Parallel()
-	before := policyCompositionFixture(t, "meeting_branding", "get_global.json")
+	before := policyCompositionFixture(t, "msteams/teams_admin_api/meeting_branding", "get_global.json")
 	step := policyCompositionWire("GET", "TeamsMeetingBrandingPolicy", "Global", "Get-CsTeamsMeetingBrandingPolicy", nil, 200, before)
 	result, err := testutil.Run(t.Context(), testutil.Case{Name: "package-mode-isolation", Mode: auth.Application,
 

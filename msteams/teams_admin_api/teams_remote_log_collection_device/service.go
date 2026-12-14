@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	"resty.dev/v3"
 )

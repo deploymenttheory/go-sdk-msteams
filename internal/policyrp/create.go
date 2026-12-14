@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/response"
 	"resty.dev/v3"
 )
 

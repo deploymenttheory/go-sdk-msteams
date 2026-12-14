@@ -834,11 +834,11 @@ SHARED_PATTERNS = [re.compile(pattern) for pattern in [
     r'^go\.(mod|sum)$',
     r'^tools/acceptance/powershell\.py$',
     r'^internal/',
-    r'^tests/integration/(auth|lab/internal)/',
+    r'^tests/integration/auth/',
     r'^msteams/[^/]+\.go$',
-    r'^msteams/(auth|client|config|capabilities|internal)/',
+    r'^msteams/(auth|client|config|capabilities)/',
     r'^msteams/[^/]+/(?!services\.go$)[^/]+\.go$',
-    r'^msteams/[^/]+/(internal|policy)/',
+    r'^msteams/[^/]+/policy/',
 ]]
 
 

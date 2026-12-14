@@ -581,7 +581,7 @@ so `go test ./tests/integration/lab/teams_call_hold_policy` runs exactly one
 service. `platform` holds preflight and service discovery, `graph` the Microsoft
 Graph team resources and `recovery` the journal recovery that merges every
 service's `RecoveryHandlers`. Helpers shared by several services are in
-`tests/integration/lab/internal/labkit`; PowerShell oracles stay in
+`internal/labkit`; PowerShell oracles stay in
 `tests/integration/lab/oracle`. `check-names` rejects Go files placed directly in
 `tests/integration/lab`.
 
