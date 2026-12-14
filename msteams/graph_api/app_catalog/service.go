@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"resty.dev/v3"
 )
@@ -155,7 +156,20 @@ func (s *Service) Create(ctx context.Context, value CreateRequest) (*TeamsApp, *
 	if err != nil {
 		return nil, response, err
 	}
-	return app, response, nil
+	return wire.ReadCreatedWith(ctx, app, response, err, func(ctx context.Context) (*TeamsApp, error) {
+		manifest, err := readPackageManifest(value.Package)
+		if err != nil {
+			return nil, err
+		}
+		list, err := s.ListAll(ctx, ListOptions{ExternalID: manifest.ID, DistributionMethod: OrganizationDistribution})
+		if err != nil {
+			return nil, err
+		}
+		return wire.MatchCreated(list.Items, func(item *TeamsApp) bool {
+			return item != nil && item.ID != nil && item.ExternalID != nil && strings.EqualFold(*item.ExternalID, manifest.ID) &&
+				item.DistributionMethod != nil && *item.DistributionMethod == OrganizationDistribution
+		})
+	})
 }
 
 // UpdateById is Set-TeamsApp: it PUTs a new app package to

@@ -10,10 +10,11 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
 
@@ -196,15 +197,18 @@ func (s *Service) CreateConnection(ctx context.Context, request CreateConnection
 
 		nil)).SetBody(body).SetResult(&decodedResult20).
 		Post("")
-	if err != nil {
-		return nil, response, err
-	}
-	value := decodedResult20.Value
-
-	if err != nil {
-		return nil, response, err
-	}
-	return value, response, nil
+	return wire.ReadCreatedFromList(ctx, decodedResult20.Value, response, err,
+		func(ctx context.Context) ([]*Connection, error) {
+			items, _, err := s.ListConnections(ctx)
+			return items, err
+		},
+		func(item *Connection) string {
+			if item == nil || item.ConnectorID == nil || *item.ConnectorID != request.ConnectorID {
+				return ""
+			}
+			return wire.NamedID(request.Name, item.Name, item.ID)
+		}, s.GetConnectionById,
+	)
 }
 
 func (s *Service) writeConnection(ctx context.Context, method, command, id string, update ConnectionUpdate) (*Connection, *resty.Response, error) {
@@ -381,15 +385,18 @@ func (s *Service) CreateInstance(ctx context.Context, request InstanceRequest) (
 
 			nil)).SetBody(body).SetResult(&decodedResult22).
 		Post("")
-	if err != nil {
-		return nil, response, err
-	}
-	value := decodedResult22.Value
-
-	if err != nil {
-		return nil, response, err
-	}
-	return value, response, nil
+	return wire.ReadCreatedFromList(ctx, decodedResult22.Value, response, err,
+		func(ctx context.Context) ([]*Instance, error) {
+			items, _, err := s.ListInstances(ctx)
+			return items, err
+		},
+		func(item *Instance) string {
+			if item == nil || request.Name == nil || request.ConnectionID == nil || item.ConnectionID == nil || *item.ConnectionID != *request.ConnectionID {
+				return ""
+			}
+			return wire.NamedID(*request.Name, item.Name, item.ID)
+		}, s.GetInstanceById,
+	)
 }
 
 func (s *Service) writeInstance(ctx context.Context, method, command, id string, update InstanceUpdate) (*Instance, *resty.Response, error) {

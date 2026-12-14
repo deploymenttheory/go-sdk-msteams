@@ -12,11 +12,11 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
-	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
 
@@ -202,15 +202,20 @@ func (s *Service) Create(ctx context.Context, request CreateRequest) (*Schedule,
 		schedules}...).SetHeaders(configapi.CommandHeaders("New-CsOnlineSchedule")).SetBody(body).
 		SetResult(&decodedResult47).
 		Post("")
-	if err != nil {
-		return nil, response, err
-	}
 	value := decodedResult47.Value
-
-	if err != nil {
-		return nil, response, err
-	}
-	return value, response, nil
+	name := &request.Name
+	return wire.ReadCreatedFromList(ctx, value, response, err,
+		func(ctx context.Context) ([]*Schedule, error) {
+			items, _, err := s.List(ctx, &ListOptions{NameFilter: name})
+			return items, err
+		},
+		func(item *Schedule) string {
+			if item == nil || item.Name == nil || item.ID == nil || !strings.EqualFold(*item.Name, *name) {
+				return ""
+			}
+			return *item.ID
+		}, s.GetById,
+	)
 }
 
 // UpdateById replaces a schedule (Set-CsOnlineSchedule -Instance). Like the

@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	sched "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/schedules"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const (

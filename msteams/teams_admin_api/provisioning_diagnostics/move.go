@@ -4,10 +4,10 @@ import (
 	"context"
 	"net/http"
 
-	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"resty.dev/v3"

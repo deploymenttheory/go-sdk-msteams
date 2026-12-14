@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	agents "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/ai_agents"
 	templates "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/call_templates"
 	agentsacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/ai_agents"
 	templatesacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/call_templates"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 	"resty.dev/v3"
 )
 

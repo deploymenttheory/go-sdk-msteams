@@ -11,13 +11,13 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group"
 	relationship "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group_relationship"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_member"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const membershipFixtureKind = "membership-team"

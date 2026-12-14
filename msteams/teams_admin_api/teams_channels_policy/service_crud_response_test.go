@@ -29,7 +29,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	missing := readResponseFixture(t, "get_deleted_404.json")
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsChannelsPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"`+initial+`","AllowPrivateChannelCreation":false}`), 201, string(create)),
-		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsChannelsPolicy", nil, 200, string(before)),
+		compiledWire("GET", base, "Get-CsTeamsChannelsPolicy", nil, 200, "["+string(before)+"]"),
+		compiledWire("GET", tagged, "Get-CsTeamsChannelsPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", tagged, "Set-CsTeamsChannelsPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"`+updated+`"}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsChannelsPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsChannelsPolicy", nil, 200, string(list)),
@@ -49,12 +50,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsChannelsPolicies
-			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set(initial), AllowPrivateChannelCreation: policy.Set(false)}})
+			value, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set(initial), AllowPrivateChannelCreation: policy.Set(false)}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != initial || value.AllowPrivateChannelCreation == nil || *value.AllowPrivateChannelCreation {
+			if value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != initial || value.AllowPrivateChannelCreation == nil || *value.AllowPrivateChannelCreation {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			changed, response, err := s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Set(updated)}})

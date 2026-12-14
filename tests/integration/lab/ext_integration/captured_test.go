@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	agents "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/ai_agents"
 	templates "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/call_templates"
 	cd "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/configuration_diagnostics"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 // Each body is loaded unchanged from the captured response fixture.
@@ -56,13 +56,14 @@ func TestUnitCapturedGenericConfigurationPreservesIdentityAndSettings(t *testing
 	}
 	runCaptured(t, "captured-generic-create-read", []testutil.Exchange{
 		exchange(false, "POST", configPath, "New-CsConfiguration", `{"Identity":"`+identity+`","UserInitiatedMode":"Disabled","AllowLogCollection":false}`, 201, string(receipt)),
+		exchange(false, "GET", configPath, "Get-CsConfiguration", "", 200, "["+string(raw)+"]"),
 		exchange(false, "GET", configPath+"/configuration/"+identity, "Get-CsConfiguration", "", 200, string(raw)),
 	}, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		generic := sdk.TeamsAdminAPI.ConfigurationDiagnostics
-		if _, err := generic.Create(ctx, configType, cd.ConfigurationRequest{Identity: identity, Settings: map[string]any{"UserInitiatedMode": "Disabled", "AllowLogCollection": false}}, nil); err != nil {
-			return testutil.Observation{Err: err}
+		value, response, err := generic.Create(ctx, configType, cd.ConfigurationRequest{Identity: identity, Settings: map[string]any{"UserInitiatedMode": "Disabled", "AllowLogCollection": false}}, nil)
+		if err == nil && (response == nil || response.StatusCode() != 201) {
+			t.Fatal("read-back lost the original create response")
 		}
-		value, _, err := generic.GetById(ctx, configType, identity, nil)
 		if err == nil && (value == nil || value.Identity == nil || *value.Identity != identity || value.ConfigID == nil || observed.ConfigID == nil || *value.ConfigID != *observed.ConfigID || string(value.RawFields["AllowLogCollection"]) != "false" || value.RawFields["Key"] == nil || value.RawFields["ConfigMetadata"] == nil) {
 			t.Fatal("captured generic result lost identity, false or metadata")
 		}

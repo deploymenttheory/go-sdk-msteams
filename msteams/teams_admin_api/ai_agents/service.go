@@ -17,11 +17,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/serviceprofile"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/serviceprofile"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
 
@@ -184,15 +185,25 @@ func (s *Service) Create(ctx context.Context, request AgentRequest) (*Agent, *re
 			MethodPost,
 			"")
 
-	if err != nil {
-		return nil, response, err
-	}
-	value := decodedResult17.Value
-
-	if err != nil {
-		return nil, response, err
-	}
-	return value, response, nil
+	return wire.ReadCreatedFromList(ctx, decodedResult17.Value, response, err,
+		func(ctx context.Context) ([]*Agent, error) {
+			list, _, err := s.List(ctx, &ListOptions{NameFilter: &request.Name})
+			if err != nil {
+				return nil, err
+			}
+			if list == nil {
+				return nil, client.ErrDecode
+			}
+			return list.Agents, nil
+		},
+		func(item *Agent) string {
+			if item == nil || item.AgentID == nil || *item.AgentID != request.AgentID ||
+				item.AgentType == nil || !strings.EqualFold(*item.AgentType, request.AgentType) {
+				return ""
+			}
+			return wire.NamedID(request.Name, item.Name, item.ConfigurationID)
+		}, s.GetById,
+	)
 }
 
 // UpdateById replaces an AI agent configuration (Set-CsAgent). The request is a

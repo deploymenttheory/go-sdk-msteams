@@ -456,8 +456,8 @@ External code links are pinned. Relative local links refer to the Teams files in
 [T-teamsettings]: ../../msteams/graph_api/team/settings.go
 [T-messaging]: ../../msteams/teams_admin_api/teams_messaging_policy/service.go
 [T-policymodels]: ../../msteams/teams_admin_api/teams_messaging_policy/models.go
-[T-policyresource]: ../../msteams/teams_admin_api/internal/policyrp/resource.go
-[T-policytransport]: ../../msteams/teams_admin_api/internal/policytransport/client.go
+[T-policyresource]: ../../internal/policyrp/resource.go
+[T-policytransport]: ../../internal/policytransport/client.go
 [T-development]: ../guides/development.md
 [T-dependency]: ../../internal/dependencycheck/dependencies_test.go
 [T-clienttests]: ../../msteams/client/retry_test.go

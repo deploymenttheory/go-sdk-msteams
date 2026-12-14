@@ -26,7 +26,7 @@ const setCommand = "Set-CsApplicationMeetingConfiguration"
 
 func discovery(t *testing.T) testutil.Exchange {
 	t.Helper()
-	raw, err := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	raw, err := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

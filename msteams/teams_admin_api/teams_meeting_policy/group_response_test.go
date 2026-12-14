@@ -18,7 +18,7 @@ func TestUnitGroupGrantUsesAcceptanceReceipt(t *testing.T) {
 	t.Parallel()
 	const group = "00000000-0000-4000-8000-000000000020"
 	raw := readResponseFixture(t, "assign_group_204.body")
-	discovery, err := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

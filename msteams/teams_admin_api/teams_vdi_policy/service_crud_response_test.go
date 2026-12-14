@@ -32,7 +32,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	}
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsVdiPolicy", json.RawMessage(`{"Identity":"fixture-policy","VDI2Optimization":"Disabled","DisableCallsAndMeetings":true,"DisableAudioVideoInCallsAndMeetings":true}`), 201, string(create)),
-		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsVdiPolicy", nil, 200, string(before)),
+		compiledWire("GET", base, "Get-CsTeamsVdiPolicy", nil, 200, "["+string(before)+"]"),
+		compiledWire("GET", tagged, "Get-CsTeamsVdiPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", tagged, "Set-CsTeamsVdiPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","VDI2Optimization":"Enabled"}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsVdiPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsVdiPolicy", nil, 200, string(list)),
@@ -52,12 +53,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsVDIPolicies
-			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{VDI2Optimization: policy.Set("Disabled"), DisableCallsAndMeetings: policy.Set(true), DisableAudioVideoInCallsAndMeetings: policy.Set(true)}})
+			value, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{VDI2Optimization: policy.Set("Disabled"), DisableCallsAndMeetings: policy.Set(true), DisableAudioVideoInCallsAndMeetings: policy.Set(true)}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.VDI2Optimization == nil || *value.VDI2Optimization != "Disabled" {
+			if value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.VDI2Optimization == nil || *value.VDI2Optimization != "Disabled" {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {

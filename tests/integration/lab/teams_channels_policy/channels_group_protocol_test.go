@@ -11,11 +11,11 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	assignments "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy_assignments"
 	channels "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_channels_policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const channelsTestTenant = "00000000-0000-4000-8000-000000000001"
@@ -24,7 +24,7 @@ const channelsGroupBase = "/Skype.Policy/groupPolicyAssignments/" + channelsTest
 
 func channelsGroupSource(t *testing.T) ([]byte, json.RawMessage) {
 	t.Helper()
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

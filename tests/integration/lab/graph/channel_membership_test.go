@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel"
@@ -17,7 +18,6 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/group"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team"
 	teammember "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/team_member"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 // TestAccChannelMembershipCRUD changes memberships only in a private channel of

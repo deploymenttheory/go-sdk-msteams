@@ -10,7 +10,7 @@ Use `sdk.TeamsAdminAPI.RecordingMessages` with the full caller-supplied identifi
 | `UpdateById` | `Set-CsTeamsRecordingAndTranscriptionCustomMessage`, one sparse PATCH |
 | `DeleteById` | `Remove-CsTeamsRecordingAndTranscriptionCustomMessage`, one DELETE |
 
-Create takes an identifier and `CreateRequest{Settings, Controls}`. Update takes an identifier and `UpdateRequest{Settings, Controls}`. Writes return the actual `*Message`, HTTP response and error. Empty successful bodies return nil. The caller chooses the create UUID; Create sends Identity and its extracted Id metadata. Update and Delete send the full Identity. Resource reads remain separate calls.
+Create takes an identifier and `CreateRequest{Settings, Controls}`. Update takes an identifier and `UpdateRequest{Settings, Controls}`. Create returns the stored `*Message` and original POST response, using List and GetById after an empty 201. Updates return the initiating response and any supplied message body. The caller chooses the create UUID; Create sends Identity and its extracted Id metadata. Update and Delete send the full Identity.
 
 `Settings.Description` uses `policy.Set`/`policy.Null` to preserve omission, empty text and null. `Settings.Localizations` is a complete replacement array. A set nil slice sends `[]`; a null array field is invalid. At least one setting is required by Update; Force alone is insufficient. Create permits empty settings. Force is the compiled True/False string when supplied.
 
@@ -18,4 +18,4 @@ Create takes an identifier and `CreateRequest{Settings, Controls}`. Update takes
 
 List reads the native bare array with exact Global first. There is no continuation contract. ListFiltered matches Identity/Tag wildcards locally; whitespace is literal and a bound empty pattern is invalid. Identifiers use the native first-slash scope/name route escaping.
 
-Mutations do not read resources, wait, retry or recover implicitly. Malformed accepted responses return `ErrDecode` alongside the HTTP response. Calls use the selected Teams audience/origin and compiled headers. See [manual examples](../../../examples/teams_admin_api/recording_messages), [unit tests](service_test.go) and the [historical lab record](../../../docs/acceptance/recording-messages-lab-acceptance.md). Effective client display and current tenant authorization require separate manual validation.
+The SDK sends create and update requests once. Malformed accepted responses return `ErrDecode` alongside the HTTP response. Calls use the selected Teams audience/origin and compiled headers. See [manual examples](../../../examples/teams_admin_api/recording_messages), [unit tests](service_test.go) and the [historical lab record](../../../docs/acceptance/recording-messages-lab-acceptance.md). Effective client display and current tenant authorization require separate manual validation.

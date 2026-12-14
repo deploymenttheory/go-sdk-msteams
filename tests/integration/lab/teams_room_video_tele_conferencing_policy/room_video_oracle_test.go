@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_room_video_tele_conferencing_policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 var roomVideoPolicyScalars = []string{"Description", "Enabled", "AreaCode", "ReceiveExternalCalls", "ReceiveInternalCalls", "PlaceExternalCalls", "PlaceInternalCalls"}

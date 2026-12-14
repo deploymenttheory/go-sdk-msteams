@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	sc "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/shifts_connections"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 	"resty.dev/v3"
 )
 

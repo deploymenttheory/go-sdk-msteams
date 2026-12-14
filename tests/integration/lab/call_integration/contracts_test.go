@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
@@ -19,7 +20,6 @@ import (
 	cq "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/call_queues"
 	accounts "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/resource_accounts"
 	audioacc "github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/audio_prompts"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const origin = "https://api.interfaces.records.teams.microsoft.com"
@@ -34,7 +34,7 @@ func ptr[T any](value T) *T { return &value }
 
 func discovery(t *testing.T) testutil.Exchange {
 	t.Helper()
-	raw, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	raw, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

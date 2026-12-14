@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode"
 
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"resty.dev/v3"
 )
@@ -95,9 +96,13 @@ func (s *V1Service) Delete(ctx context.Context) (*resty.Response, error) {
 	return newRequest(ctx, s.scope, "api", "rest", "v1", "nodes", "hierarchy").Delete("")
 }
 
-// GetHierarchy returns status-bearing opaque response data. No complete hierarchy
-// response schema is established by the pinned upload's existence probe.
-func (s *V2Service) GetHierarchy(ctx context.Context) (*resty.Response, error) {
+// GetById reads the singleton identified by the client session's tenant ID.
+func (s *V2Service) GetById(ctx context.Context) (*json.RawMessage, *resty.Response, error) {
+	return decodeHierarchy(s.get(ctx))
+}
+
+// get also serves as the existence probe for the CSV upload workflow.
+func (s *V2Service) get(ctx context.Context) (*resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
@@ -110,9 +115,8 @@ func (s *V2Service) GetHierarchy(ctx context.Context) (*resty.Response, error) {
 	return newRequest(ctx, s.scope, v2Path(tenant)...).Get("")
 }
 
-// CreateHierarchy sends the evidenced singleton body with the bound tenant ID
-// and Operational Hierarchy name. Response data remains opaque/status-bearing.
-func (s *V2Service) CreateHierarchy(ctx context.Context) (*resty.Response, error) {
+// create submits the singleton required by the native CSV import route.
+func (s *V2Service) create(ctx context.Context) (*resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err
@@ -127,6 +131,29 @@ func (s *V2Service) CreateHierarchy(ctx context.Context) (*resty.Response, error
 		DisplayName string `json:"displayName"`
 	}{tenant, "Operational Hierarchy"}
 	return newRequest(ctx, s.scope, "api", "v1", "hierarchies").SetBody(body).Post("")
+}
+
+// Create creates the tenant's hierarchy and returns its server-defined JSON
+// and the original POST response. An empty response triggers read-back.
+func (s *V2Service) Create(ctx context.Context) (*json.RawMessage, *resty.Response, error) {
+	receipt, err := s.create(ctx)
+	if !wire.EmptyCreate(receipt, err) {
+		return decodeHierarchy(receipt, err)
+	}
+	return wire.ReadCreatedWith(ctx, nil, receipt, err, func(ctx context.Context) (*json.RawMessage, error) {
+		value, _, err := s.GetById(ctx)
+		return value, err
+	})
+}
+
+func decodeHierarchy(response *resty.Response, err error) (*json.RawMessage, *resty.Response, error) {
+	if err != nil {
+		return nil, response, err
+	}
+	if response == nil || !json.Valid(response.Bytes()) {
+		return nil, response, client.ErrDecode
+	}
+	return new(json.RawMessage(response.Bytes())), response, nil
 }
 
 // GetOperationById reads the selected v2 import operation or the latest operation.
@@ -156,8 +183,8 @@ func (s *V2Service) GetOperationById(ctx context.Context, operationID string) (*
 	return &value, response, nil
 }
 
-// Delete sends one native delete for the bound tenant's v2 hierarchy.
-func (s *V2Service) Delete(ctx context.Context) (*resty.Response, error) {
+// DeleteById sends one native delete for the bound tenant's v2 hierarchy.
+func (s *V2Service) DeleteById(ctx context.Context) (*resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
 		return nil, err

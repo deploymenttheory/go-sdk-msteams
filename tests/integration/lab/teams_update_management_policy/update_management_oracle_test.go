@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_update_management_policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 var updateManagementPolicyScalars = []string{"Description", "AllowManagedUpdates", "AllowPreview", "UpdateDayOfWeek", "UpdateTime", "UpdateTimeOfDay", "AllowPublicPreview", "UseNewTeamsClient", "BlockLegacyAuthorization", "DisabledInProductMessages"}

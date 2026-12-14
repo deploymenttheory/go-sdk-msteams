@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 )
 
 var voicemailScalars = []string{"Description", "EnableTranscription", "MaximumRecordingLength"}

@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 func TestUnitApplicationMeetingRecoveryOnlyClearsOwnedAppFromEmptyBaseline(t *testing.T) {
@@ -19,7 +19,7 @@ func TestUnitApplicationMeetingRecoveryOnlyClearsOwnedAppFromEmptyBaseline(t *te
 	const appID = "00000000-0000-4000-8000-000000000001"
 	const other = "00000000-0000-4000-8000-000000000002"
 	const path = "/Skype.Policy/configurations/ApplicationMeetingConfiguration/configuration/Global"
-	discovery, err := os.ReadFile(labkit.Root + "/msteams/teams_admin_api/internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile(labkit.Root + "/internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

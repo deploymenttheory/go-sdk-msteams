@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 )
 
 // TestAccMeetingBroadcastPolicyReadOnly reads Global, the full list and a local

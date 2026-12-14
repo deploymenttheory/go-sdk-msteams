@@ -12,7 +12,7 @@
 
 Policies use `Global` or `Tag:<name>`; policy Create accepts a bare name. Applications use the complete `<policy>/<resource-account-id>` identifier. Application Create validates the parent and GUID and sends Identity plus extracted Id. `NewPairedApplication` is a local builder that validates its GUID without any request.
 
-Create and Update take `PolicySettings` or `ApplicationSettings`, plus `policy.Controls`. They return the actual typed resource, HTTP response and error. Empty responses return nil. Update sends one PATCH with only the supplied fields; Create sends one POST. Neither method performs a resource read. Delete sends Identity and optional Force directly.
+Create and Update take `PolicySettings` or `ApplicationSettings`, plus `policy.Controls`. They return the actual typed resource, HTTP response and error. An empty policy create response with HTTP 201 triggers ListPolicies and GetPolicyById. The SDK returns the fetched policy and preserves the original POST response. An empty update returns a nil resource. Update sends one PATCH with only the supplied fields. Delete sends Identity and optional Force directly.
 
 Fields use `policy.Set`/`policy.Null` to distinguish omission, value and null. `ComplianceRecordingApplications` and `ComplianceRecordingPairedApplications` are complete replacement arrays; a set nil list sends `[]`. Nested Id validation, false values, explicit nulls and uint32 invitation counts are preserved. The module's unused Priority parameter has no SDK field.
 

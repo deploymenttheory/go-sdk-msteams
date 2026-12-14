@@ -9,14 +9,15 @@ These names are independent of PowerShell release numbers.
 | Native resource | Available operations | Contract boundary |
 |---|---|---|
 | Targeting v1 | ImportCSV, GetOperationById, Delete | Singleton update/import, status read and delete; no standalone hierarchy Create/Get/List established |
-| Hierarchy v2 | GetHierarchy, CreateHierarchy, ImportCSV, GetOperationById, Delete | Get/Create return status-bearing opaque responses; full hierarchy response schema and List remain unsettled |
+| Hierarchy v2 | Create, GetById, DeleteById, ImportCSV, GetOperationById | `Create` returns the saved singleton JSON and the original POST response. `GetById` and `DeleteById` use the tenant ID bound to the SDK session. |
 
 V2 tenant paths and create body use the canonical GUID from the immutable client
 session, with the evidenced `Operational Hierarchy` name. Callers cannot substitute
 a tenant ID per operation. Configure a GUID tenant rather than a domain alias for
 v2. Operation IDs remain opaque and escaped as one path segment; v1 requestId is
-an encoded query value. Blank status selectors use latest. Supporting Get/Create
-do not deserialize an invented hierarchy model. Successful HTTP handling follows
+an encoded query value. Blank status selectors use latest. `Create` reads the
+hierarchy back through `GetById` after an empty success. Both methods return raw
+JSON for the hierarchy. Successful HTTP handling follows
 the pinned helpers' 2xx behavior; status/import models must still decode correctly.
 
 `CSV` takes ownership of its `io.ReadCloser` immediately on import/upload,

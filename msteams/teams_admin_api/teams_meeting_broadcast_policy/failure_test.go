@@ -160,15 +160,15 @@ func TestUnitMeetingBroadcastPolicyMalformedReadsAndPartialCreate(t *testing.T) 
 			return testutil.Observation{Response: r}
 		}})
 	}
-	run(t, testutil.Case{Name: "create-and-explicit-read-failure", Steps: []testutil.Exchange{
+	run(t, testutil.Case{Name: "create-accepted-read-back-failure", Steps: []testutil.Exchange{
 		compiledWire("POST", collection, newCommand, json.RawMessage(`{"Identity":"fixture-policy","Description":""}`), 201, ""),
+		compiledWire("GET", collection, getCommand, nil, 200, `[{"Identity":"fixture-policy"}]`),
 		compiledWire("GET", item, getCommand, nil, 404, `{"code":"ClientError","errorCode":40407}`),
-	}, Want: testutil.Expected{APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 404, Codes: []string{"ClientError"}, ServiceErrorCodes: []int{40407}}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+	}, Want: testutil.Expected{Status: 201, APIError: &client.APIError{Backend: client.TeamsAdmin, StatusCode: 404, Codes: []string{"ClientError"}, ServiceErrorCodes: []int{40407}}}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		v, r, e := sdk.TeamsAdminAPI.TeamsMeetingBroadcastPolicies.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new("")}})
-		if e != nil || r == nil || r.StatusCode() != 201 || v != nil {
-			t.Fatal("empty creation response was lost")
+		if !client.IsStatus(e, 404) || r == nil || r.StatusCode() != 201 || v != nil {
+			t.Fatal("read-back failure lost the accepted POST response")
 		}
-		_, r, e = sdk.TeamsAdminAPI.TeamsMeetingBroadcastPolicies.GetById(ctx, "fixture-policy")
 		return testutil.Observation{Response: r, Err: e}
 	}})
 }

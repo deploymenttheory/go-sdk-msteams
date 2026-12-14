@@ -3,7 +3,7 @@ package identifier_test
 import (
 	"testing"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
 )
 
 func TestUnitIdentifierSyntaxKeepsOpaqueAndSegmentContractsDistinct(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	template "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/team_template"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const templateLocale = "en-US"

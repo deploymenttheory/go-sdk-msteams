@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/policytransport"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policytransport"
 	"resty.dev/v3"
 )
 

@@ -19,9 +19,9 @@ Chat scope is not part of this pinned command contract.
 | `DeleteById(ctx, target, installationID)` | Remove-TeamsAppInstallation | DELETE installation | 204 |
 | `DeleteByCatalogId(ctx, target, catalogID)` | Remove-TeamsAppInstallation | Resolve catalog ID, then delete | 204 |
 
-`Create` returns the actual installation when the response contains one, alongside
-the HTTP response. An empty body returns a nil installation. It never performs a
-readback. A catalog app ID and an installation ID identify different resources.
+`Create` returns the installation and its original POST response. After an empty
+200 or 201, the SDK lists installations filtered by the catalog app ID and reads
+the uniquely matching installation by its own ID.
 The resource has no PATCH operation: the pinned update command upgrades an app.
 Mutations use `ReplayNever`; a lost response is ambiguous and must be reconciled
 before retrying.

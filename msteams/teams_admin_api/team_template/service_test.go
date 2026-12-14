@@ -46,7 +46,7 @@ func requestFixture(t *testing.T, name string) requestVector {
 
 func serviceDiscoveryFixture(t *testing.T) []byte {
 	t.Helper()
-	body, err := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	body, err := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +477,6 @@ func TestUnitServiceMalformedSuccessAndUndeclaredStatuses(t *testing.T) {
 		{name: "list missing value", operation: "list", status: 200, body: `{}`, want: client.ErrDecode},
 		{name: "list null value", operation: "list", status: 200, body: `{"value":null}`, want: client.ErrDecode},
 		{name: "list null item", operation: "list", status: 200, body: `{"value":[null]}`, want: client.ErrDecode},
-		{name: "create empty receipt", operation: "create", status: 201, want: client.ErrDecode},
 		{name: "update invalid receipt", operation: "update", status: 200, body: `null`, want: client.ErrDecode},
 		{name: "delete invalid any", operation: "delete", status: 200, body: `not-json`, want: client.ErrDecode},
 		{name: "get undeclared", operation: "get", status: 202, body: `not-json`, want: template.ErrResponse},
@@ -630,4 +629,30 @@ func TestUnitServiceCloudAndModeRouting(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUnitEmptyTemplateCreateReturnsTheDetail(t *testing.T) {
+	t.Parallel()
+	c := operationCase(t, "create", "template-read-back")
+	c.Steps[1].Reply.Status, c.Steps[1].Reply.Body = 201, nil
+	collection := serviceCase(t, "list", "template-list", "Get-CsTeamTemplateList").Steps[1]
+	collection.Reply.Status = 200
+	collection.Reply.Body = []byte(`{"value":[{"name":"Fixture","scope":"Tenant","id":"fixture","@odata.id":"` + opaqueID + `"}]}`)
+	detail := serviceCase(t, "detail", "template-read-opaque-id", "Get-CsTeamTemplate").Steps[1]
+	detail.Reply.Status = 200
+	detail.Reply.Body = []byte(`{"value":{"id":"fixture","displayName":"Fixture","@odata.id":"` + opaqueID + `","description":"saved settings"}}`)
+	c.Steps = append(c.Steps, collection, detail)
+	c.Want = testutil.Expected{Status: 201}
+	invoke := c.Invoke
+	c.Invoke = func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+		got := invoke(ctx, sdk)
+		if got.Err == nil {
+			value, ok := got.Value.(*template.TemplateSummary)
+			if !ok || value == nil || value.Template == nil || value.Template.Description == nil || *value.Template.Description != "saved settings" {
+				t.Fatal("empty create lost the template detail")
+			}
+		}
+		return got
+	}
+	passCase(t, c)
 }

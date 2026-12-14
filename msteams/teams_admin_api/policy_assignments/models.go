@@ -75,6 +75,7 @@ type BatchStatus struct {
 // completed processing nor effective policy convergence.
 type OperationResult struct {
 	OperationID *string
+	Assignment  *GroupAssignment `json:"assignment,omitempty"` // Set when CreateGroup reads back an empty receipt.
 	RawFields   map[string]json.RawMessage
 }
 

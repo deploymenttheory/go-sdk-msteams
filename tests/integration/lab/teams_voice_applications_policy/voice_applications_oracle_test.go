@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_voice_applications_policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 var voiceApplicationsPolicyScalars = []string{"AllowAutoAttendantAfterHoursGreetingChange", "AllowAutoAttendantAfterHoursRoutingChange", "AllowAutoAttendantBusinessHoursChange", "AllowAutoAttendantBusinessHoursGreetingChange", "AllowAutoAttendantBusinessHoursRoutingChange", "AllowAutoAttendantHolidayGreetingChange", "AllowAutoAttendantHolidayRoutingChange", "AllowAutoAttendantHolidaysChange", "AllowAutoAttendantLanguageChange", "AllowAutoAttendantTimeZoneChange", "AllowCallQueueAgentOptChange", "AllowCallQueueConferenceModeChange", "AllowCallQueueLanguageChange", "AllowCallQueueMembershipChange", "AllowCallQueueMusicOnHoldChange", "AllowCallQueueNoAgentSharedVoicemailGreetingChange", "AllowCallQueueNoAgentsRoutingChange", "AllowCallQueueOptOutChange", "AllowCallQueueOverflowRoutingChange", "AllowCallQueueOverflowSharedVoicemailGreetingChange", "AllowCallQueuePresenceBasedRoutingChange", "AllowCallQueueRoutingMethodChange", "AllowCallQueueTimeoutRoutingChange", "AllowCallQueueTimeoutSharedVoicemailGreetingChange", "AllowCallQueueWelcomeGreetingChange", "CallQueueAgentMonitorMode", "CallQueueAgentMonitorNotificationMode", "Description", "HistoricalAgentMetricsPermission", "HistoricalAutoAttendantMetricsPermission", "HistoricalCallQueueMetricsPermission", "RealTimeAgentMetricsPermission", "RealTimeAutoAttendantMetricsPermission", "RealTimeCallQueueMetricsPermission"}

@@ -46,7 +46,7 @@ func applicationResponseFixture(t *testing.T, name string) string {
 
 func discoveryResponseFixture(t *testing.T) string {
 	t.Helper()
-	raw, err := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	raw, err := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,31 +57,28 @@ func responsePolicyIdentity(value string) bool {
 	return strings.EqualFold(strings.TrimPrefix(value, "Tag:"), responsePolicyID)
 }
 
-func TestUnitCreateAndExplicitReadUseAcceptanceResponses(t *testing.T) {
+func TestUnitCreateReadsBackAcceptanceResponse(t *testing.T) {
 	t.Parallel()
 	initial := "SDK lab non-default initial description"
 	read := applicationResponseFixture(t, "create_readback.json")
 	sdk, calls := scriptedClient(t, []wireCase{
 		{Method: "POST", URL: policyOrigin + "/Skype.Policy/configurations/ApplicationAccessPolicy",
 			Body: json.RawMessage(`{"Identity":"fixture-policy","AppIds":["` + responseApplicationID + `"],"Description":"` + initial + `"}`), Status: 201},
-		{Method: "GET", URL: policyOrigin + "/Skype.Policy/configurations/ApplicationAccessPolicy/configuration/" + responsePolicyID,
+		{Method: "GET", URL: policyOrigin + "/Skype.Policy/configurations/ApplicationAccessPolicy", Status: 200, Response: "[" + read + "]"},
+		{Method: "GET", URL: policyOrigin + "/Skype.Policy/configurations/ApplicationAccessPolicy/configuration/Tag:fixture-policy",
 			Status: 200, Response: read},
 	})
 	value, response, err := sdk.TeamsAdminAPI.ApplicationAccessPolicies.Create(t.Context(), policy.CreateRequest{
 		Identity: responsePolicyID, AppIDs: policy.ReplaceAppIDs([]string{responseApplicationID}), Description: &initial,
 	})
-	if err != nil || response == nil || response.StatusCode() != 201 || value != nil || *calls != 2 {
-		t.Fatal("create must retain the empty POST response without reading the policy")
-	}
-	value, response, err = sdk.TeamsAdminAPI.ApplicationAccessPolicies.GetById(t.Context(), responsePolicyID)
-	if err != nil || response == nil || response.StatusCode() != 200 || value == nil {
-		t.Fatal("create/read-back failed")
+	if err != nil || response == nil || response.StatusCode() != 201 || value == nil {
+		t.Fatal("create must read back the policy and preserve its original POST response")
 	}
 	if !responsePolicyIdentity(value.Identity) || value.Description == nil || *value.Description != initial ||
 		len(value.AppIDs) != 1 || value.AppIDs[0] != responseApplicationID {
 		t.Fatal("acceptance response fields were not decoded")
 	}
-	if value.RawFields["Key"] == nil || value.RawFields["ConfigMetadata"] == nil || *calls != 3 {
+	if value.RawFields["Key"] == nil || value.RawFields["ConfigMetadata"] == nil || *calls != 4 {
 		t.Fatal("server metadata was lost or request sequence changed")
 	}
 }

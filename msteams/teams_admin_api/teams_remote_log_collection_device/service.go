@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	"resty.dev/v3"
 )
@@ -108,12 +108,7 @@ func (s *Service) Create(ctx context.Context, id string, input CreateRequest) (*
 	if err := policyrp.Identity(body, id, policy.Field[string]{}, input.Controls); err != nil {
 		return nil, nil, err
 	}
-	var result *Device
-	response, err := s.resource.NewRequest(ctx).SetHeader("X-MS-CmdletName", "New-CsTeamsRemoteLogCollectionDevice").SetBody(body).SetResult(&result).Execute(http.MethodPost, id)
-	if err != nil {
-		return nil, response, err
-	}
-	return result, response, nil
+	return s.resource.Create(ctx, id, "New-CsTeamsRemoteLogCollectionDevice", body, s.List, s.GetById)
 }
 
 // DeleteById deletes the explicitly identified resource once.

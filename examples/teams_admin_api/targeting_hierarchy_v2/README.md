@@ -3,9 +3,9 @@
 Run from the repository root after configuring [credentials](../../README.md).
 Edit the identifiers and typed inputs in each `main.go`.
 
-- [CreateHierarchy](CreateHierarchy/main.go)
-- [Delete](Delete/main.go)
-- [GetHierarchy](GetHierarchy/main.go)
+- [Create](Create/main.go)
+- [DeleteById](DeleteById/main.go)
+- [GetById](GetById/main.go)
 - [GetOperationById](GetOperationById/main.go)
 - [ImportCSV](ImportCSV/main.go)
 

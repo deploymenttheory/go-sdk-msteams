@@ -16,11 +16,11 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
-	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
 
@@ -262,15 +262,10 @@ func (s *Service) Create(ctx context.Context, request CreateRequest) (*Applicati
 	}...).SetHeaders(configapi.CommandHeaders("New-CsOnlineApplicationInstance")).
 		SetBody(body).SetResult(&decodedResult33).
 		Post("")
-	if err != nil {
-		return nil, response, err
-	}
-	value := decodedResult33.Value
-
-	if err != nil {
-		return nil, response, err
-	}
-	return value, response, nil
+	return wire.ReadCreatedWith(ctx, decodedResult33.Value, response, err, func(ctx context.Context) (*ApplicationInstance, error) {
+		account, _, err := s.GetById(ctx, request.UserPrincipalName)
+		return account, err
+	})
 }
 
 // optionalResult decodes an account when the service returned a body.

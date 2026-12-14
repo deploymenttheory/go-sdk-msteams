@@ -11,10 +11,11 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
 
@@ -199,14 +200,20 @@ func (s *Service) Create(ctx context.Context, settings Settings, options *WriteO
 	}
 	var decodedResponse5 requestDecodedEnvelope
 	response, err := s.client.NewRequest(ctx).SetPathSegments([]string{root, queue}...).SetQueryValues(query).SetHeaders(configapi.CommandHeaders("New-CsCallQueue")).SetBody(settings).SetResult(&decodedResponse5).Post("")
-	if err != nil {
-		return nil, response, err
-	}
 	value := decodedResponse5.Value
-	if err != nil {
-		return nil, response, err
-	}
-	return value, response, nil
+	name := settings.Name
+	return wire.ReadCreatedFromList(ctx, value, response, err,
+		func(ctx context.Context) ([]*CallQueue, error) {
+			items, _, err := s.List(ctx, &ListOptions{NameFilter: name})
+			return items, err
+		},
+		func(item *CallQueue) string {
+			if item == nil || item.Name == nil || item.Identity == nil || !strings.EqualFold(*item.Name, *name) {
+				return ""
+			}
+			return *item.Identity
+		}, s.GetById,
+	)
 }
 
 // UpdateById replaces a call queue's settings (Set-CsCallQueue). The service

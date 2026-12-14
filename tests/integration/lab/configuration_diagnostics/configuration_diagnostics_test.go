@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	cd "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/configuration_diagnostics"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 const (
@@ -215,17 +215,20 @@ func TestAccConfigurationLifecycle(t *testing.T) {
 	replacements[fixture] = fixtureIdentity
 
 	// Disabled differs from the type default, so the read-back proves the body.
-	response, err := service.Create(ctx, probeType, cd.ConfigurationRequest{Identity: fixture,
+	created, response, err := service.Create(ctx, probeType, cd.ConfigurationRequest{Identity: fixture,
 		Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil)
 	labkit.WriteResponseFixture(t, fixtureService, "create", response, replacements)
-	if err != nil || response.StatusCode() != 201 {
+	if err != nil || response == nil || response.StatusCode() != 201 {
 		t.Fatal("live configuration create failed; recovery journal retained")
 	}
 	if err := journal.Applied(entry, fixture); err != nil {
 		t.Fatal("created configuration was not journaled")
 	}
+	if created == nil || created.Identity == nil || !labkit.SamePolicyName(*created.Identity, fixture) || setting(created, "UserInitiatedMode") != "Disabled" {
+		t.Fatal("Create did not return the saved configuration")
+	}
 	value, response, err := service.GetById(ctx, probeType, fixture, nil)
-	if err != nil || value.Identity == nil || !labkit.SamePolicyName(*value.Identity, fixture) || setting(value, "UserInitiatedMode") != "Disabled" {
+	if err != nil || value == nil || value.Identity == nil || !labkit.SamePolicyName(*value.Identity, fixture) || setting(value, "UserInitiatedMode") != "Disabled" {
 		t.Fatal("created configuration read-back differs")
 	}
 	labkit.WriteResponseFixture(t, fixtureService, "get_created", response, replacements)

@@ -13,4 +13,4 @@ Supply the complete `Global/<id>` resource identifier. `Create` uses a caller-se
 | `UpdateById` | `go run ./examples/teams_admin_api/teams_custom_banner_text/UpdateById` |
 | `DeleteById` | `go run ./examples/teams_admin_api/teams_custom_banner_text/DeleteById` |
 
-Create and update return only the resource supplied by the server; an empty successful response prints `null`. Call a read example explicitly to inspect persisted state.
+On an empty 201, the SDK reads the created resource back. An empty update response prints `null`.

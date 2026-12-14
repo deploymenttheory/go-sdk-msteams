@@ -46,9 +46,9 @@ and wire-format code where the existing endpoint contracts match:
 | `configapi.CollectOffsetPages` | Traverse Teams Admin `First`/`Skip` collections with duplicate detection and partial results |
 | `client.DecodeFields`, `client.DecodeProperty` | Decode typed/raw object fields and required non-null envelope properties |
 | `internal/identifier` | UUID syntax, opaque identities and slash-free path segments, with distinct validation rules |
-| `teams_admin_api/internal/policyrp` | Compiled policy CRUD, nullable assignments, ordered property decoding and compiled identity rules |
-| `teams_admin_api/internal/policygrant` | Generated ConfigAPI assignments, rank omission and native group receipts |
-| `teams_admin_api/internal/configapi` | Generated cmdlet headers and cached forest discovery for one root client's service collection |
+| `internal/policyrp` | Compiled policy CRUD, nullable assignments, ordered property decoding and compiled identity rules |
+| `internal/policygrant` | Generated ConfigAPI assignments, rank omission and native group receipts |
+| `internal/configapi` | Generated cmdlet headers and cached forest discovery for one root client's service collection |
 
 Services using both compiled operations and generated ConfigAPI operations take
 the direct scope and the shared generated backend in their `NewService` constructor.

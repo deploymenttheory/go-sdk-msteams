@@ -6,7 +6,7 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/listchange"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/listchange"
 )
 
 // ErrInput identifies invalid local request construction without retaining input.

@@ -248,3 +248,17 @@ func TestUnitMutationFailureIsNotReplayedOrInferredAbsent(t *testing.T) {
 		}
 	}
 }
+
+func TestUnitEmptyMembershipCreateResolvesTheDirectoryUser(t *testing.T) {
+	t.Parallel()
+	const path = "/v1.0/teams/" + teamID + "/members"
+	body := `{"@odata.type":"#microsoft.graph.aadUserConversationMember","user@odata.bind":"` + auth.GraphAudience + `/v1.0/users('` + userID + `')"}`
+	raw := resourceJSON(`[]`)
+	nativeCase(t, testutil.Case{Steps: []testutil.Exchange{
+		wire("POST", auth.GraphAudience, path, body, 201, ""),
+		wire("GET", auth.GraphAudience, path, "", 200, `{"value":[`+raw+`]}`),
+		wire("GET", auth.GraphAudience, path+"/"+url.PathEscape(string(memberID)), "", 200, raw),
+	}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+		return snapshot(sdk.GraphAPI.TeamMembers.Create(ctx, teamID, teammember.CreateRequest{UserID: userID}))
+	}, Want: testutil.Expected{Status: 201, JSON: expectedSnapshot(`[]`, raw)}})
+}

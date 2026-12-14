@@ -53,7 +53,7 @@ func compiledWire(method, path, command string, body json.RawMessage, status int
 
 func discovery(t *testing.T) testutil.Exchange {
 	t.Helper()
-	raw, err := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	raw, err := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -19,6 +19,6 @@ go run ./examples/teams_admin_api/teams_virtual_appointments_policy/GetById
 | [UpdateById](UpdateById/main.go) | Submits the supplied settings directly; read back separately if needed. |
 | [DeleteById](DeleteById/main.go) | Deletes the policy; remove its assignments first. |
 
-Every example makes one service call. A successful write may return no body. `GetById` is an explicit, separate read; assignment submission does not establish propagation.
+Every example makes one service call. Create reads the saved resource after an empty 201. A successful update may return no body. `GetById` reads an existing resource; assignment submission does not establish propagation.
 
 See [API details](../../../msteams/teams_admin_api/teams_virtual_appointments_policy/api_docs.md).

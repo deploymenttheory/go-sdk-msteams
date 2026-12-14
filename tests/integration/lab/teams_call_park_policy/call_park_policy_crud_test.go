@@ -3,12 +3,13 @@ package teamscallparkpolicyacc
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	callPark "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_call_park_policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 // TestAccCallParkPolicyCRUD manages one uniquely named unassigned policy.
@@ -52,10 +53,14 @@ func TestAccCallParkPolicyCRUD(t *testing.T) {
 	defer cancel()
 	replacements := map[string]string{name: "fixture-policy"}
 	initial := "SDK lab non-default initial description"
-	_, response, err := service.Create(ctx, callPark.CreateRequest{Identity: name, Settings: callPark.Settings{Description: new(initial), AllowCallPark: new(true), ParkTimeoutSeconds: new(int64(180))}})
+	created, response, err := service.Create(ctx, callPark.CreateRequest{Identity: name, Settings: callPark.Settings{Description: new(initial), AllowCallPark: new(true), ParkTimeoutSeconds: new(int64(180))}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("call park policy create failed; recovery journal retained")
+	}
+	if response == nil || response.StatusCode() != http.StatusCreated || created == nil ||
+		!labkit.SamePolicyName(created.Identity, name) || created.Description == nil || *created.Description != initial {
+		t.Fatal("create did not return the saved policy with its POST response")
 	}
 	labkit.WriteResponseFixture(t, "teams_call_park_policy", "create", response, replacements)
 	var value *callPark.Policy

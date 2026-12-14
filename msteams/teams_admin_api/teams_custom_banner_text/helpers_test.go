@@ -762,10 +762,7 @@ func wire(method, path, command string, body json.RawMessage, status int, reply 
 func run(t *testing.T, c testutil.Case) testutil.Result {
 	t.Helper()
 
-	if len(c.Steps) == 0 {
-
-	} else {
-
+	if c.Want.Status == 0 && len(c.Steps) > 0 {
 		c.Want.Status = c.Steps[len(c.Steps)-1].Reply.Status
 	}
 	r, e := testutil.Run(t.Context(), c)

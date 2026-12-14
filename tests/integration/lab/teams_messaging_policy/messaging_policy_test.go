@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_messaging_policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 var messagingPolicyScalars = []string{"Description", "AllowUrlPreviews", "AllowOwnerDeleteMessage", "AllowUserEditMessage", "AllowUserDeleteMessage", "UsersCanDeleteBotMessages", "AllowUserDeleteChat", "AllowUserChat", "AllowRemoveUser", "AllowGiphy", "GiphyRatingType", "AllowGiphyDisplay", "AllowPasteInternetImage", "AllowMemes", "AllowImmersiveReader", "AllowStickers", "AllowUserTranslation", "ReadReceiptsEnabledType", "AllowPriorityMessages", "AllowSmartReply", "AllowSmartCompose", "ChannelsInChatListEnabledType", "AudioMessageEnabledType", "ChatPermissionRole", "AllowFullChatPermissionUserToDeleteAnyMessage", "AllowFluidCollaborate", "AllowVideoMessages", "AllowCommunicationComplianceEndUserReporting", "AllowChatWithGroup", "AllowSecurityEndUserReporting", "InOrganizationChatControl", "AllowGroupChatJoinLinks", "CreateCustomEmojis", "UseB2BInvitesToAddExternalUsers", "AllowProactiveSummaries", "DeleteCustomEmojis", "AutoShareFilesInExternalChats", "DesignerForBackgroundsAndImages", "AllowCustomGroupChatAvatars"}

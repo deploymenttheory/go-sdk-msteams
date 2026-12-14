@@ -140,7 +140,12 @@ func TestUnitGroupWritesUseAcceptanceResponses(t *testing.T) {
 					if tc.policyName != "" {
 						body = json.RawMessage(`{"policyName":"` + tc.policyName + `","priority":1}`)
 					}
-					run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{discovery(t), wire(tc.method, responseGroupPath+"/"+family.policyType, tc.command, body, 204, string(raw))}, Want: testutil.Expected{Body: raw}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+					steps := []testutil.Exchange{discovery(t), wire(tc.method, responseGroupPath+"/"+family.policyType, tc.command, body, 204, string(raw))}
+					if tc.method == "PUT" {
+						detail := groupResponseFixture(t, family.prefix, "created_get.json")
+						steps = append(steps, wire("GET", responseGroupPath+"/"+family.policyType, "Get-CsGroupPolicyAssignment", nil, 200, string(detail)))
+					}
+					run(t, testutil.Case{Name: tc.name, Steps: steps, Want: testutil.Expected{Status: 204, Body: raw}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 						settings := resource.GroupSettings{PolicyName: policy.Set(tc.policyName), Priority: policy.Set(int32(1))}
 						var observation testutil.Observation
 						var result *resource.OperationResult
@@ -152,8 +157,15 @@ func TestUnitGroupWritesUseAcceptanceResponses(t *testing.T) {
 						case "DELETE":
 							result, observation.Response, observation.Err = sdk.TeamsAdminAPI.PolicyAssignments.DeleteGroupById(ctx, responseGroupID, family.policyType)
 						}
-						if observation.Err == nil && result != nil {
-							t.Fatal("actual HTTP204 result fabricated operation data")
+						if observation.Err == nil {
+							if tc.method == "PUT" {
+								if result == nil || result.OperationID != nil || result.Assignment == nil ||
+									result.Assignment.PolicyName == nil || *result.Assignment.PolicyName != tc.policyName {
+									t.Fatal("empty create did not return the saved assignment alongside its receipt")
+								}
+							} else if result != nil {
+								t.Fatal("actual HTTP 204 result fabricated operation data")
+							}
 						}
 						return observation
 					}})

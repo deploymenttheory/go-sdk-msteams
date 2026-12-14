@@ -32,7 +32,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	}
 	steps := []testutil.Exchange{
 		wire("POST", base, "New-CsTeamsMeetingBrandingPolicy", json.RawMessage(`{"Identity":"fixture-policy","EnableMeetingOptionsThemeOverride":false,"RequireBackgroundEffect":false}`), 201, string(create)),
-		wire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsMeetingBrandingPolicy", nil, 200, string(before)),
+		wire("GET", base, "Get-CsTeamsMeetingBrandingPolicy", nil, 200, "["+string(before)+"]"),
+		wire("GET", tagged, "Get-CsTeamsMeetingBrandingPolicy", nil, 200, string(before)),
 		wire("PATCH", tagged, "Set-CsTeamsMeetingBrandingPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","EnableMeetingOptionsThemeOverride":true}`), 204, string(patch)),
 		wire("GET", tagged, "Get-CsTeamsMeetingBrandingPolicy", nil, 200, string(after)),
 		wire("GET", base, "Get-CsTeamsMeetingBrandingPolicy", nil, 200, string(list)),
@@ -52,12 +53,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.MeetingBrandingPolicies
-			_, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Fields: resource.Fields{EnableMeetingOptionsThemeOverride: policy.Set(false), RequireBackgroundEffect: policy.Set(false)}}})
+			value, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Fields: resource.Fields{EnableMeetingOptionsThemeOverride: policy.Set(false), RequireBackgroundEffect: policy.Set(false)}}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.EnableMeetingOptionsThemeOverride == nil || *value.EnableMeetingOptionsThemeOverride || value.RequireBackgroundEffect == nil || *value.RequireBackgroundEffect {
+			if value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.EnableMeetingOptionsThemeOverride == nil || *value.EnableMeetingOptionsThemeOverride || value.RequireBackgroundEffect == nil || *value.RequireBackgroundEffect {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {

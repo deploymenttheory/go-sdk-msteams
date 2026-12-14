@@ -31,7 +31,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	missing := readResponseFixture(t, "get_deleted_404.json")
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsIPPhonePolicy", json.RawMessage(`{"AllowHotDesking":false,"Description":"`+initial+`","HotDeskingIdleTimeoutInMinutes":30,"Identity":"fixture-policy","SignInMode":"`+signIn+`"}`), 201, string(create)),
-		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsIPPhonePolicy", nil, 200, string(before)),
+		compiledWire("GET", base, "Get-CsTeamsIPPhonePolicy", nil, 200, "["+string(before)+"]"),
+		compiledWire("GET", tagged, "Get-CsTeamsIPPhonePolicy", nil, 200, string(before)),
 		compiledWire("PUT", tagged, "Set-CsTeamsIPPhonePolicy", json.RawMessage(`{"AllowBetterTogether":"`+betterTogether+`","AllowHomeScreen":"`+homeScreen+`","Description":"`+updated+`","Identity":"Tag:fixture-policy"}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsIPPhonePolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsIPPhonePolicy", nil, 200, string(list)),
@@ -51,12 +52,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsIPPhonePolicies
-			_, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), AllowHotDesking: new(false), HotDeskingIdleTimeoutInMinutes: new(timeout), SignInMode: new(signIn)}})
+			value, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), AllowHotDesking: new(false), HotDeskingIdleTimeoutInMinutes: new(timeout), SignInMode: new(signIn)}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || !createdSettings(value, signIn, timeout) {
+			if value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || !createdSettings(value, signIn, timeout) {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			response, err = s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Description: new(updated), AllowHomeScreen: new(homeScreen), AllowBetterTogether: new(betterTogether)})

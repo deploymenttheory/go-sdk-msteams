@@ -134,7 +134,7 @@ func TestUnitHierarchyCancellationAndCloseFailuresRetainClassification(t *testin
 				r, err := empty.Delete(ctx, hierarchy.V1)
 				return testutil.Observation{Response: r, Err: err}
 			}
-			r, err := s.Delete(ctx)
+			r, err := s.DeleteById(ctx)
 			return testutil.Observation{Response: r, Err: err}
 		}, Want: testutil.Expected{Error: want}})
 	}

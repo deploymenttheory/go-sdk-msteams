@@ -66,20 +66,27 @@ func TestUnitMalformedReceiptPreservesAcceptedResponse(t *testing.T) {
 	}
 }
 
-func TestUnitSynchronousCreateReturnsBodyOrDecodeErrorWithoutReadback(t *testing.T) {
+func TestUnitSynchronousCreateReadsBackOnlyAnEmptyResponse(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name, body string
 		want       error
 	}{
 		{"created", `{"id":"created","membershipType":"standard"}`, nil},
+		{"empty", "", nil},
 		{"malformed", `{`, client.ErrDecode},
 		{"null", `null`, client.ErrDecode},
 		{"no-identity", `{}`, client.ErrDecode},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			steps := []testutil.Exchange{wire("POST", base+"/channels", `{"displayName":"Fixture","membershipType":"standard"}`, 201, tc.body)}
+			if tc.name == "empty" {
+				const saved = `{"id":"created","displayName":"Fixture","membershipType":"standard"}`
+				steps = append(steps, wire("GET", base+"/channels", "", 200, `{"value":[`+saved+`]}`),
+					wire("GET", base+"/channels/created", "", 200, saved))
+			}
 			run(t, testutil.Case{Name: tc.name,
-				Steps: []testutil.Exchange{wire("POST", base+"/channels", `{"displayName":"Fixture","membershipType":"standard"}`, 201, tc.body)},
+				Steps: steps,
 				Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 					value, response, err := sdk.GraphAPI.Channels.Create(ctx, teamID, channel.CreateRequest{DisplayName: "Fixture"})
 					if tc.want != nil && value != nil {

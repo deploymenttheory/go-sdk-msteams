@@ -1,6 +1,6 @@
 # Teams events policies
 
-Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+On an empty HTTP 201, `Create` lists the policies, matches the requested identity and reads the saved policy with `GetById`. It returns the policy and the original POST response. A read-back error also retains the POST response. Updates send the supplied settings directly.
 
 | Method | Behavior |
 | --- | --- |
@@ -11,11 +11,11 @@ Each native method sends its own API request. Resource creation and updates do n
 | `GetById` | One policy GET. |
 | `List` | One bare collection GET; this resource has no continuation contract. |
 | `ListFiltered` | One collection GET and local identity filtering. |
-| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `Create` | One POST. Returns the saved policy and the POST response. An empty 201 triggers read-back. |
 | `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
 | `DeleteById` | One DELETE using the supplied identity. |
 
-Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty update can return a nil policy. Errors retain the HTTP response, including decoding failures. The SDK sends the create POST once.
 
 [Runnable examples for every method](../../../examples/teams_admin_api/teams_events_policy/README.md) use the gitignored `examples/config.local.json`.
 

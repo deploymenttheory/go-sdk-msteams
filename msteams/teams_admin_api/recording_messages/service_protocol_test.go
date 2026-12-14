@@ -48,7 +48,7 @@ func TestUnitRecordingAuthoredSelectorResponses(t *testing.T) {
 			reply := ""
 
 			want := testutil.Expected{Body: []byte{}}
-			if tc.operation == "get" {
+			if tc.operation == "get" || tc.operation == "create" {
 				reply = authoredRecordingMessage
 				want = testutil.Expected{JSON: json.RawMessage(reply), Body: []byte(reply)}
 			}
@@ -85,7 +85,7 @@ func TestUnitRecordingAuthoredSelectorResponses(t *testing.T) {
 					}
 				}
 				if observed.Err == nil {
-					if tc.operation == "get" {
+					if tc.operation == "get" || tc.operation == "create" {
 						verifyAuthoredRecordingMessage(t, value)
 					} else if value != nil {
 						t.Fatal("empty recording receipt fabricated a readback")

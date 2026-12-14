@@ -27,12 +27,17 @@ func TestUnitBannerDirectCreatePreservesResponse(t *testing.T) {
 			if malformed {
 				reply = "not-json"
 			}
-			run(t, testutil.Case{Name: fmt.Sprintf("create-%d-%t", status, malformed), Steps: []testutil.Exchange{wire("POST", collection, "New-CsTeamsCustomBannerText", json.RawMessage(`{"Identity":"Global/`+relative+`","Id":"`+relative+`","Text":"fixture"}`), status, reply)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+			steps := []testutil.Exchange{wire("POST", collection, "New-CsTeamsCustomBannerText", json.RawMessage(`{"Identity":"Global/`+relative+`","Id":"`+relative+`","Text":"fixture"}`), status, reply)}
+			if status == 204 {
+				steps = append(steps, wire("GET", collection, "Get-CsTeamsCustomBannerText", nil, 200, "["+authoredBanner+"]"),
+					wire("GET", item, "Get-CsTeamsCustomBannerText", nil, 200, authoredBanner))
+			}
+			run(t, testutil.Case{Name: fmt.Sprintf("create-%d-%t", status, malformed), Steps: steps, Want: testutil.Expected{Status: status}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				value, response, err := sdk.TeamsAdminAPI.TeamsCustomBannerTexts.Create(ctx, "Global/"+relative, resource.CreateRequest{Text: "fixture"})
 				if response == nil || response.StatusCode() != status {
 					return testutil.Observation{Err: errors.New("response lost")}
 				}
-				if status == 200 && !malformed {
+				if (status == 200 || status == 204) && !malformed {
 					if err != nil || value == nil || value.Identity == nil || *value.Identity != "Global/"+relative {
 						return testutil.Observation{Err: errors.New("typed resource lost")}
 					}
@@ -40,7 +45,7 @@ func TestUnitBannerDirectCreatePreservesResponse(t *testing.T) {
 					if value != nil {
 						return testutil.Observation{Err: errors.New("resource fabricated")}
 					}
-					if malformed && !errors.Is(err, client.ErrDecode) || status >= 400 && err == nil || status == 204 && err != nil {
+					if malformed && !errors.Is(err, client.ErrDecode) || status >= 400 && err == nil {
 						return testutil.Observation{Err: errors.New("error contract changed")}
 					}
 				}

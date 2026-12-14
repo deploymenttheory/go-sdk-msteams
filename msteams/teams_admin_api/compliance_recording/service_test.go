@@ -37,7 +37,8 @@ func TestUnitComplianceRecordingPolicyCRUDUsesAcceptanceResponses(t *testing.T) 
 	missing := readResponseFixture(t, "get_deleted_404.json")
 	steps := []testutil.Exchange{
 		compiledWire("POST", policies, "New-CsTeamsComplianceRecordingPolicy", json.RawMessage(`{"Identity":"fixture-policy","Enabled":false,"WarnUserOnRemoval":false,"RecordReroutedCalls":true,"Description":"`+initial+`"}`), 201, string(readResponseFixture(t, "create_201.body"))),
-		compiledWire("GET", policies+"/configuration/fixture-policy", "Get-CsTeamsComplianceRecordingPolicy", nil, 200, string(before)),
+		compiledWire("GET", policies, "Get-CsTeamsComplianceRecordingPolicy", nil, 200, "["+string(before)+"]"),
+		compiledWire("GET", tagged, "Get-CsTeamsComplianceRecordingPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", tagged, "Set-CsTeamsComplianceRecordingPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"`+updated+`"}`), 204, string(readResponseFixture(t, "update_204.body"))),
 		compiledWire("GET", tagged, "Get-CsTeamsComplianceRecordingPolicy", nil, 200, string(after)),
 		compiledWire("GET", policies, "Get-CsTeamsComplianceRecordingPolicy", nil, 200, string(list)),
@@ -47,12 +48,11 @@ func TestUnitComplianceRecordingPolicyCRUDUsesAcceptanceResponses(t *testing.T) 
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.ComplianceRecording
-			_, response, err := s.CreatePolicy(ctx, "fixture-policy", cr.PolicySettings{Enabled: policy.Set(false), WarnUserOnRemoval: policy.Set(false), RecordReroutedCalls: policy.Set(true), Description: policy.Set(initial)}, policy.Controls{})
+			value, response, err := s.CreatePolicy(ctx, "fixture-policy", cr.PolicySettings{Enabled: policy.Set(false), WarnUserOnRemoval: policy.Set(false), RecordReroutedCalls: policy.Set(true), Description: policy.Set(initial)}, policy.Controls{})
 			if err != nil || response.StatusCode() != 201 {
 				return testutil.Observation{Err: errors.New("create request or acceptance changed")}
 			}
-			value, _, err := s.GetPolicyById(ctx, "fixture-policy")
-			if err != nil || value == nil || value.Identity == nil || *value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial ||
+			if value == nil || value.Identity == nil || *value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial ||
 				value.WarnUserOnRemoval == nil || *value.WarnUserOnRemoval || value.RecordReroutedCalls == nil || !*value.RecordReroutedCalls || value.ComplianceRecordingApplications == nil || value.RawFields["ConfigMetadata"] == nil {
 				return testutil.Observation{Err: errors.New("actual create response was decoded incorrectly")}
 			}

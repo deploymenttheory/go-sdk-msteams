@@ -13,11 +13,11 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
 
@@ -211,8 +211,21 @@ func (s *Service) Create(ctx context.Context, settings Settings) (*AutoAttendant
 		on := true
 		settings.VoiceResponseEnabled = &on
 	}
-	return fetch[AutoAttendant](ctx, s, client.Request{Method: http.MethodPost, Path: []string{root, attendant},
+	value, response, err := fetch[AutoAttendant](ctx, s, client.Request{Method: http.MethodPost, Path: []string{root, attendant},
 		Header: configapi.CommandHeaders("New-CsAutoAttendant"), Body: settings}, "AutoAttendant", http.StatusCreated, http.StatusOK)
+	name := settings.Name
+	return wire.ReadCreatedFromList(ctx, value, response, err,
+		func(ctx context.Context) ([]*AutoAttendant, error) {
+			items, _, err := s.List(ctx, &ListOptions{NameFilter: name})
+			return items, err
+		},
+		func(item *AutoAttendant) string {
+			if item == nil || item.Name == nil || item.ID == nil || !strings.EqualFold(*item.Name, *name) {
+				return ""
+			}
+			return *item.ID
+		}, s.GetById,
+	)
 }
 
 // UpdateById replaces an auto attendant (Set-CsAutoAttendant -Instance). The

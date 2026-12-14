@@ -9,7 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"resty.dev/v3"
@@ -101,7 +102,22 @@ func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest
 		User  string  `json:"user@odata.bind"`
 	}{Type: "#microsoft.graph.aadUserConversationMember", Roles: value.Roles,
 		User: environment.Endpoints.Graph + "/v1.0/users('" + string(value.UserID) + "')"}
-	return s.resource(ctx, req, http.StatusCreated)
+	result, receipt, err := s.resource(ctx, req, http.StatusCreated)
+	return wire.ReadCreatedFromList(ctx, result, receipt, err,
+		func(ctx context.Context) ([]Member, error) {
+			list, err := s.ListAll(ctx, teamID, ListOptions{}, client.PagingOptions{})
+			return list.Items, err
+		},
+		func(member Member) string {
+			if member.UserID == nil || !strings.EqualFold(string(*member.UserID), string(value.UserID)) {
+				return ""
+			}
+			return string(member.ID)
+		},
+		func(ctx context.Context, id string) (*Member, *resty.Response, error) {
+			return s.GetById(ctx, teamID, MembershipID(id))
+		},
+	)
 }
 
 // GetById reads the native opaque membership identity. It neither accepts a

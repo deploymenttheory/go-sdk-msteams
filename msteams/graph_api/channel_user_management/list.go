@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	member "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/channel_member"

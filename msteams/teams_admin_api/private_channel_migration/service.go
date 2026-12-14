@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/serviceprofile"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/serviceprofile"
 	"resty.dev/v3"
 )
 

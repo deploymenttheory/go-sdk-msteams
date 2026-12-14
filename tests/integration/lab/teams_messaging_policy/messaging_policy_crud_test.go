@@ -3,13 +3,14 @@ package teamsmessagingpolicyacc
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	messaging "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_messaging_policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 // TestAccMessagingPolicyCRUD manages one uniquely named unassigned policy.
@@ -53,10 +54,14 @@ func TestAccMessagingPolicyCRUD(t *testing.T) {
 	defer cancel()
 	replacements := map[string]string{name: "fixture-policy"}
 	initial := "SDK lab non-default initial description"
-	_, response, err := service.Create(ctx, name, messaging.CreateRequest{Settings: messaging.Settings{Description: policy.Set(initial), AllowGiphy: policy.Set(false)}})
+	created, response, err := service.Create(ctx, name, messaging.CreateRequest{Settings: messaging.Settings{Description: policy.Set(initial), AllowGiphy: policy.Set(false)}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("messaging policy create failed; recovery journal retained")
+	}
+	if response == nil || response.StatusCode() != http.StatusCreated || created == nil ||
+		created.Identity == nil || !labkit.SamePolicyName(*created.Identity, name) || created.AllowGiphy == nil || *created.AllowGiphy {
+		t.Fatal("create did not return the saved policy with its POST response")
 	}
 	labkit.WriteResponseFixture(t, "teams_messaging_policy", "create", response, replacements)
 	var value *messaging.Policy

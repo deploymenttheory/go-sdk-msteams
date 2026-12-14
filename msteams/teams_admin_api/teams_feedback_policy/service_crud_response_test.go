@@ -32,7 +32,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	}
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsFeedbackPolicy", json.RawMessage(`{"Identity":"fixture-policy","UserInitiatedMode":"Disabled","AllowScreenshotCollection":false}`), 201, string(create)),
-		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsFeedbackPolicy", nil, 200, string(before)),
+		compiledWire("GET", base, "Get-CsTeamsFeedbackPolicy", nil, 200, "["+string(before)+"]"),
+		compiledWire("GET", tagged, "Get-CsTeamsFeedbackPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", tagged, "Set-CsTeamsFeedbackPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","UserInitiatedMode":"Enabled"}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsFeedbackPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsFeedbackPolicy", nil, 200, string(list)),
@@ -52,12 +53,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsFeedbackPolicies
-			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{UserInitiatedMode: policy.Set("Disabled"), AllowScreenshotCollection: policy.Set(false)}})
+			value, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{UserInitiatedMode: policy.Set("Disabled"), AllowScreenshotCollection: policy.Set(false)}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.UserInitiatedMode == nil || *value.UserInitiatedMode != "Disabled" || value.AllowScreenshotCollection == nil || *value.AllowScreenshotCollection {
+			if value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.UserInitiatedMode == nil || *value.UserInitiatedMode != "Disabled" || value.AllowScreenshotCollection == nil || *value.AllowScreenshotCollection {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {

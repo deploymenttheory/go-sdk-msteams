@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	resource "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_education_assignments_app_policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 var educationAssignmentsScalars = []string{"ParentDigestEnabledType", "MakeCodeEnabledType", "TurnItInEnabledType", "TurnItInApiUrl", "TurnItInApiKey"}

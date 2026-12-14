@@ -8,8 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/configapi"
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
 
@@ -90,7 +91,7 @@ func (s *Service) List(ctx context.Context) ([]Policy, *resty.Response, error) {
 	return policies, response, nil
 }
 
-// Create submits one POST and returns the policy body when the service provides it.
+// Create submits one POST and reads the policy back on an empty success response.
 func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
@@ -110,7 +111,9 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *re
 		return nil, response, err
 	}
 	if value.RawFields == nil {
-		return nil, response, nil
+		return wire.ReadCreated(ctx, nil, response, nil, input.Identity, s.List, func(item Policy) string {
+			return item.Identity
+		}, s.GetById)
 	}
 	return &value, response, nil
 }

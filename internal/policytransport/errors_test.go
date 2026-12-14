@@ -14,7 +14,7 @@ import (
 
 func TestUnitFlightDisabledUsesAcceptanceResponses(t *testing.T) {
 	t.Parallel()
-	root, err := os.OpenRoot("../..")
+	root, err := os.OpenRoot("../../msteams/teams_admin_api")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestUnitFlightDisabledUsesAcceptanceResponses(t *testing.T) {
 
 func TestUnitFlightClassificationRejectsAmbiguousErrors(t *testing.T) {
 	t.Parallel()
-	body, err := os.ReadFile("../../audio_conferencing_prompts/testdata/get_global_400.json")
+	body, err := os.ReadFile("../../msteams/teams_admin_api/audio_conferencing_prompts/testdata/get_global_400.json")
 	if err != nil {
 		t.Fatal(err)
 	}

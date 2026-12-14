@@ -10,7 +10,7 @@ import (
 	ai "github.com/deploymenttheory/go-sdk-msteams/msteams/graph_api/app_installation"
 )
 
-func TestUnitCreateReturnsOnlyItsNativeResponse(t *testing.T) {
+func TestUnitCreateReadsBackOnlyAnEmptySuccess(t *testing.T) {
 	t.Parallel()
 	base := "https://graph.microsoft.com/v1.0/teams/owned-team/installedApps"
 	for _, tc := range []struct {
@@ -18,12 +18,17 @@ func TestUnitCreateReturnsOnlyItsNativeResponse(t *testing.T) {
 		want       error
 	}{{"resource", item, nil}, {"empty", "", nil}, {"malformed", "{", client.ErrDecode}} {
 		t.Run(tc.name, func(t *testing.T) {
-			run(t, testutil.Case{Name: tc.name, Steps: []testutil.Exchange{exchange("POST", base, `{"teamsApp@odata.bind":"https://graph.microsoft.com/v1.0/appCatalogs/teamsApps/`+catalogID+`"}`, 201, tc.body)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+			steps := []testutil.Exchange{exchange("POST", base, `{"teamsApp@odata.bind":"https://graph.microsoft.com/v1.0/appCatalogs/teamsApps/`+catalogID+`"}`, 201, tc.body)}
+			if tc.name == "empty" {
+				steps = append(steps, exchange("GET", base+query(catalogID), "", 200, `{"value":[`+item+`]}`),
+					exchange("GET", base+"/"+installedID+query(""), "", 200, item))
+			}
+			run(t, testutil.Case{Name: tc.name, Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				value, response, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{TeamID: "owned-team"}, ai.CreateRequest{CatalogID: catalogID})
-				if tc.name == "resource" && (value == nil || value.ID != installedID || string(value.RawFields["future"]) != "false") {
+				if tc.name != "malformed" && (value == nil || value.ID != installedID || string(value.RawFields["future"]) != "false") {
 					t.Fatal("native installation resource lost")
 				}
-				if tc.name != "resource" && value != nil {
+				if tc.name == "malformed" && value != nil {
 					t.Fatal("installation invented for empty or malformed response")
 				}
 				return testutil.Observation{Response: response, Err: err}

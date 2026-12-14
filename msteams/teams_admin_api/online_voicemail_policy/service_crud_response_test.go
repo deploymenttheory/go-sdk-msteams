@@ -34,7 +34,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	}
 	steps := []testutil.Exchange{
 		wire("POST", base, "New-CsOnlineVoicemailPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"`+initial+`","EnableTranscription":false}`), 201, string(create)),
-		wire("GET", base+"/configuration/fixture-policy", "Get-CsOnlineVoicemailPolicy", nil, 200, string(before)),
+		wire("GET", base, "Get-CsOnlineVoicemailPolicy", nil, 200, "["+string(before)+"]"),
+		wire("GET", tagged, "Get-CsOnlineVoicemailPolicy", nil, 200, string(before)),
 		wire("PATCH", tagged, "Set-CsOnlineVoicemailPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"`+updated+`"}`), 204, string(patch)),
 		wire("GET", tagged, "Get-CsOnlineVoicemailPolicy", nil, 200, string(after)),
 		wire("GET", base, "Get-CsOnlineVoicemailPolicy", nil, 200, string(list)),
@@ -54,12 +55,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.OnlineVoicemailPolicies
-			_, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: policy.Set(initial), EnableTranscription: policy.Set(false)}})
+			value, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: policy.Set(initial), EnableTranscription: policy.Set(false)}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != initial || value.EnableTranscription == nil || *value.EnableTranscription {
+			if value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != initial || value.EnableTranscription == nil || *value.EnableTranscription {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {

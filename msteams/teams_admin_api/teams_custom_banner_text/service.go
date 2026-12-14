@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/deploymenttheory/go-sdk-msteams/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
-	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	"resty.dev/v3"
 )
@@ -71,7 +71,7 @@ func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]*Banner, 
 	return s.resource.ListFiltered(ctx, pattern, getCommand)
 }
 
-// Create submits one POST using the caller-selected full identity, for example Global/name.
+// Create submits one POST and reads the resource back on an empty 201.
 func (s *Service) Create(ctx context.Context, identity string, input CreateRequest) (*Banner, *resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
@@ -97,12 +97,7 @@ func (s *Service) Create(ctx context.Context, identity string, input CreateReque
 	if err := force(body, input.Controls); err != nil {
 		return nil, nil, err
 	}
-	var result *Banner
-	response, err := s.resource.NewRequest(ctx).SetHeader("X-MS-CmdletName", newCommand).SetBody(body).SetResult(&result).Execute(http.MethodPost, identity)
-	if err != nil {
-		return nil, response, err
-	}
-	return result, response, nil
+	return s.resource.Create(ctx, identity, newCommand, body, s.List, s.GetById)
 }
 
 // DeleteById sends the bound Identity and optional Force body.

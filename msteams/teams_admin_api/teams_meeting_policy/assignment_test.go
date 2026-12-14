@@ -21,7 +21,7 @@ import (
 // successful resource bodies come exclusively from acceptance testdata.
 func TestUnitMutationsKeepFailuresAndNeverReplay(t *testing.T) {
 	t.Parallel()
-	discovery, err := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestUnitGrantRequiresExactlyOneScope(t *testing.T) {
 
 func TestUnitGroupAcceptanceKeepsMalformedReceiptStatus(t *testing.T) {
 	t.Parallel()
-	discovery, err := os.ReadFile("../internal/configapi/testdata/service_discovery.json")
+	discovery, err := os.ReadFile("../../../internal/configapi/testdata/service_discovery.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,13 +3,14 @@ package teamsshiftspolicyacc
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/lab"
+	"github.com/deploymenttheory/go-sdk-msteams/internal/labkit"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/policy"
 	shifts "github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/teams_shifts_policy"
-	"github.com/deploymenttheory/go-sdk-msteams/tests/integration/lab/internal/labkit"
 )
 
 // TestAccShiftsPolicyCRUD manages one uniquely named unassigned policy.
@@ -52,10 +53,14 @@ func TestAccShiftsPolicyCRUD(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	replacements := map[string]string{name: "fixture-policy"}
-	_, response, err := service.Create(ctx, name, shifts.CreateRequest{Settings: shifts.Settings{ShiftNoticeFrequency: policy.Set("Always"), AccessGracePeriodMinutes: policy.Set(int64(5)), EnableScheduleOwnerPermissions: policy.Set(true)}})
+	created, response, err := service.Create(ctx, name, shifts.CreateRequest{Settings: shifts.Settings{ShiftNoticeFrequency: policy.Set("Always"), AccessGracePeriodMinutes: policy.Set(int64(5)), EnableScheduleOwnerPermissions: policy.Set(true)}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("Shifts policy create failed; recovery journal retained")
+	}
+	if response == nil || response.StatusCode() != http.StatusCreated || created == nil ||
+		created.Identity == nil || !labkit.SamePolicyName(*created.Identity, name) || created.ShiftNoticeFrequency == nil || *created.ShiftNoticeFrequency != "Always" {
+		t.Fatal("create did not return the saved policy with its POST response")
 	}
 	labkit.WriteResponseFixture(t, "teams_shifts_policy", "create", response, replacements)
 	var value *shifts.Policy

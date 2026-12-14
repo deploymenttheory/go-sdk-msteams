@@ -32,7 +32,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	}
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsVirtualAppointmentsPolicy", json.RawMessage(`{"Identity":"fixture-policy","EnableSmsNotifications":false}`), 201, string(create)),
-		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsVirtualAppointmentsPolicy", nil, 200, string(before)),
+		compiledWire("GET", base, "Get-CsTeamsVirtualAppointmentsPolicy", nil, 200, "["+string(before)+"]"),
+		compiledWire("GET", tagged, "Get-CsTeamsVirtualAppointmentsPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", tagged, "Set-CsTeamsVirtualAppointmentsPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","EnableSmsNotifications":true}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsVirtualAppointmentsPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsVirtualAppointmentsPolicy", nil, 200, string(list)),
@@ -52,12 +53,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsVirtualAppointmentsPolicies
-			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{EnableSmsNotifications: policy.Set(false)}})
+			value, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{EnableSmsNotifications: policy.Set(false)}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.EnableSmsNotifications == nil || *value.EnableSmsNotifications != false {
+			if value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.EnableSmsNotifications == nil || *value.EnableSmsNotifications != false {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {

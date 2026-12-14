@@ -23,4 +23,4 @@ Applications use the complete `Tag:<policy>/<resource-account-id>` identifier.
 | `AssignTenantDefault` | `go run ./examples/teams_admin_api/compliance_recording/AssignTenantDefault` |
 | `AssignToGroup` | `go run ./examples/teams_admin_api/compliance_recording/AssignToGroup` |
 
-Create and update return only the resource supplied by the server; an empty successful response prints `null`. Call a read example explicitly to inspect persisted state.
+On an empty 201, the SDK reads the created resource back. An empty update response prints `null`.

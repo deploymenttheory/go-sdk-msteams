@@ -2,7 +2,8 @@
 
 Use `sdk.TeamsAdminAPI.PolicyPackages`. Methods return the typed server resource
 or receipt, the actual Resty response and an error. Mutations send their request
-directly; they do not fetch existing package settings, read back, poll or replay.
+directly. After an empty create, the SDK reads the named package and returns it
+as `MessageResult.Package` alongside the original POST response.
 Construction performs no I/O. The configured Teams origin and audience remain
 fixed; generated forest discovery supplies a cached routing header.
 

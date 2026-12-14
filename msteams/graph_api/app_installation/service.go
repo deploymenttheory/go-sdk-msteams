@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	wire "github.com/deploymenttheory/go-sdk-msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
 	"resty.dev/v3"
 )
@@ -100,8 +101,8 @@ func (s *Service) GetById(ctx context.Context, target Target, id string) (*Insta
 	return &value, response, nil
 }
 
-// Create adds an existing catalog app. A lost response remains ambiguous; the
-// mutation is never automatically replayed. Reconcile with List by catalog ID.
+// Create adds an existing catalog app and reads the installation back by its
+// installation ID when Graph returns an empty success response.
 func (s *Service) Create(ctx context.Context, target Target, input CreateRequest) (*Installation, *resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
@@ -134,7 +135,14 @@ func (s *Service) Create(ctx context.Context, target Target, input CreateRequest
 	if err != nil {
 		return nil, response, err
 	}
-	return result, response, nil
+	return wire.ReadCreatedWith(ctx, result, response, err, func(ctx context.Context) (*Installation, error) {
+		id, _, _, err := s.resolve(ctx, target, input.CatalogID)
+		if err != nil {
+			return nil, err
+		}
+		value, _, err := s.GetById(ctx, target, id)
+		return value, err
+	})
 }
 
 // UpgradeById upgrades one installation. Optional permissions use the

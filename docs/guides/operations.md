@@ -34,6 +34,23 @@ private tenant information. Keep them out of routine logs. Local input errors,
 `client.ErrDecode`, transport failures and context errors may have no HTTP
 response. A decode error with a successful HTTP receipt is still a failure.
 
+For synchronous resource creates with a known selector, an empty successful
+response triggers read-back. Named Teams policies and configurations resolve
+the exact identity in their collection. App installations resolve the catalog ID
+to an installation ID. Other Graph creates use the parent and the requested
+name, directory user ID, Microsoft 365 group alias, or app manifest identity.
+The SDK uses the detail endpoint where available and preserves the create
+response. A failed, missing or ambiguous read returns an error alongside that
+same response. The SDK sends the create once.
+
+Known singleton or composite identities can be read directly, as with group
+policy assignments, teamification and the operational hierarchy.
+`Create` performs any read-back before returning the saved resource and response.
+Asynchronous team and shared-channel creates return operation receipts.
+Associations and batch submissions keep their native response contracts.
+When a request has no stable resource selector, callers need a returned
+identity to distinguish the object from existing resources.
+
 The shared transport retries only operations explicitly marked replay-safe,
 within request budgets and server delays. Mutations are not replayed based on
 their HTTP verb. After an ambiguous write failure, read back the owned resource
