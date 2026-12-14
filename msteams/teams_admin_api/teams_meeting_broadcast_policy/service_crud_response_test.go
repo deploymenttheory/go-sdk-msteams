@@ -29,7 +29,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	missing := readResponseFixture(t, "get_deleted_404.json")
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsMeetingBroadcastPolicy", json.RawMessage(`{"AllowBroadcastScheduling":false,"BroadcastRecordingMode":"`+recording+`","Description":"`+initial+`","Identity":"fixture-policy"}`), 201, string(create)),
-		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsMeetingBroadcastPolicy", nil, 200, string(before)),
+		compiledWire("GET", base, "Get-CsTeamsMeetingBroadcastPolicy", nil, 200, "["+string(before)+"]"),
+		compiledWire("GET", tagged, "Get-CsTeamsMeetingBroadcastPolicy", nil, 200, string(before)),
 		compiledWire("PUT", tagged, "Set-CsTeamsMeetingBroadcastPolicy", json.RawMessage(`{"BroadcastAttendeeVisibilityMode":"`+visibility+`","Description":"`+updated+`","Identity":"Tag:fixture-policy"}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsMeetingBroadcastPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsMeetingBroadcastPolicy", nil, 200, string(list)),
@@ -49,12 +50,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsMeetingBroadcastPolicies
-			_, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), AllowBroadcastScheduling: new(false), BroadcastRecordingMode: new(recording)}})
+			value, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), AllowBroadcastScheduling: new(false), BroadcastRecordingMode: new(recording)}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || value.AllowBroadcastScheduling == nil || *value.AllowBroadcastScheduling || value.BroadcastRecordingMode == nil || *value.BroadcastRecordingMode != recording {
+			if value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || value.AllowBroadcastScheduling == nil || *value.AllowBroadcastScheduling || value.BroadcastRecordingMode == nil || *value.BroadcastRecordingMode != recording {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			response, err = s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Description: new(updated), BroadcastAttendeeVisibilityMode: new(visibility)})

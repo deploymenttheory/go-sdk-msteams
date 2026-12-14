@@ -78,7 +78,7 @@ func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]*Policy, 
 	return s.resource.ListFiltered(ctx, pattern, getCommand)
 }
 
-// Create submits one compiled POST without an implicit Global read.
+// Create submits one POST and reads the resource back on an empty 201.
 func (s *Service) Create(ctx context.Context, id string, input CreateRequest) (*Policy, *resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
@@ -95,12 +95,7 @@ func (s *Service) Create(ctx context.Context, id string, input CreateRequest) (*
 	if e := policyrp.Identity(body, id, policy.Field[string]{}, input.Controls); e != nil {
 		return nil, nil, e
 	}
-	var result *Policy
-	response, err := s.resource.NewRequest(ctx).SetHeader("X-MS-CmdletName", newCommand).SetBody(body).SetResult(&result).Execute(http.MethodPost, id)
-	if err != nil {
-		return nil, response, err
-	}
-	return result, response, nil
+	return s.resource.Create(ctx, id, newCommand, body, s.List, s.GetById)
 }
 
 // UpdateById sends one sparse PATCH and returns the server resource. Force alone is not a setting.

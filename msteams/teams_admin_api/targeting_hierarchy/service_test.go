@@ -254,3 +254,16 @@ func TestUnitHierarchySuccessfulPreparationImportStatusAndDelete(t *testing.T) {
 		}, Want: testutil.Expected{Status: 204}})
 	}
 }
+
+func TestUnitHierarchyCreateAndGetReadsTheKnownTenant(t *testing.T) {
+	t.Parallel()
+	const detail = `{"id":"` + tenant + `","displayName":"Operational Hierarchy"}`
+	run(t, testutil.Case{Name: "singleton-create-read-back", Steps: []testutil.Exchange{
+		createWire(201, ""), wire(hierarchy.V2, "GET", hierarchyPath(), 200, detail),
+	}, Want: testutil.Expected{Status: 201, JSON: json.RawMessage(detail)},
+		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+			value, receipt, err := sdk.TeamsAdminAPI.TargetingHierarchy.NativeV2().CreateHierarchyAndGet(ctx)
+			return testutil.Observation{Value: value, Response: receipt, Err: err}
+		},
+	})
+}

@@ -1,17 +1,17 @@
 # Teams notification and feeds policies
 
-Each native method sends its own API request. Resource creation and updates do not read the policy first, perform read-back, or poll for completion. Call `GetById` separately when you need to inspect stored values.
+On an empty HTTP 201, `Create` lists the policies, matches the requested identity and reads the saved policy with `GetById`. It returns the policy and the original POST response. A read-back error also retains the POST response. Updates send the supplied settings directly.
 
 | Method | Behavior |
 | --- | --- |
 | `GetById` | One policy GET. |
 | `List` | One bare collection GET; this resource has no continuation contract. |
 | `ListFiltered` | One collection GET and local identity filtering. |
-| `Create` | One POST; returns the actual policy body when present and the initiating HTTP response. |
+| `Create` | One POST. Returns the saved policy and the POST response. An empty 201 triggers read-back. |
 | `UpdateById` | One sparse PATCH using the supplied identity and bound settings; returns the initiating HTTP response. |
 | `DeleteById` | One DELETE using the supplied identity. |
 
-Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty successful write can return a nil resource; errors retain the HTTP response, including decoding failures. Mutations are not automatically replayed.
+Settings retain their documented omitted, null, empty, and zero-value distinctions. Supply complete replacement arrays for compiled policy list settings. Modern list operators, where supported by the request type, are sent to the server directly. An empty update can return a nil policy. Errors retain the HTTP response, including decoding failures. The SDK sends the create POST once.
 
 [Runnable examples for every method](../../../examples/teams_admin_api/teams_notification_and_feeds_policy/README.md) use the gitignored `examples/config.local.json`.
 
@@ -31,9 +31,8 @@ The compiled protocol uses MPACmdlet and command metadata without modern service
 discovery. Scoped configuration identities split at the first slash; the remainder
 is one escaped segment. Filter whitespace stays literal. Read models preserve
 unknown fields and owned RawJSON; marshal returns the received snapshot.
-Writes return the server's policy when present, or nil for an empty response,
-alongside the HTTP response and error. Create, update and delete make no resource
-reads. Call GetById explicitly to check persistence. Decode errors retain the
+Updates return the server's policy when present, or nil for an empty response,
+alongside the HTTP response and error. Decode errors retain the
 HTTP response; a successful status does not establish effective tenant settings.
 
 Before the direct-update refactor, both application authentication modes passed owned create/read/update/list/delete

@@ -20,6 +20,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policytransport"
 	"resty.dev/v3"
@@ -140,7 +141,7 @@ func (s *Service) write(ctx context.Context, method, command, configType, name s
 
 // Create creates a new instance of a configuration type
 // (New-CsConfiguration). The service answers 201 with no body; read the
-// instance back with GetById. It is never replayed automatically.
+// instance back with CreateAndGet when the saved settings are needed.
 func (s *Service) Create(ctx context.Context, configType string, input ConfigurationRequest, options *WriteOptions) (*resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
@@ -148,6 +149,30 @@ func (s *Service) Create(ctx context.Context, configType string, input Configura
 	}
 
 	return s.write(ctx, http.MethodPost, "New-CsConfiguration", configType, "", input, options, http.StatusCreated)
+}
+
+// CreateAndGet creates a named configuration and returns the saved resource
+// alongside the original POST receipt.
+func (s *Service) CreateAndGet(ctx context.Context, configType string, input ConfigurationRequest, options *WriteOptions) (*Configuration, *resty.Response, error) {
+	receipt, err := s.Create(ctx, configType, input, options)
+	var readOptions *ReadOptions
+	if options != nil {
+		readOptions = &ReadOptions{APIVersion: options.APIVersion, SchemaVersion: options.SchemaVersion}
+	}
+	return wire.ReadCreated(ctx, nil, receipt, err, input.Identity,
+		func(ctx context.Context) ([]*Configuration, *resty.Response, error) {
+			return s.List(ctx, configType, readOptions)
+		},
+		func(item *Configuration) string {
+			if item == nil || item.Identity == nil {
+				return ""
+			}
+			return *item.Identity
+		},
+		func(ctx context.Context, id string) (*Configuration, *resty.Response, error) {
+			return s.GetById(ctx, configType, id, readOptions)
+		},
+	)
 }
 
 // UpdateById replaces the named instance with the request body

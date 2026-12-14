@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strconv"
 	"testing"
 
@@ -274,4 +275,36 @@ func TestUnitGroupFailuresPreserveMetadataAndDoNotReplayMutations(t *testing.T) 
 				}, Want: testutil.Expected{Status: tc.status, Error: tc.want}})
 		})
 	}
+}
+
+func TestUnitEmptyGroupCreateUsesTheMicrosoft365Alias(t *testing.T) {
+	t.Parallel()
+	body := requestJSON(t, "ordinary-group-create")
+	response := `{"id":"` + groupID + `","displayName":"Fixture Team","mailNickname":"fixture-team","groupTypes":["Unified"],"future":true}`
+	query := url.Values{"$filter": {"mailNickname eq 'fixture-team'"}}
+	runCase(t, testutil.Case{Name: "read-created-group",
+		Steps: []testutil.Exchange{
+			wire("POST", auth.GraphAudience, "/v1.0/groups", string(body), 201, ""),
+			wire("GET", auth.GraphAudience, "/v1.0/groups?"+query.Encode(), "", 200, `{"value":[`+response+`]}`),
+			wire("GET", auth.GraphAudience, "/v1.0/groups/"+groupID, "", 200, response),
+		},
+		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+			value, err := group.NewMicrosoft365Group("Fixture Team", "fixture-team")
+			if err != nil {
+				return testutil.Observation{Err: err}
+			}
+			visibility := group.Private
+			value.Visibility = &visibility
+			value.OwnerIDs = []string{ownerID}
+			value.MemberIDs = []string{ownerID}
+			flags := []string{"ExchangeProvisioningFlags:3552"}
+			value.CreationOptions = &flags
+			saved, receipt, err := sdk.GraphAPI.Groups.Create(ctx, value)
+			if err == nil && (saved == nil || saved.ID != groupID || string(saved.RawFields["future"]) != "true") {
+				t.Fatal("empty create lost the saved group")
+			}
+			return testutil.Observation{Response: receipt, Err: err}
+		},
+		Want: testutil.Expected{Status: 201},
+	})
 }

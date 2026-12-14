@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/deploymenttheory/go-sdk-msteams/internal/testutil"
@@ -27,8 +28,8 @@ func TestUnitAppVersionSubmissionPreservesReviewAndReceipts(t *testing.T) {
 		want       error
 		definition bool
 	}{
-		{name: "publish-default", status: 204},
-		{name: "publish-explicit", review: &off, query: "?requiresReview=false", status: 204},
+		{name: "publish-missing-manifest", status: 204, want: client.ErrDecode},
+		{name: "publish-explicit-missing-manifest", review: &off, query: "?requiresReview=false", status: 204, want: client.ErrDecode},
 		{name: "review", review: &on, query: "?requiresReview=true", status: 201, body: submitted, definition: true},
 		{name: "review-was-not-submitted", review: &on, query: "?requiresReview=true", status: 204, want: ac.ErrResponse},
 		{name: "unexpected-review", status: 201, body: submitted, want: ac.ErrResponse},
@@ -157,4 +158,25 @@ func TestUnitAppVersionWithdrawalNeverDeletesParentOrReplays(t *testing.T) {
 				return testutil.Observation{Response: response, Err: err}
 			}})
 	}
+}
+
+func TestUnitEmptyAppVersionSubmissionReadsThePublishedVersion(t *testing.T) {
+	t.Parallel()
+	archive := packageWithManifest(t)
+	version := readFile(t, "testdata/version_submitted.json")
+	query := url.Values{"$filter": {(ac.ListOptions{ID: appID}).Filter()}, "$expand": {"appDefinitions"}}
+	post := upload(http.MethodPost, route+"/"+appID+"/appDefinitions", 204, nil)
+	post.Request.Binary = archive
+	list := `{"value":[{"id":"` + appID + `","appDefinitions":[{"id":"older","version":"1.0.0"},` + string(version) + `]}]}`
+	run(t, testutil.Case{Name: "version-read-back", Mode: auth.Delegated,
+		Steps: []testutil.Exchange{post, get(route+"?"+query.Encode(), 200, []byte(list))},
+		Want:  testutil.Expected{Status: 204},
+		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+			value, receipt, err := sdk.GraphAPI.AppCatalog.SubmitVersion(ctx, appID, ac.VersionRequest{Package: archive})
+			if err == nil && (value == nil || value.ID == nil || *value.ID != "fixture-definition-1" || string(value.RawFields["futureFlag"]) != "false") {
+				t.Fatal("create lost the matching app definition")
+			}
+			return testutil.Observation{Response: receipt, Err: err}
+		},
+	})
 }

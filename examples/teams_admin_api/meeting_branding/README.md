@@ -15,4 +15,4 @@ Run these programs from the repository root after configuring the ignored `examp
 | `AssignTenantDefault` | `go run ./examples/teams_admin_api/meeting_branding/AssignTenantDefault` |
 | `AssignGroup` | `go run ./examples/teams_admin_api/meeting_branding/AssignGroup` |
 
-Create and update return only the resource supplied by the server; an empty successful response prints `null`. Call a read example explicitly to inspect persisted state.
+On an empty 201, the SDK reads the created resource back. An empty update response prints `null`.

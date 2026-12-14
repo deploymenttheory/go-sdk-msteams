@@ -31,7 +31,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	}
 	steps := []testutil.Exchange{discovery(t),
 		wire("POST", base, "New-CsTeamsAudioConferencingPolicy", json.RawMessage(`{"Identity":"fixture-policy","AllowTollFreeDialin":false,"MeetingInvitePhoneNumbers":[]}`), 201, string(create)),
-		wire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsAudioConferencingPolicy", nil, 200, string(before)),
+		wire("GET", base, "Get-CsTeamsAudioConferencingPolicy", nil, 200, "["+string(before)+"]"),
+		wire("GET", tagged, "Get-CsTeamsAudioConferencingPolicy", nil, 200, string(before)),
 		wire("PUT", tagged, "Set-CsTeamsAudioConferencingPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","AllowTollFreeDialin":true}`), 204, string(patch)),
 		wire("GET", tagged, "Get-CsTeamsAudioConferencingPolicy", nil, 200, string(after)),
 		wire("GET", base, "Get-CsTeamsAudioConferencingPolicy", nil, 200, string(list)),
@@ -51,12 +52,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsAudioConferencingPolicies
-			_, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{AllowTollFreeDialin: new(false), MeetingInvitePhoneNumbers: resource.ReplacePhoneNumbers()}})
+			value, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{AllowTollFreeDialin: new(false), MeetingInvitePhoneNumbers: resource.ReplacePhoneNumbers()}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || !strings.EqualFold(value.Identity, "Tag:fixture-policy") || value.AllowTollFreeDialin == nil || *value.AllowTollFreeDialin || value.MeetingInvitePhoneNumbers == nil || len(value.MeetingInvitePhoneNumbers) != 0 {
+			if value == nil || !strings.EqualFold(value.Identity, "Tag:fixture-policy") || value.AllowTollFreeDialin == nil || *value.AllowTollFreeDialin || value.MeetingInvitePhoneNumbers == nil || len(value.MeetingInvitePhoneNumbers) != 0 {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {

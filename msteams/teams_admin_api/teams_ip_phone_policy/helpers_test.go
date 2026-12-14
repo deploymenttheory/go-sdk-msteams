@@ -36,7 +36,9 @@ func run(t *testing.T, c testutil.Case) testutil.Result {
 	} else {
 
 		c.Steps = append([]testutil.Exchange{discovery(t)}, c.Steps...)
-		c.Want.Status = c.Steps[len(c.Steps)-1].Reply.Status
+		if c.Want.Status == 0 {
+			c.Want.Status = c.Steps[len(c.Steps)-1].Reply.Status
+		}
 	}
 	r, e := testutil.Run(t.Context(), c)
 	if e != nil || !r.Passed() {

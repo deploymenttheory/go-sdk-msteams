@@ -167,6 +167,7 @@ func TestUnitConfigurationLifecycleUsesAcceptanceResponses(t *testing.T) {
 
 		Steps: []testutil.Exchange{discovery(t),
 			wire("POST", feedback, "New-CsConfiguration", createBody, 201, nil),
+			wire("GET", feedback, "Get-CsConfiguration", nil, 200, []byte(`[{"Identity":"`+fixture+`"}]`)),
 			wire("GET", item, "Get-CsConfiguration", nil, 200, created),
 			wire("PUT", item+"?apiVersion=2", "Set-CsConfiguration", setBody, 204, nil),
 			wire("GET", item, "Get-CsConfiguration", nil, 200, replaced),
@@ -174,12 +175,9 @@ func TestUnitConfigurationLifecycleUsesAcceptanceResponses(t *testing.T) {
 		Want: testutil.Expected{Status: 204},
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.ConfigurationDiagnostics
-			if response, err := s.Create(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: fixture,
-				Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil); err != nil || response.StatusCode() != 201 {
-				t.Fatal("create was not accepted")
-			}
-			value, _, err := s.GetById(ctx, "TeamsFeedbackPolicy", fixture, nil)
-			if err != nil || text(value, "UserInitiatedMode") != "Disabled" {
+			value, receipt, err := s.CreateAndGet(ctx, "TeamsFeedbackPolicy", cd.ConfigurationRequest{Identity: fixture,
+				Settings: map[string]any{"UserInitiatedMode": "Disabled"}}, nil)
+			if err != nil || receipt == nil || receipt.StatusCode() != 201 || text(value, "UserInitiatedMode") != "Disabled" {
 				t.Fatal("created read-back changed")
 			}
 			if _, err := s.UpdateById(ctx, "TeamsFeedbackPolicy", fixture, cd.ConfigurationRequest{Identity: fixture,

@@ -1,6 +1,8 @@
 package appcatalog_test
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -199,4 +201,41 @@ func TestUnitAppCatalogNilContextAndServiceAreRejected(t *testing.T) {
 	if _, err := ac.NewService(nil).NewPager(ac.ListOptions{}); !errors.Is(err, client.ErrClosed) {
 		t.Fatal("unbound pager accepted")
 	}
+}
+
+func packageWithManifest(t *testing.T) []byte {
+	t.Helper()
+	var buffer bytes.Buffer
+	writer := zip.NewWriter(&buffer)
+	manifest, err := writer.Create("manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manifest.Write([]byte(`{"id":"00000000-0000-4000-8000-000000000002","version":"1.0.1"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buffer.Bytes()
+}
+
+func TestUnitEmptyCatalogCreateReadsByManifestID(t *testing.T) {
+	t.Parallel()
+	archive := packageWithManifest(t)
+	options := ac.ListOptions{ExternalID: "00000000-0000-4000-8000-000000000002", DistributionMethod: ac.OrganizationDistribution}
+	listURL := route + "?" + (url.Values{"$filter": {options.Filter()}}).Encode()
+	post := upload(http.MethodPost, route, 201, nil)
+	post.Request.Binary = archive
+	run(t, testutil.Case{Name: "manifest-read-back",
+		Steps: []testutil.Exchange{post, get(listURL, 200, []byte(`{"value":[`+created+`]}`))},
+		Want:  testutil.Expected{Status: 201},
+		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+			value, receipt, err := sdk.GraphAPI.AppCatalog.Create(ctx, ac.CreateRequest{Package: archive, DistributionMethod: ac.OrganizationDistribution})
+			if err == nil && (value == nil || value.ID == nil || *value.ID != appID || string(value.RawFields["future"]) != "1") {
+				t.Fatal("create lost the saved catalog app")
+			}
+			return testutil.Observation{Response: receipt, Err: err}
+		},
+	})
 }

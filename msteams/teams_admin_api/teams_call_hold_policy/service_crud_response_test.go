@@ -34,7 +34,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	missing := readResponseFixture(t, "get_deleted_404.json")
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsCallHoldPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"`+initial+`","AudioFileId":"`+audioID+`"}`), 201, string(create)),
-		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsCallHoldPolicy", nil, 200, string(before)),
+		compiledWire("GET", base, "Get-CsTeamsCallHoldPolicy", nil, 200, "["+string(before)+"]"),
+		compiledWire("GET", tagged, "Get-CsTeamsCallHoldPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", tagged, "Set-CsTeamsCallHoldPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"`+updated+`"}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsCallHoldPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsCallHoldPolicy", nil, 200, string(list)),
@@ -54,12 +55,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsCallHoldPolicies
-			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set(initial), AudioFileID: policy.Set(audioID)}})
+			value, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set(initial), AudioFileID: policy.Set(audioID)}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != initial || value.AudioFileID == nil || *value.AudioFileID != audioID {
+			if value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != initial || value.AudioFileID == nil || *value.AudioFileID != audioID {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			changed, response, err := s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Settings: resource.Settings{Description: policy.Set(updated)}})

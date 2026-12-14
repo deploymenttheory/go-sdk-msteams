@@ -116,9 +116,8 @@ func (s *Service) List(ctx context.Context, options *ListOptions) (*ListResult, 
 	return &result, response, nil
 }
 
-// Create adds the evidenced General channel on a copy, then returns the
-// immediate create receipt. It does not invent a polling/read-back operation.
-// Use a returned @odata.id (or reconcile the owned fixture via List) for GetById.
+// Create adds the General channel on a copy. An empty 201 triggers a list by
+// locale and a detail read by the matching tenant template's OData ID.
 func (s *Service) Create(ctx context.Context, locale string, definition Definition) (*TemplateSummary, *resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
@@ -138,7 +137,41 @@ func (s *Service) Create(ctx context.Context, locale string, definition Definiti
 	if err != nil {
 		return nil, response, err
 	}
-	return decodeSummary(response)
+	summary, receipt, err := decodeSummary(response)
+	return wire.ReadCreatedFromList(ctx, summary, receipt, err,
+		func(ctx context.Context) ([]TemplateSummary, error) {
+			if definition.DisplayName == nil || *definition.DisplayName == "" {
+				return nil, client.ErrDecode
+			}
+			list, _, err := s.List(ctx, &ListOptions{PublicTemplateLocale: &locale})
+			if err != nil {
+				return nil, err
+			}
+			if list.IsIncomplete {
+				return nil, client.ErrDecode
+			}
+			return list.Items, nil
+		},
+		func(item TemplateSummary) string {
+			if item.Name == nil || *item.Name != *definition.DisplayName || item.ODataID == nil ||
+				item.Scope == nil || !strings.EqualFold(*item.Scope, "Tenant") ||
+				(definition.TemplateID != nil && (item.ID == nil || *item.ID != *definition.TemplateID)) {
+				return ""
+			}
+			return *item.ODataID
+		},
+		func(ctx context.Context, id string) (*TemplateSummary, *resty.Response, error) {
+			value, detail, err := s.GetById(ctx, id)
+			if err != nil {
+				return nil, detail, err
+			}
+			if value == nil || value.DisplayName == nil || *value.DisplayName != *definition.DisplayName {
+				return nil, detail, client.ErrDecode
+			}
+			return &TemplateSummary{ID: value.ID, Name: value.DisplayName, ODataID: &id, Description: value.Description,
+				Template: value, RawFields: value.RawFields}, detail, nil
+		},
+	)
 }
 
 // UpdateById sends the supplied flat definition as PUT. It performs no General

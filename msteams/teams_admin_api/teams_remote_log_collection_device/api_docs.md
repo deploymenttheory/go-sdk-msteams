@@ -11,7 +11,7 @@ Use `sdk.TeamsAdminAPI.TeamsRemoteLogCollectionDevices`.
 | `Create` | `*Device, *resty.Response, error` |
 | `DeleteById` | `*Device, *resty.Response, error` |
 
-CRUD methods take the full backend identity, such as Global/{id}. CreateRequest.Settings requires DeviceID, UserID and ExpireAfter. The caller chooses the identity; the SDK does not generate an ID or issue a preparation GET. The server validates DeviceId/UserId GUID formats and expiry values. Create and UpdateById return the actual Device body when present; empty acknowledgements return nil.
+CRUD methods take the full backend identity, such as Global/{id}. CreateRequest.Settings requires DeviceID, UserID and ExpireAfter. The caller chooses the identity. The server validates DeviceId/UserId GUID formats and expiry values. After an empty create response, the SDK matches that identity and returns the saved device with the original POST response. An empty UpdateById response returns a nil device.
 
 Updates send the caller-selected request directly. Resource methods do not fetch current settings, apply local list changes, perform read-back or poll for completion. Perform any read/verify/restore sequence explicitly in the calling application.
 

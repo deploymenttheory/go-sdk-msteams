@@ -3,7 +3,8 @@
 Use `sdk.TeamsAdminAPI.PolicyAssignments` for native group assignments, effective
 user policies, batch operations and the conditional OCE endpoints. Each method
 returns its typed server resource or receipt, the actual Resty response and an
-error. Mutations send one resource request without reading back, polling or replaying.
+error. The SDK sends the create or update once. After an empty group create,
+it reads the assignment by group ID and policy type.
 Client construction performs no I/O.
 
 | Method | Operation |
@@ -39,9 +40,10 @@ locally before credentials or discovery. No Graph lookup is performed.
 
 Group creation accepts HTTP 201/204, update and delete accept 202/204, and batch
 submission accepts 202. `OperationResult` contains the returned OperationID and
-raw server fields. Missing/null operation IDs remain nil. Malformed bodies return
-a decode error with the HTTP response retained. HTTP acceptance establishes no
-completion or effective-policy propagation; callers choose any subsequent reads.
+raw server fields. An empty create returns the saved assignment as
+`OperationResult.Assignment` when the policy name and requested priority match.
+The original response remains available if reading fails. Effective-policy
+propagation requires separate verification.
 
 Read models preserve nullable fields, unknown properties and timestamp text.
 Marshaling a received model preserves its original server object. Effective sources

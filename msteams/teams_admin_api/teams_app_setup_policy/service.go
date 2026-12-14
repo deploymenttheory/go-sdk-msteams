@@ -71,7 +71,7 @@ func (s *Service) ListFiltered(ctx context.Context, pattern string) ([]*Policy, 
 	return s.resource.ListFiltered(ctx, pattern, getCommand)
 }
 
-// Create sends the supplied settings in one POST and returns its policy response.
+// Create submits one POST and reads the resource back on an empty 201.
 func (s *Service) Create(ctx context.Context, id string, input CreateRequest) (*Policy, *resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
@@ -85,12 +85,7 @@ func (s *Service) Create(ctx context.Context, id string, input CreateRequest) (*
 	if e := policyrp.Identity(body, id, policy.Field[string]{}, input.Controls); e != nil {
 		return nil, nil, e
 	}
-	var result *Policy
-	response, err := s.resource.NewRequest(ctx).SetHeader("X-MS-CmdletName", newCommand).SetBody(body).SetResult(&result).Execute(http.MethodPost, id)
-	if err != nil {
-		return nil, response, err
-	}
-	return result, response, nil
+	return s.resource.Create(ctx, id, newCommand, body, s.List, s.GetById)
 }
 
 // UpdateById sends selected settings in one PATCH. Selected lists replace the entire list.

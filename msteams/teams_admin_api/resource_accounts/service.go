@@ -262,15 +262,10 @@ func (s *Service) Create(ctx context.Context, request CreateRequest) (*Applicati
 	}...).SetHeaders(configapi.CommandHeaders("New-CsOnlineApplicationInstance")).
 		SetBody(body).SetResult(&decodedResult33).
 		Post("")
-	if err != nil {
-		return nil, response, err
-	}
-	value := decodedResult33.Value
-
-	if err != nil {
-		return nil, response, err
-	}
-	return value, response, nil
+	return wire.ReadCreatedWith(ctx, decodedResult33.Value, response, err, func(ctx context.Context) (*ApplicationInstance, error) {
+		account, _, err := s.GetById(ctx, request.UserPrincipalName)
+		return account, err
+	})
 }
 
 // optionalResult decodes an account when the service returned a body.

@@ -53,6 +53,7 @@ func TestUnitPolicyCompositionKeepsGroupMigrationAndCleanupIdentitiesDistinct(t 
 	steps := []testutil.Exchange{
 		{Request: testutil.WireRequest{Method: "GET", URL: "https://api.interfaces.records.teams.microsoft.com/Teams.Tenant/serviceDiscovery", Audience: auth.TeamsAdminAudience, Headers: http.Header{"Accept": {"application/json"}}}, Reply: testutil.Reply{Status: 200, Body: discovery}},
 		assignmentCompositionWire("PUT", groupPath, "New-CsGroupPolicyAssignment", json.RawMessage(`{"policyName":"fixture-policy","priority":0}`), 204, "", true),
+		assignmentCompositionWire("GET", groupPath, "Get-CsGroupPolicyAssignment", nil, 200, `{"groupId":"`+canonical+`","priority":0,"policyType":"`+policyType+`","policyName":"fixture-policy"}`, true),
 		assignmentCompositionWire("GET", "/Skype.Policy/groupPolicyAssignments/groups/policyTypes/"+policyType+"/recommendations?groupThreshold=500", "Get-GroupAssignmentRecommendationsPerPolicyName", nil, 200, `[{"policyName":"fixture-policy","daCount":2}]`, false),
 		assignmentCompositionWire("GET", "/Skype.Policy/groupPolicyAssignments/"+group+"/policyTypes/"+policyType+"/conflict", "Get-GroupPolicyAssignmentConflict", nil, 200, `{"TotalCountUsersWithConflict":0,"UsersWithConflictDueDirectAssignmentsCount":0,"UsersWithConflictDueDirectAssignmentsDetail":[],"UsersWithConflictDueGroupAssignmentsCount":0,"UsersWithConflictDueGroupAssignmentsDetail":[]}`, false),
 		assignmentCompositionWire("POST", migrationPath+"/migrate?allowNonEmptyGroup=False", "Invoke-StartDirectToGroupAssignmentMigration", json.RawMessage(input), 200, job, false),
@@ -66,7 +67,8 @@ func TestUnitPolicyCompositionKeepsGroupMigrationAndCleanupIdentitiesDistinct(t 
 		Steps: steps, Want: testutil.Expected{Status: 200, Body: []byte(job), JSON: json.RawMessage(job)}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			a := sdk.TeamsAdminAPI.PolicyAssignments
 			receipt, response, err := a.CreateGroup(ctx, group, policyType, assignment.GroupSettings{PolicyName: policy.Set("fixture-policy"), Priority: policy.Set(int32(0))})
-			if err != nil || response == nil || response.StatusCode() != 204 || receipt != nil {
+			if err != nil || response == nil || response.StatusCode() != 204 || receipt == nil || receipt.OperationID != nil || receipt.Assignment == nil ||
+				receipt.Assignment.GroupID == nil || *receipt.Assignment.GroupID != canonical {
 				t.Fatal("group assignment receipt was lost or mistaken for a migration handle")
 			}
 			m := sdk.TeamsAdminAPI.AssignmentMigrations

@@ -61,6 +61,7 @@ type AssignmentResult struct {
 // MessageResult retains the native custom-create/update response message.
 type MessageResult struct {
 	ResponseMessage *string                    `json:"ResponseMessage"`
+	Package         *Package                   `json:"-"` // Set when Create reads back an empty receipt.
 	RawFields       map[string]json.RawMessage `json:"-"`
 }
 

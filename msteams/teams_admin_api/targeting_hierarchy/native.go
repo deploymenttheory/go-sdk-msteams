@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"resty.dev/v3"
 )
 
@@ -127,6 +128,29 @@ func (s *V2Service) CreateHierarchy(ctx context.Context) (*resty.Response, error
 		DisplayName string `json:"displayName"`
 	}{tenant, "Operational Hierarchy"}
 	return newRequest(ctx, s.scope, "api", "v1", "hierarchies").SetBody(body).Post("")
+}
+
+// CreateHierarchyAndGet creates the singleton and returns its server-defined
+// body and the original POST response. The known tenant ID selects the GET.
+func (s *V2Service) CreateHierarchyAndGet(ctx context.Context) (*json.RawMessage, *resty.Response, error) {
+	receipt, err := s.CreateHierarchy(ctx)
+	var result *json.RawMessage
+	if err == nil && receipt != nil && !wire.EmptyCreate(receipt, nil) {
+		if !json.Valid(receipt.Bytes()) {
+			return nil, receipt, client.ErrDecode
+		}
+		result = new(json.RawMessage(receipt.Bytes()))
+	}
+	return wire.ReadCreatedWith(ctx, result, receipt, err, func(ctx context.Context) (*json.RawMessage, error) {
+		detail, err := s.GetHierarchy(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !json.Valid(detail.Bytes()) {
+			return nil, client.ErrDecode
+		}
+		return new(json.RawMessage(detail.Bytes())), nil
+	})
 }
 
 // GetOperationById reads the selected v2 import operation or the latest operation.

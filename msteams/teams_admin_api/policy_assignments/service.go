@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"resty.dev/v3"
@@ -219,10 +221,24 @@ func (s *Service) CreateGroup(ctx context.Context, groupID, policyType string, s
 		return nil, nil, err
 	}
 
-	if name, set := settings.PolicyName.Value(); !set || name == "" {
+	name, set := settings.PolicyName.Value()
+	if !set || name == "" {
 		return nil, nil, ErrInput
 	}
-	return s.groupWrite(ctx, http.MethodPut, "New-CsGroupPolicyAssignment", groupID, policyType, &settings, http.StatusCreated)
+	result, receipt, err := s.groupWrite(ctx, http.MethodPut, "New-CsGroupPolicyAssignment", groupID, policyType, &settings, http.StatusCreated)
+	return wire.ReadCreatedWith(ctx, result, receipt, err, func(ctx context.Context) (*OperationResult, error) {
+		assignment, _, err := s.GetGroupById(ctx, groupID, policyType)
+		if err != nil {
+			return nil, err
+		}
+		if assignment == nil || assignment.PolicyName == nil || !strings.EqualFold(*assignment.PolicyName, name) {
+			return nil, client.ErrDecode
+		}
+		if rank, set := settings.Priority.Value(); set && (assignment.Priority == nil || *assignment.Priority != rank) {
+			return nil, client.ErrDecode
+		}
+		return &OperationResult{Assignment: assignment, RawFields: assignment.RawFields}, nil
+	})
 }
 
 // UpdateGroupById is an additional native operation backed by the pinned generated

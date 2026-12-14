@@ -55,6 +55,8 @@ func TestUnitOwnedCRUDDateTimeAndListEditsUseAcceptanceResponses(t *testing.T) {
 	}
 	steps := []testutil.Exchange{
 		compiledWire("POST", collection, "New-CsTeamsUpdateManagementPolicy", body(map[string]any{"Identity": "fixture-policy", "Description": before.Description, "AllowManagedUpdates": true, "UpdateDayOfWeek": int64(3), "UpdateTime": "19:30", "AllowPublicPreview": "Enabled", "DisabledInProductMessages": before.DisabledInProductMessages}), 201, string(readResponseFixture(t, "create_201.body"))),
+		compiledWire("GET", collection, "Get-CsTeamsUpdateManagementPolicy", nil, 200, "["+string(beforeRaw)+"]"),
+		compiledWire("GET", selected, "Get-CsTeamsUpdateManagementPolicy", nil, 200, string(beforeRaw)),
 		compiledWire("GET", selected, "Get-CsTeamsUpdateManagementPolicy", nil, 200, string(beforeRaw)),
 		compiledWire("PATCH", selected, "Set-CsTeamsUpdateManagementPolicy", body(map[string]any{"Identity": id, "Description": updated.Description}), 204, string(readResponseFixture(t, "update_204.body"))),
 		compiledWire("GET", selected, "Get-CsTeamsUpdateManagementPolicy", nil, 200, string(updatedRaw)),

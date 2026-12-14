@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"resty.dev/v3"
 )
 
@@ -129,7 +131,30 @@ func (s *Service) Create(ctx context.Context, value CreateRequest) (*Group, *res
 	}
 	req := request(http.MethodPost)
 	req.Body = body
-	return s.resource(ctx, req, http.StatusCreated)
+	result, receipt, err := s.resource(ctx, req, http.StatusCreated)
+	if !slices.Contains(value.GroupTypes, "Unified") {
+		if wire.EmptyCreate(receipt, err) {
+			return nil, receipt, client.ErrDecode
+		}
+		return result, receipt, err
+	}
+	return wire.ReadCreatedFromList(ctx, result, receipt, err,
+		func(ctx context.Context) ([]Group, error) {
+			filter := "mailNickname eq '" + strings.ReplaceAll(*value.MailNickname, "'", "''") + "'"
+			list, err := s.ListAll(ctx, ListOptions{Filter: filter}, client.PagingOptions{})
+			return list.Items, err
+		},
+		func(group Group) string {
+			if group.MailNickname == nil || !strings.EqualFold(*group.MailNickname, *value.MailNickname) ||
+				!slices.Contains(group.GroupTypes, "Unified") {
+				return ""
+			}
+			return group.ID
+		},
+		func(ctx context.Context, id string) (*Group, *resty.Response, error) {
+			return s.GetById(ctx, id, ReadOptions{})
+		},
+	)
 }
 
 // ReadOptions selects group fields, including extension fields not in defaults.

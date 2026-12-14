@@ -13,6 +13,7 @@ import (
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"resty.dev/v3"
 )
 
@@ -114,7 +115,10 @@ func (s *Service) CreateFromGroup(ctx context.Context, groupID string, settings 
 	if err != nil {
 		return nil, response, err
 	}
-	return &result, response, nil
+	return wire.ReadCreatedWith(ctx, &result, response, nil, func(ctx context.Context) (*Team, error) {
+		team, _, err := s.GetById(ctx, groupID)
+		return team, err
+	})
 }
 
 // ListOptions maps only the documented native teams collection parameters.

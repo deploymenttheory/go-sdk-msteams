@@ -32,7 +32,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	}
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsMobilityPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"SDK lab non-default initial description","IPVideoMobileMode":"AllNetworks"}`), 201, string(create)),
-		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsMobilityPolicy", nil, 200, string(before)),
+		compiledWire("GET", base, "Get-CsTeamsMobilityPolicy", nil, 200, "["+string(before)+"]"),
+		compiledWire("GET", tagged, "Get-CsTeamsMobilityPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", tagged, "Set-CsTeamsMobilityPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"SDK lab non-default updated description"}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsMobilityPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsMobilityPolicy", nil, 200, string(list)),
@@ -52,12 +53,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsMobilityPolicies
-			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set("SDK lab non-default initial description"), IPVideoMobileMode: policy.Set("AllNetworks")}})
+			value, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set("SDK lab non-default initial description"), IPVideoMobileMode: policy.Set("AllNetworks")}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != "SDK lab non-default initial description" || value.IPVideoMobileMode == nil || *value.IPVideoMobileMode != "AllNetworks" {
+			if value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != "SDK lab non-default initial description" || value.IPVideoMobileMode == nil || *value.IPVideoMobileMode != "AllNetworks" {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {

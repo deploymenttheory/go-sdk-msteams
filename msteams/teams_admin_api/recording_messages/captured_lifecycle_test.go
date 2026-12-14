@@ -59,6 +59,7 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 			}
 			steps := []testutil.Exchange{
 				wire("POST", collection, "New-CsTeamsRecordingAndTranscriptionCustomMessage", encode(createBody), 201, string(read("create_201.body"))),
+				wire("GET", collection, "Get-CsTeamsRecordingAndTranscriptionCustomMessage", nil, 200, "["+string(before)+"]"),
 				wire("GET", path, "Get-CsTeamsRecordingAndTranscriptionCustomMessage", nil, 200, string(before)),
 				wire("PATCH", path, "Set-CsTeamsRecordingAndTranscriptionCustomMessage", encode(patchBody), 204, ""),
 				wire("GET", path, "Get-CsTeamsRecordingAndTranscriptionCustomMessage", nil, 200, string(after)),
@@ -80,12 +81,11 @@ func TestUnitCapturedOwnedLifecycle(t *testing.T) {
 				if byID {
 					create, chosen = service.Create, identity
 				}
-				value, response, err := create(ctx, chosen, input)
-				if err != nil || value != nil || response == nil || response.StatusCode() != 201 || len(response.Bytes()) != 0 {
-					t.Fatal("empty captured create acceptance became a snapshot")
+				beforeValue, response, err := create(ctx, chosen, input)
+				if err != nil || beforeValue == nil || response == nil || response.StatusCode() != 201 || len(response.Bytes()) != 0 {
+					t.Fatal("create lost the read-back or original POST response")
 				}
-				beforeValue, response, err := service.GetById(ctx, identity)
-				if err != nil || beforeValue == nil || len(beforeValue.RawFields["ConfigMetadata"]) == 0 || beforeValue.Description == nil || *beforeValue.Description != "Fixture description" || !bytes.Equal(response.Bytes(), before) {
+				if len(beforeValue.RawFields["ConfigMetadata"]) == 0 || beforeValue.Description == nil || *beforeValue.Description != "Fixture description" {
 					t.Fatal("captured initial snapshot lost response or description")
 				}
 				if len(beforeValue.Localizations) != 1 || beforeValue.Localizations[0] == nil || beforeValue.Localizations[0].ParticipantImplicit == nil || *beforeValue.Localizations[0].ParticipantImplicit != "SDK lab initial recording notice" {

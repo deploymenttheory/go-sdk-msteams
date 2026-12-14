@@ -20,6 +20,6 @@ go run ./examples/teams_admin_api/online_voicemail_policy/GetById
 | [ListFiltered](ListFiltered/main.go) | Reads policy data. |
 | [UpdateById](UpdateById/main.go) | Submits the supplied settings directly; read back separately if needed. |
 
-Every example makes one service call. A successful write may return no body. `GetById` is an explicit, separate read; assignment submission does not establish propagation.
+Every example makes one service call. Create reads the saved resource after an empty 201. A successful update may return no body. `GetById` reads an existing resource; assignment submission does not establish propagation.
 
 See [API details](../../../msteams/teams_admin_api/online_voicemail_policy/api_docs.md).

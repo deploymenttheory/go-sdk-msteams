@@ -43,7 +43,7 @@ func TestUnitBannerAuthoredSelectorResponses(t *testing.T) {
 			reply := ""
 
 			want := testutil.Expected{Body: []byte{}}
-			if tc.operation == "get" {
+			if tc.operation == "get" || tc.operation == "create" {
 				reply = authoredBanner
 				want = testutil.Expected{JSON: json.RawMessage(reply), Body: []byte(reply)}
 			}
@@ -80,7 +80,7 @@ func TestUnitBannerAuthoredSelectorResponses(t *testing.T) {
 					}
 				}
 				if observed.Err == nil {
-					if tc.operation == "get" {
+					if tc.operation == "get" || tc.operation == "create" {
 						verifyAuthoredBanner(t, value)
 					} else if value != nil {
 						t.Fatal("empty banner receipt fabricated a policy or readback")

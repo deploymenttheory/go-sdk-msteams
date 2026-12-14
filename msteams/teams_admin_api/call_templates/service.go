@@ -163,12 +163,25 @@ func (t *Templates[T]) Create(ctx context.Context, value *T) (*T, *resty.Respons
 	if value == nil || t.spec.id(value) != nil || !t.spec.create(value) || (t.spec.update != nil && !t.spec.update(value)) {
 		return nil, nil, ErrInput
 	}
-	response, err := t.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, t.spec.segment}...).SetHeaders(headers("New", t.spec.noun)).SetBody(t.spec.body(value)).Post("")
+	body := t.spec.body(value)
+	response, err := t.client.NewRequest(ctx).SetPathSegments([]string{voiceApps, t.spec.segment}...).SetHeaders(headers("New", t.spec.noun)).SetBody(body).Post("")
 	if err != nil {
 		return nil, response, err
 	}
 	created, err := t.decode(response, t.spec.created)
-	return created, response, err
+	return wire.ReadCreatedFromList(ctx, created, response, err,
+		func(ctx context.Context) ([]*T, error) {
+			items, _, err := t.List(ctx)
+			return items, err
+		},
+		func(item *T) string {
+			if name := namePtr(body); name != nil {
+				return wire.NamedID(*name, namePtr(t.spec.body(item)), t.spec.id(item))
+			}
+			return ""
+		},
+		t.GetById,
+	)
 }
 
 // UpdateById replaces a template (Set-*). The service stores the body as

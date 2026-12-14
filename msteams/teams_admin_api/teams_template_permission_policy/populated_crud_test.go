@@ -58,6 +58,8 @@ func TestUnitPopulatedCRUDAndListEditsUseAcceptanceResponses(t *testing.T) {
 	}
 	steps := []testutil.Exchange{
 		compiledWire("POST", collection, "New-CsTeamsTemplatePermissionPolicy", body(map[string]any{"Identity": "fixture-policy", "Description": before.Description, "HiddenTemplates": templates(before.HiddenTemplates)}), 201, string(readResponseFixture(t, "populated_create_201.body"))),
+		compiledWire("GET", collection, "Get-CsTeamsTemplatePermissionPolicy", nil, 200, "["+string(beforeRaw)+"]"),
+		compiledWire("GET", selected, "Get-CsTeamsTemplatePermissionPolicy", nil, 200, string(beforeRaw)),
 		compiledWire("GET", selected, "Get-CsTeamsTemplatePermissionPolicy", nil, 200, string(beforeRaw)),
 		compiledWire("PATCH", selected, "Set-CsTeamsTemplatePermissionPolicy", body(map[string]any{"Identity": id, "Description": updated.Description}), 204, string(readResponseFixture(t, "populated_update_204.body"))),
 		compiledWire("GET", selected, "Get-CsTeamsTemplatePermissionPolicy", nil, 200, string(updatedRaw)),

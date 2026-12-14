@@ -77,6 +77,7 @@ type TemplateSummary struct {
 	ModifiedBy       *string                    `json:"modifiedBy,omitempty"`
 	Locale           *string                    `json:"locale,omitempty"`
 	ODataID          *string                    `json:"@odata.id,omitempty"`
+	Template         *Template                  `json:"-"` // Set when Create reads back an empty receipt.
 	RawFields        map[string]json.RawMessage `json:"-"`
 }
 

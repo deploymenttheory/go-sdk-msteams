@@ -129,7 +129,8 @@ func TestUnitPolicyCompositionPreservesReceiptsAndIndependentRecovery(t *testing
 	steps := []testutil.Exchange{
 		policyCompositionWire("GET", "ExternalAccessPolicy", "fixture-policy", "Get-CsExternalAccessPolicy", nil, 200, external),
 		policyCompositionWire("POST", "TeamsMeetingBrandingPolicy", "", "New-CsTeamsMeetingBrandingPolicy", json.RawMessage(`{"Identity":"fixture-policy","EnableMeetingOptionsThemeOverride":false,"RequireBackgroundEffect":false}`), 201, created),
-		policyCompositionWire("GET", "TeamsMeetingBrandingPolicy", "fixture-policy", "Get-CsTeamsMeetingBrandingPolicy", nil, 200, before),
+		policyCompositionWire("GET", "TeamsMeetingBrandingPolicy", "", "Get-CsTeamsMeetingBrandingPolicy", nil, 200, []byte("["+string(before)+"]")),
+		policyCompositionWire("GET", "TeamsMeetingBrandingPolicy", "Tag%3Afixture-policy", "Get-CsTeamsMeetingBrandingPolicy", nil, 200, before),
 		policyCompositionWire("PATCH", "TeamsMeetingBrandingPolicy", "Tag%3Afixture-policy", "Set-CsTeamsMeetingBrandingPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","EnableMeetingOptionsThemeOverride":true}`), 403, nil),
 		policyCompositionWire("DELETE", "TeamsMeetingBrandingPolicy", "Tag%3Afixture-policy", "Remove-CsTeamsMeetingBrandingPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy"}`), 204, deleted),
 		policyCompositionWire("GET", "TeamsMeetingBrandingPolicy", "Tag%3Afixture-policy", "Get-CsTeamsMeetingBrandingPolicy", nil, 404, missing),
@@ -145,12 +146,11 @@ func TestUnitPolicyCompositionPreservesReceiptsAndIndependentRecovery(t *testing
 				t.Fatal("first family lost its typed false or raw snapshot")
 			}
 			s := sdk.TeamsAdminAPI.MeetingBrandingPolicies
-			value, response, err := s.Create(ctx, branding.CreateRequest{Identity: "fixture-policy", Settings: branding.Settings{Fields: branding.Fields{EnableMeetingOptionsThemeOverride: policy.Set(false), RequireBackgroundEffect: policy.Set(false)}}})
-			if err != nil || response == nil || response.StatusCode() != 201 || value != nil {
-				t.Fatal("empty create acceptance was mistaken for a readback")
+			read, response, err := s.Create(ctx, branding.CreateRequest{Identity: "fixture-policy", Settings: branding.Settings{Fields: branding.Fields{EnableMeetingOptionsThemeOverride: policy.Set(false), RequireBackgroundEffect: policy.Set(false)}}})
+			if err != nil || response == nil || response.StatusCode() != 201 || read == nil {
+				t.Fatal("create lost the accepted POST or its read-back")
 			}
-			read, _, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || read == nil || read.Identity == nil || *read.Identity != "Tag:fixture-policy" || read.DefaultTheme != nil || string(read.RawFields["DefaultTheme"]) != "null" || !reflect.DeepEqual(read.RawFields, brandingRaw) {
+			if read.Identity == nil || *read.Identity != "Tag:fixture-policy" || read.DefaultTheme != nil || string(read.RawFields["DefaultTheme"]) != "null" || !reflect.DeepEqual(read.RawFields, brandingRaw) {
 				t.Fatal("second family lost its tagged identity or explicit null")
 			}
 			failed, response, denied := s.UpdateById(ctx, *read.Identity, branding.UpdateRequest{Settings: branding.Settings{Fields: branding.Fields{EnableMeetingOptionsThemeOverride: policy.Set(true)}}})

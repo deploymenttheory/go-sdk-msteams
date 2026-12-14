@@ -9,7 +9,7 @@ These names are independent of PowerShell release numbers.
 | Native resource | Available operations | Contract boundary |
 |---|---|---|
 | Targeting v1 | ImportCSV, GetOperationById, Delete | Singleton update/import, status read and delete; no standalone hierarchy Create/Get/List established |
-| Hierarchy v2 | GetHierarchy, CreateHierarchy, ImportCSV, GetOperationById, Delete | Get/Create return status-bearing opaque responses; full hierarchy response schema and List remain unsettled |
+| Hierarchy v2 | GetHierarchy, CreateHierarchy, CreateHierarchyAndGet, ImportCSV, GetOperationById, Delete | `CreateHierarchyAndGet` returns the raw saved singleton JSON and the original create response. |
 
 V2 tenant paths and create body use the canonical GUID from the immutable client
 session, with the evidenced `Operational Hierarchy` name. Callers cannot substitute

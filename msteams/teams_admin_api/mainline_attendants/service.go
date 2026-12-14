@@ -19,6 +19,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"resty.dev/v3"
 )
@@ -331,8 +332,20 @@ func (s *Service) CreateAppointmentBookingFlow(ctx context.Context, request Crea
 	setOptional(body, "ApiDefinitions", request.APIDefinitions)
 	setOptional(body, "AppointmentBookingPlatform", request.AppointmentBookingPlatform)
 	setOptional(body, "BookingLink", request.BookingLink)
-	return s.writeFlow(ctx, http.MethodPost, []string{root, flows, appointmentBooking}, body,
+	value, receipt, err := s.writeFlow(ctx, http.MethodPost, []string{root, flows, appointmentBooking}, body,
 		"New-CsMainlineAttendantAppointmentBookingFlow", "MainlineAttendantAppointmentBookingFlow", http.StatusCreated, http.StatusOK)
+	return wire.ReadCreatedFromList(ctx, value, receipt, err,
+		func(ctx context.Context) ([]*Flow, error) {
+			items, _, err := s.ListAppointmentBookingFlows(ctx, nil)
+			return items, err
+		},
+		func(item *Flow) string {
+			if item == nil {
+				return ""
+			}
+			return wire.NamedID(request.Name, item.Name, item.Identity)
+		}, s.GetAppointmentBookingFlowById,
+	)
 }
 
 // UpdateAppointmentBookingFlowById replaces an appointment booking flow
@@ -452,8 +465,20 @@ func (s *Service) CreateQuestionAnswerFlow(ctx context.Context, request CreateQu
 	}
 	body := map[string]any{"Name": request.Name, "Description": request.Description, "KnowledgeBase": knowledgeBase}
 	setOptional(body, "ApiAuthenticationType", request.APIAuthenticationType)
-	return s.writeFlow(ctx, http.MethodPost, []string{root, flows, questionAnswer}, body,
+	value, receipt, err := s.writeFlow(ctx, http.MethodPost, []string{root, flows, questionAnswer}, body,
 		"New-CsMainlineAttendantQuestionAnswerFlow", "MainlineAttendantQuestionAnswerFlow", http.StatusCreated, http.StatusOK)
+	return wire.ReadCreatedFromList(ctx, value, receipt, err,
+		func(ctx context.Context) ([]*Flow, error) {
+			items, _, err := s.ListQuestionAnswerFlows(ctx, nil)
+			return items, err
+		},
+		func(item *Flow) string {
+			if item == nil {
+				return ""
+			}
+			return wire.NamedID(request.Name, item.Name, item.Identity)
+		}, s.GetQuestionAnswerFlowById,
+	)
 }
 
 // UpdateQuestionAnswerFlowById replaces a question and answer flow
@@ -623,8 +648,20 @@ func (s *Service) CreateSpamDetectionTemplate(ctx context.Context, request Creat
 	if !spamBody(body, request.CallTarget, request.InclusionScope, request.ExclusionScope) {
 		return nil, nil, ErrInput
 	}
-	return s.writeTemplate(ctx, http.MethodPost, []string{root, flows, spamTemplate}, body,
+	value, receipt, err := s.writeTemplate(ctx, http.MethodPost, []string{root, flows, spamTemplate}, body,
 		"New-CsMainlineAttendantSpamDetectionTemplate", http.StatusCreated, http.StatusOK)
+	return wire.ReadCreatedFromList(ctx, value, receipt, err,
+		func(ctx context.Context) ([]*SpamDetectionTemplate, error) {
+			items, _, err := s.ListSpamDetectionTemplates(ctx, nil)
+			return items, err
+		},
+		func(item *SpamDetectionTemplate) string {
+			if item == nil {
+				return ""
+			}
+			return wire.NamedID(request.Name, item.Name, item.Identity)
+		}, s.GetSpamDetectionTemplateById,
+	)
 }
 
 // UpdateSpamDetectionTemplateById replaces a spam detection template

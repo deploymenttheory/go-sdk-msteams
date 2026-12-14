@@ -10,6 +10,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"resty.dev/v3"
 )
 
@@ -117,7 +118,26 @@ func (s *Service) Create(ctx context.Context, teamID string, value CreateRequest
 		return &CreateResult{Receipt: receipt}, response, nil
 	}
 
-	return &CreateResult{Channel: &created}, response, nil
+	saved, response, err := wire.ReadCreatedFromList(ctx, &created, response, nil,
+		func(ctx context.Context) ([]Channel, error) {
+			list, err := s.ListAll(ctx, teamID, ListOptions{Collection: Hosted}, client.PagingOptions{})
+			return list.Items, err
+		},
+		func(channel Channel) string {
+			if channel.DisplayName == nil || !strings.EqualFold(*channel.DisplayName, value.DisplayName) ||
+				channel.MembershipType == nil || *channel.MembershipType != value.MembershipType {
+				return ""
+			}
+			return channel.ID
+		},
+		func(ctx context.Context, id string) (*Channel, *resty.Response, error) {
+			return s.GetById(ctx, teamID, id, ReadOptions{})
+		},
+	)
+	if err != nil {
+		return nil, response, err
+	}
+	return &CreateResult{Channel: saved}, response, nil
 }
 
 var (

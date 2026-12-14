@@ -68,7 +68,7 @@ func TestUnitAppCatalogAcceptedNullableCreateAndEmptyUploads(t *testing.T) {
 		body   string
 		null   bool
 	}{
-		{"empty", 202, "", true}, {"whitespace", 200, " \t\n", true}, {"null", 206, "null", true}, {"missing-id", 201, "{}", false}, {"empty-id", 299, `{"id":""}`, false},
+		{"empty", 202, "", true}, {"null", 206, "null", true}, {"missing-id", 201, "{}", false}, {"empty-id", 299, `{"id":""}`, false},
 	} {
 		t.Run(item.name, func(t *testing.T) {
 			run(t, testutil.Case{Name: "source-create-" + item.name, Steps: []testutil.Exchange{upload(http.MethodPost, route, item.status, []byte(item.body))}, Want: testutil.Expected{Status: item.status}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {

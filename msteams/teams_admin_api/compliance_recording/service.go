@@ -129,7 +129,7 @@ func (s *Service) ListPoliciesFiltered(ctx context.Context, pattern string) ([]*
 	return s.policies.ListFiltered(ctx, pattern, "Get-CsTeamsComplianceRecordingPolicy")
 }
 
-// CreatePolicy is New-CsTeamsComplianceRecordingPolicy.
+// CreatePolicy submits one POST and reads the policy back on an empty 201.
 func (s *Service) CreatePolicy(ctx context.Context, identity string, settings PolicySettings, controls policy.Controls) (*Policy, *resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
@@ -143,7 +143,7 @@ func (s *Service) CreatePolicy(ctx context.Context, identity string, settings Po
 	if err := policyrp.Identity(body, identity, policy.Field[string]{}, controls); err != nil {
 		return nil, nil, err
 	}
-	return s.policies.Write(ctx, identity, "New-CsTeamsComplianceRecordingPolicy", http.MethodPost, body)
+	return s.policies.Create(ctx, identity, "New-CsTeamsComplianceRecordingPolicy", body, s.ListPolicies, s.GetPolicyById)
 }
 
 // UpdatePolicyById sends one sparse PATCH with the bound settings. At
@@ -248,7 +248,7 @@ func (s *Service) CreateApplication(ctx context.Context, identity string, settin
 	if err := policyrp.Identity(body, identity, policy.Field[string]{}, controls); err != nil {
 		return nil, nil, err
 	}
-	return s.applications.Write(ctx, identity, "New-CsTeamsComplianceRecordingApplication", http.MethodPost, body)
+	return s.applications.Create(ctx, identity, "New-CsTeamsComplianceRecordingApplication", body, s.ListApplications, s.GetApplicationById)
 }
 
 // UpdateApplicationById sends one sparse application PATCH.

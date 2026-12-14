@@ -28,7 +28,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	steps := []testutil.Exchange{
 		discovery(t),
 		wire("POST", base, "New-CsTeamsCallParkPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"`+initial+`","AllowCallPark":true,"ParkTimeoutSeconds":180}`), 201, string(create)),
-		wire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsCallParkPolicy", nil, 200, string(before)),
+		wire("GET", base, "Get-CsTeamsCallParkPolicy", nil, 200, "["+string(before)+"]"),
+		wire("GET", tagged, "Get-CsTeamsCallParkPolicy", nil, 200, string(before)),
 		wire("PUT", tagged, "Set-CsTeamsCallParkPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"`+updated+`"}`), 204, string(patch)),
 		wire("GET", tagged, "Get-CsTeamsCallParkPolicy", nil, 200, string(after)),
 		wire("GET", base, "Get-CsTeamsCallParkPolicy", nil, 200, string(list)),
@@ -48,12 +49,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsCallParkPolicies
-			_, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), AllowCallPark: new(true), ParkTimeoutSeconds: new(int64(180))}})
+			value, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), AllowCallPark: new(true), ParkTimeoutSeconds: new(int64(180))}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || value.AllowCallPark == nil || !*value.AllowCallPark || value.ParkTimeoutSeconds == nil || *value.ParkTimeoutSeconds != 180 {
+			if value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || value.AllowCallPark == nil || !*value.AllowCallPark || value.ParkTimeoutSeconds == nil || *value.ParkTimeoutSeconds != 180 {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			response, err = s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Description: new(updated)})

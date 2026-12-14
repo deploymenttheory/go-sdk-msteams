@@ -32,6 +32,7 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	}
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsPersonalAttendantPolicy", json.RawMessage(`{"Identity":"fixture-policy","AutomaticTranscription":"EnabledUserOverride","AutomaticRecording":"Disabled"}`), 201, string(create)),
+		compiledWire("GET", base, "Get-CsTeamsPersonalAttendantPolicy", nil, 200, "["+string(before)+"]"),
 		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsPersonalAttendantPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", selected, "Set-CsTeamsPersonalAttendantPolicy", json.RawMessage(`{"Identity":"fixture-policy","AutomaticTranscription":"Disabled"}`), 204, string(patch)),
 		compiledWire("GET", selected, "Get-CsTeamsPersonalAttendantPolicy", nil, 200, string(after)),
@@ -52,12 +53,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsPersonalAttendantPolicies
-			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{AutomaticTranscription: policy.Set("EnabledUserOverride"), AutomaticRecording: policy.Set("Disabled")}})
+			value, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{AutomaticTranscription: policy.Set("EnabledUserOverride"), AutomaticRecording: policy.Set("Disabled")}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "fixture-policy") || value.AutomaticTranscription == nil || *value.AutomaticTranscription != "EnabledUserOverride" || value.AutomaticRecording == nil || *value.AutomaticRecording != "Disabled" {
+			if value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "fixture-policy") || value.AutomaticTranscription == nil || *value.AutomaticTranscription != "EnabledUserOverride" || value.AutomaticRecording == nil || *value.AutomaticRecording != "Disabled" {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {

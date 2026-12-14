@@ -14,9 +14,10 @@ Constructing the root client or this service performs no network I/O.
 | `List(ctx, options)` | GET `/Teams.Templates/api/TeamTemplates/v1.0/{locale}` | 200 |
 
 Every method takes a context and returns the actual Resty response alongside its
-value/error. Mutations are never replayed automatically. Create/update return
-the immediate typed receipt; no polling operation or automatic read-back is
-invented. Verify managed state with Get/List when a workflow requires it.
+value/error. The SDK sends the create once. After an empty 201, it lists templates
+for the requested locale, matches a unique tenant template by name and reads it
+by its OData ID. The saved definition is available as `TemplateSummary.Template`.
+The Resty response remains the original POST receipt.
 
 ## Identity, locale and collection results
 

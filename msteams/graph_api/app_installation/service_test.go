@@ -65,25 +65,15 @@ func TestUnitTeamAndUserInstallationLifecycle(t *testing.T) {
 			consent := &ai.PermissionSet{ResourceSpecificPermissions: []ai.ResourcePermission{{PermissionValue: "ChannelMessage.Read.Group", PermissionType: "application"}, {PermissionValue: "ChannelMeeting.ReadBasic.Group", PermissionType: "delegated"}}}
 			run(t, testutil.Case{Name: scope.name + "-lifecycle", Steps: []testutil.Exchange{
 				exchange("POST", base, `{"teamsApp@odata.bind":"https://graph.microsoft.com/v1.0/appCatalogs/teamsApps/`+catalogID+`","consentedPermissionSet":{"resourceSpecificPermissions":[{"permissionValue":"ChannelMessage.Read.Group","permissionType":"application"},{"permissionValue":"ChannelMeeting.ReadBasic.Group","permissionType":"delegated"}]}}`, 201, ""),
-				exchange("GET", base+query(""), "", 200, `{"value":[`+item+`]}`),
+				exchange("GET", base+query(catalogID), "", 200, `{"value":[`+item+`]}`),
 				exchange("GET", base+"/"+installedID+query(""), "", 200, item),
 				exchange("POST", base+"/"+installedID+"/upgrade", `{}`, 204, ""),
 				exchange("DELETE", base+"/"+installedID, "", 204, ""),
 			}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 				service := sdk.GraphAPI.AppInstallations
-				if _, _, err := service.Create(ctx, scope.target, ai.CreateRequest{CatalogID: catalogID, Consent: consent}); err != nil {
-					return testutil.Observation{Err: err}
-				}
-				listed, err := service.ListAll(ctx, scope.target, ai.ListOptions{})
-				if err != nil {
-					return testutil.Observation{Err: err}
-				}
-				if len(listed.Items) != 1 || listed.Items[0].ID != installedID {
-					t.Fatal("installation identity replaced by catalog identity")
-				}
-				value, _, err := service.GetById(ctx, scope.target, installedID)
-				if err != nil {
-					return testutil.Observation{Err: err}
+				value, receipt, err := service.Create(ctx, scope.target, ai.CreateRequest{CatalogID: catalogID, Consent: consent})
+				if err != nil || receipt == nil || receipt.StatusCode() != 201 || value == nil || value.ID != installedID {
+					t.Fatal("create did not read back the installation ID and preserve the accepted POST")
 				}
 				if string(value.RawFields["future"]) != "false" || string(value.RawFields["nullable"]) != "null" || string(value.RawFields["empty"]) != "[]" || value.AppDefinition == nil || value.AppDefinition.TeamsAppID == nil || *value.AppDefinition.TeamsAppID != catalogID {
 					t.Fatal("expanded installation presence lost")
@@ -189,8 +179,15 @@ func TestUnitInstallationRejectsMissingIdentity(t *testing.T) {
 func TestUnitInstallationBindingUsesSelectedGraphCloud(t *testing.T) {
 	t.Parallel()
 	step := exchange("POST", "https://graph.microsoft.us/v1.0/users/owned-user/teamwork/installedApps", `{"teamsApp@odata.bind":"https://graph.microsoft.us/v1.0/appCatalogs/teamsApps/`+catalogID+`"}`, 201, "")
-	step.Request.Audience = "https://graph.microsoft.us"
-	run(t, testutil.Case{Name: "selected-cloud-binding", Cloud: "gcch", Steps: []testutil.Exchange{step}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+	base := "https://graph.microsoft.us/v1.0/users/owned-user/teamwork/installedApps"
+	steps := []testutil.Exchange{step,
+		exchange("GET", base+query(catalogID), "", 200, `{"value":[`+item+`]}`),
+		exchange("GET", base+"/"+installedID+query(""), "", 200, item),
+	}
+	for i := range steps {
+		steps[i].Request.Audience = "https://graph.microsoft.us"
+	}
+	run(t, testutil.Case{Name: "selected-cloud-binding", Cloud: "gcch", Steps: steps, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 		_, _, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{UserID: "owned-user"}, ai.CreateRequest{CatalogID: catalogID})
 		return testutil.Observation{Err: err}
 	}})
@@ -208,9 +205,16 @@ func TestUnitNativeConsentValidatesPermissionTypeBeforeIO(t *testing.T) {
 
 func TestUnitNativeTeamCreateAcceptsDocumentedEmpty200(t *testing.T) {
 	t.Parallel()
-	run(t, testutil.Case{Name: "team-empty-200", Steps: []testutil.Exchange{exchange("POST", "https://graph.microsoft.com/v1.0/teams/owned-team/installedApps", `{"teamsApp@odata.bind":"https://graph.microsoft.com/v1.0/appCatalogs/teamsApps/`+catalogID+`"}`, 200, "")}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
-		_, _, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{TeamID: "owned-team"}, ai.CreateRequest{CatalogID: catalogID})
-		return testutil.Observation{Err: err}
+	const base = "https://graph.microsoft.com/v1.0/teams/owned-team/installedApps"
+	run(t, testutil.Case{Name: "team-empty-200", Steps: []testutil.Exchange{exchange("POST", base, `{"teamsApp@odata.bind":"https://graph.microsoft.com/v1.0/appCatalogs/teamsApps/`+catalogID+`"}`, 200, ""),
+		exchange("GET", base+query(catalogID), "", 200, `{"value":[`+item+`]}`),
+		exchange("GET", base+"/"+installedID+query(""), "", 200, item),
+	}, Want: testutil.Expected{Status: 200}, Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
+		value, receipt, err := sdk.GraphAPI.AppInstallations.Create(ctx, ai.Target{TeamID: "owned-team"}, ai.CreateRequest{CatalogID: catalogID})
+		if err == nil && (value == nil || value.ID != installedID) {
+			t.Fatal("empty 200 did not read back the installation")
+		}
+		return testutil.Observation{Response: receipt, Err: err}
 	}})
 }
 

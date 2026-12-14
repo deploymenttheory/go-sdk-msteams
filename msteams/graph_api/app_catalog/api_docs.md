@@ -15,14 +15,15 @@ commands. Constructors perform no authentication or network I/O.
 
 These are HTTP acceptance rules, not proof of publishing completion, persistent
 state or deletion. A malformed accepted response retains its receipt and reports
-`client.ErrDecode`. An empty/null Create response returns a nil model with its
-HTTP response and no fabricated identity. Never replay an accepted/uncertain
+`client.ErrDecode`. After an empty synchronous Create response, the SDK reads
+the manifest ID from the uploaded package and resolves the organization's catalog
+entry by its external ID. Never replay an accepted/uncertain
 write blindly, including after a decoding failure. Uploads and deletion are never
 replayed automatically. Reads use the native shared replay-safe policy.
 
 `List` returns one page and its next link. `ListAll` explicitly collects every page;
-`NewPager` lets the caller advance pages. `Create` sends the upload once and returns
-only the app in that response, without a readback.
+`NewPager` lets the caller advance pages. `Create` sends the upload once and retains
+its response even if looking up the catalog app fails.
 
 ## Nullable response shape
 
@@ -99,7 +100,8 @@ a pointer to false sends `requiresReview=false`, and true sends
 `requiresReview=true`. Review submission requires HTTP 201 and a non-null
 `AppDefinition` with an ID; the typed version/publishing state and original
 `RawFields` remain available. A submitted state is not approval. The default
-and explicit-false publication paths require HTTP 204 and return a nil model.
+and explicit-false publication paths require HTTP 204. An empty response is
+resolved by the version in the uploaded manifest and the app's catalog ID.
 Unexpected success statuses and malformed accepted bodies retain their HTTP
 receipts with `ErrResponse` or `client.ErrDecode`; reconcile before resubmitting.
 

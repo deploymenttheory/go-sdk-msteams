@@ -11,7 +11,7 @@
 | `DeleteById` | `Remove-CsTeamsMeetingBrandingPolicy`, one DELETE |
 | `Assign`, `AssignUser`, `AssignTenantDefault`, `AssignGroup` | One explicit Grant scope |
 
-Create takes `CreateRequest{Identity, Settings, Controls}`. Update takes the caller's identifier and `UpdateRequest{Settings, Controls}`. Both return the actual `*Policy`, HTTP response and error. An empty successful body returns a nil resource. Delete returns the HTTP response and error. Reads are separate calls.
+Create takes `CreateRequest{Identity, Settings, Controls}`. Update takes the caller's identifier and `UpdateRequest{Settings, Controls}`. Create returns the saved policy and original POST response, using List and GetById after an empty 201. An empty update returns a nil policy. Delete returns the HTTP response and error.
 
 `Settings.Fields` uses `policy.Set`/`policy.Null` for presence, including false and empty strings. Asset lists are complete replacement arrays: nil pointers omit a setting; `Assets[T]()` sends an empty array. Order, duplicates and supported null elements are preserved. `NewBackgroundImage`, `NewBrandingTheme`, `NewAssuranceSlate` and `NewReaction` are local constructors. They perform no upload or network request.
 

@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/auth"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"resty.dev/v3"
 )
 
@@ -47,7 +49,7 @@ func (v *AppDefinition) UnmarshalJSON(raw []byte) error {
 // SubmitVersion uploads to the documented Graph appDefinitions collection.
 // It requires delegated organizational authentication; application mode fails
 // before token acquisition. Graph remains authoritative for permissions/roles.
-// A 204 returns a nil definition; a 201 decodes the submitted definition.
+// An empty success response is resolved by the version in the uploaded manifest.
 // Receipts survive unexpected statuses and decoding failures. No mutation is
 // replayed, and no legacy PUT fallback or automatic polling is performed.
 func (s *Service) SubmitVersion(ctx context.Context, id string, value VersionRequest) (*AppDefinition, *resty.Response, error) {
@@ -76,16 +78,48 @@ func (s *Service) SubmitVersion(ctx context.Context, id string, value VersionReq
 		return nil, response, err
 	}
 
-	if !review {
-		return nil, response, nil
+	if review && (definition == nil || definition.ID == nil || strings.TrimSpace(*definition.ID) == "") {
+		err = client.ErrDecode
 	}
-	if definition == nil {
-		return nil, response, client.ErrDecode
+	return wire.ReadCreatedWith(ctx, definition, response, err, func(ctx context.Context) (*AppDefinition, error) {
+		manifest, err := readPackageManifest(value.Package)
+		if err != nil {
+			return nil, err
+		}
+		return s.readSubmittedVersion(ctx, id, manifest.Version)
+	})
+}
+
+func (s *Service) readSubmittedVersion(ctx context.Context, id, version string) (*AppDefinition, error) {
+	if strings.TrimSpace(version) == "" {
+		return nil, client.ErrDecode
 	}
-	if definition.ID == nil || strings.TrimSpace(*definition.ID) == "" {
-		return definition, response, client.ErrDecode
+	options := ListOptions{ID: id}
+	request := client.Request{Method: http.MethodGet, Path: path(), Header: headers(), Query: url.Values{
+		"$filter": {options.Filter()}, "$expand": {"appDefinitions"},
+	}}
+	pager, err := client.NewPager(s.scope, request, decode, client.PagingOptions{Style: client.LinkPaging})
+	if err != nil {
+		return nil, err
 	}
-	return definition, response, nil
+	result, err := pager.Collect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	app, err := wire.MatchCreated(result.Items, func(app *TeamsApp) bool {
+		return app != nil && app.ID != nil && *app.ID == id
+	})
+	if err != nil {
+		return nil, err
+	}
+	var definitions []*AppDefinition
+	if json.Unmarshal(app.RawFields["appDefinitions"], &definitions) != nil || definitions == nil {
+		return nil, client.ErrDecode
+	}
+	return wire.MatchCreated(definitions, func(definition *AppDefinition) bool {
+		return definition != nil && definition.ID != nil && *definition.ID != "" &&
+			definition.Version != nil && *definition.Version == version
+	})
 }
 
 // delegatedVersionMode checks that app version operations have a signed-in user.

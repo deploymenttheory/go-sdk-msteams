@@ -27,7 +27,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	missing := readResponseFixture(t, "get_deleted_404.json")
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsNetworkRoamingPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"`+initial+`","AllowIPVideo":false,"MediaBitRateKb":50000}`), 201, string(create)),
-		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsNetworkRoamingPolicy", nil, 200, string(before)),
+		compiledWire("GET", base, "Get-CsTeamsNetworkRoamingPolicy", nil, 200, "["+string(before)+"]"),
+		compiledWire("GET", tagged, "Get-CsTeamsNetworkRoamingPolicy", nil, 200, string(before)),
 		compiledWire("PUT", tagged, "Set-CsTeamsNetworkRoamingPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"`+updated+`"}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsNetworkRoamingPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsNetworkRoamingPolicy", nil, 200, string(list)),
@@ -47,12 +48,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsNetworkRoamingPolicies
-			_, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), AllowIPVideo: new(false), MediaBitRateKb: new(int64(50000))}})
+			value, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), AllowIPVideo: new(false), MediaBitRateKb: new(int64(50000))}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || value.AllowIPVideo == nil || *value.AllowIPVideo || value.MediaBitRateKb == nil || *value.MediaBitRateKb != 50000 {
+			if value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || value.AllowIPVideo == nil || *value.AllowIPVideo || value.MediaBitRateKb == nil || *value.MediaBitRateKb != 50000 {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			response, err = s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Description: new(updated)})

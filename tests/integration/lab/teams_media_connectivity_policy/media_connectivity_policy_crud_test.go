@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -80,10 +81,14 @@ func TestAccMediaConnectivityPolicyCRUD(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), cfg.Timeout)
 	defer cancel()
 	replacements := map[string]string{name: "fixture-policy"}
-	_, response, err := service.Create(ctx, name, resource.CreateRequest{Settings: resource.Settings{DirectConnection: policy.Set("Disabled")}})
+	result, response, err := service.Create(ctx, name, resource.CreateRequest{Settings: resource.Settings{DirectConnection: policy.Set("Disabled")}})
 	if err != nil {
 		labkit.LogAccessResponse(t, response, err)
 		t.Fatal("media connectivity policy create failed; recovery journal retained")
+	}
+	if response == nil || response.StatusCode() != http.StatusCreated || result == nil ||
+		result.Identity == nil || !labkit.SamePolicyName(*result.Identity, name) || !directConnectionIs(result, "Disabled") {
+		t.Fatal("create did not return the saved policy with its POST response")
 	}
 	labkit.WriteResponseFixture(t, "teams_media_connectivity_policy", "create", response, replacements)
 	var value *resource.Policy

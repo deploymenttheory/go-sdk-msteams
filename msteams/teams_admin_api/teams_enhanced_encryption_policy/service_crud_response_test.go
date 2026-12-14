@@ -28,7 +28,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	steps := []testutil.Exchange{
 		discovery(t),
 		wire("POST", base, "New-CsTeamsEnhancedEncryptionPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"`+initial+`","CallingEndtoEndEncryptionEnabledType":"Disabled"}`), 201, string(create)),
-		wire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsEnhancedEncryptionPolicy", nil, 200, string(before)),
+		wire("GET", base, "Get-CsTeamsEnhancedEncryptionPolicy", nil, 200, "["+string(before)+"]"),
+		wire("GET", tagged, "Get-CsTeamsEnhancedEncryptionPolicy", nil, 200, string(before)),
 		wire("PUT", tagged, "Set-CsTeamsEnhancedEncryptionPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":"`+updated+`"}`), 204, string(patch)),
 		wire("GET", tagged, "Get-CsTeamsEnhancedEncryptionPolicy", nil, 200, string(after)),
 		wire("GET", base, "Get-CsTeamsEnhancedEncryptionPolicy", nil, 200, string(list)),
@@ -48,12 +49,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsEnhancedEncryptionPolicies
-			_, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), CallingEndToEndEncryptionEnabledType: new("Disabled")}})
+			value, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Description: new(initial), CallingEndToEndEncryptionEnabledType: new("Disabled")}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || value.CallingEndToEndEncryptionEnabledType == nil || *value.CallingEndToEndEncryptionEnabledType != "Disabled" {
+			if value == nil || value.Identity != "Tag:fixture-policy" || value.Description == nil || *value.Description != initial || value.CallingEndToEndEncryptionEnabledType == nil || *value.CallingEndToEndEncryptionEnabledType != "Disabled" {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			response, err = s.UpdateById(ctx, "Tag:fixture-policy", resource.UpdateRequest{Description: new(updated)})

@@ -29,6 +29,7 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	missing := readResponseFixture(t, "get_deleted_404.json")
 	steps := []testutil.Exchange{
 		wire("POST", base, "New-CsExternalAccessPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"`+initial+`","EnableFederationAccess":false}`), 201, string(create)),
+		wire("GET", base, "Get-CsExternalAccessPolicy", nil, 200, "["+string(before)+"]"),
 		wire("GET", base+"/configuration/fixture-policy", "Get-CsExternalAccessPolicy", nil, 200, string(before)),
 		wire("PATCH", tagged, "Set-CsExternalAccessPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"`+updated+`"}`), 204, string(patch)),
 		wire("GET", tagged, "Get-CsExternalAccessPolicy", nil, 200, string(after)),
@@ -49,12 +50,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.ExternalAccessPolicies
-			_, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Fields: resource.Fields{Description: policy.Set(initial), EnableFederationAccess: policy.Set(false)}}})
+			value, response, err := s.Create(ctx, resource.CreateRequest{Identity: "fixture-policy", Settings: resource.Settings{Fields: resource.Fields{Description: policy.Set(initial), EnableFederationAccess: policy.Set(false)}}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "fixture-policy") || value.Description == nil || *value.Description != initial || value.EnableFederationAccess == nil || *value.EnableFederationAccess {
+			if value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "fixture-policy") || value.Description == nil || *value.Description != initial || value.EnableFederationAccess == nil || *value.EnableFederationAccess {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			changed, response, err := s.UpdateById(ctx, "fixture-policy", resource.UpdateRequest{Settings: resource.Settings{Fields: resource.Fields{Description: policy.Set(updated)}}})

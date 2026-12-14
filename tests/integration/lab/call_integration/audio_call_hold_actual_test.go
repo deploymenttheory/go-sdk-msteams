@@ -58,6 +58,7 @@ func TestUnitAudioCallHoldReplaysVerifiedTenantResponses(t *testing.T) {
 		exchange("POST", "/Teams.MediaStorage/audiofile", "Import-CsOnlineAudioFile", string(upload), 201, string(imported)),
 		exchange("GET", audioPath, "Get-CsOnlineAudioFile", "", 200, string(got)),
 		holdExchange("POST", holdPath, "New-CsTeamsCallHoldPolicy", string(createBody), 201, string(createReceipt)),
+		holdExchange("GET", holdPath, "Get-CsTeamsCallHoldPolicy", "", 200, "["+string(created)+"]"),
 		holdExchange("GET", item, "Get-CsTeamsCallHoldPolicy", "", 200, string(created)),
 		holdExchange("PATCH", item, "Set-CsTeamsCallHoldPolicy", string(updateBody), 204, string(updateReceipt)),
 		holdExchange("GET", item, "Get-CsTeamsCallHoldPolicy", "", 200, string(updated)),
@@ -79,16 +80,12 @@ func TestUnitAudioCallHoldReplaysVerifiedTenantResponses(t *testing.T) {
 		if reread.ID == nil || *reread.ID != *upload.ID || reread.MarkedForDeletion() {
 			t.Fatal("actual independent audio read lost ID")
 		}
-		receipt, response, err := policies.Create(ctx, identity, hold.CreateRequest{Settings: hold.Settings{Description: policy.Set(*original.Description), AudioFileID: policy.Set(*reread.ID)}})
+		before, response, err := policies.Create(ctx, identity, hold.CreateRequest{Settings: hold.Settings{Description: policy.Set(*original.Description), AudioFileID: policy.Set(*reread.ID)}})
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
-		if receipt != nil || response == nil || response.StatusCode() != 201 || len(response.Bytes()) != 0 {
+		if before == nil || response == nil || response.StatusCode() != 201 || len(response.Bytes()) != 0 {
 			t.Fatal("actual empty create receipt changed")
-		}
-		before, _, err := policies.GetById(ctx, identity)
-		if err != nil {
-			return testutil.Observation{Err: err}
 		}
 		if before.AudioFileID == nil || *before.AudioFileID != *upload.ID || !reflect.DeepEqual(before.Description, original.Description) {
 			t.Fatal("actual policy create/read lost audio or description")

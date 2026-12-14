@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	wire "github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyrp"
 	"resty.dev/v3"
@@ -117,7 +118,17 @@ func (s *Service) Create(ctx context.Context, input CustomPackageRequest) (*Mess
 		return nil, nil, err
 	}
 
-	return s.customWrite(ctx, http.MethodPost, "New-CsCustomPolicyPackage", input)
+	result, receipt, err := s.customWrite(ctx, http.MethodPost, "New-CsCustomPolicyPackage", input)
+	return wire.ReadCreatedWith(ctx, result, receipt, err, func(ctx context.Context) (*MessageResult, error) {
+		saved, _, err := s.GetById(ctx, *input.Name)
+		if err != nil {
+			return nil, err
+		}
+		if saved == nil || saved.Name == nil || !strings.EqualFold(*saved.Name, *input.Name) {
+			return nil, client.ErrDecode
+		}
+		return &MessageResult{Package: saved, RawFields: saved.RawFields}, nil
+	})
 }
 
 // UpdateById uses collection PUT with PackageName in the body, preserving complete

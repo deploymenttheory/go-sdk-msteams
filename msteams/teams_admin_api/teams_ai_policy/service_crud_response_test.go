@@ -32,7 +32,8 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	}
 	steps := []testutil.Exchange{
 		compiledWire("POST", base, "New-CsTeamsAIPolicy", json.RawMessage(`{"Identity":"fixture-policy","Description":"Fixture description","EnrollFace":"Disabled"}`), 201, string(create)),
-		compiledWire("GET", base+"/configuration/fixture-policy", "Get-CsTeamsAIPolicy", nil, 200, string(before)),
+		compiledWire("GET", base, "Get-CsTeamsAIPolicy", nil, 200, "["+string(before)+"]"),
+		compiledWire("GET", tagged, "Get-CsTeamsAIPolicy", nil, 200, string(before)),
 		compiledWire("PATCH", tagged, "Set-CsTeamsAIPolicy", json.RawMessage(`{"Identity":"Tag:fixture-policy","Description":null,"EnrollFace":"Enabled"}`), 204, string(patch)),
 		compiledWire("GET", tagged, "Get-CsTeamsAIPolicy", nil, 200, string(after)),
 		compiledWire("GET", base, "Get-CsTeamsAIPolicy", nil, 200, string(list)),
@@ -52,12 +53,11 @@ func TestUnitOwnedCRUDUsesAcceptanceResponses(t *testing.T) {
 	run(t, testutil.Case{Name: "owned-crud", Steps: steps,
 		Invoke: func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
 			s := sdk.TeamsAdminAPI.TeamsAIPolicies
-			_, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set("Fixture description"), EnrollFace: policy.Set("Disabled")}})
+			value, response, err := s.Create(ctx, "fixture-policy", resource.CreateRequest{Settings: resource.Settings{Description: policy.Set("Fixture description"), EnrollFace: policy.Set("Disabled")}})
 			if err != nil || response == nil || response.StatusCode() != 201 {
 				t.Fatal("create request or acceptance changed")
 			}
-			value, response, err := s.GetById(ctx, "fixture-policy")
-			if err != nil || response == nil || response.StatusCode() != 200 || value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != "Fixture description" || value.EnrollFace == nil || *value.EnrollFace != "Disabled" {
+			if value == nil || value.Identity == nil || !strings.EqualFold(*value.Identity, "Tag:fixture-policy") || value.Description == nil || *value.Description != "Fixture description" || value.EnrollFace == nil || *value.EnrollFace != "Disabled" {
 				t.Fatal("actual create response was decoded incorrectly")
 			}
 			if !reflect.DeepEqual(value.RawFields, beforeRaw) {

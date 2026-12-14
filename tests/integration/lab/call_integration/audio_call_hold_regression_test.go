@@ -52,7 +52,8 @@ func TestUnitAudioIdentitySurvivesCallHoldCreateAndSparseUpdate(t *testing.T) {
 	run(t, "owned-audio-call-hold", []testutil.Exchange{
 		exchange("GET", "/Teams.MediaStorage/audiofile/TenantGlobal/"+mediaID, "Get-CsOnlineAudioFile", "", 200, string(f["audio"])),
 		holdExchange("POST", holdPath, "New-CsTeamsCallHoldPolicy", `{"Identity":"owned-policy","Description":"initial","AudioFileId":"`+mediaID+`"}`, 201, ""),
-		holdExchange("GET", holdPath+"/configuration/owned-policy", "Get-CsTeamsCallHoldPolicy", "", 200, string(f["created"])),
+		holdExchange("GET", holdPath, "Get-CsTeamsCallHoldPolicy", "", 200, "["+string(f["created"])+"]"),
+		holdExchange("GET", holdPath+"/configuration/Tag%3Aowned-policy", "Get-CsTeamsCallHoldPolicy", "", 200, string(f["created"])),
 		holdExchange("PATCH", holdPath+"/configuration/owned-policy", "Set-CsTeamsCallHoldPolicy", `{"Identity":"owned-policy","Description":"updated"}`, 200, ""),
 		holdExchange("GET", holdPath+"/configuration/owned-policy", "Get-CsTeamsCallHoldPolicy", "", 200, string(f["updated"])),
 	}, func(ctx context.Context, sdk *msteams.Client) testutil.Observation {
@@ -61,16 +62,12 @@ func TestUnitAudioIdentitySurvivesCallHoldCreateAndSparseUpdate(t *testing.T) {
 			return testutil.Observation{Err: err}
 		}
 		service := sdk.TeamsAdminAPI.TeamsCallHoldPolicies
-		receipt, response, err := service.Create(ctx, "owned-policy", hold.CreateRequest{Settings: hold.Settings{Description: policy.Set("initial"), AudioFileID: policy.Set(*file.ID)}})
+		before, response, err := service.Create(ctx, "owned-policy", hold.CreateRequest{Settings: hold.Settings{Description: policy.Set("initial"), AudioFileID: policy.Set(*file.ID)}})
 		if err != nil {
 			return testutil.Observation{Err: err}
 		}
-		if receipt != nil || response == nil || response.StatusCode() != 201 {
+		if before == nil || response == nil || response.StatusCode() != 201 {
 			t.Fatal("empty successful create receipt was invented or lost")
-		}
-		before, _, err := service.GetById(ctx, "owned-policy")
-		if err != nil {
-			return testutil.Observation{Err: err}
 		}
 		if before.AudioFileID == nil || *before.AudioFileID != *file.ID {
 			t.Fatal("returned audio ID lost through policy create/read")

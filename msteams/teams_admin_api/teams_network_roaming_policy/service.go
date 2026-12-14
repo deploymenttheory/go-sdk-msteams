@@ -9,6 +9,7 @@ import (
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/identifier"
 
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/client"
+	"github.com/deploymenttheory/go-sdk-msteams/msteams/internal/response"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/configapi"
 	"github.com/deploymenttheory/go-sdk-msteams/msteams/teams_admin_api/internal/policyfilter"
 	"resty.dev/v3"
@@ -159,7 +160,7 @@ func (s *Service) DeleteById(ctx context.Context, id string) (*resty.Response, e
 	return s.client.NewRequest(ctx).SetPathSegments(path(id)...).SetHeaders(configapi.CommandHeaders(deleteCommand)).SetResult(nil).Delete("")
 }
 
-// Create submits one POST and returns the actual policy body when present.
+// Create submits one POST and reads the resource back on an empty 201.
 func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *resty.Response, error) {
 	if s == nil {
 		_, err := client.NewRequest(ctx, nil).Get("")
@@ -176,7 +177,9 @@ func (s *Service) Create(ctx context.Context, input CreateRequest) (*Policy, *re
 		return nil, r, e
 	}
 	if value.RawFields == nil {
-		return nil, r, nil
+		return response.ReadCreated(ctx, nil, r, nil, input.Identity, s.List, func(item Policy) string {
+			return item.Identity
+		}, s.GetById)
 	}
 	return &value, r, nil
 }
